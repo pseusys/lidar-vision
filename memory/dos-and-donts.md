@@ -95,6 +95,16 @@ Deleting one is the same three in reverse.
 
 **DO give every `memory/` doc a `*keywords:*` line** directly under its title, holding the symbols someone would grep.
 
+**DO use a temporary doc, `docs/<NAME>.temp.md`, for a concept still being refined** (owner, 2026-11-14): a table filling in as runs report, architecture parameters under verification, a proposal not yet agreed.
+It is the working view of something too big for a `TODO.md` row and not settled enough for `docs/` or `memory/`.
+Five rules keep it throwaway:
+
+- **Its first lines say what it refines, its status with a date, and where it ends** -- the permanent page or decision it will be folded into.
+- **It is never the only home of a finding.** Every measurement it shows is also in `CHANGELOG.md`, so deleting it loses the view and nothing else.
+- **Nothing permanent links to it.** Code, `docs/*.md`, `memory/` and the two indexes never point at a temp doc, because it will be deleted; a `TODO.md` row or a `CHANGELOG.md` entry may name it.
+- **It follows the same rules as any doc**: one sentence per line, things named rather than numbered (`AGENTS.md` rule 4b), updated in the same step as the change.
+- **When the concept settles, it is folded and deleted in one commit**: architecture to `docs/`, operational knowledge to `memory/`, the decision to `CHANGELOG.md`.
+
 **DO verify before committing a documentation change:**
 
 ```bash

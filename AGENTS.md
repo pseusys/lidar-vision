@@ -37,6 +37,7 @@ Skipping one is a decision to be stated out loud, not a default.
 9. **Report**, in the shape below, naming: the feature, the tests added and whether they pass, which invalidated steps were re-run and what they returned, which were deferred and where, and what changed in `TODO.md`.
 
 Documentation is updated in the same step as the change, not after step 9.
+A concept still being refined -- a table filling in as runs report, parameters under verification -- gets a temporary doc, `docs/<NAME>.temp.md`, with the rules in [`memory/dos-and-donts.md`](memory/dos-and-donts.md); nothing permanent links to one.
 
 ## What this is
 
@@ -89,6 +90,7 @@ lidar-vision/
 ├── AGENTS.md / README.md / CHANGELOG.md / TODO.md
 ├── memory/                     ← the knowledge base (start at memory/README.md)
 ├── docs/RESEARCH.md            ← the research write-up: architecture design, citations, related work (mechanism only — results live in memory/, history in CHANGELOG.md)
+├── docs/*.temp.md              ← temporary docs: the working view of a concept still being refined, deleted when it settles (memory/dos-and-donts.md)
 ├── deploy/conf.env             ← ROS runtime config, committed — no secrets in this project
 │
 ├── library/                    ← the `takheliped` Python/C++ package

@@ -1,0 +1,176 @@
+# DROW: the dataset, our detector on it, and what is still being tested
+
+**Temporary doc** (`memory/dos-and-donts.md`), opened 2026-11-14.
+It refines the DROW line: why TAKHeLiPeD's stage 2 trails the cutout detectors on DROW, which architecture changes close how much of it, and under what conditions those changes should be used.
+**It ends at the owner's call between a new default and a drop-in**, made after JRDB is read as a third dataset: the conditions go to their own page in `docs/`, the architecture to `docs/ARCHITECTURE.md`, the record is already in `CHANGELOG.md`.
+Every number here is in `CHANGELOG.md`; person AP at DROW's own label radii on official DROW test unless a row says otherwise.
+
+## 1. The dataset
+
+### Sensor and annotation, against FROG
+
+| | DROW | FROG | JRDB |
+| --- | --- | --- | --- |
+| venue | a care facility, one site | a science museum, one site | a university campus, indoor and outdoor |
+| beams / field of view / spacing | 450 / 225 deg / 0.5 deg | 720 / 180 deg / 0.25 deg | two lasers of 541 / 270 deg, merged to 1,091 / 360 deg by DR-SPAAM's code -- to check against the files |
+| rate | 12.7 Hz | 40.0 Hz | to measure |
+| range limit, missing return | 29.99 m, a missing return reads 29.96-29.99 m | 10 m used, a missing return reads `+inf` or 61.0 m | to measure |
+| annotated scans | 5.2%, in bursts of 20 at every 5th scan, 7.5 s long, 24 s apart | every scan | to measure |
+| people per annotated frame | 0.81 test, 1.35 train | 3.06 test | to measure |
+| classes | person, wheelchair, walker | person | person |
+| annotated frames, train / val / test | 17,665 / 3,919 / 2,428 | 106,400 / 122,405 / 50,088 | only the train split carries 2D laser |
+
+- **DROW has six times fewer annotated training frames than FROG** (17,665 against 106,400) and, at 1.35 people per frame against about 3.9, roughly seventeen times fewer labelled people; its supervision is also clumped: a 10 s chunk holds 20 annotated frames at best and about 6 on average, against FROG's 400.
+- **The 24 s gap between annotation bursts is longer than the object memory's 10 s fade**, so on DROW no gradient crosses from one burst to the next: every stage-3 rollout is effectively an isolated 7.5 s window.
+
+### Classes and labels
+
+| annotated objects | person | wheelchair | walker | not a person |
+| --- | ---: | ---: | ---: | ---: |
+| train | 23,910 | 14,455 | 2,047 | 40.8% |
+| val | 3,102 | 5,678 | 219 | 65.5% |
+| test | 1,976 | 1,970 | 581 | **56.4%** |
+
+- **On test there are as many wheelchairs as people.** A binary head trains every wheelchair and walker as background, though at knee height both return a person-like shape.
+- **The label radii are DROW's own**: 0.35 m for a person, 0.6 m for a wheelchair, 0.4 m for a walker.
+  A 0.6 m person disk would reach into another class's annotation on 12-18% of its beams; at 0.35 m it is 1-3%.
+- **42% of test's annotated scans hold no person**: they were annotated for a wheelchair or a walker, or for nothing.
+  FROG's `official` test holds populated scans only, so a DROW pooled AP charges confidence on empty scans and a FROG one does not; that is worth 2-3 pp of our stage 2's deficit to the cutout.
+- **Val is essentially one recording** (71% of its people), so every stopping rule and checkpoint choice on DROW val reads that recording.
+
+### Two partitions: `official` and `geometry-balanced`
+
+"Enclosed" is a scan whose median return within 10 m is under 2.08 m, official train's 10th percentile.
+
+| partition | train | val | test |
+| --- | --- | --- | --- |
+| `official`, as published | 17,665 scans, 9.9% enclosed | 3,919, 54.2% | 2,428, 72.3% |
+| `geometry-balanced`, ours | 17,916, 22.8% | 3,759, 25.4% | 2,337, 25.2% |
+
+| median return within 10 m, p25 / p50 / p75 | train | test |
+| --- | --- | --- |
+| DROW `official` | 3.25 / 4.33 / 5.21 m | 1.46 / 1.74 / 2.12 m |
+| FROG `official` | 2.64 / 3.61 / 4.90 m | 2.66 / 3.72 / 5.15 m |
+
+- **DROW's official test is enclosed and its train is open**: 98% of test scans fall under train's 25th percentile.
+  FROG's test sits on its train.
+- **`geometry-balanced` moves whole recordings** (6,418 annotated scans) so every split is about a quarter enclosed; no recording's segments cross a split, and the official composition is kept -- the staged, lunch and turning recordings stay in train, val and test hold driving runs only.
+- **Geometry is one part of the official shift, not all of it.** On `geometry-balanced` the old stage 2's train / test ratio falls from 2.63 to 1.76, not to the 1.4 written down before that run; train holds a third stationary-robot frames where every test recording is a driving run over 52-69 m.
+- **FROG has its own `balanced`** (whole recordings, every split 19-21% person-free), built for a different question: the published baselines' authors trained on two of FROG's recordings, and `balanced`'s test holds out both.
+
+## 2. The reference on DROW: the cutout detectors
+
+| | `official` test | `geometry-balanced` test | train / test |
+| --- | ---: | ---: | ---: |
+| DROW3 at `T=1`, retrained here on DR-SPAAM's recipe | **63.20%** | **53.75%** | 1.05 / 1.27 |
+| DR-SPAAM's own `T=1` figure for the same model | 66.6% | -- | -- |
+| published: DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- | -- |
+
+Our retrained cutout is the comparison that counts: same frames, same scorer, same protocol.
+It transfers from DROW's training recordings to its test ones almost without loss, where our stage 2 did not.
+
+## 3. Our stage 2 on DROW: from 29% to 46%
+
+Stage 2 alone, its val-best checkpoint, through its own decoder:
+
+| configuration | seeds | test AP | over the cutout | train / test |
+| --- | ---: | ---: | ---: | ---: |
+| scan-wide norm, kernel 7, binary head -- the frozen FROG architecture | 5 | 28.92% | 0.46 | 2.40, two of the seeds |
+| the levers tried on that network (capacity, dropout, context dropout, a local cutout-like branch, scan-normalised input, ...) | 1-2 each | 27.9-30.2% | -- | -- |
+| ConvNeXt's per-beam norm, kernel 7 | 2 | 37.95% | 0.60 | -- |
+| **per-beam norm, kernel 5** | 2 | **41.79%** | 0.66 | 1.73 |
+| **per-beam norm, kernel 5, softmax head over person / wheelchair / walker** | 2 | **46.40%** | **0.73** | 1.53 |
+| per-beam norm, kernel 5, binary head, on `geometry-balanced` | 2 | 48.60% | **0.90** of the cutout's 53.75% there | 1.45 |
+| scan-wide norm on `geometry-balanced` | 2 | 41.89% | 0.78 | 1.76 |
+
+**What each step changed, and why.**
+
+- **The norm** (`docs/STAGE2_NORMALISATION.md`): the frozen network normalises every block over the whole scan, so each beam's score depends on the scene's statistics, and its receptive field is the whole scan whatever the kernels.
+  DROW's test scenes are not its training scenes, so the score level shifts between scans and pooled AP falls even where each scan's own ranking is fine.
+  ConvNeXt's per-beam normalisation removes the coupling: +9 pp at kernel 7.
+- **The kernel**: under the per-beam norm the field becomes the kernels' own, 256 beams at kernel 7; kernel 5 (180 beams) adds 3.8 pp, smaller fields add nothing further.
+- **The head**: a softmax over DROW's three classes teaches wheelchairs and walkers as themselves rather than as background.
+  +4.6 pp, all of it in scans that hold one (section 4).
+  It needed a scoring fix first: until 2026-11-13 a softmax head's person score was its raw column logit, which softmax leaves free by a per-beam constant.
+- **The partition**: on `geometry-balanced` the per-beam network reaches 0.90 of the cutout, against 0.66 on official; about three quarters of the remaining official gap is the train / test geometric asymmetry, about a quarter the architecture's own.
+
+## 4. Where the gap is, part by part
+
+Official test, mean over two seeds, AP and its share of the cutout's; per-beam norm at kernel 5:
+
+| part | people | cutout | binary head | softmax head |
+| --- | ---: | ---: | ---: | ---: |
+| a look-alike in the scan, none within 1 m of a person | 329 | 39.76% | 21.70% (0.55) | 24.33% (0.61) |
+| a look-alike within 1 m of a person | 1,422 | 72.29% | 50.22% (0.69) | 54.68% (0.76) |
+| no look-alike | 225 | 69.43% | 57.69% (0.83) | 57.65% (0.83) |
+| enclosed scans | 1,347 | 68.27% | 45.83% (0.67) | 53.00% (0.78) |
+| open scans | 629 | 54.74% | 35.35% (0.65) | 34.77% (0.64) |
+| one person in the scan | 1,036 | 74.11% | 46.92% (0.63) | 51.59% (0.70) |
+| 2-3 people | 673 | 68.73% | 57.51% (0.84) | 61.60% (0.90) |
+| 4 or more | 267 | 76.18% | 68.56% (0.90) | 67.50% (0.89) |
+| person under 2 m | 656 | 67.35% | 63.83% (0.95) | 67.87% (1.01) |
+| 2-3 m | 441 | 64.08% | 39.33% (0.61) | 39.12% (0.61) |
+| 3-5 m | 347 | 56.59% | 29.38% (0.52) | 28.92% (0.51) |
+| 5-10 m | 373 | 36.14% | 14.27% (0.39) | 12.40% (0.34) |
+| 10-30 m | 159 | 19.58% | 6.75% (0.34) | 7.91% (0.40) |
+
+**What is left is range.** Under 2 m the new stage 2 matches the cutout; past 3 m it reaches half of it or less, whichever head it has.
+On DROW's training recordings the old stage 2 found people past 10 m far better than the cutout does (60.5% against 35.0%), so the far evidence it uses is learnt from those recordings and does not carry to the test ones.
+
+## 5. Weight averaging, and a broken footing under every DROW whole-detector number
+
+Stage 2's recipe averages its periodic checkpoints over a window chosen on val, from six windows that all end by epoch 2.25 -- placed for FROG's scan-norm stage 2, which peaks at 1.25-2.75.
+DROW runs peak at epochs 5.5-10.5.
+
+| DROW test AP, stage 2 | val-best checkpoint | averaged, standard windows | averaged, windows centred on the run's peak |
+| --- | ---: | ---: | ---: |
+| scan-wide norm (2 seeds) | 29.02% | 27.03% | 29.35% |
+| per-beam norm, kernel 5 (2 seeds) | **41.79%** | 33.89% | 38.87% |
+
+- **The standard menu costs the new DROW stage 2 7.9 pp**; centred on the peak it costs 2.9, and on one seed no window beats the unaveraged checkpoint even on val.
+- **Every DROW stage-3 run on file was trained on such an average**, the whole detector's 46.0% included: its stage 2 is the mean of epochs 1.00-2.00 of a run that peaked at 5.49.
+- **Proposed for the next DROW stage-3 runs, awaiting the owner**: let val choose among the val-best checkpoint, the standard windows and the peak-centred ones, so a window is used only where it beats the unaveraged checkpoint.
+
+## 6. The whole detector on DROW
+
+| | candidates | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| scan-wide norm, 0.6 m labels, one seed (2026-11-05) | 23.45% | **46.0%** | +22.56 pp |
+| FROG, frozen, three seeds, for scale | 82.80% | 86.29% | +3.49 pp |
+
+- **This is the only DROW whole-detector figure, and it is a floor**: one seed, the superseded stage 2, labels at 0.6 m, and a stage 2 averaged well before its peak.
+- **The memory's lift is large on DROW and rose with its candidates** in the earlier DROW chains that still stand (+22.56 pp over 23.45%, +17.69 pp over 19.82%), so a better stage 2 should be expected to lift the whole detector at least as much as it lifts the candidates.
+  That is the prediction the next DROW stage-3 runs test.
+- **No whole-detector number exists yet on the per-beam stage 2**, binary or softmax.
+
+## 7. The DROW architecture as it stands
+
+| part | frozen FROG detector | on DROW now | measured end to end on DROW |
+| --- | --- | --- | --- |
+| block normalisation | scan-wide, `GroupNorm(1, C)` | per beam, ConvNeXt's (`--norm position`) | no |
+| depthwise kernel | 7 | 5 | no |
+| head | binary | softmax over person / wheelchair / walker | no |
+| label radii | 0.6 m | 0.35 / 0.6 / 0.4 m per class | the 46.0% used 0.6 m |
+| range limit | 10 m | 29.99 m | yes |
+| weight averaging | the standard menu | proposed: val chooses, unaveraged allowed | no |
+| stage 3 | minGRU memory, 10 s chunks, no exchange, no learned match, no coasting | the same recipe | yes, on the old stage 2 |
+
+## 8. DROW against FROG: what each change does on each
+
+| change | DROW, stage 2 | FROG, stage 2 | FROG, whole detector |
+| --- | ---: | ---: | ---: |
+| per-beam norm, kernel 5, in place of the scan-wide norm | **+12.8 pp** | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
+| averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | +0.78 pp for the per-beam norm, none for the frozen | not measured |
+| softmax head over three classes | +4.6 pp | not applicable: one class | -- |
+| `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | -- | -- |
+
+**The pattern so far**: the per-beam norm helps where test scenes differ from training scenes and costs a little where they match.
+Two datasets fix a direction, not a threshold, and geometry alone does not explain DROW's shift (section 1).
+JRDB is the third point; `geometry-balanced` and FROG's `balanced` add two more, which is what the planned comparison of dataset properties reads.
+
+## 9. Open, and being tested
+
+- **The whole detector on the new stage 2**, both norms on the binary head and possibly the softmax head, averaged by the proposed rule -- awaiting the owner's choice of averaging rule and head.
+- **FROG's per-beam whole detector on peak-centred averages** -- proposed, not agreed; the end-to-end FROG run's 84.51% was measured on badly placed averages, so FROG's cost of the per-beam norm may be nearer 1 pp than 1.78.
+- **Range**: past 3 m the new stage 2 is at half the cutout or less, and no change tried has moved it.
+- **The condition**: which measured property of a dataset says the per-beam norm should be used, and at what threshold -- the question the drop-in page has to answer, after JRDB.
