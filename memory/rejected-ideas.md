@@ -270,6 +270,19 @@ necessary -- which is what a write-up should say about it.
 
 **Reopen if** a dataset or sensor makes the memory's first second matter more -- a lower frame rate, where 0.8 s is a few scans, or a scene where people mostly appear briefly -- and measure it end to end again, not at stage 2.
 
+**Status 2026-11-14: the frame-rate half of that clause is met on DROW, and the diagnosis since then argues the
+other way.** DROW runs at 12.7 Hz, so the same five taps eight frames apart span **2.52 s** rather than 0.8 s,
+which lands where 63-71% of DROW people have moved a body width; DROW people are 8-10 pp more mobile than FROG's
+at every horizon; and the object memory there is confined to isolated 7.5 s annotation bursts, since the ~24 s gap
+between them exceeds the slots' 10 s fade, so no gradient crosses one and the memory's cold start -- the one place
+it cannot help -- is a far larger share of DROW's supervised frames than of FROG's. Against that, DROW's stage-2
+deficit was traced to *generalisation* rather than to capacity or to missing temporal context: train / test 2.16
+against the cutout's 1.05, from a whole-scan normalisation and a field reaching training-scene context. This
+convolution adds 20.6% more parameters and more odometry-aligned views of the same training rooms, which pushes
+the same way, and its FROG effect end to end was -0.86 pp against DROW's 2-3 pp seed spread. So it is **queued
+behind DROW label densification rather than reopened**, and if it runs it runs on the per-beam norm at kernel 5
+and end to end, never at stage 2 alone.
+
 ## A second, wider depth-centring channel in stage 2
 
 *keywords: A59, F3, median_windows_deg, --median-windows-deg, MEDIAN_WINDOW_DEG, range minus median, blind spot, 33 deg*

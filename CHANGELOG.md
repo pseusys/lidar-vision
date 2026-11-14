@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's 5% annotation: we drop it, we have never interpolated it, and two items come off that (2026-11-14)
+
+*keywords: item 124 queued, item 125 proposed, DROW annotation bursts, interpolated bursts oracle interpolator, drop not interpolate, FrameSplit annotated index array, stage 3 replays unannotated frames unsupervised, coarse temporal convolution reopen condition met, e76aa94, 2.52 s at 12.7 Hz, build_tracks untested*
+
+**Asked and answered from the code (owner, 2026-11-14): DROW's sparse annotation is handled by dropping, never by
+interpolating, and the two stages drop it differently.** Stage 2 drops it outright -- `FrameSplit.annotated` is an
+index array of annotated frames only, one epoch is `ceil(len(train_split.annotated) / batch)` iterations, and
+batches are drawn as `train_split.annotated[chunk]`, so an unannotated frame never enters a stage-2 batch. Stage 3
+**replays** every frame of a chunk through the memory and masks each loss term with `& annotated`, normalising by
+`batch["annotated"].sum()`, so the unannotated 95% are genuine recurrent input carrying exactly zero gradient.
+`build_candidates` marks `annotated[i]` only where a detection record exists and leaves that frame's people empty;
+nothing is backfilled anywhere, which matches the official DROW-v2 loader and was already verified once against
+`train.py`'s path (`docs/RESEARCH.md`, the false-negative-label-noise suspicion that did not hold).
+
+**Two facts about the annotation pattern that the question needed.** The cadence is not 1-in-5: it is 20
+annotations at every 5th scan spanning 95 scans (7.5 s), then ~24 s of nothing, repeating identically in all three
+splits. So there are two gap regimes, **0.39 s inside a burst (95.4% of gaps)** and ~24 s across one, and only the
+first is interpolable -- over 24 s identity is gone.
+
+**And the linking we already rely on is itself unmeasured.** `drow_oracle.py` does link DROW labels across adjacent
+annotated frames, odometry-compensated, to build the trajectories behind DROW's 69.2% recall ceiling -- by *greedy
+nearest neighbour* at a 1.25 m gate, not Hungarian. On FROG that associator has an order of magnitude of slack
+(3.5 cm of motion against a 0.6 m gate); on DROW it has under 2x (~0.55 m against 1.25 m). No test covers it and no
+page records its accuracy, so that ceiling inherits an unquantified associator.
+
+**Queued off it.** Densifying the bursts by interpolating real labels, with the oracle's own linker as the
+interpolator and a leave-one-out validation first; and -- proposed, not agreed -- restoring stage 2's coarse
+temporal convolution on DROW, whose reopen clause the frame rate now meets while the generalisation diagnosis
+argues against it. Both rows carry the arithmetic: densification tops out at 24.8% supervised against today's
+5.18%, a 4.8x lift and a hard ceiling.
+
+**One correction to what was said in the asking.** The interpolation error is *not* the 0.55 m a walker covers in
+0.39 s -- that is the displacement between endpoints, both of which are measured. The error is the path's
+deviation from the chord between them, which is second order and plausibly centimetres. The leave-one-out is in
+the row because that difference decides whether the labels are usable at a 0.5 m matching radius, and guessing it
+either way is how a dataset fix becomes a dataset fault.
+
+---
+
 ## Weight averaging's windows end before the per-beam stage 2's peak, and long before DROW's (2026-11-13)
 
 *keywords: item 114, reading 22, results/stage2_averaging.json, average_checkpoints WINDOWS, placed windows, placed_windows, PLACED_WIDTHS, val-best epoch, FROG gap 1.56 3.04 2.26, per-beam averaged 79.75 placed 80.53, frozen averaged 82.79, DROW standard menu 33.89 against 41.79, drow_stage2_s0 averaged 1.00-2.00 best epoch 5.49, every DROW stage-3 run on file, candidate decoder not the cause*
