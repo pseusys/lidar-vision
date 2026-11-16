@@ -357,6 +357,8 @@ run on file was trained on such an average (`CHANGELOG.md`, 2026-11-13).
 reach the run. `drow_locality_property.py --readings averaging` scores a menu centred on each run's own peak
 (`placed_windows`) beside the standard one; it changes no checkpoint. Which rule the recipe should use is an open
 decision, so until it is taken, quote any averaged non-FROG stage 2 with its window and its best epoch.
+`average_checkpoints.py --val-chosen` lets val choose among the unaveraged best checkpoint and both menus and writes its
+own file, `step2_calibration.val_chosen.pth`; the DROW and FROG follow-ups use it, the recipe's default does not.
 
 ## `argparse` reads a per cent sign in a help string as a format specifier
 

@@ -115,6 +115,95 @@ class TestRankingAlonePreservesWeightsATrainedStageThreeDependsOn:
         assert avg.ranking_path(Path("run"), rank_only=False) == Path("run") / "averaging.json"
 
 
+class TestTheValChosenRule:
+    """The standard menu ends by epoch 2.25, placed for one stage 2's early peak; DROW runs peak at 5.5-10.5 and lost up
+    to 7.9 pp to it (`CHANGELOG.md`, 2026-11-13). Under `--val-chosen` val picks among the unaveraged val-best
+    checkpoint, the standard windows and windows centred on the run's own peak, so a window is used only where it
+    beats the checkpoint it would replace -- and the result goes to its own files, never over the averaged checkpoint a
+    trained stage 3 names."""
+
+    def test_it_is_off_by_default_so_every_recipe_run_reproduces(self):
+        assert parse().val_chosen is False
+        assert parse("--val-chosen").val_chosen is True
+
+    def test_a_window_has_to_beat_the_unaveraged_checkpoint(self):
+        assert avg.choose({"best": 0.50, "1.00-2.00": 0.50}) == "best"
+        assert avg.choose({"best": 0.50, "1.00-2.00": 0.51, "2.25-3.25": 0.55}) == "2.25-3.25"
+
+    def test_it_writes_its_own_files(self):
+        run = Path("run")
+        assert avg.checkpoint_path(run, val_chosen=True) == run / "step2_calibration.val_chosen.pth"
+        assert avg.ranking_path(run, rank_only=False, val_chosen=True) == run / "averaging.val_chosen.json"
+
+    def test_the_recipes_files_are_unchanged(self):
+        run = Path("run")
+        assert avg.checkpoint_path(run, val_chosen=False) == run / "step2_calibration.averaged.pth"
+        assert avg.ranking_path(run, rank_only=False) == run / "averaging.json"
+
+
+class TestPlacedWindows:
+    """The windows `--val-chosen` adds: the standard menu's widths, centred on the run's own val-best epoch."""
+    EPOCHS = [0.25 * i for i in range(1, 17)]           # 0.25 ... 4.0, as `--checkpoint-every 0.25` writes them
+
+    def test_each_width_is_centred_on_the_best_epoch(self):
+        assert avg.placed_windows(2.75, self.EPOCHS, widths=(0.5, 1.0)) == [(2.5, 3.0), (2.25, 3.25)]
+
+    def test_a_window_is_clipped_to_the_checkpoints_the_run_has(self):
+        assert avg.placed_windows(4.0, self.EPOCHS, widths=(1.0,)) == [(3.5, 4.0)]
+        assert avg.placed_windows(0.25, self.EPOCHS, widths=(1.0,)) == [(0.25, 0.75)]
+
+    def test_a_window_holding_fewer_than_two_checkpoints_is_dropped_and_a_repeat_kept_once(self):
+        assert avg.placed_windows(2.0, [1.0, 2.0, 3.0], widths=(0.5, 2.0, 3.0)) == [(1.0, 3.0)]
+
+
+def _stage2_out_dirs():
+    """Every run directory a queue trains with `step2`, mapped to that job's command line, across every queue."""
+    import importlib
+
+    trained = {}
+    for path in sorted(UTILS.glob("queue_*.py")):
+        q = importlib.import_module(path.stem)
+        for job in getattr(q, "JOBS", []):
+            if job.cli and "step2" in job.cli and "--out-dir" in job.cli:
+                trained[Path(job.cli[job.cli.index("--out-dir") + 1]).resolve()] = job.cli
+    return trained
+
+
+def _averaged_runs(job):
+    """The run directories an averaging job names: its arguments up to the first flag."""
+    runs = []
+    for arg in job.cli[1:]:
+        if arg.startswith("--"):
+            break
+        runs.append(Path(arg).resolve())
+    return runs
+
+
+def test_an_averaging_job_carries_the_flags_of_whichever_queue_trained_its_run():
+    """The per-queue check above only sees a stage 2 trained in the same queue; a queue that averages runs another
+    queue trained -- as the per-beam norm's follow-ups do for DROW runs trained by the field and norm queues -- is
+    checked against the trainer it actually had."""
+    import importlib
+
+    trained = _stage2_out_dirs()
+    checked = 0
+    for path in sorted(UTILS.glob("queue_*.py")):
+        q = importlib.import_module(path.stem)
+        for job in getattr(q, "JOBS", []):
+            if not (job.cli and job.cli[0] == "average_checkpoints.py"):
+                continue
+            for run in _averaged_runs(job):
+                if run not in trained:
+                    continue
+                checked += 1
+                for flag in ("--dataset", "--beam-stride", "--frog-mode"):
+                    if flag in trained[run]:
+                        value = trained[run][trained[run].index(flag) + 1]
+                        assert flag in job.cli and job.cli[job.cli.index(flag) + 1] == value, \
+                            f"{path.stem}:{job.name} averages {run.name} without {flag} {value}"
+    assert checked, "no averaging job matched a trained run"
+
+
 class TestEveryQueueHandsItTheFlagsItsStageTwoRan:
     """The one place the mismatch can come back: a queue that trains with a flag and averages without it."""
 

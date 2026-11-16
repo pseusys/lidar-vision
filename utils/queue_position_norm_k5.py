@@ -24,7 +24,10 @@ idle host (`memory/commands.md`).
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import FOLLOWUP_RUNS, FREEZE_RUNS, FREEZE_SEEDS, NORM_SEEDS
+from pathlib import Path
+
+from average_checkpoints import VAL_CHOSEN_NAME as VAL_CHOSEN
+from drow_locality_property import DROW_STAGE3_RUNS, DROW_STAGE3_SOURCES, FREEZE_RUNS, FREEZE_SEEDS, HEAD_SEEDS, NORM_SEEDS
 from run_queue import CHECKPOINTS, Job, REPO, main
 
 NEW = ("--norm", "position", "--kernel-size", "5")
@@ -38,6 +41,10 @@ DROW_ARMS["drow_multiclass_k5_long"] = (*DROW_ARMS["drow_multiclass_k5"], "--min
 #: softmax head as its softmax probability, so stopping, checkpoint choice and schedule read the right score. No
 #: `--min-epochs`, so the recipe is the binary head's own.
 DROW_ARMS["drow_softmax_k5"] = DROW_ARMS["drow_multiclass_k5"]
+#: The owner's DROW list (2026-11-16). The binary head's recipe is `queue_drow_field.py`'s `drow_field_k5`, flag for flag,
+#: so its seeds 2-4 extend that run; the softmax head on `geometry-balanced` is the two arms above combined.
+DROW_ARMS["drow_field_k5"] = ()
+DROW_ARMS["drow_balanced_softmax_k5"] = (*DROW_ARMS["drow_balanced_k5"], *DROW_ARMS["drow_multiclass_k5"])
 #: The frozen detector's stage 3, flag for flag as `a71_freeze_s0-2` stored them.
 FROZEN = ("--recurrence", "mingru", "--chunk-s", "10", "--no-exchange", "--no-learned-match", "--no-coast")
 AVERAGED = "step2_calibration.averaged.pth"
@@ -47,7 +54,7 @@ GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovi
 
 
 def drow_stage2(name: str, seed: int) -> Job:
-    out = FOLLOWUP_RUNS[name][NORM_SEEDS.index(seed)].parent
+    out = CHECKPOINTS / f"{name}_s{seed}"
     return Job(name=out.name, outputs=(out / "step2_results.json",),
                cli=("train_takheliped.py", "step2", *DROW, *STAGE2, *DROW_ARMS[name], "--seed", str(seed), "--out-dir", str(out),
                     "--resume"))
@@ -82,7 +89,56 @@ SOFTMAX = Job(name="softmax_reading", outputs=(RESULTS / "drow_softmax_k5.json",
 AVERAGING = Job(name="averaging_reading", outputs=(RESULTS / "stage2_averaging.json",),
                 cli=("drow_locality_property.py", "--readings", "averaging", "--out", str(RESULTS / "stage2_averaging.json")))
 
-JOBS = [*DROW_JOBS, FOLLOWUPS, *FROG_JOBS, FREEZE, *LONG_JOBS, *SOFTMAX_JOBS, SOFTMAX, AVERAGING]
+#: The owner's DROW list (2026-11-16), cheap half first. The model-free properties of every partition; three more seeds
+#: of both heads on official DROW and the softmax head on `geometry-balanced`, read together.
+PROPERTIES = Job(name="dataset_properties", outputs=(RESULTS / "dataset_properties.json",),
+                 cli=("dataset_properties.py", "--out", str(RESULTS / "dataset_properties.json")))
+SEED_JOBS = [drow_stage2(name, seed) for seed in HEAD_SEEDS[2:] for name in ("drow_field_k5", "drow_softmax_k5")]
+BALANCED_SOFTMAX_JOBS = [drow_stage2("drow_balanced_softmax_k5", seed) for seed in NORM_SEEDS]
+HEADS = Job(name="heads_reading", outputs=(RESULTS / "drow_heads_k5.json",),
+            needs=tuple(j.name for j in SEED_JOBS + BALANCED_SOFTMAX_JOBS),
+            cli=("drow_locality_property.py", "--readings", "heads", "--out", str(RESULTS / "drow_heads_k5.json")))
+
+
+def val_chosen(run: Path, *flags: str, needs: tuple = ()) -> Job:
+    """`average_checkpoints.py --val-chosen` on one run, into its own file beside the recipe's average."""
+    return Job(name=f"{run.name}_val_chosen", outputs=(run / VAL_CHOSEN,), needs=needs,
+               cli=("average_checkpoints.py", str(run), *flags, "--val-chosen"))
+
+
+def stage3(name: str, stage2: Path, seed: int, *flags: str) -> Job:
+    """Stage 3 at the frozen recipe on a stage 2's `--val-chosen` checkpoint."""
+    out = CHECKPOINTS / name
+    return Job(name=name, outputs=(out / "step3a_results.json",), needs=(f"{stage2.name}_val_chosen",),
+               cli=("train_takheliped.py", "step3a", *flags, "--stage2", str(stage2 / VAL_CHOSEN), *FROZEN, "--seed", str(seed),
+                    "--out-dir", str(out), "--resume"))
+
+
+#: DROW end to end: each stage 2 averaged by val's choice, unaveraged allowed, then stage 3 on it -- the binary pair
+#: (old norm, per-beam norm) seed by seed first, the softmax arm after. `drow_softmax_k5` was trained here.
+DROW_SOURCES = [CHECKPOINTS / f"{source}_s{s}" for source in DROW_STAGE3_SOURCES.values() for s in NORM_SEEDS]
+DROW_AVERAGES = [val_chosen(run, "--dataset", "drow", needs=(run.name,) if run.name.startswith("drow_softmax_k5") else ())
+                 for run in DROW_SOURCES]
+DROW_STAGE3 = []
+for arms in (("scan_norm", "per_beam_norm_k5"), ("per_beam_norm_k5_softmax",)):
+    for i, seed in enumerate(NORM_SEEDS):
+        for arm in arms:
+            DROW_STAGE3.append(stage3(DROW_STAGE3_RUNS[arm][i].name, CHECKPOINTS / f"{DROW_STAGE3_SOURCES[arm]}_s{seed}", seed,
+                                      "--dataset", "drow"))
+DROW_STAGE3_READING = Job(name="drow_stage3_reading", outputs=(RESULTS / "drow_stage3_k5.json",), needs=tuple(j.name for j in DROW_STAGE3),
+                          cli=("drow_locality_property.py", "--readings", "drow-stage3", "--out", str(RESULTS / "drow_stage3_k5.json")))
+#: FROG's per-beam stage 3 again, on averages val chose from both menus: the first end-to-end run's three stood on the
+#: standard menu, placed before the stage 2's peak.
+FROG_AVERAGES = [val_chosen(run, needs=("frog_field_k5_s2",)) for run in FROG_STAGE2]
+FROG_STAGE3 = [stage3(d.name, stage2, s) for s, (stage2, d) in
+               enumerate(zip(FROG_STAGE2, FREEZE_RUNS["per_beam_norm_k5_val_chosen"], strict=True))]
+FROG_READING = Job(name="freeze_val_chosen_reading", outputs=(RESULTS / "frog_freeze_k5_val_chosen.json",),
+                   needs=tuple(j.name for j in FROG_STAGE3),
+                   cli=("drow_locality_property.py", "--readings", "freeze", "--out", str(RESULTS / "frog_freeze_k5_val_chosen.json")))
+
+JOBS = [*DROW_JOBS, FOLLOWUPS, *FROG_JOBS, FREEZE, *LONG_JOBS, *SOFTMAX_JOBS, SOFTMAX, AVERAGING,
+        PROPERTIES, *SEED_JOBS, *BALANCED_SOFTMAX_JOBS, HEADS, *DROW_AVERAGES, *DROW_STAGE3, DROW_STAGE3_READING,
+        *FROG_AVERAGES, *FROG_STAGE3, FROG_READING]
 
 
 if __name__ == "__main__":

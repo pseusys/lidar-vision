@@ -71,6 +71,10 @@ what caught (`memory/gotchas.md`):
 22. **Where averaging puts each stage 2** (`averaging`, row 114): the val-best checkpoint, the standard window menu's
     val choice and a menu of the same widths centred on the run's own val-best epoch, on val and on test -- FROG's
     frozen and per-beam stage 2s, DROW's old and per-beam ones.
+23. **Both heads on the per-beam stage 2** (`heads`): five seeds of each on official DROW, two on `geometry-balanced`,
+    train / test and part by part against the cutout trained on each partition.
+24. **DROW end to end** (`drow-stage3`): stage 3 at the frozen recipe on the old norm, the per-beam norm and the
+    per-beam norm with the softmax head, each stage 2 averaged by `average_checkpoints.py --val-chosen`.
 
     python drow_locality_property.py
     python drow_locality_property.py --readings drow-test frog-ranking --out ../results/drow_locality_ranking.json
@@ -88,6 +92,8 @@ what caught (`memory/gotchas.md`):
     python drow_locality_property.py --readings freeze --out ../results/frog_freeze_k5.json
     python drow_locality_property.py --readings multiclass --out ../results/drow_softmax_k5.json
     python drow_locality_property.py --readings averaging --out ../results/stage2_averaging.json
+    python drow_locality_property.py --readings heads --out ../results/drow_heads_k5.json
+    python drow_locality_property.py --readings drow-stage3 --out ../results/drow_stage3_k5.json
 """
 
 import re
@@ -102,7 +108,7 @@ import numpy as np
 import torch
 from scipy.stats import spearmanr
 
-from average_checkpoints import VAL_FRAMES, WINDOWS, average_window, window_members
+from average_checkpoints import VAL_FRAMES, WINDOWS, average_window, placed_windows, window_members
 from check_drow_scoring import detections_by_frame
 from duration_curve import checkpoints
 from evaluate import _load_dataset, eval_nn_model
@@ -149,7 +155,18 @@ FOLLOWUP_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.bes
 #: Reading 20's stage-3 runs: the frozen detector's three seeds, and the same pipeline on the per-beam norm at kernel 5.
 FREEZE_SEEDS = (0, 1, 2)
 FREEZE_RUNS = {"frozen": [CHECKPOINTS / f"a71_freeze_s{s}" for s in FREEZE_SEEDS],
-               "per_beam_norm_k5": [CHECKPOINTS / f"frog_k5_freeze_s{s}" for s in FREEZE_SEEDS]}
+               "per_beam_norm_k5": [CHECKPOINTS / f"frog_k5_freeze_s{s}" for s in FREEZE_SEEDS],
+               "per_beam_norm_k5_val_chosen": [CHECKPOINTS / f"frog_k5_val_chosen_freeze_s{s}" for s in FREEZE_SEEDS]}
+#: Reading 24's stage-3 runs on DROW, each on its stage 2's `--val-chosen` checkpoint, keyed by the stage-2 run.
+DROW_STAGE3_SOURCES = {"scan_norm": "drow_default_radii", "per_beam_norm_k5": "drow_field_k5",
+                       "per_beam_norm_k5_softmax": "drow_softmax_k5"}
+DROW_STAGE3_RUNS = {name: [CHECKPOINTS / f"{source}_stage3_s{s}" for s in NORM_SEEDS] for name, source in DROW_STAGE3_SOURCES.items()}
+#: Reading 23: the per-beam stage 2's two heads, five seeds on official DROW and two on `geometry-balanced`.
+HEAD_SEEDS = (0, 1, 2, 3, 4)
+HEAD_RUNS = {name: [CHECKPOINTS / f"{name}_s{s}" / "step2_calibration.best.pth" for s in HEAD_SEEDS]
+             for name in ("drow_field_k5", "drow_softmax_k5")}
+BALANCED_HEAD_RUNS = {name: [CHECKPOINTS / f"{name}_s{s}" / "step2_calibration.best.pth" for s in NORM_SEEDS]
+                      for name in ("drow_balanced_k5", "drow_balanced_softmax_k5")}
 RESIDUAL_RUNS = {name: (mode, [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in RESIDUAL_SEEDS])
                  for name, mode in (("drow_default_radii", "official"), ("drow_context_dropout", "official"),
                                     ("drow_places_50", "official-places-50"), ("drow_places_25", "official-places-25"))}
@@ -163,11 +180,9 @@ AVERAGING_RUNS = {"frog": {"frozen": [CHECKPOINTS / n for n in ("a71_soft_label_
                            "per_beam_norm_k5": [CHECKPOINTS / f"frog_field_k5_s{s}" for s in FREEZE_SEEDS]},
                   "drow": {"old_norm": [CHECKPOINTS / f"drow_default_radii_s{s}" for s in NORM_SEEDS],
                            "per_beam_norm_k5": [CHECKPOINTS / f"drow_field_k5_s{s}" for s in NORM_SEEDS]}}
-#: The placed menu: the standard menu's widths, centred on the run's own val-best epoch.
-PLACED_WIDTHS = (0.5, 1.0, 1.5, 2.0)
 READINGS = ("novelty", "drow-test", "drow-train", "frog-ranking", "score-level", "geometry", "val-geometry", "partitions", "arms",
             "ranges", "residual", "context", "norm", "field", "parts", "frog-field", "followups", "freeze", "multiclass",
-            "averaging")
+            "averaging", "heads", "drow-stage3")
 #: Reading 10's stage-2 runs, one directory per geometry partition and seed (`queue_drow_partitions.py` trains them), and
 #: the rule written into `TODO.md` row 106 before any of them ran.
 PARTITION_SEEDS = (0, 1)
@@ -629,17 +644,44 @@ def followups_reading(device) -> Dict[str, object]:
             "balanced_parts": parts_reading(device, "geometry-balanced", balanced, CUTOUT_BALANCED)}
 
 
-def freeze_reading(device) -> Dict[str, object]:
-    """Reading 20 (row 108): FROG end to end -- candidates and whole detector, every 5th test frame, each stage-3 run's own
-    test pass -- for the frozen detector's three seeds and the same pipeline on the per-beam norm at kernel 5."""
+def stage3_table(title: str, runs: Mapping[str, Sequence[Path]], stride: int) -> Dict[str, list]:
+    """Each stage-3 run's own test pass at `stride`, candidates and whole detector, per seed and as a mean."""
     out = {}
-    print("\nFROG official test, every 5th annotated frame: stage 2's candidates and the whole detector", flush=True)
-    for name, dirs in FREEZE_RUNS.items():
-        rows = [json.loads((d / "step3a_results.json").read_text())["test"]["stride_5"] for d in dirs]
+    print(f"\n{title} official test, every {stride} annotated frame: stage 2's candidates / the whole detector", flush=True)
+    for name, dirs in runs.items():
+        rows = [json.loads((d / "step3a_results.json").read_text())["test"][f"stride_{stride}"] for d in dirs]
         out[name] = [dict(candidates=r["candidates"], memory=r["memory"]) for r in rows]
         aps = [(r["candidates"]["ap"], r["memory"]["ap"]) for r in out[name]]
-        print(f"  {name:<18}" + "".join(f"  s{i} {c:.2%} / {m:.2%}" for i, (c, m) in enumerate(aps))
+        print(f"  {name:<28}" + "".join(f"  s{i} {c:.2%} / {m:.2%}" for i, (c, m) in enumerate(aps))
               + f"   mean {np.mean([c for c, _ in aps]):.2%} / {np.mean([m for _, m in aps]):.2%}", flush=True)
+    return out
+
+
+def freeze_reading(device) -> Dict[str, object]:
+    """Reading 20: FROG end to end, every 5th test frame, each stage-3 run's own test pass -- the
+    frozen detector's three seeds and the same pipeline on the per-beam norm at kernel 5, averaged both ways."""
+    return stage3_table("FROG", FREEZE_RUNS, FROG_TEST_STRIDE)
+
+
+def drow_stage3_reading(device) -> Dict[str, object]:
+    """Reading 24: DROW end to end on every annotated test frame -- the old norm, the per-beam norm, and the
+    per-beam norm with the softmax head, each stage 2 averaged by `average_checkpoints.py --val-chosen`."""
+    return stage3_table("DROW", DROW_STAGE3_RUNS, 1)
+
+
+def heads_reading(device) -> Dict[str, object]:
+    """Reading 23: the per-beam stage 2's binary and softmax heads, five seeds on official DROW and two
+    on `geometry-balanced`, train / test and part by part against the cutout trained on each partition."""
+    out = {"official": score_runs("official", HEAD_RUNS, device),
+           "balanced": score_runs("geometry-balanced", BALANCED_HEAD_RUNS, device),
+           "official_parts": parts_reading(device, "official", HEAD_RUNS, CUTOUT),
+           "balanced_parts": parts_reading(device, "geometry-balanced", BALANCED_HEAD_RUNS, CUTOUT_BALANCED)}
+    for mode in ("official", "balanced"):
+        print(f"\nDROW {mode} test AP, mean and sample sd over seeds", flush=True)
+        for name, rows in out[mode].items():
+            aps = [r["test_ap"] for r in rows]
+            sd = np.std(aps, ddof=1) * 100 if len(aps) > 1 else float("nan")
+            print(f"  {name:<26} " + " / ".join(f"{a:.2%}" for a in aps) + f"   mean {np.mean(aps):.2%}  sd {sd:.2f} pp", flush=True)
     return out
 
 
@@ -648,17 +690,6 @@ def multiclass_reading(device) -> Dict[str, object]:
     probability, against the binary head, on official DROW, train / test and part by part."""
     runs = {n: FOLLOWUP_RUNS[n] for n in ("drow_field_k5", "drow_softmax_k5")}
     return {"official": score_runs("official", runs, device), "official_parts": parts_reading(device, "official", runs, CUTOUT)}
-
-
-def placed_windows(best_epoch: float, epochs: Sequence[float], widths: Sequence[float] = PLACED_WIDTHS) -> List[Tuple[float, float]]:
-    """Windows of `widths` centred on `best_epoch` and clipped to the checkpoints the run has, each holding at least two,
-    each kept once."""
-    out = []
-    for width in widths:
-        window = (max(min(epochs), best_epoch - width / 2), min(max(epochs), best_epoch + width / 2))
-        if len(window_members(epochs, window)) > 1 and window not in out:
-            out.append(window)
-    return out
 
 
 def averaging_reading(device) -> Dict[str, object]:
@@ -993,6 +1024,10 @@ def main() -> int:
         results["multiclass"] = multiclass_reading(device)
     if "averaging" in args.readings:
         results["averaging"] = averaging_reading(device)
+    if "heads" in args.readings:
+        results["heads"] = heads_reading(device)
+    if "drow-stage3" in args.readings:
+        results["drow_stage3"] = drow_stage3_reading(device)
 
     if "frog-ranking" in args.readings:
         # 6. Our FROG stage 2, the same readings as 4, through the pass that scored its 80.89%.

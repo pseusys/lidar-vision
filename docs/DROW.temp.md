@@ -129,7 +129,7 @@ DROW runs peak at epochs 5.5-10.5.
 
 - **The standard menu costs the new DROW stage 2 7.9 pp**; centred on the peak it costs 2.9, and on one seed no window beats the unaveraged checkpoint even on val.
 - **Every DROW stage-3 run on file was trained on such an average**, the whole detector's 46.0% included: its stage 2 is the mean of epochs 1.00-2.00 of a run that peaked at 5.49.
-- **Proposed for the next DROW stage-3 runs, awaiting the owner**: let val choose among the val-best checkpoint, the standard windows and the peak-centred ones, so a window is used only where it beats the unaveraged checkpoint.
+- **For the next DROW stage-3 runs (approved 2026-11-16, queued)**: val chooses among the val-best checkpoint, the standard windows and the peak-centred ones, so a window is used only where it beats the unaveraged checkpoint (`average_checkpoints.py --val-chosen`).
 
 ## 6. The whole detector on DROW
 
@@ -164,13 +164,27 @@ DROW runs peak at epochs 5.5-10.5.
 | softmax head over three classes | +4.6 pp | not applicable: one class | -- |
 | `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | -- | -- |
 
-**The pattern so far**: the per-beam norm helps where test scenes differ from training scenes and costs a little where they match.
-Two datasets fix a direction, not a threshold, and geometry alone does not explain DROW's shift (section 1).
-JRDB is the third point; `geometry-balanced` and FROG's `balanced` add two more, which is what the planned comparison of dataset properties reads.
+### What each partition looks like before any model is trained (2026-11-16)
+
+| | DROW `official` | DROW `geometry-balanced` | FROG `official` | FROG `balanced` |
+| --- | ---: | ---: | ---: | ---: |
+| test scans under train's 10th / 25th percentile of median return | 72.3 / 98.3% | 10.1 / 30.0% | 8.7 / 24.4% | 10.6 / 26.5% |
+| people per annotated frame, test | 0.81 | 1.27 | 3.07 | 2.59 |
+| test frames with nobody | 42.3% | 36.8% | 0.0% | 19.1% |
+| test frames with a wheelchair or walker | 87.6% | 72.3% | -- | -- |
+| beams across a 0.5 m person at test's median range | 21.6 | 14.2 | 24.1 | 25.9 |
+| scans annotated / training frames | 5.0% / 17,665 | 5.1% / 17,916 | 100% / 106,400 | 100% / 133,367 |
+| **per-beam norm against the scan-wide one, stage 2** | **+12.8 pp** | **+6.7 pp** | **-1.5 pp** | not measured |
+
+**The geometry shift does not say where the per-beam norm wins.**
+On `geometry-balanced` DROW the shift is FROG's (10.1% of test under train's 10th percentile, against 8.7-10.6%), and the per-beam norm still gains 6.7 pp.
+What does separate both DROW partitions from both FROG ones: look-alikes in most frames, a twentieth of the annotation and a sixth of the training frames, a third of the crowding, and fewer beams across a person.
+Each has a cheap lever on a dataset already measured -- FROG subsampled to DROW's volume, FROG at 0.5 deg, the norm's gain under the softmax head -- and JRDB, crowded and without look-alikes, is the third dataset.
+Two datasets fix a direction, not a threshold; this is what the planned comparison of dataset properties has to settle.
 
 ## 9. Open, and being tested
 
-- **The whole detector on the new stage 2**, both norms on the binary head and possibly the softmax head, averaged by the proposed rule -- awaiting the owner's choice of averaging rule and head.
-- **FROG's per-beam whole detector on peak-centred averages** -- proposed, not agreed; the end-to-end FROG run's 84.51% was measured on badly placed averages, so FROG's cost of the per-beam norm may be nearer 1 pp than 1.78.
+- **Queued (2026-11-16)**: five seeds of both heads; the softmax head on `geometry-balanced`; the whole detector on DROW for both norms on the binary head and for the softmax head, on `--val-chosen` averages; FROG's per-beam whole detector on the same kind of averages, since the end-to-end FROG run's 84.51% stood on badly placed ones and FROG's cost may be nearer 1 pp than 1.78.
+- **Design docs first**: a receptive field sized in metres, and geometry augmentation.
 - **Range**: past 3 m the new stage 2 is at half the cutout or less, and no change tried has moved it.
 - **The condition**: which measured property of a dataset says the per-beam norm should be used, and at what threshold -- the question the drop-in page has to answer, after JRDB.

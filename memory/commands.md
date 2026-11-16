@@ -482,6 +482,14 @@ cd utils && ../.venv/Scripts/python.exe queue_position_norm_k5.py --list   # the
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings freeze --out ../results/frog_freeze_k5.json
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings multiclass --out ../results/drow_softmax_k5.json
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings averaging --out ../results/stage2_averaging.json
+cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings heads --out ../results/drow_heads_k5.json
+cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings drow-stage3 --out ../results/drow_stage3_k5.json
+# Averaging by val's choice among the unaveraged best checkpoint, the standard windows and windows centred on the run's
+# own peak, into step2_calibration.val_chosen.pth beside the recipe's average (which stage-3 runs name, so it stays).
+cd utils && ../.venv/Scripts/python.exe average_checkpoints.py ../checkpoints_three_horizon/<run> --dataset drow --val-chosen
+# The model-free properties of DROW official / geometry-balanced and FROG official / balanced, train against test:
+# scan geometry, people per frame, empty frames, look-alikes, range, beams per person. CPU, about 10 minutes.
+cd utils && ../.venv/Scripts/python.exe dataset_properties.py --out ../results/dataset_properties.json
 # Where DROW's labels sit on its scans, what a 0.6 m and a 0.35 m person disk take in, and how often a walker or a
 # wheelchair has a person on top of it. Model-free, minutes.
 cd utils && ../.venv/Scripts/python.exe drow_label_geometry.py   # not -I: it imports its sibling scripts

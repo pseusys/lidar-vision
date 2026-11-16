@@ -38,6 +38,55 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Geometry shift does not say where the per-beam norm wins: the four partitions measured without a model (2026-11-16)
+
+*keywords: item 127, item 126 queued, item 128 queued, item 115 queued, item 120 queued, utils/dataset_properties.py, results/dataset_properties.json, geometry_shift, people_summary, beams_across, test under train's p10, look-alike share, person-free share, annotation density, average_checkpoints --val-chosen, step2_calibration.val_chosen.pth, averaging.val_chosen.json, placed_windows moved, stage3_table, heads reading, drow-stage3 reading*
+
+**The owner's DROW list (2026-11-16)**: five seeds of both heads, the model-free properties of every partition, the
+softmax head on `geometry-balanced`, then DROW end to end with its softmax arm and FROG's per-beam stage 3 on better
+placed averages, with the receptive field in metres and geometry augmentation as design docs first. The properties ran
+the same day; the rest is queued in `queue_position_norm_k5.py`.
+
+**What a user can measure before training, train against test** (`utils/dataset_properties.py`, model-free; DROW at every
+annotated scan, FROG train every 25th and test every 5th, as the geometry reading did -- it reproduces that reading's
+quartiles, 72.3 / 98.3% and 42.3% exactly):
+
+| | DROW `official` | DROW `geometry-balanced` | FROG `official` | FROG `balanced` |
+| --- | ---: | ---: | ---: | ---: |
+| test scans under train's 10th / 25th percentile of median return | **72.3 / 98.3%** | 10.1 / 30.0% | 8.7 / 24.4% | 10.6 / 26.5% |
+| median return, train / test | 4.33 / 1.74 m | 4.17 / 3.00 m | 3.61 / 3.72 m | 3.59 / 3.53 m |
+| people per annotated frame, train / test | 1.35 / 0.81 | 1.22 / 1.27 | 3.98 / 3.07 | 2.94 / 2.59 |
+| test frames with nobody | 42.3% | 36.8% | 0.0% | 19.1% |
+| test frames with a wheelchair or walker | **87.6%** | **72.3%** | -- | -- |
+| test people past 5 m | 26.9% | 42.0% | 47.0% | 43.5% |
+| beams across a 0.5 m person at test's median range | 21.6 | 14.2 | 24.1 | 25.9 |
+| scans annotated | 5.0% | 5.1% | 100% | 100% |
+| **per-beam norm against the scan-wide one, stage 2** | **+12.8 pp** | **+6.7 pp** (48.60 against 41.89%) | **-1.5 pp** | not measured |
+
+**The geometry statistic the drop-in was going to be keyed on does not separate the partitions where the per-beam norm
+wins from the one where it loses.** On `geometry-balanced` DROW only 10.1% of test scans fall under train's 10th
+percentile -- FROG's own 8.7-10.6% -- and the per-beam norm still gains 6.7 pp there. So a train / test geometry shift is
+one reason the norm matters on official DROW, not the condition for it. What separates both DROW partitions from both
+FROG ones, on this table: **look-alikes** in 72-88% of frames against none; **annotation and training volume** (5% of scans,
+17,665-17,916 training frames, against every scan and 106,400-133,367); **crowding** (0.8-1.35 people per frame against
+2.6-4.0); and a coarser **angular resolution** at the median person (14-22 beams across a person against 24-26). Frames with nobody do not separate
+them: FROG `balanced` has 19%, which DROW reaches only at twice that.
+
+**What would tell those apart, cheaply.** Each candidate has a lever that varies it on a dataset already measured: FROG
+subsampled to DROW's training volume (volume), FROG at 0.5 deg (resolution: `--beam-stride 2`, whose scan-norm half
+already exists), and the per-beam norm's gain re-measured under the softmax head, which teaches the look-alikes
+(look-alikes: if they are why it helps, its gain shrinks). JRDB, the third dataset, varies crowding (7.5 labels the laser sees per frame) with no
+look-alikes. Proposed, not agreed: these are inputs to the property comparison the owner set after JRDB.
+
+**What was built for the queued half.** `average_checkpoints.py --val-chosen` lets val choose among the unaveraged
+val-best checkpoint, the standard windows and windows centred on the run's own peak, and writes
+`step2_calibration.val_chosen.pth` and `averaging.val_chosen.json` -- never the recipe's files, which trained stage-3
+runs name (`placed_windows` moved there from `drow_locality_property.py`). `drow_locality_property.py` gained the
+`heads` reading (both heads, five seeds on official DROW, two on `geometry-balanced`) and the `drow-stage3` reading, and
+`stage3_table` now serves both FROG's and DROW's end-to-end readings. Tests first in `tests/test_averaging_spec.py`
+(the rule, its files, the placed windows, and a cross-queue check that an averaging job carries the flags of whichever
+queue trained its run), `tests/test_dataset_properties.py` and `tests/test_drow_locality_property.py`.
+
 ## DROW's 5% annotation: we drop it, we have never interpolated it, and two items come off that (2026-11-14)
 
 *keywords: item 124 queued, item 125 proposed, DROW annotation bursts, interpolated bursts oracle interpolator, drop not interpolate, FrameSplit annotated index array, stage 3 replays unannotated frames unsupervised, coarse temporal convolution reopen condition met, e76aa94, 2.52 s at 12.7 Hz, build_tracks untested*
