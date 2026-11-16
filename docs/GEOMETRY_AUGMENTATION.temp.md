@@ -1,0 +1,78 @@
+# Geometry augmentation: enclosing open training scans, a design for stage 2
+
+**Temporary doc** (`memory/dos-and-donts.md`), opened 2026-11-16.
+It refines one proposal: train stage 2 on open scans that have been enclosed by synthetic walls, so DROW's enclosed test scenes are not outside what it has seen.
+**Status: a design awaiting the owner's approval; nothing is built.**
+It ends at that decision: approved and measured, the augmentation goes to `docs/ARCHITECTURE.md`'s training recipe, its condition to the A2 conditions page, and the result to `CHANGELOG.md`; rejected, to `memory/rejected-ideas.md`.
+Every number here is in `CHANGELOG.md`; person AP at DROW's own radii, stage 2 alone, unless a row says otherwise.
+
+## 1. Why: official DROW is the one partition whose test is more enclosed than its train
+
+| | DROW `official` | DROW `geometry-balanced` | FROG `official` | FROG `balanced` |
+| --- | ---: | ---: | ---: | ---: |
+| median return, train / test | 4.33 / 1.74 m | 4.17 / 3.00 m | 3.61 / 3.72 m | 3.59 / 3.53 m |
+| test scans under train's 10th percentile of median return | **72.3%** | 10.1% | 8.7% | 10.6% |
+
+- **On the comparison where the asymmetry is removed, most of the gap goes with it**: the per-beam stage 2 reaches 0.90 of the cutout on `geometry-balanced` (two seeds) against 0.63 on official DROW (five seeds), so about three quarters of what is left on official DROW goes with the train / test asymmetry and about a quarter is the architecture's own.
+- **Where it sits on official DROW** (five seeds, binary head): enclosed scans 44.42% against the cutout's 68.27% (0.65), with 1,347 of the test's 1,976 people; open scans 33.47% against 54.74%.
+- **The direction is the one an augmentation can produce.**
+  An open scan can be enclosed by putting walls in front of its far returns.
+  An enclosed scan cannot be opened, since nothing behind its walls was recorded.
+  Official DROW needs exactly the first: training open, testing enclosed.
+- **The statistic that failed as the per-beam norm's key is this lever's natural key.**
+  The share of scans under train's 10th percentile did not say where the norm wins (it gains 6.7 pp on `geometry-balanced`, whose shift is FROG's).
+  It is, though, exactly the quantity this augmentation exists to change, so if the augmentation helps, that share is its drop-in condition, measurable from unlabelled scans before deployment.
+
+**What earlier levers did, and why this one differs.**
+
+| lever | what it did to a training scan | result | why this design is different |
+| --- | --- | --- | --- |
+| context dropout | beams outside a random window read as *no return* | 26.0% against 29.0%, old norm | it made scenes *more* open, the wrong direction, and out of distribution: no real scan has a blank arc |
+| rescaling ranges | -- (not run) | -- | rescales the people too |
+| more training places | half the places to all | flat, 31.3% against 29.0% | more of the same geometry, not a different one |
+
+## 2. The design: a synthetic room clamped over the scan
+
+- **With probability `p`, a training scan is enclosed by a rectangle around the sensor**: a random orientation, half-extents drawn from 1-4 m (a long, narrow draw is a corridor), and every beam's range becomes `min(r, d(theta))`, the nearer of its own return and the rectangle's wall along its bearing.
+  Beams nearer than the wall are untouched: people, furniture, and real walls already near; beams past it, no-return beams included, now return off a wall.
+- **Every labelled object stays in view, by construction.**
+  The rectangle is grown until, along the bearing of each annotated person, wheelchair and walker, its wall lies a margin behind the object, the margin drawn from 0.2-1.0 m so the person-in-front-of-a-wall case of the enclosed test is trained.
+  No label is removed and no label moves; the targets are built afterwards from the new scan, as they are after `--mirror`.
+- **The walls carry 1 cm of range noise**, a fixed figure in metres rather than a DROW constant, so the augmentation is the same on every dataset.
+- **Stage 2 only.**
+  Stage 3 trains on candidate caches built from the recorded scans, and stage 2 is where the gap is.
+- **Where it enters**: `step2 --enclose P`, in the per-batch transform beside `--mirror` and `--context-dropout` (`keep_window`'s place), on numpy scans; off by default and bit-identical when off.
+- **The parameters are fixed before any run** (`p` = 0.5, the ranges above), not tuned: DROW's val is a single recording and unrepresentative, and the test cannot be used to choose them.
+
+**An alternative to compare it against, not to run first: transplanting real backgrounds.**
+`min(r, r_donor)`, where the donor is a person-free, object-free *enclosed* training scan, gives real walls, doors and clutter in place of a rectangle.
+It is limited by how many donors DROW's training split holds, which is not yet counted: the count needs DROW loaded, and loading it beside the running queue took the host out of memory on 2026-11-16, so it waits for the queue.
+Synthetic rooms come first because they need no donors and carry to any dataset.
+
+## 3. Checks on the real files before any training
+
+The evidence rule (`memory/dos-and-donts.md`) applies: a synthetic unit test is not enough for a data transform.
+
+1. **No labelled object's beams change**, counted over the whole augmented training split: the number must be zero.
+2. **The asymmetry moves**: with the training split augmented at `p` = 0.5, the share of official test scans under the augmented train's 10th percentile of median return, from 72.3% now; if it does not approach the other partitions' 9-11%, the rooms are the wrong size and the design is revised before a run.
+3. **A picture**: a handful of augmented training scans beside enclosed test scans, for the owner to look at.
+
+## 4. The measurement, and what would count
+
+- **Arm**: `--enclose 0.5`, three seeds on official DROW, on the stage 2 in place by then (today the per-beam norm at kernel 5, binary head, 40.05% at five seeds).
+- **Control**: the same on `geometry-balanced`, two seeds against 48.60%, where there is little asymmetry for it to remove.
+- **Then FROG**, two seeds against 79.80%, to know whether it is harmless there (a default) or must stay a drop-in.
+- **Read part by part**: enclosed against open scans, and range, as the heads reading does.
+- **Prediction, written before anything runs**: official DROW's enclosed part rises from 44.42% and its open part does not fall below 33.47%; the whole test rises by more than its standard error; `geometry-balanced` moves by less than its seed spread; FROG within its seed spread.
+- **What it can at most buy, as a bound and not a prediction**: if it removed the asymmetry entirely, official DROW would sit at about the `geometry-balanced` ratio, 0.90 of the cutout, about 57%.
+- **Cost**: about half a day for the transform, its tests and the three checks; three DROW runs at about 15 minutes, two on `geometry-balanced`, two on FROG at about 25 minutes.
+
+**How it sits beside the metric-field design** (`docs/METRIC_FIELD.temp.md`): the two address different parts.
+This one targets enclosed scans, where most of official DROW's people are; the metric field targets range, 2-10 m, where both partitions trail the cutout.
+They can be measured apart, part by part, and combined only after each has its own reading.
+
+## 5. Questions for the owner
+
+1. Synthetic rooms first, with the background transplant as a later comparison, or the transplant first?
+2. `p` = 0.5 and rooms of 1-4 m half-extent, fixed in advance?
+3. Which runs first on the GPU once the queue frees it: this, the metric field, or both side by side?

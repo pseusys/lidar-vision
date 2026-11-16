@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Two designs for the owner: a receptive field in metres, and enclosing open training scans (2026-11-16)
+
+*keywords: item 111, item 113, docs/METRIC_FIELD.temp.md, docs/GEOMETRY_AUGMENTATION.temp.md, range-conditioned dilated convolutions, Bewley CoRL 2020, arXiv 2005.09927, soft range gating, --field-m proposed, --enclose proposed, synthetic room, background transplant, field sweep by band, best field shrinks with range, donor count deferred*
+
+Both agreed items are written as temporary docs for the owner's approval; nothing is built.
+
+**The field sweep read by range band** (`results/drow_field.json`, two seeds each, official DROW test, per-beam norm),
+which the metric-field design starts from -- the CHANGELOG entry of 2026-11-10/11 gave only the far bands:
+
+| field, beams (width at 1 m / 7 m) | 0-2 m | 2-3 m | 3-5 m | 5-10 m | past 10 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 256, kernel 7 (4.1 / 28.7 m) | 64.9% | 33.5% | 23.0% | 10.3% | 5.2% |
+| 180, kernel 5 (2.0 / 14.0 m) | 63.8% | 39.3% | 29.4% | 14.3% | 6.7% |
+| 104, kernel 3 (1.0 / 6.8 m) | **66.1%** | 38.8% | 28.7% | 16.8% | 6.2% |
+| 58, kernel 3, half the blocks (0.5 / 3.6 m) | 59.6% | **43.1%** | **30.7%** | **17.5%** | **7.0%** |
+
+The best field shrinks in beams as the range grows: about 1 m wide wins under 2 m, where half a metre (one person)
+loses 6.5 pp, and the smallest field wins every band from 2 m out. A fixed beam count trades the near band against the
+far ones, which is why the whole test is flat at 41.2-41.8% across three fields; a field fixed in metres would not.
+
+**The metric-field design** (`docs/METRIC_FIELD.temp.md`): every depthwise convolution keeps its weights and reads its
+taps a fixed number of metres apart, keyed on the centre position's range (the nearest of the beams a coarse level
+merges), the spacing doubling per level so that the whole field is `W` metres -- the one-dimensional form of
+range-conditioned dilated convolutions (Bewley et al., CoRL 2020, arXiv:2005.09927; citation checked), with taps closer
+than one beam, which their range images never need. Proposed: `W` = 1.0 and 2.0 m, three seeds each, then FROG and a
+CPU sweep, whose cost is the design's open risk.
+
+**The geometry-augmentation design** (`docs/GEOMETRY_AUGMENTATION.temp.md`): with probability 0.5 a training scan's
+ranges become `min(r, d)`, `d` a random rectangle's wall, grown so every labelled object keeps a 0.2-1.0 m margin in
+front of it; stage 2 only; parameters fixed in advance. With five seeds on official DROW the asymmetry still carries
+about three quarters of the shortfall to the cutout (0.63 there against 0.90 on `geometry-balanced`). Its drop-in key
+would be the share of scans under the training split's 10th percentile of median return -- the statistic that did not
+separate where the per-beam norm wins, but is exactly what this lever changes. A background transplant from
+person-free enclosed training scans is the alternative; **its donor count was not taken**: the counting script loaded
+DROW beside the stage-2 queue and took the host to a low-virtual-memory condition (`memory/gotchas.md`), so it waits for
+the queue.
+
 ## Five seeds of the new DROW stage 2: the softmax head leads by 2.7 pp, not 4.6, and by 1.6 pp on `geometry-balanced` (2026-11-16)
 
 *keywords: item 126, item 128, reading 23, heads reading, results/drow_heads_k5.json, drow_field_k5_s2 s3 s4, drow_softmax_k5_s2 s3 s4, drow_balanced_softmax_k5_s0 s1, five-seed mean 40.05 42.77, sd 2.16 3.45, balanced 48.60 50.19, seeds 0-1 the high pair, two-seed figures withdrawn as levels, softmax gain in enclosed scans*
