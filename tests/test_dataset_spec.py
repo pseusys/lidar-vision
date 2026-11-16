@@ -27,8 +27,8 @@ from takheliped.datasets.frog_dataset import frog_laser_angles  # noqa: E402
 
 
 class TestTheTableSaysWhatTheDatasetIs:
-    def test_both_datasets_this_project_trains_on_are_registered(self):
-        assert set(tak.DATASETS) == {"frog", "drow"}
+    def test_every_dataset_this_project_trains_on_is_registered(self):
+        assert set(tak.DATASETS) == {"frog", "drow", "jrdb"}
 
     def test_frog_is_the_default_so_an_unchanged_command_is_an_unchanged_run(self):
         assert tak.DEFAULT_DATASET == "frog"
@@ -69,6 +69,30 @@ class TestTheTableSaysWhatTheDatasetIs:
             assert table.isascii(), table
             for row in ("beams", "field of view", "spacing", "rate", "annotated", "people", "classes", "range"):
                 assert row in table.lower(), (spec.name, row)
+
+
+class TestJrdbIsReadAsDrSpaamReadsIt:
+    """JRDB's values: measured in the bags (`segway/scan_multi`, 2026-11-14), on DR-SPAAM's grid, owner-approved."""
+
+    def test_the_merged_scan_is_1091_beams_on_dr_spaams_full_circle(self):
+        jrdb = tak.DATASETS["jrdb"]
+        assert (jrdb.beams, jrdb.fov_deg, jrdb.sectors) == (1091, 360.0, 137)
+        assert jrdb.spacing_deg == pytest.approx(360.0 / 1090)
+        assert np.array_equal(jrdb.angles(), np.linspace(-np.pi, np.pi, 1091, dtype=np.float32))
+
+    def test_the_range_limit_is_the_drivers_own_and_the_rest_the_measured_values(self):
+        """Measured on the extracted files, 2026-11-14: median scan interval 66.7 ms, 27,873 of 28,931 scans labelled,
+        and 7.53 labels the laser sees per labelled test frame."""
+        jrdb = tak.DATASETS["jrdb"]
+        assert (jrdb.max_range_m, jrdb.rated_range_m) == (25.0, 25.0)
+        assert (jrdb.rate_hz, jrdb.annotated_share, jrdb.people_per_annotated_frame) == pytest.approx((14.99, 0.96, 7.53))
+
+    def test_one_class_at_dr_spaams_visibility_radius(self):
+        jrdb = tak.DATASETS["jrdb"]
+        assert (jrdb.classes, jrdb.other_detections, jrdb.label_radii_m) == (("pedestrian",), (), (0.4,))
+
+    def test_its_partition_is_the_one_split_table(self):
+        assert tak.DATASETS["jrdb"].partitions == ("official",)
 
 
 class TestTheBeamGrid:

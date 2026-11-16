@@ -212,16 +212,20 @@ def _make_optimizer(params, lr: float, weight_decay: float,
     return Adam(params, lr=lr, weight_decay=weight_decay, foreach=True, amsgrad=amsgrad)
 
 
-def lr_scheduler(optimizer: Optimizer, name: str, epochs: int, iterations: int, lr: float, min_lr: float):
+def lr_scheduler(optimizer: Optimizer, name: str, epochs: int, iterations: int, lr: float, min_lr: float,
+                 decay_from_epoch: float = 0.0):
     """The schedule `--lr-schedule` names, and whether it steps every iteration rather than every epoch.
 
-    `exponential` is DR-SPAAM's `_ExpDecayScheduler`: geometric from `lr` to `min_lr` across the whole run, set before
-    every iteration on the fractional epoch. The others step once an epoch, as they always have; `plateau` steps on
-    val loss and so needs a val split, which the caller checks.
+    `exponential` is DR-SPAAM's `_ExpDecayScheduler`: `lr` until `decay_from_epoch` (their `epoch0`), then geometric to
+    `min_lr` at the last epoch, set before every iteration on the fractional epoch. Their DROW recipe decays from epoch 0,
+    their JRDB one from epoch 10. The others step once an epoch, as they always have; `plateau` steps on val loss and so
+    needs a val split, which the caller checks.
     """
     if name == "exponential":
-        total = max(epochs * iterations, 1)
-        return torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: (min_lr / lr) ** (step / total)), True
+        total, start = max(epochs * iterations, 1), decay_from_epoch * iterations
+        span = max(total - start, 1)
+        return torch.optim.lr_scheduler.LambdaLR(
+            optimizer, lambda step: 1.0 if step < start else (min_lr / lr) ** ((step - start) / span)), True
     if name == "cosine":
         return torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=lr * 1e-2), False
     if name == "plateau":
@@ -274,20 +278,22 @@ def _setup_datasets(args):
             laser_inc=FROG_Dataset.LASER_INCREMENT,
         )
     elif args.dataset == "jrdb":
-        from takheliped.datasets import JRDB_Dataset, jrdb_laser_angles
+        from takheliped import datasets
+        from takheliped.datasets.jrdb_dataset import BACKGROUND_BEYOND_M
         print(f"Loading JRDB split ('{args.train_split}') ...")
-        print("  NOTE: JRDB requires manual download -- see JRDB_Dataset docstring.")
-        train_ds = JRDB_Dataset(split=args.train_split)
+        train_ds = datasets.JRDB_Dataset(split=args.train_split, time_frame_size=_time_frame_size)
         val_ds = None
         if args.val_split:
             print(f"Loading JRDB val split ('{args.val_split}') ...")
-            val_ds = JRDB_Dataset(split=args.val_split)
+            val_ds = datasets.JRDB_Dataset(split=args.val_split, time_frame_size=_time_frame_size)
+        # DR-SPAAM's JRDB targets: its ring, and the labels the laser does not see, ignored (`jrdb_targets`).
         cfg = SimpleNamespace(
             name="jrdb",
-            angles_fn=jrdb_laser_angles,
-            fov_min=JRDB_Dataset.LASER_MIN_ANGLE,
-            fov_max=JRDB_Dataset.LASER_MAX_ANGLE,
-            laser_inc=JRDB_Dataset.LASER_INCREMENT,
+            angles_fn=datasets.jrdb_laser_angles,
+            fov_min=datasets.JRDB_Dataset.LASER_MIN_ANGLE,
+            fov_max=datasets.JRDB_Dataset.LASER_MAX_ANGLE,
+            laser_inc=datasets.JRDB_Dataset.LASER_INCREMENT,
+            background_beyond_m=BACKGROUND_BEYOND_M,
         )
     else:
         from takheliped.datasets import DROW_Dataset
@@ -456,6 +462,36 @@ def make_targets(scan: np.ndarray, angles: np.ndarray,
     return labels, _in_vote_frame(vote_targets, angles, frame)
 
 
+def jrdb_targets(scan: np.ndarray, angles: np.ndarray, seen, unseen, radius: float, background_beyond_m: float,
+                 frame: str = "beam"):
+    """DR-SPAAM's JRDB targets, their `jrdb_dataset.py`'s `_get_regression_target`, as `make_targets` returns them.
+
+    Each beam belongs to its nearest label, `seen` (r, phi) or `unseen` alike. It is a person (3) within `radius` of that
+    label if the laser sees it, background (0) more than `background_beyond_m` from it, and ignored (-1) otherwise: in
+    the ring between the two radii, and beside a label the laser does not see. Every beam that is not background votes
+    towards its nearest label -- DR-SPAAM supervises the ignored beams' regression too -- and a background beam's vote
+    target is zero, as `make_targets` leaves it.
+    """
+    scan, angles = np.asarray(scan, np.float64), np.asarray(angles, np.float64)
+    people = np.concatenate([np.asarray(seen, np.float64).reshape(-1, 2), np.asarray(unseen, np.float64).reshape(-1, 2)])
+    labels, vote_targets = np.zeros(len(scan), np.int64), np.zeros((len(scan), 2), np.float32)
+    if not len(people):
+        return labels, vote_targets
+    is_seen = np.arange(len(people)) < len(np.asarray(seen).reshape(-1, 2))
+    r_gt, phi_gt = people[:, 0], people[:, 1]
+    distance = np.hypot(r_gt * -np.sin(phi_gt) - (scan * -np.sin(angles))[:, None], r_gt * np.cos(phi_gt) - (scan * np.cos(angles))[:, None])
+    owner = distance.argmin(axis=1)
+    nearest = distance[np.arange(len(scan)), owner]
+    labels[:] = -1
+    labels[is_seen[owner] & (nearest < radius)] = 3
+    labels[nearest > background_beyond_m] = 0
+    voting = labels != 0
+    dphi = phi_gt[owner[voting]] - angles[voting]
+    vote_targets[voting, 0] = r_gt[owner[voting]] * np.sin(dphi)
+    vote_targets[voting, 1] = r_gt[owner[voting]] * np.cos(dphi) - scan[voting]
+    return labels, _in_vote_frame(vote_targets, angles, frame)
+
+
 def beam_heatmap(scan: np.ndarray, angles: np.ndarray, gt_per_class: dict,
                  sigma_m: float = 0.3, vote_collect_radius: Union[float, Dict[int, float]] = 0.6) -> np.ndarray:
     """A soft Gaussian per-beam target, `exp(-d^2 / 2 sigma^2)` in **metres**.
@@ -621,6 +657,10 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
                            stay exactly what they were on the beams that remain. **The vote term does not
                            consult it**: an ignored beam has no person centre to regress towards, so masking
                            localisation there would mask a target that was never set.
+    A **negative label** is a beam the targets themselves leave out of classification, `jrdb_targets`' ring and the
+    beams beside a person the laser does not see. It joins `ignore` for the classification term and, unlike an
+    `ignore` beam, keeps its vote: its nearest label's centre is its target, as DR-SPAAM trains it. No DROW or FROG
+    label is ever negative, so every number trained before is unchanged.
 
     Binary mode (C=1, e.g. Li2Former): any non-background beam is treated as
     positive; loss is binary cross-entropy with class-balanced pos_weight.
@@ -645,6 +685,9 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
     """
     # An empty mask takes the unmasked path deliberately, so a one-class dataset -- FROG, where nothing is
     # ever ignored -- reproduces its numbers bit for bit rather than to a rounding error.
+    negative = labels < 0
+    if bool(negative.any()):
+        ignore = negative if ignore is None else ignore | negative
     keep = None if ignore is None or not bool(ignore.any()) else ~ignore
     n_pos = int((labels > 0).sum() if keep is None else ((labels > 0) & keep).sum())
     n_neg = int((labels == 0).sum() if keep is None else ((labels == 0) & keep).sum())
@@ -697,7 +740,7 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
         l_class = F.cross_entropy(logits if keep is None else logits[keep],
                                   scored if keep is None else scored[keep], weight=weight)
 
-    pos_mask = labels > 0
+    pos_mask = labels != 0          # the positives, and a negative label's beam (see the docstring)
     if not pos_mask.any():
         l_vote = logits.new_tensor(0.0)
     elif vote_loss == "euclidean":
@@ -954,6 +997,10 @@ class LidarFrameDataset(Dataset):
     win_sz, thresh_dist : the cutout's width and depth in metres -- the network's own, as `_extract_input` reads them
     person_only : only persons are targets, DR-SPAAM's `person_only`; wheelchairs and walkers become background
     cache       : keep preprocessed frames in RAM across epochs (default: True)
+
+    Where `cfg` carries a `background_beyond_m` -- JRDB's does (`_setup_datasets`) -- the targets are `jrdb_targets`',
+    DR-SPAAM's JRDB ones: its ring and the labels the laser does not see (`det_hidden`) ignored, with `vote_radius` as
+    the person radius. Elsewhere they are `make_targets`', as they always were.
     beam_shift_aug : max random beam-index roll applied per access, 0 = off
     """
 
@@ -968,6 +1015,7 @@ class LidarFrameDataset(Dataset):
                  win_sz: float = 1.66, thresh_dist: float = 1.0, person_only: bool = False):
         self._dataset       = dataset
         self._cfg           = cfg
+        self._background_beyond_m = getattr(cfg, "background_beyond_m", None)
         self._input_mode    = input_mode
         self._vote_radius   = vote_radius
         self._nsamp         = nsamp
@@ -1025,8 +1073,11 @@ class LidarFrameDataset(Dataset):
             2: ds.det_wa[seq][det_idx],
             3: ds.det_wp[seq][det_idx],
         }
-        labels, vote_targets = make_targets(
-            scan, self._angles, gt_per_class, self._vote_radius)
+        if self._background_beyond_m is None:
+            labels, vote_targets = make_targets(scan, self._angles, gt_per_class, self._vote_radius)
+        else:
+            labels, vote_targets = jrdb_targets(scan, self._angles, ds.det_wp[seq][det_idx], ds.det_hidden[seq][det_idx],
+                                                self._vote_radius, self._background_beyond_m)
 
         if self._input_mode == "raw_scan":
             if self._align_scans:
@@ -1580,6 +1631,29 @@ def _arch_metadata(net) -> dict:
     return meta
 
 
+def _rng_state() -> dict:
+    """Every random generator a training epoch draws from: the batch shuffle and dropout (torch), the subsample and the
+    augmentations (`random`), and numpy's for whatever else."""
+    return dict(python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state(),
+                cuda=torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None)
+
+
+def _restore_rng(state: dict) -> None:
+    random.setstate(state["python"])
+    np.random.set_state(state["numpy"])
+    torch.set_rng_state(state["torch"])
+    if state["cuda"] is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(state["cuda"])
+
+
+def save_resume(path: Path, **state) -> None:
+    """`--resumable`'s state after an epoch, written to a temporary file and renamed into place as `save_checkpoint`
+    writes, so a stop in the middle of the write leaves the previous epoch's state rather than a truncated file."""
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(dict(state, rng=_rng_state()), tmp)
+    os.replace(tmp, path)
+
+
 def save_checkpoint(path: Path, net, optimizer, epoch: int,
                     detector_name: str, dataset_name: str,
                     dtime: int = 1, val_wp_auc: float = None,
@@ -1693,6 +1767,8 @@ def _default_args(**overrides) -> SimpleNamespace:
         vote_loss="mse",
         amsgrad=False,
         min_lr=1e-6,
+        lr_decay_from_epoch=0.0,
+        resumable=False,
         subsample=1.0,
         batch_size=4,
         frame_cache=True,
@@ -1863,7 +1939,7 @@ def train_model(args) -> dict:
     _iterations = math.ceil((len(train_frame_ds) if _subsample >= 1.0 else max(1, int(len(train_frame_ds) * _subsample)))
                             / args.batch_size)
     scheduler, per_iteration = lr_scheduler(optimizer, schedule, args.epochs, _iterations, args.lr,
-                                            getattr(args, "min_lr", 1e-6))
+                                            getattr(args, "min_lr", 1e-6), getattr(args, "lr_decay_from_epoch", 0.0))
 
     # Early stopping and model selection, both on val wp-AUC.
     #
@@ -1902,10 +1978,31 @@ def train_model(args) -> dict:
         stopped_epoch=start_epoch,
     )
 
+    # `--resumable`: the run's whole state after every epoch, and a run that finds it continues from it to --epochs in
+    # total. DR-SPAAM's JRDB recipe keeps only the last weights of 40 epochs of about 40 minutes each, so before this
+    # any stop of the run lost all of it (2026-11-14). The random state is restored last, after everything that draws
+    # from it on the way here, so the continued run is the uninterrupted one.
+    resume_path = args.out.with_suffix(".resume.pth") if getattr(args, "resumable", False) else None
+    last_epoch = start_epoch + args.epochs
+    if resume_path is not None:
+        last_epoch = args.epochs
+        if resume_path.exists():
+            state = torch.load(resume_path, map_location="cpu", weights_only=False)
+            net.load_state_dict(state["model"])
+            optimizer.load_state_dict(state["optimizer"])
+            if scheduler is not None:
+                scheduler.load_state_dict(state["scheduler"])
+            start_epoch, history = state["epoch"], state["history"]
+            best_val_auc, best_epoch, patience_counter = state["best_val_auc"], state["best_epoch"], state["patience_counter"]
+            if state["stopped"]:
+                last_epoch = start_epoch
+            _restore_rng(state["rng"])
+            print(f"Continuing from {resume_path} after epoch {start_epoch} of {args.epochs}.\n")
+
     print(f"Training {args.detector} for {args.epochs} epoch(s), "
           f"subsample={args.subsample:.0%} ...\n")
 
-    epoch_bar = tqdm(range(start_epoch + 1, start_epoch + args.epochs + 1),
+    epoch_bar = tqdm(range(start_epoch + 1, last_epoch + 1),
                      desc="Epochs", unit="ep", dynamic_ncols=True)
 
     final_epoch = start_epoch
@@ -1921,7 +2018,7 @@ def train_model(args) -> dict:
         history["train_class_loss"].append(tc)
         history["train_vote_loss"].append(tv)
 
-        msg = (f"Epoch {epoch:3d}/{start_epoch + args.epochs}  "
+        msg = (f"Epoch {epoch:3d}/{last_epoch}  "
                f"train_loss={tl:.4f}  (class={tc:.4f}, vote={tv:.4f})")
 
         stop = False
@@ -2017,6 +2114,10 @@ def train_model(args) -> dict:
         tqdm.write(msg)
 
         final_epoch = epoch
+        if resume_path is not None:
+            save_resume(resume_path, model=net.state_dict(), optimizer=optimizer.state_dict(),
+                        scheduler=scheduler.state_dict() if scheduler is not None else None, epoch=epoch, history=history,
+                        best_val_auc=best_val_auc, best_epoch=best_epoch, patience_counter=patience_counter, stopped=stop)
         if stop:
             epoch_bar.close()
             break
@@ -2273,6 +2374,9 @@ def main():
                         help="the vote term: MSE over offsets, or DR-SPAAM's mean Euclidean distance")
     parser.add_argument("--amsgrad", action="store_true", default=False, help="Adam with AMSGrad, as DR-SPAAM trains")
     parser.add_argument("--min-lr", type=float, default=1e-6, help="where --lr-schedule exponential ends")
+    parser.add_argument("--lr-decay-from-epoch", type=float, default=0.0,
+                        help="--lr-schedule exponential holds --lr until this epoch, DR-SPAAM's epoch0: 0 in their DROW "
+                             "recipe, 10 in their JRDB one")
     parser.add_argument("--subsample",   type=float, default=1.0,
                         help="Fraction of frames per epoch (use 0.05 for quick dev)")
     parser.add_argument("--batch-size",  type=int,   default=4,
@@ -2336,6 +2440,9 @@ def main():
     parser.add_argument("--out",    type=Path, default=Path("weights_trained.pth"))
     parser.add_argument("--resume", type=Path, default=None,
                         help="Resume from checkpoint")
+    parser.add_argument("--resumable", action="store_true", default=False,
+                        help="Write the run's whole state to <out>.resume.pth after every epoch, and continue from it "
+                             "when it exists, to --epochs in total: a stopped run loses only the epoch in progress")
     parser.add_argument("--init-weights", type=Path, default=None,
                         help="Initialise model weights from a checkpoint (e.g. a "
                              "FROG-trained model) without touching optimizer state "
@@ -2378,6 +2485,8 @@ def main():
                         help="Epochs per trial -- keep short (default: 10)")
     args = parser.parse_args()
     args.val_split = args.val_split.strip() or None
+    if args.resumable and args.resume:
+        parser.error("--resumable continues to --epochs in total; --resume runs --epochs more. Pick one.")
 
     # ------------------------------------------------------------------
     # AlgorithmicDetector: eval-only (not an nn.Module)

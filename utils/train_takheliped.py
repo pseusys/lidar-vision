@@ -46,6 +46,7 @@ sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.drow_dataset import DROW_Dataset
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
 from takheliped.detectors import LFEPeaksDetector
 from takheliped.detectors.takheliped import (
     ASSOCIATIONS, BEAM_DIVISOR, BLOCKS, CLASS_NORMS, HEADS, MAX_RANGE_M, RECURRENCES, VOTE_FRAMES, CalibrationNetwork, MemoryOutput, ObjectMemory, SlotRules, Slots, free_range_profile, load_calibration_weights, render_prior, sanitize_ranges,
@@ -270,6 +271,14 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     return DROW_Dataset(split=split, verbose=False, mode=mode)
 
 
+def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """`mode` has one value: JRDB's split is DR-SPAAM's, with three of its training recordings as val (`JRDB_SPLITS`).
+
+    `missing_return_m` is not consulted: `segway/scan_multi` writes a missing return as 26.0 m, past the 25 m limit,
+    so `sanitize_ranges` maps it onto "nothing within range" on its own, as DROW's 29.99 m marker is."""
+    return JRDB_Dataset(split=split, verbose=False)
+
+
 #: FROG, whose `rate_hz` is the corrected 40.01 Hz, not the 26.2 Hz median of its bunched stamps.
 FROG = DatasetSpec(name="frog", source_beams=720, fov_deg=180.0, source_spacing_deg=0.25, rate_hz=40.01,
                    max_range_m=MAX_RANGE_M, rated_range_m=61.0, annotated_share=1.0, people_per_annotated_frame=3.06,
@@ -281,7 +290,15 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
                    loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25"))
-DATASETS = {spec.name: spec for spec in (FROG, DROW)}
+#: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
+#: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
+#: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
+#: FROG's 0.6 m disk reaches the next person.
+JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing_deg=360.0 / 1090, rate_hz=14.99,
+                   max_range_m=25.0, rated_range_m=25.0, annotated_share=0.96, people_per_annotated_frame=7.53,
+                   classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,), dt_average_frames=32,
+                   grid=jrdb_laser_angles, loader=_jrdb_loader)
+DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged

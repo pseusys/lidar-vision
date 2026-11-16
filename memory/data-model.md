@@ -284,15 +284,38 @@ By `dtime=20`, ~35 cm — close to half a walking stride.
 
 ## JRDB (`JRDB_Dataset`)
 
-DROW-compatible format, 541 beams, 270 deg FoV -- **assumed by the loader, never checked against real files**.
 Requires free manual registration at jrdb.erc.monash.edu, and is never auto-downloaded, so its absence on a fresh clone is normal (`gotchas.md`).
-The archives below are unpacked by `utils/unpack_jrdb.py` into `library/takheliped/include/JRDB-data/train_dataset/`, in DR-SPAAM's layout (`rosbags/`, `timestamps/`, `labels/`, `detections/`, `calibration/`).
-A rerun skips files already complete and resumes an interrupted run (`commands.md`).
+Two scripts put it on disk, both resuming where they stopped (`commands.md`): `utils/unpack_jrdb.py` unpacks the hand-downloaded archives below into `library/takheliped/include/JRDB-data/train_dataset/`, in DR-SPAAM's layout, and `utils/extract_jrdb.py` writes DROW's per-recording format from the rosbags into `JRDB-data/{train,val,test}/`.
+Every choice follows DR-SPAAM's released code unless it says otherwise, so a number here is scored the way its published JRDB numbers are.
+
+### The extracted files
+
+- `<recording>.bag.csv`: scan id, seconds from the first scan, and the 1,091 ranges of `segway/scan_multi` as recorded, one row per scan at 14.99 Hz; a missing return is 26.0 m, past the driver's 25 m limit.
+- `.bag.odom2`: the wheels' pose (`segway/feedback/wheel_odometry`: x, y, yaw in `odom`) interpolated to each scan, one row per scan.
+- `.bag.wp`: for each scan nearest a labelled Velodyne frame, **every** `labels_3d` centre of that frame, as range and bearing in the laser's frame; a frame whose nearest scan a nearer frame already holds is dropped (74 of 27,947).
+- The laser's frame is `base_link`; a label reaches it by a rotation of -pi / 120 about the vertical and no translation, DR-SPAAM's, which a fit against the scans confirms: the sensor PDF's upper-Velodyne orientation (+4.87 deg) is the worst of the yaws tried.
+- **Nothing is mirrored**, unlike DR-SPAAM, which flips y to reuse DROW's code: here scan, labels and odometry stay in the robot's own frame, and scans carried one second forward by the odometry align with the next ones (0.07-0.10 m against 0.24-0.34 m mirrored).
+
+### What the loader does
+
+- The grid is DR-SPAAM's `linspace(-pi, pi, 1091)`, at most 0.09 deg from the recorded -179.909 to +179.909 deg.
+- **Ground truth is the labels the laser sees**: more than five returns within 0.4 m of the centre, DR-SPAAM's rule, applied at load time so that changing it never means reading the bags again.
+  On test it keeps 36% of the labels within 25 m, 7.53 per labelled scan.
+- **The labels it drops are kept apart, in `det_hidden`**: never ground truth, but DR-SPAAM's JRDB *training* ignores the
+  beams beside them instead of calling them background, and `utils/jrdb_visibility.py` needs them to sort false positives.
+  `returns_near` gives the count the rule reads, so a dropped label is "glimpsed" (1-5 returns) or "empty" (none).
+- **DR-SPAAM's training targets are not its scoring rule** (their `jrdb_dataset.py`, `_get_regression_target`): each beam
+  belongs to its nearest label, seen or not; it is a person within 0.4 m of a seen label, background more than 0.8 m
+  (`BACKGROUND_BEYOND_M`) from every label, and ignored otherwise, while every non-background beam still regresses
+  towards its nearest label. `train.py` applies this to any cutout trained on JRDB (`jrdb_targets`); the TAKHeLiPeD
+  trainer does not, and trains a beam beside an unseen person as background (`TODO.md`).
+- `get_scan` and `time_frame_size` are `DROW_Dataset`'s, so `train.py` and `evaluate.py` read JRDB as they read DROW.
+- The split is `JRDB_SPLITS`: DR-SPAAM's 10 test recordings, and its 17 training ones less three held out as val (owner, 2026-11-14).
 
 ### What to download
 
 Worked out 2026-11-10 from JRDB's two PDFs (*File Structure and Label Format*, *Sensor Setup*) and DR-SPAAM's released
-`bin/setup_jrdb_dataset.py` and `datahandle/jrdb_handle.py`. **Not yet checked against the files themselves.**
+`bin/setup_jrdb_dataset.py` and `datahandle/jrdb_handle.py`, and checked against the files on 2026-11-14.
 
 - **The 2D laser is in none of the folders the file-structure PDF describes** (images, pointclouds, labels, detections, timestamps).
   It exists only in the **rosbags**, as the merged front+rear topic `segway/scan_multi`, which is the one topic DR-SPAAM's extractor reads.
@@ -314,10 +337,8 @@ Worked out 2026-11-10 from JRDB's two PDFs (*File Structure and Label Format*, *
   extractor rewrites their paths without opening them.
 - DR-SPAAM's extractor saves only `ranges` and assumes `linspace(-pi, pi, N)` for the angles. The message's own
   `angle_min`/`angle_max`/`angle_increment` are discarded, so the geometry has to be measured from the bag.
-- `labels_3d` boxes are in the upper Velodyne's orientation (yaw 0.085 rad from `base_chassis`), centred on the
-  camera, not in the laser frame.
-- **Test-split labels were released 2025-09-14** (JRDB homepage), but without test rosbags they do not help a
-  2D-laser detector. `jrdb_dataset.py`'s docstring still says they are withheld.
+- The file-structure PDF says `labels_3d` boxes take the upper Velodyne's orientation; the scans say otherwise (above).
+- **Test-split labels were released 2025-09-14** (JRDB homepage), but without test rosbags they do not help a 2D-laser detector.
 
 ## `LiveDataset` (ROS deployment only)
 

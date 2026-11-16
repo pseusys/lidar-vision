@@ -21,6 +21,10 @@ Platform and environment traps that have cost real debugging time.
   `.venv/Scripts/python.exe -c "import pathlib; b=pathlib.Path('F').read_bytes(); print(b.count(b'\r\n'), b.count(b'\n')-b.count(b'\r\n'))"`
   and repair with `b.replace(b'\n', b'\r\n')` after asserting there are no CRLFs left to double.
   **Prefer the `Edit` tool or a Python byte-level rewrite for in-place edits of tracked files.**
+  **Not only markdown**: some Python files are stored CRLF too, others LF, so check the file before trusting either.
+  On 2026-11-14 two one-line `sed -i` edits rewrote all 2,440 line endings of `utils/train.py`, a CRLF file, and
+  `git diff --stat` read 4,935 changed lines for a 149-line change; `git show HEAD:<file>` piped through the byte
+  count above says which ending the committed file has.
   **And "a Python rewrite" means *bytes*, not `read_text`/`write_text`:** 2026-10-31, the same trap again
   through a different door -- `path.read_text(encoding="utf-8")` applies universal newlines and hands back `\n`, so a
   following `write_text(..., newline="")` writes the whole file LF and `utils/train.py`'s **88-line** edit reported

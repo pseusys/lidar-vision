@@ -21,7 +21,7 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | **bold** | measured by this project: our own architectures, or a gap the literature does not cover |
 | `gap` | nobody published it and we have not measured it |
 | `check paper` | the authors did publish one; it is simply not transcribed here yet. **Look it up before spending a run.** |
-| `n/a` | not measured yet — JRDB's train split has been on disk since 2026-11-11, but no loader has been checked against it (`data-model.md`) |
+| `n/a` | not measured on that dataset yet |
 
 ## Accuracy — person class, AP/AUC @ 0.5 m match radius (F1 where noted)
 
@@ -37,8 +37,8 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | Li2Former | published | 76.4% *(Li2Former-A, `T=5`; 74.8% without the AFM; 72.5% at `d=0.3`)* | gap² | 81.4% |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
-| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **29.5%**¹⁴ | **82.8%**¹² *(superseded recipe 82.2%⁹; old recipe 77.7%⁴)* | n/a |
-| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **46.0%**¹⁴ | **86.3%**¹² *(superseded architecture 86.0%¹¹; with the coasting head 85.9%⁹; old recipe 83.3%⁵)* | n/a |
+| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **29.5%**¹⁴ | **82.8%**¹² *(superseded recipe 82.2%⁹; old recipe 77.7%⁴)* | **59.7%**¹⁵ |
+| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **46.0%**¹⁴ | **86.3%**¹² *(superseded architecture 86.0%¹¹; with the coasting head 85.9%⁹; old recipe 83.3%⁵)* | **59.3%**¹⁵ |
 
 **DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the frozen detector clears it by 10.7 pp.**
 That margin was **7.7 pp** while this file still led with the old recipe's 83.3%, and the sentence outlived the number by three weeks -- which is the failure the stale-number audit existed to fix and the reason each cell here now carries the configuration it was measured on.
@@ -91,6 +91,14 @@ When quoting FROG, always say which `d`.
 ⁰ **The algorithm is not this project's**: `AlgorithmicDetector` is the two-tier leg+chest clustering-and-tracking detector written by **prof. O. Aycard**, ported here from his C++ (`library/cpp_core/sources/detector.cpp`, "Written by O. Aycard").
 Credit it as his in anything published from this repo; only the pybind11 binding, the Python wrapper and the evaluation harness around it are ours.
 It is a classical reference point, not a baseline taken from any of the papers compared here (`../docs/RESEARCH.md` §2.1), and the formal reference to cite is `../TODO.md` §A.
+
+¹⁵ **JRDB-native, one seed, 2026-11-14** (`CHANGELOG.md`): the frozen architecture with JRDB's own values only -- the driver's 25 m range limit and a 0.4 m label radius -- read DR-SPAAM's way (`data-model.md`): DR-SPAAM's 10 test recordings, every labelled frame, ground truth the labels the laser sees.
+Trained on 14 of DR-SPAAM's 17 training recordings, with 3 held out as val; stage 3 on stage 2's val-best checkpoint, unaveraged.
+AP at 0.3 m: 54.7% stages 1-2, 54.3% with the memory, which **adds nothing on JRDB** (-0.37 pp at 0.5 m; val never beat the candidates).
+The protocol is not what keeps it low: ignoring the labels the laser cannot see, instead of charging the detections on them, gives 60.3%, and against every label within 25 m it is 28.1% (`interpreting-evaluation.md`).
+The in-house cutout reference, DROW3 `T=1` on DR-SPAAM's JRDB recipe and these frames, is training (2026-11-14); until it reports, the README cells beside this one are not a measured gap.
+**Not yet set against the published JRDB cells**: those are README figures whose split and class are unverified, and no cutout detector has been retrained here on these files, which is the comparison that counted on DROW.
+CPU, matched and interleaved with the frozen FROG detector, 4 threads, three rounds: **20.2 ms per frame** median (p99 23.0) over 900 consecutive scans -- JRDB's longest test recording holds 901 -- against FROG's 15.8 ms (p99 18.5) over 2,000; the difference is decoding (4.2 against 1.4 ms) and stage 2's 1,091 beams (10.1 against 8.4 ms), inside JRDB's 66.7 ms period.
 
 ¹⁴ **DROW-native, one seed, 2026-11-05** (`CHANGELOG.md`), trained and scored at DROW's own **29.99 m** sensor limit rather than FROG's 10 m, on DROW test's 2,428 annotated frames. **Read it as a floor, not a competitive number**: it is 24.3 pp below the weakest published DROW baseline here, which was the expectation recorded before the run. What it establishes is the memory's contribution -- **+22.56 pp over its own candidates against +3.49 pp on FROG, 6.5x** -- and at matched false positives (its own threshold 0.1358, 7.699 FP/frame) it reaches **93.88% recall against the candidates' 90.38%**, so the recall it appears to lose at the shared 0.3 threshold is decalibration. Two cautions: the 29.5% stage-2 cell is its **best** checkpoint through stage 2's **own** decoder, while the 46.0% row's internal baseline is the **averaged** checkpoint through the NMS candidate decoder (23.45%), so the two cells are not a 16 pp gain -- and **that averaged checkpoint is the mean of epochs 1.00-2.00 of a run that peaked at 5.49** (20.58% on DROW val), the standard window menu being placed for FROG's early peak, so the memory here was trained over a stage 2 averaged well before its peak (found 2026-11-13, "Weight averaging's windows" above); and DROW annotates in bursts of 20 over 7.5 s with 24 s gaps that exceed the slots' 10 s fade, so no gradient crossed a gap and the figure measures this memory over 7.5 s windows (`dataset-properties.md`). **The 29.5% cell is the headline recipe's, not the best stage-2 AP on record for DROW**: a multi-class sigmoid head reached 32.10% on 2026-11-07, one seed and one confound away from being a figure, and a 10 m-trained arm reaches 36.36% on the labels inside 10 m. Both are below in "Four levers on DROW's 20.5 pp gap"; neither has a whole-detector number yet, which is why this row is still the chain's.
 

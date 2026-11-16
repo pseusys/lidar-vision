@@ -56,7 +56,11 @@ optuna==4.8.0            # train.py --tune
 tqdm==4.70.0
 pytorch-lightning==2.6.5 # declared by the library
 certifi
+# Reads JRDB's ROS1 bags without ROS, for utils/extract_jrdb.py only; nothing in
+# library/ imports it. Pure Python, so it works on Windows where ROS does not.
+rosbags==0.11.9
 
 # --- checks -----------------------------------------------------------------
 pytest==9.1.1
 onnx==1.22.0             # the multiply-add counting script (PROPOSAL.md §7.2)
+ruff==0.16.10            # the linter memory/coding-guidelines.md enforces on library/, utils/ and memory/scripts/

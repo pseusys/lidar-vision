@@ -22,6 +22,7 @@ Do not use bare `python3` or `make venv` — see `gotchas.md`.
 ```bash
 pip install ./library                                       # library + downloads (DROW, FROG, bundled DROW/DR-SPAAM/LFE weights)
 .venv/Scripts/python.exe -I utils/unpack_jrdb.py            # JRDB, downloaded by hand: the five 2019 train archives from ~/Downloads (--source) into include/JRDB-data/train_dataset/; rerun resumes
+.venv/Scripts/python.exe -I utils/extract_jrdb.py           # then the bags into DROW's format, include/JRDB-data/{train,val,test}/, ~3 min; skips what exists (--force rewrites)
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
 python -c "import takheliped; from takheliped.detectors import AlgorithmicDetector; print('OK')"   # confirms the C++ extension built
 ```
@@ -31,7 +32,7 @@ python -c "import takheliped; from takheliped.detectors import AlgorithmicDetect
 ```bash
 python train.py --detector spacetime_cnn --dataset frog --dtime 10               # defaults are now --epochs 100 --patience 15
 python train_all.py --dataset frog --out-dir ../checkpoints                      # spacetime_cnn, li2former, in sequence
-python train.py --detector spacetime_cnn --dataset frog --resume ../checkpoints/spacetime_cnn.best.pth --epochs 40   # resume: runs 40 MORE epochs, not "up to 40 total"
+python train.py --detector spacetime_cnn --dataset frog --resume ../checkpoints/spacetime_cnn.best.pth --epochs 40   # resume: runs 40 MORE epochs, not "up to 40 total"; --resumable is the other kind: <out>.resume.pth after every epoch, continued to --epochs in total
 python train.py --detector spacetime_cnn --dataset frog --init-weights ../checkpoints/spacetime_cnn.best.pth --lr 1e-4   # fine-tune from another checkpoint's weights only (fresh optimiser/epoch count, unlike --resume)
 
 # Li2Former's OWN network. `--lr 1e-4` is required: the 1e-3 default kills their regression head in two epochs.
@@ -426,6 +427,25 @@ The dataset is a flag, and it defaults to `frog`, so every command on this page 
 # stage-2 checkpoint and `step3a` rejects it. Passing it there stopped a chain three times in nine seconds.
 python train_takheliped.py step2  --dataset drow --max-range-m 29.99 --no-aggregator --label-sigma-m 0.3
 python train_takheliped.py step3a --dataset drow --stage2 <averaged> --chunk-s 10
+
+# JRDB, read DR-SPAAM's way (memory/data-model.md): the driver's 25 m and a 0.4 m label radius. --max-range-m
+# defaults to FROG's 10 m whatever the dataset, so it is always passed. queue_jrdb.py runs this chain.
+python train_takheliped.py step2  --dataset jrdb --max-range-m 25 --no-aggregator --label-sigma-m 0.3 --label-radius 0.4
+python train_takheliped.py step3a --dataset jrdb --stage2 <stage-2 run>/step2_calibration.best.pth --chunk-s 10
+
+# JRDB's cutout reference: DROW3 T=1 on DR-SPAAM's base_drow_jrdb_cfg.yaml (their DROW recipe, the rate held to
+# epoch 10, 0.4 m) with their JRDB targets, which train.py applies to any cutout on --dataset jrdb (jrdb_targets).
+# The chain trains (34-42 min an epoch, about a day), scores test and train with evaluate.py, and runs
+# jrdb_visibility.py on the weights. Its training job passes --resumable, so the run can stop and continue:
+python queue_jrdb_cutout.py --list
+#   pause:    schtasks /end /tn lidar_jrdb_cutout, then stop its processes -- the end does not reach the trainer:
+#             Get-CimInstance Win32_Process -Filter "Name='python.exe'" | ? { $_.CommandLine -match 'queue_jrdb_cutout|drow_t1_drspaam_jrdb' } | % { Stop-Process -Id $_.ProcessId -Force }
+#   continue: schtasks /run /tn lidar_jrdb_cutout -- the gate reruns, then training continues from
+#             checkpoints_jrdb/drow_t1_drspaam_jrdb.resume.pth; only the epoch in progress is lost
+# How much of a JRDB false-positive count is people the visibility rule drops: the same detections scored DR-SPAAM's
+# way, with the unseen labels ignored, and with every label; each side is merged into results/jrdb_visibility.json.
+.venv/Scripts/python.exe -I utils/jrdb_visibility.py --stage2 <run>/step2_calibration.best.pth --memory <run>/step3a_object_memory.best.pth
+.venv/Scripts/python.exe -I utils/jrdb_visibility.py --cutout checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
 
 # FROG read at DROW's 0.5 deg spacing: every second beam, 360 of them, 45 sectors. Unlike the range limit
 # this one **is** every stage's flag, because `dataset_spec` reads it from the command line rather than

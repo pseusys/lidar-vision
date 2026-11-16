@@ -199,6 +199,76 @@ class TestTheQueueAsksForThePublishedRecipe:
         assert seen["batch_size"] == 8 and seen["dropout"] == 0.5 and seen["patience"] == 0
 
 
+class _Interrupted(Exception):
+    pass
+
+
+REAL_TRAIN_EPOCH = train_mod.train_epoch     # each launch wraps this one, never a previous launch's wrapper
+
+
+def _seed():
+    import random
+    random.seed(0), np.random.seed(0), torch.manual_seed(0)
+
+
+class TestAResumableRunStopsAndContinues:
+    """`--resumable`: the state of the run after every epoch, so a stopped run continues where it stopped. A JRDB cutout
+    epoch takes about 40 minutes and DR-SPAAM's recipe keeps only the last weights, so without it any stop of a day-long
+    run lost all of it (2026-11-14). The resumed run must be the uninterrupted one, schedule and random state included."""
+
+    def _args(self, tmp_path, **kw):
+        return _published_recipe(tmp_path, epochs=4, resumable=True, **kw)
+
+    def _run(self, monkeypatch, args, stop_after=None):
+        monkeypatch.setattr(train_mod, "_setup_datasets", lambda a: (_TinyDrow(), _TinyDrow(), _cfg()))
+        real, calls = REAL_TRAIN_EPOCH, []
+
+        def counted(*a, **kw):
+            if stop_after is not None and len(calls) == stop_after:
+                raise _Interrupted
+            calls.append(1)
+            return real(*a, **kw)
+        monkeypatch.setattr(train_mod, "train_epoch", counted)
+        train_model(args)
+        return len(calls)
+
+    def test_a_run_stopped_after_two_epochs_continues_to_the_uninterrupted_weights(self, monkeypatch, tmp_path):
+        _seed()
+        whole = self._args(tmp_path / "whole")
+        whole.out.parent.mkdir()
+        self._run(monkeypatch, whole)
+        _seed()
+        parts = self._args(tmp_path / "parts")
+        parts.out.parent.mkdir()
+        with pytest.raises(_Interrupted):
+            self._run(monkeypatch, parts, stop_after=2)
+        assert torch.load(parts.out.with_suffix(".resume.pth"), map_location="cpu", weights_only=False)["epoch"] == 2
+        torch.manual_seed(123)                      # a relaunch starts from fresh random state; the resume restores it
+        assert self._run(monkeypatch, parts) == 2
+        a, b = (torch.load(args.out, map_location="cpu") for args in (whole, parts))
+        assert a["epoch"] == b["epoch"] == 4
+        assert all(torch.equal(a["model"][k], b["model"][k]) for k in a["model"])
+        assert a["optimizer"]["param_groups"][0]["lr"] == b["optimizer"]["param_groups"][0]["lr"]
+
+    def test_a_finished_run_relaunched_trains_nothing_more(self, monkeypatch, tmp_path):
+        args = self._args(tmp_path)
+        self._run(monkeypatch, args)
+        before = torch.load(args.out, map_location="cpu")
+        assert self._run(monkeypatch, args) == 0
+        after = torch.load(args.out, map_location="cpu")
+        assert after["epoch"] == 4 and all(torch.equal(before["model"][k], after["model"][k]) for k in before["model"])
+
+    def test_without_the_flag_nothing_is_written_beside_the_weights(self, monkeypatch, tmp_path):
+        args = _published_recipe(tmp_path, epochs=1)
+        self._run(monkeypatch, args)
+        assert not args.out.with_suffix(".resume.pth").exists()
+
+    def test_it_cannot_be_combined_with_resume_which_means_more_epochs(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(sys, "argv", ["train.py", "--resumable", "--resume", "x.pth", "--out", "y.pth"])
+        with pytest.raises(SystemExit):
+            train_mod.main()
+
+
 class TestTheWholeRecipeTrainsAndRebuilds:
     def test_two_epochs_of_the_recipe_save_a_checkpoint_that_rebuilds_into_the_same_network(self, monkeypatch, tmp_path):
         monkeypatch.setattr(train_mod, "_setup_datasets", lambda args: (_TinyDrow(), _TinyDrow(), _cfg()))

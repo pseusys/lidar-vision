@@ -38,6 +38,40 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The JRDB cutout paused at epoch 5 until DROW is done, and a `train.py` run can now stop and continue (2026-11-16)
+
+*keywords: A63.3, lidar_jrdb_cutout paused, drow_t1_drspaam_jrdb, 34-42 min per epoch, ROCm kernel tuning 20 min, --resumable, save_resume, .resume.pth, _rng_state, _restore_rng, bit-identical continuation, --resume runs more epochs, commit limit 26.8 of 30.6 GB, pytest beside training, sed -i CRLF utils/train.py, item 122, item 123*
+
+**The cutout ran slower than estimated and kept nothing.** Relaunched at 12:35 on 2026-11-14, DROW3 `T=1` on
+DR-SPAAM's JRDB recipe spent about 20 minutes of its first batch in ROCm's kernel tuning for the new 8 x 1,091
+batch shape, then trained at 1.07-0.85 batches per second: 34-42 minutes an epoch, so about a day for 40, not the
+13 hours scaled from the DROW run. Its losses over four epochs: train 0.372 / 0.271 / 0.243 / 0.229, val 0.456 /
+0.425 / 0.444 / 0.477, with the rate still held at 1e-3. Because `train.py` saves nothing before the last epoch,
+stopping it would lose all of it, and a pause before it finished was likely, so the owner asked for the
+stop-save-continue pattern the TAKHeLiPeD trainer has. While that was built the run was stopped at 16:03, in its
+fifth epoch: its progress was lost either way, and a test run beside it had already failed a 3.6 MB allocation with
+26.8 of 30.6 GB committed, the trainer holding 4.2 GB. **The owner then paused JRDB until DROW is done** (2026-11-16);
+the run restarts from scratch when JRDB resumes.
+
+**`train.py --resumable`**: after every epoch it writes `<out>.resume.pth` -- weights, optimiser, schedule, epoch,
+history, early-stopping state and every random generator's state, atomically -- and a run that finds the file
+continues from it to `--epochs` in total; a finished run relaunched trains nothing more. A test stops a four-epoch
+DR-SPAAM-recipe run after its second epoch, relaunches it from a different random state, and gets the
+uninterrupted run's weights and learning rate bit for bit. The old `--resume` is a different thing -- weights and
+optimiser, then `--epochs` *more*, with the schedule restarted -- and the two are refused together. The cutout
+queue passes `--resumable`, so a pause is `schtasks /end` plus stopping its processes and a continue is
+`schtasks /run`, losing only the epoch in progress (`memory/commands.md`).
+
+**Two more rows from the owner (2026-11-14)**: DROW's levers tried on JRDB (row 122: the per-beam norm at kernel 5,
+the averaging rule, DR-SPAAM's training targets, the whole detector on the winner, two seeds each, after DROW), and
+what the JRDB false positives sit on (row 123), checked against JRDB's own 2D person boxes and the Velodyne height,
+then by eye on the stitched panorama -- which every test bag already carries, with the ten cameras and both
+Velodynes, so no download is needed.
+
+**A documented trap, hit again**: two one-line `sed -i` edits rewrote every line ending of `utils/train.py`, a CRLF
+file, and `git diff --stat` read 4,935 lines for a 149-line change. Repaired byte-level before committing;
+`memory/gotchas.md`'s entry now says Python files are not exempt.
+
 ## Geometry shift does not say where the per-beam norm wins: the four partitions measured without a model (2026-11-16)
 
 *keywords: item 127, item 126 queued, item 128 queued, item 115 queued, item 120 queued, utils/dataset_properties.py, results/dataset_properties.json, geometry_shift, people_summary, beams_across, test under train's p10, look-alike share, person-free share, annotation density, average_checkpoints --val-chosen, step2_calibration.val_chosen.pth, averaging.val_chosen.json, placed_windows moved, stage3_table, heads reading, drow-stage3 reading*
@@ -125,6 +159,183 @@ the row because that difference decides whether the labels are usable at a 0.5 m
 either way is how a dataset fix becomes a dataset fault.
 
 ---
+
+## JRDB's false positives are not the visibility rule's, a missing-return marker counted as a return, and the cutout reference on DR-SPAAM's JRDB recipe (2026-11-14)
+
+*keywords: A63.3, item 121, utils/jrdb_visibility.py, hidden_ignored, every_label, assign, false_positive_sources, peak F1, glimpsed label, empty label, beside a person, on no one, 59.34 60.27 28.14, 22.12 false positives, 1.73 glimpsed, 15.67 on no one, det_hidden, returns_near, JRDB_RANGE_LIMIT_M, 26.0 m missing-return marker, 52,074 -> 52,049, DR-SPAAM JRDB targets, _get_regression_target, person_radius_large 0.8, BACKGROUND_BEYOND_M, jrdb_targets, negative label ignored, vote on ignored beams, --lr-decay-from-epoch, epoch0 10, base_drow_jrdb_cfg.yaml, utils/queue_jrdb_cutout.py, lidar_jrdb_cutout, drow_t1_drspaam_jrdb, --no-frame-cache 4.3 GB, time_frame_size, get_scan dtime, evaluate spec FROG default*
+
+**The owner's order** (2026-11-14): the visibility rule first, then the cutout retrained as the in-house reference,
+then everything since the download written into `docs/JRDB.temp.md`.
+
+**The visibility rule, measured** (`utils/jrdb_visibility.py`, new). The seed-0 detections on DR-SPAAM's 10 test
+recordings, scored DR-SPAAM's way, with a detection the assignment gives to an unseen label counted neither way, and
+with every label within 25 m as ground truth; each false positive at an operating point is put on a glimpsed unseen
+label (1-5 returns), an empty one, within 1 m of a person, or on no one. The assignment is the scorer's own Hungarian
+one with the seen labels covered first, so the true-positive count is the protocol's. DR-SPAAM's column reproduces
+every test AP of the run to the digit (59.78 / 59.71 / 59.34%).
+
+| test AP at 0.5 m (0.3 m) | DR-SPAAM's protocol | unseen labels ignored | every label within 25 m |
+| --- | ---: | ---: | ---: |
+| stage 2 alone | 59.78% (54.79%) | 60.74% (55.39%) | 28.77% (24.97%) |
+| candidates | 59.71% (54.72%) | 60.66% (55.31%) | 28.29% (24.58%) |
+| whole detector | 59.34% (54.33%) | 60.27% (54.92%) | 28.14% (24.43%) |
+
+| whole detector, per frame | at 0.3 | at peak F1 (0.92) |
+| --- | ---: | ---: |
+| true positives (of 7.53 seen) | 7.14 | 4.85 |
+| false positives | 22.12 | 3.80 |
+| on a glimpsed / empty unseen label | 1.73 / 0.08 | 0.17 / 0.01 |
+| within 1 m of a person | 4.65 | 1.02 |
+| on no label within 1 m: under 5 / 5-10 / past 10 m | 15.67: 9.34 / 5.37 / 0.96 | 2.61: 2.24 / 0.36 / 0.01 |
+
+**So the rule is not the problem**: 8% of the false positives at 0.3 and 5% at peak F1 sit on an unseen person, and
+ignoring them lifts AP by 0.93 pp. Seven in ten sit on no label within 1 m, most within 5 m, and what they are is not
+yet looked at. The memory removes 0.6 per frame at 0.3 and none at peak F1, so its null is not the rule's either.
+Against every label within 25 m the AP is 28.1%: the laser sees 36% of them, which is the sensor height, not the
+detector. Of 13.2 unseen labels within 25 m per test frame, 5.12 are glimpsed and 8.12 have no return.
+
+**A defect found while counting, fixed the same day**: the loader counted `scan_multi`'s 26.0 m missing-return
+markers as returns, so 25 test labels past 25 m (to 26.12 m) passed the rule -- 52,074 seen people, not the 52,049
+the run scored. The TAKHeLiPeD trainer's rated-range filter had dropped them, so **no number of the run changes**;
+`evaluate.py` would have kept them for the cutout, and the cutout's training would have taught the markers beside
+them as people. `returns_near` now counts readings within `JRDB_RANGE_LIMIT_M` (25 m) only, and the loader keeps
+52,049 itself; DR-SPAAM's code, reading the same recorded ranges, would count the markers too. The previous entry's
+"52,049 is the rule's own count" is corrected in place.
+
+**DR-SPAAM trains JRDB on targets it does not score on** (their `jrdb_dataset.py`, `_get_regression_target`, and
+`dr_spaam_fn.py`, read today): each beam belongs to its nearest label, seen or not; it is a person within 0.4 m of a
+seen label, background beyond 0.8 m of every label, and ignored in between and beside an unseen label, and every
+non-background beam still regresses towards its nearest label. Their scorer drops the unseen labels before matching,
+as ours does (`precision_recall.py`: "evaluate only on visiable groundtruth"). **TAKHeLiPeD's JRDB run trained the
+unseen people's beams as background**, a departure the run's plan did not list; the measurement above bounds what it
+can cost through the detections on unseen people at 0.93 pp. A TAKHeLiPeD stage 2 trained with them ignored is
+proposed, not agreed.
+
+**The cutout reference** (`utils/queue_jrdb_cutout.py`, task `lidar_jrdb_cutout`): DROW3 `T=1` on DR-SPAAM's
+`cfgs/base_drow_jrdb_cfg.yaml`, which is their DROW recipe with `epoch0: 10` (the rate held at 1e-3 for ten epochs,
+then decaying to 1e-6 at 40) and a 0.4 m person radius, on their JRDB targets, trained on the same 14 recordings as
+TAKHeLiPeD's run, last weights, then test and train scored by `evaluate.py` and test by `jrdb_visibility.py`. A test
+pins that the recipe differs from `DRSPAAM_RECIPE` in exactly `--dataset`, `--vote-radius` and
+`--lr-decay-from-epoch`. Not frame-cached: JRDB's train cutouts would hold 4.3 GB of the 6.8 GB free, and one frame
+rebuilds in 1.1 ms. Launched 12:18, stopped before its first batch for the fix above, relaunched 12:35; about 13 h.
+
+**What the code now does, every default unchanged for DROW and FROG:**
+
+- `train.py`'s `jrdb_targets` gives a cutout trained on `--dataset jrdb` DR-SPAAM's targets, through the dataset
+  config's `background_beyond_m`; `compute_loss` leaves a negative label out of classification and keeps its vote,
+  and no DROW or FROG label is negative; `lr_scheduler`'s exponential schedule takes `decay_from_epoch`
+  (`--lr-decay-from-epoch`), bit-identical at 0.
+- `JRDB_Dataset` keeps the labels the rule drops in `det_hidden`, exposes the count as `returns_near`, takes
+  `time_frame_size` and gives `DROW_Dataset`'s strided `get_scan`, which `train.py` and `evaluate.py` call -- the old
+  signature had no `dtime` and would have failed the first cutout batch.
+- Two queue docstrings named a temporary doc, which code may not; they name `CHANGELOG.md` now.
+- **Latent, not fixed (row 121)**: stage 3's val and test passes and `score --memory` call `evaluate` without the
+  run's `spec`, so the memory gets FROG's beam grid. It reaches the memory only through the visibility feature, off
+  in every DROW and JRDB stage 3, so no number on file is affected.
+
+**Tests**: `tests/test_jrdb_visibility.py` (new, 11) pins each scoring regime against `score_detections`, the
+seen-first assignment and the false-positive sorting; `tests/test_jrdb_cutout_training.py` (new, 17) pins DR-SPAAM's
+JRDB targets, the loss on negative labels, the held schedule and the queue's recipe, and trains two epochs of it;
+`tests/test_jrdb_dataset.py` gains the unseen labels, the missing-return rule and the strided window.
+
+## JRDB, one seed of the frozen architecture: 59.3%, the memory adds nothing, 20.2 ms per scan on the CPU (2026-11-14)
+
+*keywords: A63.3, jrdb_stage2_s0, jrdb_stage3_s0, 59.78, 59.71, 59.34, 54.33, val-best epoch 3.99, 51.35, 55.39, 55.55, memory lift -0.37, 22.8 false positives per frame, precision 24% recall 95%, latency_jrdbsweep, 20.19 20.25 25.36 ms, 15.84 ms, 900 frames*
+
+**The run** (`utils/queue_jrdb.py`, launched 03:09, done 04:09): stage 2 trained 17 minutes, val-best at epoch 3.99
+(val AP 51.35%, between 39.12% and 51.35% over 28 evaluations), and scored **59.78%** on its own test pass; stage 3 on
+that checkpoint's candidates stopped at epoch 9 with its best val AP at epoch 1, **55.39% against the candidates'
+55.55%**. Test is DR-SPAAM's 10 recordings, every labelled frame: 6,915 frames, 52,049 seen people. *(Corrected the same day: this said
+52,049 was the visibility rule's own count. The rule then kept 52,074, and the trainer's rated-range filter dropped 25
+labels past 25 m that the 26.0 m missing-return markers had made "seen"; the rule now ignores the markers and keeps
+52,049 itself -- the entry above.)* **Candidates 59.71% (0.3 m 54.72%), whole
+detector 59.34% (0.3 m 54.33%)**: the memory's lift is **-0.37 pp**, against +3.49 on FROG and +22.56 on DROW. At
+threshold 0.3 both find 95% of the seen people with precision 24%, 22.8 false positives per frame.
+
+**CPU, matched and interleaved** (`tracking_baselines.py latency --device cpu --threads 4`, three rounds, the frozen
+FROG detector `a71_soft_label_s0` + `a71_freeze_s0` as the other arm): JRDB **20.19 / 20.25 / 25.36 ms**, median 20.25
+(stage 2 10.07, decoding 4.17, memory 6.07), against FROG's 15.84 / 15.53 / 15.86 ms; JRDB's third round is an outlier
+and the median carries it. JRDB streamed 900 consecutive scans, not the protocol's 2,000, because the tool streams one
+recording and JRDB's longest test recording holds 901. Both inside their periods: 66.7 ms on JRDB.
+
+**Reading.** About 60%: the middle of the range the owner asked about, and about 25 pp under the published JRDB
+figures (DR-SPAAM 84.9%, DROW3 82.9%, Li2Former 81.4%), which are README figures with split and class unverified --
+not yet a measured gap. No cutout detector has been retrained on these files; on DROW that in-house reference was
+the comparison that counted. The low precision and the memory's null are the two things to explain first.
+
+## JRDB read DR-SPAAM's way: 7.53 people the laser sees per test scan, and one seed of the frozen architecture launched (2026-11-14)
+
+*keywords: A63.3, item 118, utils/extract_jrdb.py, JRDB_Dataset rewrite, JRDB_SPLITS, visible_people, jrdb_laser_angles linspace(-pi, pi, 1091), DatasetSpec JRDB, --dataset jrdb, 14.99 Hz, annotated_share 0.96, people_per_annotated_frame 7.53, label radius 0.4, max range 25, utils/queue_jrdb.py, jrdb_stage2_s0, jrdb_stage3_s0, rosbags 0.11.9 declared, ruff 0.16.10 declared, follow_the_drow uninstalled, odometry handedness check*
+
+**The owner's decisions** (`docs/JRDB.temp.md` section 3): DR-SPAAM's 10 test recordings, three of its 17 training
+ones as val (`memorial-court`, `forbes-cafe`, `svl-meeting-gates-2_0`); DR-SPAAM's reading of the data wherever it has
+no serious flaw; the old, basic architecture only, the other stage-2 options after DROW is done (so row 118 waits).
+Departures from DR-SPAAM, none a change of method: val held out instead of choosing on test; no y-axis mirror,
+which DR-SPAAM applies to reuse DROW's code and which here would also have to mirror the odometry; and odometry
+itself, which DR-SPAAM does not use.
+
+**The environment, audited against `requirements.txt`**: of 75 installed distributions, seven were neither declared
+nor required by a declared one. `rosbags` 0.11.9 and its four dependencies (installed for this work) and `ruff`
+0.16.10 (the enforced linter, never declared) are now declared; `follow_the_drow`, the library's pre-rename editable
+install pointing at a directory that no longer exists, was uninstalled. 74 installed, 74 accounted for.
+
+**Code.** `utils/extract_jrdb.py` writes DROW's per-recording format from the bags: `scan_multi` as recorded, each
+labelled frame on the scan nearest in time (the nearer of two keeps a shared scan), labels rotated by `-pi / 120` into
+the laser's frame, the wheels' odometry interpolated to each scan. `JRDB_Dataset` is rewritten: DR-SPAAM's grid
+`linspace(-pi, pi, 1091)`, the split table, and **the visibility rule in the loader** -- a label is ground truth only
+with more than five returns within 0.4 m. The trainer gains `DATASETS["jrdb"]`. Tests first, failing first: 19 for the
+extractor and loader, 5 for the spec, 6 for the queue; the full suite 1,955 passed; ruff clean.
+
+**Run on the real bags** (about three minutes for 27): 27,873 labelled frames kept of 27,947, the 74 dropped sharing a
+scan with a nearer frame (42 in `bytes-cafe-2019-02-07_0`, whose laser stops for 2.3 s and 0.7 s); every kept frame
+within 34 ms of its scan in val and test, 30 train frames up to 78 ms. **Checked against the scans**: a seen label's
+centre is a median 0.078 / 0.079 / 0.088 m (test / train / val) from the nearest return; scans carried one second
+forward by the odometry land 0.065-0.103 m from the next scan's returns, against 0.33-0.41 m uncompensated and
+0.24-0.34 m with the odometry mirrored, so its handedness is right (534 moving pairs).
+
+**The dataset** (train / val / test): 14.99 Hz; 96.3 / 96.6 / 96.5% of scans labelled; 31.8 / 23.2 / 20.8 labels within
+25 m per labelled scan, of which the laser sees **11.93 / 6.01 / 7.53** (37.5 / 26.0 / 36.3%), from three quarters or
+more under 2 m to almost none past 10 m; missing returns 32.2 / 49.4 / 37.7%; median return within 10 m 3.76 / 2.66 /
+3.38 m, so test sits on train in geometry as on FROG and unlike DROW; the robot moves faster than 0.2 m/s on 17.7 /
+47.8 / 36.6% of scans; 1.6% of test's seen labels lie within 2 deg of the 360 deg seam.
+
+**Launched** 2026-11-14 03:09 through the Task Scheduler: `utils/queue_jrdb.py`, the test gate, stage 2 at 25 m with a
+0.4 m label radius and the adopted recipe, then stage 3 on its val-best checkpoint, seed 0. **Stage 2's first attempt
+died on its first batch**: `jrdb_laser_angles` returned float64 where FROG's and DROW's grids are float32, so stage
+1's features reached the first convolution as doubles. The grid is now float32, as DR-SPAAM builds it too, with a test
+that fails on a float64 grid; the crashed process hung after its traceback, was killed, and the runner's retry
+(attempt 2, 03:13:38) reads the fixed code.
+
+## JRDB's bags: a 1,091-beam merged scan at 15 Hz, and labels that reach it by -1.5 deg (2026-11-14)
+
+*keywords: A63.3, segway/scan_multi, filtered_scan, front_scan 587 beams, rear_scan 517 beams, 1091 beams 359.8 deg 0.33 deg, 15.0 Hz, range_max 25, missing return 26.0, laser height 0.30 m, wheel_odometry, local_filtered, labels_3d frame, pi/120, -1.5 deg, DR-SPAAM 17/10, visibility more than 5 returns within 0.4 m, 30.4 labels per frame, rosbags 0.11.9, docs/JRDB.temp.md*
+
+**What the bags hold**, read with `rosbags` 0.11.9 (installed in `.venv` for this; nothing in the library imports it) on
+`meyer-green-2019-03-16_0`. Six laser topics, all at 15.0 Hz (header intervals median 66.7 ms, p5-p95 66.1-67.2 ms):
+the raw front laser (587 beams, 195.3 deg, 0.333 deg) and rear laser (517 beams, 172.0 deg), their filtered versions,
+and two merged 360 deg scans in `base_link`, `filtered_scan` and `scan_multi` (1,091 beams over 359.8 deg at
+0.330 deg). The driver's range limit is 25 m; `scan_multi` writes a missing return as 26.0 m, the others as `inf`, and
+the raw lasers add 2-4% of readings at 0.002 m. Both lasers sit 0.30 m above `base_link` (`tf_static`), below knee
+height. Odometry is recorded twice at about 100 Hz, wheel and filtered, both `odom -> base_link`.
+
+**The label transform was fitted, not taken from the PDF.** Over every fifth frame of three recordings, each
+`labels_3d` centre within 12 m was rotated into `base_link` and scored by its distance to the nearest return of the
+scan nearest in time (at most 33 ms away). The best yaw is -1.25, -2.5 and -1.5 deg; at -1.5 deg the median distance is
+0.113 / 0.194 / 0.154 m, against 0.160 / 0.270 / 0.213 m with no rotation and 0.559 / 0.680 / 0.488 m at the +4.75 deg
+the sensor PDF's "upper Velodyne orientation" implies. -1.5 deg is DR-SPAAM's `pi / 120`; a camera-centre translation
+changes nothing.
+
+**DR-SPAAM's protocol, read from its code.** It trains on 17 of the 27 train recordings and scores on the other 10
+(its `val` and `test` are the same 10); a label counts only with more than five returns within 0.4 m, unseen labels
+are dropped before matching (a detection beside one is a false positive); AP is the trapezoidal area under the
+precision-recall curve at 0.3 and 0.5 m.
+
+**The labels, from the files alone.** Train (DR-SPAAM's 17): 21,027 frames, 24.2 min, **30.4 labels per frame within
+25 m**, 21.6 within 10 m, 1,380 track identities. Test (its 10): 6,920 frames, 7.9 min, 20.8 and 14.0 per frame, 406
+identities. Every frame is labelled at 15 Hz, and `no_eval` marks only labels past 25 m.
+
+**Decision pending.** The split, the loading, the parameters and the run are proposed in `docs/JRDB.temp.md`, awaiting
+the owner; `memory/data-model.md` now says the loader's 541-beam geometry is wrong.
 
 ## Weight averaging's windows end before the per-beam stage 2's peak, and long before DROW's (2026-11-13)
 

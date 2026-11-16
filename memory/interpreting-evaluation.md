@@ -301,8 +301,16 @@ A DROW-native `spacetime_cnn` run shows the same signature: val loss rising from
 ## LFE numbers on DROW/JRDB are an approximate cross-dataset transfer, not a faithful replication
 
 `LFEPeaksDetector`/`LFEPPNDetector` were trained on FROG's 720-beam, 0.25 deg/beam scans.
-Running them on DROW (450 beams, 0.5 deg/beam) or JRDB (541 beams) requires zero-padding shorter scans to 720 — this project's own extrapolation, never described in the LFE paper, and one that does not correct for the different angular resolution.
-Treat any LFE DROW/JRDB number as approximate, degraded-by-construction, not comparable one-for-one to a same-dataset number.
+Running them on DROW (450 beams, 0.5 deg/beam) requires zero-padding shorter scans to 720 — this project's own extrapolation, never described in the LFE paper, and one that does not correct for the different angular resolution.
+JRDB's merged scan is 1,091 beams over 360 deg (measured 2026-11-14, `data-model.md`), longer than 720, so padding is not even available there; no LFE JRDB number exists.
+Treat any LFE DROW number as approximate, degraded-by-construction, not comparable one-for-one to a same-dataset number.
+
+## A JRDB AP counts only the people the laser sees, and that is not where its false positives are (2026-11-14)
+
+DR-SPAAM's protocol, which every JRDB number here follows, keeps a label only with more than five returns within 0.4 m, and that is 36% of the people within 25 m of a test scan: a laser 0.30 m up sees past few of them in a crowd.
+Scored against every label within 25 m, the frozen detector's 59.3% becomes 28.1%, so **a JRDB AP says how well the people a 2D laser can see are found, not how many of the people around the robot are**.
+The rule is not why its precision is low, though (`utils/jrdb_visibility.py`): ignoring the unseen labels instead of charging the detections on them lifts AP by 0.93 pp, and 1.8 of its 22.1 false positives per frame at threshold 0.3 sit on an unseen person against 15.7 on no label within 1 m.
+Read a JRDB false-positive count as the detector's own, then, and an every-label AP as a property of the sensor height rather than of a detector.
 
 ## A tracker must be fed every frame, not the frames you happen to score
 
