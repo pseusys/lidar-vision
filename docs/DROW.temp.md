@@ -69,7 +69,7 @@ Every number here is in `CHANGELOG.md`; person AP at DROW's own label radii on o
 Our retrained cutout is the comparison that counts: same frames, same scorer, same protocol.
 It transfers from DROW's training recordings to its test ones almost without loss, where our stage 2 did not.
 
-## 3. Our stage 2 on DROW: from 29% to 46%
+## 3. Our stage 2 on DROW: from 29% to 43%
 
 Stage 2 alone, its val-best checkpoint, through its own decoder:
 
@@ -78,9 +78,12 @@ Stage 2 alone, its val-best checkpoint, through its own decoder:
 | scan-wide norm, kernel 7, binary head -- the frozen FROG architecture | 5 | 28.92% | 0.46 | 2.40, two of the seeds |
 | the levers tried on that network (capacity, dropout, context dropout, a local cutout-like branch, scan-normalised input, ...) | 1-2 each | 27.9-30.2% | -- | -- |
 | ConvNeXt's per-beam norm, kernel 7 | 2 | 37.95% | 0.60 | -- |
-| **per-beam norm, kernel 5** | 2 | **41.79%** | 0.66 | 1.73 |
-| **per-beam norm, kernel 5, softmax head over person / wheelchair / walker** | 2 | **46.40%** | **0.73** | 1.53 |
+| **per-beam norm, kernel 5** | 5 | **40.05%**, sd 2.16 pp | 0.63 | 1.81 |
+| **per-beam norm, kernel 5, softmax head over person / wheelchair / walker** | 5 | **42.77%**, sd 3.45 pp | **0.68** | 1.70 |
 | per-beam norm, kernel 5, binary head, on `geometry-balanced` | 2 | 48.60% | **0.90** of the cutout's 53.75% there | 1.45 |
+| per-beam norm, kernel 5, softmax head, on `geometry-balanced` | 2 | 50.19% | **0.93** | 1.52 |
+
+The first two rows read 41.79% and 46.40% at two seeds; seeds 0-1 turned out to be the high pair of five, with the same code and flags as seeds 2-4.
 | scan-wide norm on `geometry-balanced` | 2 | 41.89% | 0.78 | 1.76 |
 
 **What each step changed, and why.**
@@ -90,31 +93,32 @@ Stage 2 alone, its val-best checkpoint, through its own decoder:
   ConvNeXt's per-beam normalisation removes the coupling: +9 pp at kernel 7.
 - **The kernel**: under the per-beam norm the field becomes the kernels' own, 256 beams at kernel 7; kernel 5 (180 beams) adds 3.8 pp, smaller fields add nothing further.
 - **The head**: a softmax over DROW's three classes teaches wheelchairs and walkers as themselves rather than as background.
-  +4.6 pp, all of it in scans that hold one (section 4).
+  +2.7 pp at five seeds, about 1.5 standard errors, and +1.6 pp on `geometry-balanced` at two; on both partitions mostly in enclosed scans (section 4).
+  The two-seed reading had it at +4.6 pp, all in scans with a look-alike.
   It needed a scoring fix first: until 2026-11-13 a softmax head's person score was its raw column logit, which softmax leaves free by a per-beam constant.
 - **The partition**: on `geometry-balanced` the per-beam network reaches 0.90 of the cutout, against 0.66 on official; about three quarters of the remaining official gap is the train / test geometric asymmetry, about a quarter the architecture's own.
 
 ## 4. Where the gap is, part by part
 
-Official test, mean over two seeds, AP and its share of the cutout's; per-beam norm at kernel 5:
+Official test, mean over five seeds, AP and its share of the cutout's; per-beam norm at kernel 5:
 
 | part | people | cutout | binary head | softmax head |
 | --- | ---: | ---: | ---: | ---: |
-| a look-alike in the scan, none within 1 m of a person | 329 | 39.76% | 21.70% (0.55) | 24.33% (0.61) |
-| a look-alike within 1 m of a person | 1,422 | 72.29% | 50.22% (0.69) | 54.68% (0.76) |
-| no look-alike | 225 | 69.43% | 57.69% (0.83) | 57.65% (0.83) |
-| enclosed scans | 1,347 | 68.27% | 45.83% (0.67) | 53.00% (0.78) |
-| open scans | 629 | 54.74% | 35.35% (0.65) | 34.77% (0.64) |
-| one person in the scan | 1,036 | 74.11% | 46.92% (0.63) | 51.59% (0.70) |
-| 2-3 people | 673 | 68.73% | 57.51% (0.84) | 61.60% (0.90) |
-| 4 or more | 267 | 76.18% | 68.56% (0.90) | 67.50% (0.89) |
-| person under 2 m | 656 | 67.35% | 63.83% (0.95) | 67.87% (1.01) |
-| 2-3 m | 441 | 64.08% | 39.33% (0.61) | 39.12% (0.61) |
-| 3-5 m | 347 | 56.59% | 29.38% (0.52) | 28.92% (0.51) |
-| 5-10 m | 373 | 36.14% | 14.27% (0.39) | 12.40% (0.34) |
-| 10-30 m | 159 | 19.58% | 6.75% (0.34) | 7.91% (0.40) |
+| a look-alike in the scan, none within 1 m of a person | 329 | 39.76% | 20.41% (0.51) | 21.30% (0.54) |
+| a look-alike within 1 m of a person | 1,422 | 72.29% | 48.39% (0.67) | 51.06% (0.71) |
+| no look-alike | 225 | 69.43% | 57.24% (0.82) | 58.08% (0.84) |
+| enclosed scans (median return under 2.08 m) | 1,347 | 68.27% | 44.42% (0.65) | 49.90% (0.73) |
+| open scans | 629 | 54.74% | 33.47% (0.61) | 31.52% (0.58) |
+| one person in the scan | 1,036 | 74.11% | 45.44% (0.61) | 47.31% (0.64) |
+| 2-3 people | 673 | 68.73% | 56.60% (0.82) | 59.83% (0.87) |
+| 4 or more | 267 | 76.18% | 69.89% (0.92) | 65.50% (0.86) |
+| person under 2 m | 656 | 67.35% | 63.43% (0.94) | 65.23% (0.97) |
+| 2-3 m | 441 | 64.08% | 38.66% (0.60) | 37.10% (0.58) |
+| 3-5 m | 347 | 56.59% | 28.45% (0.50) | 27.31% (0.48) |
+| 5-10 m | 373 | 36.14% | 13.06% (0.36) | 10.26% (0.28) |
+| 10-30 m | 159 | 19.58% | 7.18% (0.37) | 6.94% (0.35) |
 
-**What is left is range.** Under 2 m the new stage 2 matches the cutout; past 3 m it reaches half of it or less, whichever head it has.
+**What is left is range.** Under 2 m the new stage 2 nearly matches the cutout; past 3 m it reaches half of it or less, whichever head it has.
 On DROW's training recordings the old stage 2 found people past 10 m far better than the cutout does (60.5% against 35.0%), so the far evidence it uses is learnt from those recordings and does not carry to the test ones.
 
 ## 5. Weight averaging, and a broken footing under every DROW whole-detector number
@@ -125,7 +129,7 @@ DROW runs peak at epochs 5.5-10.5.
 | DROW test AP, stage 2 | val-best checkpoint | averaged, standard windows | averaged, windows centred on the run's peak |
 | --- | ---: | ---: | ---: |
 | scan-wide norm (2 seeds) | 29.02% | 27.03% | 29.35% |
-| per-beam norm, kernel 5 (2 seeds) | **41.79%** | 33.89% | 38.87% |
+| per-beam norm, kernel 5 (seeds 0-1) | **41.79%** | 33.89% | 38.87% |
 
 - **The standard menu costs the new DROW stage 2 7.9 pp**; centred on the peak it costs 2.9, and on one seed no window beats the unaveraged checkpoint even on val.
 - **Every DROW stage-3 run on file was trained on such an average**, the whole detector's 46.0% included: its stage 2 is the mean of epochs 1.00-2.00 of a run that peaked at 5.49.
@@ -159,9 +163,9 @@ DROW runs peak at epochs 5.5-10.5.
 
 | change | DROW, stage 2 | FROG, stage 2 | FROG, whole detector |
 | --- | ---: | ---: | ---: |
-| per-beam norm, kernel 5, in place of the scan-wide norm | **+12.8 pp** | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
+| per-beam norm, kernel 5, in place of the scan-wide norm | **+11.1 pp** (five seeds each; +12.8 at two) | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
 | averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | +0.78 pp for the per-beam norm, none for the frozen | not measured |
-| softmax head over three classes | +4.6 pp | not applicable: one class | -- |
+| softmax head over three classes | +2.7 pp (five seeds), +1.6 pp on `geometry-balanced` | not applicable: one class | -- |
 | `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | -- | -- |
 
 ### What each partition looks like before any model is trained (2026-11-16)
@@ -174,7 +178,7 @@ DROW runs peak at epochs 5.5-10.5.
 | test frames with a wheelchair or walker | 87.6% | 72.3% | -- | -- |
 | beams across a 0.5 m person at test's median range | 21.6 | 14.2 | 24.1 | 25.9 |
 | scans annotated / training frames | 5.0% / 17,665 | 5.1% / 17,916 | 100% / 106,400 | 100% / 133,367 |
-| **per-beam norm against the scan-wide one, stage 2** | **+12.8 pp** | **+6.7 pp** | **-1.5 pp** | not measured |
+| **per-beam norm against the scan-wide one, stage 2** | **+11.1 pp** | **+6.7 pp** | **-1.5 pp** | not measured |
 
 **The geometry shift does not say where the per-beam norm wins.**
 On `geometry-balanced` DROW the shift is FROG's (10.1% of test under train's 10th percentile, against 8.7-10.6%), and the per-beam norm still gains 6.7 pp.

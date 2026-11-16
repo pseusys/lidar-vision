@@ -49,6 +49,7 @@ Person AP at 0.5 m, official test splits; CPU timing on four threads, batch 1, a
 | FROG, whole detector, three seeds | **86.29%** | -- | 84.51% |
 | CPU, whole detector, median / p99 | **19.00 / 20.92 ms** | -- | 20.04 / 22.08 ms |
 
+At five seeds each the DROW row reads 28.92% against **40.05%** for kernel 5 (sd 2.16 pp): seeds 0-1, the two-seed column, were the high pair.
 For reference, DROW3's cutout detector, trained on identical DROW frames under the same protocol, reaches 63.20%.
 Kernel 5 is the per-position network's best field on DROW (the smaller fields tried stay within 0.7 pp of it) and costs FROG 0.1 pp more than kernel 7, which is why it is the variant carried end to end.
 
@@ -71,7 +72,7 @@ That is a hypothesis, not a finding.
   Nothing changes until the owner decides: the frozen architecture and every FROG number on file keep the scan-wide norm.
   Whether ConvNeXt's own normalisation becomes the default, or a drop-in enabled by a measured property of the data, is open, and its conditions are written up separately.
 - **For reuse.**
-  The flag switches every normalisation in stage 2 -- the ConvNeXt blocks, the residual block and the bottleneck's `MetricGather` alike.
+  The flag switches every normalisation in stage 2 -- the ConvNeXt blocks, the residual block and the first layer's `MetricGather` alike.
   A new component normalised with `GroupNorm(1, C)` would bring the scan-wide reach back, whatever its kernels.
 
 ## Sources

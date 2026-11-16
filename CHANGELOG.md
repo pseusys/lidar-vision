@@ -38,6 +38,62 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Five seeds of the new DROW stage 2: the softmax head leads by 2.7 pp, not 4.6, and by 1.6 pp on `geometry-balanced` (2026-11-16)
+
+*keywords: item 126, item 128, reading 23, heads reading, results/drow_heads_k5.json, drow_field_k5_s2 s3 s4, drow_softmax_k5_s2 s3 s4, drow_balanced_softmax_k5_s0 s1, five-seed mean 40.05 42.77, sd 2.16 3.45, balanced 48.60 50.19, seeds 0-1 the high pair, two-seed figures withdrawn as levels, softmax gain in enclosed scans*
+
+**The run**: `queue_position_norm_k5.py`, seeds 2-4 of both heads on official DROW, flag for flag the recipes of seeds
+0-1 (`queue_drow_field.py`'s `drow_field_k5`, and `drow_softmax_k5`), and the softmax head on `geometry-balanced` at
+seeds 0-1; read by `drow_locality_property.py --readings heads`, stage 2 alone, val-best weights, DROW's own radii.
+
+| official DROW test | s0 | s1 | s2 | s3 | s4 | **mean** | sd | over the cutout's 63.20% | train / test, mean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| binary head | 40.28 | 43.30 | 38.15 | 40.50 | 38.00 | **40.05%** | 2.16 pp | 0.63 | 1.81 |
+| softmax head | 45.86 | 46.94 | 41.53 | 40.52 | 39.01 | **42.77%** | 3.45 pp | 0.68 | 1.70 |
+
+| `geometry-balanced` test | s0 | s1 | **mean** | over the cutout's 53.75% | train / test |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| binary head | 47.75 | 49.45 | **48.60%** | 0.90 | 1.51 / 1.39 |
+| softmax head | 49.20 | 51.18 | **50.19%** | 0.93 | 1.54 / 1.50 |
+
+**The two-seed figures were the high end.** Seeds 0-1 are the two best softmax seeds and hold the best binary one;
+seeds 2-4 average 38.88% (binary) and 40.35% (softmax). Nothing changed between them: the same flags, parameter counts
+(958,467 / 958,566) and label radii, and the one training-code change since (`compute_loss` on negative labels, the
+JRDB commit) cannot act on DROW, whose `make_targets` never writes a negative label. So 41.79% and 46.40% stop being
+DROW's stage-2 levels; **40.05% and 42.77% replace them**, sd 2.2-3.5 pp a seed. Against the scan-wide norm's
+five-seed 28.92%, the per-beam norm at kernel 5 gains **+11.1 pp**, where the two-seed comparison read +12.8.
+
+**The softmax head's gain is +2.7 pp, not +4.6**, about 1.5 standard errors of the difference of the two means (1.8 pp).
+It is at or above the binary head at every seed index (+5.58, +3.64, +3.38, +0.02, +1.01 pp), but on this GPU a seed
+index does not pair two runs -- same-seed reruns differ by up to 2.8 pp -- so that is not a paired test.
+**On `geometry-balanced`, +1.6 pp at two seeds**: the prediction (the gain holds) is right in sign and smaller, and at
+this seed count it cannot be told from the official +2.7.
+
+**Where the gain sits, five seeds against the cutout** (each run's mean over its seeds):
+
+| official DROW test part | cutout | binary | softmax |
+| --- | --- | --- | --- |
+| one person / 2-3 / 4 or more per scan | 74.11 / 68.73 / 76.18% | 45.44 / 56.60 / 69.89% | 47.31 / 59.83 / 65.50% |
+| enclosed (median return under 2.08 m) / open scans | 68.27 / 54.74% | 44.42 / 33.47% | **49.90** / 31.52% |
+| look-alike within 1 m of a person / in the scan, none near / none | 72.29 / 39.76 / 69.43% | 48.39 / 20.41 / 57.24% | 51.06 / 21.30 / 58.08% |
+| 0-2 / 2-3 / 3-5 / 5-10 / past 10 m | 67.35 / 64.08 / 56.59 / 36.14 / 19.58% | 63.43 / 38.66 / 28.45 / 13.06 / 7.18% | 65.23 / 37.10 / 27.31 / 10.26 / 6.94% |
+
+| `geometry-balanced` test part | cutout | binary | softmax |
+| --- | --- | --- | --- |
+| one person / 2-3 / 4 or more per scan | 49.97 / 53.73 / 77.00% | 36.66 / 50.73 / 76.27% | 40.90 / 49.90 / 76.29% |
+| enclosed / open scans | 56.82 / 53.31% | 42.44 / 49.76% | **46.79** / 50.88% |
+| look-alike within 1 m of a person / in the scan, none near / none | 55.93 / 55.51 / 52.86% | 51.38 / 48.01 / 49.98% | 53.86 / 49.35 / 51.42% |
+| 0-2 / 2-3 / 3-5 / 5-10 / past 10 m | 66.59 / 54.43 / 54.99 / 36.47 / 15.15% | 66.52 / 44.23 / 44.49 / 25.35 / 16.86% | 68.33 / 47.47 / 48.07 / 23.37 / 17.93% |
+
+The softmax head's gain sits in **enclosed scans on both partitions** (+5.5 and +4.4 pp), more than in scans with a
+look-alike within 1 m of a person (+2.7 and +2.5 pp), which the two-seed reading had named as its whole location; past 5 m it is no better and
+on official DROW lower (5-10 m: 10.26 against 13.06%). Far range stays the official partition's gap for both heads,
+0.28-0.37 of the cutout past 5 m, where on `geometry-balanced` it is 0.64-0.70 at 5-10 m and above the cutout past 10 m.
+
+**What it changes downstream.** DROW's end-to-end runs (`TODO.md` row 115) stand on seeds 0-1, the high pair of each
+per-beam arm: they read as a same-seed comparison against the scan-norm control at those seeds, not as the
+detector's level. The A2 page (row 116) quotes the five-seed means.
+
 ## The JRDB cutout paused at epoch 5 until DROW is done, and a `train.py` run can now stop and continue (2026-11-16)
 
 *keywords: A63.3, lidar_jrdb_cutout paused, drow_t1_drspaam_jrdb, 34-42 min per epoch, ROCm kernel tuning 20 min, --resumable, save_resume, .resume.pth, _rng_state, _restore_rng, bit-identical continuation, --resume runs more epochs, commit limit 26.8 of 30.6 GB, pytest beside training, sed -i CRLF utils/train.py, item 122, item 123*
