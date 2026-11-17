@@ -91,7 +91,7 @@ after that phase's existing items.**
 | phase | id | what | GPU | agent | state |
 | --- | --- | --- | ---: | ---: | --- |
 | **0. wrap up** | 120, 121, 129, 112 | **done 2026-11-18** (`CHANGELOG.md`): FROG's per-beam detector on peak-centred averages at one seed, 85.46% against the frozen seed's 86.11%; DROW's end-to-end reading; `spec` to every `evaluate`; the queue launchers without torch; the fused per-beam norm | -- | -- | done |
-| **1. DROW, one seed each** | 113 | geometry augmentation, synthetic rooms and then the background transplant (`docs/GEOMETRY_AUGMENTATION.temp.md`) | ~30 min | ½ day | agreed |
+| **1. DROW, one seed each** | 113 | geometry augmentation (`--enclose`) -- **built and checked 2026-11-18** (0 of 834,599 protected beams changed; the test asymmetry 72.3% -> 53.5% at 0.5, 39.8% at 1.0); queued at 0.5 and 1.0 on official DROW, 0.5 on `geometry-balanced` and on FROG; then the background transplant; a corridor-shaped draw, which the check points to, is the owner's call (`docs/GEOMETRY_AUGMENTATION.temp.md`) | ~1¼ h | -- | queued (`queue_phase1.py`) |
 | 1 | 111 | a receptive field in metres, `W` 1.0 and 2.0 m, the better one also on FROG, with a CPU sweep (`docs/METRIC_FIELD.temp.md`) | ~1½ h | ½ day | agreed |
 | 1 | 124 | DROW's bursts densified by interpolating real labels, leave-one-out validated first (the validation loads DROW: GPU idle only) | ~15 min | ½ day | agreed |
 | 1 | 125 | stage 2's coarse temporal convolution, on 124's densified bursts | ~40 min + ~6 h end to end | ½ day | agreed |

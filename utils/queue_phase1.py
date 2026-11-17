@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 1's screens that need no new code, one seed each (owner, 2026-11-17: no pass bars, decisions in phase 3).
+"""Phase 1's screens, one seed each (owner, 2026-11-17: no pass bars, decisions in phase 3).
 
 Each arm is an existing run plus one change, so the pair prices that change alone:
 
@@ -12,6 +12,10 @@ Each arm is an existing run plus one change, so the pair prices that change alon
   FROG is supervised as sparsely as DROW.
 - `frog_field_k5_half_s0`: the same at 0.5 deg (`--beam-stride 2`), against the scan-wide `frog_half_stage2_s0`:
   does it change at DROW's angular resolution.
+- The geometry augmentation (`--enclose`), on the per-beam norm at kernel 5 with the binary head: on official DROW at
+  probability 0.5 as designed and at 1.0 as a dose point, against `drow_field_k5_s0`; on `geometry-balanced` DROW at
+  0.5, where there is little asymmetry for it to remove, against `drow_balanced_k5_s0`; and on FROG at 0.5, against
+  `frog_field_k5_s0`, to know whether it is harmless there.
 
 Stage 2 alone, val-best weights; each run's `step2_results.json` holds its test AP.
 
@@ -30,7 +34,11 @@ SOFTMAX = ("--head", "multiclass", "--class-norm", "softmax")
 SEED = 0
 ARMS = {"drow_scan_softmax": (*DROW, *SOFTMAX),
         "frog_field_k5_drow_pattern": (*PER_BEAM_K5, "--annotation-pattern", "drow"),
-        "frog_field_k5_half": (*PER_BEAM_K5, "--beam-stride", "2", "--label-radius", "0.6")}   # the scan-wide run's own flags
+        "frog_field_k5_half": (*PER_BEAM_K5, "--beam-stride", "2", "--label-radius", "0.6"),   # the scan-wide run's own flags
+        "drow_field_k5_enclose": (*DROW, *PER_BEAM_K5, "--enclose", "0.5"),
+        "drow_field_k5_enclose_all": (*DROW, *PER_BEAM_K5, "--enclose", "1.0"),
+        "drow_balanced_k5_enclose": (*DROW, *PER_BEAM_K5, "--frog-mode", "geometry-balanced", "--enclose", "0.5"),
+        "frog_field_k5_enclose": (*PER_BEAM_K5, "--enclose", "0.5")}
 
 GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)
 

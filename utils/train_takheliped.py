@@ -70,6 +70,13 @@ DROW_BURST_PERIOD = 400         # one burst every 400 scans (`memory/dataset-pro
 MIRROR_PROBABILITY = 0.5        # share of training clips `step2 --mirror` reverses
 #: `step2 --context-dropout`'s kept window, as a share of the scan's beams, drawn uniformly per scan (item 107).
 CONTEXT_KEEP = (0.3, 0.7)
+#: `step2 --enclose`'s synthetic room (`enclose`), fixed in metres before any run so it is the same on every dataset: its
+#: half-extents (a long, narrow draw is a corridor), the gap left behind the farthest labelled object, the wall's range
+#: noise, and how near a beam's endpoint must be to a labelled object to count as on it.
+ENCLOSE_HALF_EXTENT_M = (1.0, 4.0)
+ENCLOSE_MARGIN_M = (0.2, 1.0)
+ENCLOSE_NOISE_M = 0.01
+ENCLOSE_PROTECT_M = 0.6
 CANDIDATE_FLOOR = 0.01
 TOP_P = 64
 OPERATING_THRESHOLD = 0.3
@@ -1083,6 +1090,54 @@ def keep_window(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.nda
     return kept, inside(people_polar), tuple(inside(o) for o in others)
 
 
+def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
+    """How far the sensor, at the origin and inside the rectangle, sees along each bearing before it meets a wall.
+
+    The rectangle has its centre at `center` (x, y), its axes turned by `heading`, and half-extents `(a, b)`; points are
+    `(r cos bearing, r sin bearing)`, the same convention for beams and labels. The slab method in the room's own frame:
+    along each axis the ray leaves at the wall it is heading for, and it leaves the room at the nearer of the two."""
+    c, s = np.cos(heading), np.sin(heading)
+    rays = np.stack([np.cos(bearings), np.sin(bearings)], axis=-1)
+    ray = np.stack([c * rays[:, 0] + s * rays[:, 1], -s * rays[:, 0] + c * rays[:, 1]], axis=-1)   # into the room's frame
+    origin = np.array([-(c * center[0] + s * center[1]), s * center[0] - c * center[1]])
+    half = np.asarray(half_extents, np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        exits = np.where(ray > 0, (half - origin) / ray, np.where(ray < 0, (-half - origin) / ray, np.inf))
+    return exits.min(axis=1)
+
+
+def enclose(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
+            rng: np.random.Generator) -> np.ndarray:
+    """`scan` (a copy) inside a synthetic room: each beam reads the nearer of its own return and the room's wall
+    (`step2 --enclose`), so an open training scan is also seen enclosed.
+
+    The room is a random rectangle around the sensor (`ENCLOSE_HALF_EXTENT_M`, any heading, the sensor anywhere in its
+    inner seven tenths) **whose sides are pushed out, each only as far as it must, until every labelled person,
+    wheelchair and walker, and every beam within `ENCLOSE_PROTECT_M` of one, lies a drawn margin inside it** -- so those
+    beams keep their recorded ranges, no label is removed or moved, and the person-in-front-of-a-wall case is trained.
+    Each side moves on its own, so a person far down one axis lengthens the room rather than widening it: a corridor
+    stays a corridor. Nothing ever gets longer, and a missing return becomes a wall. The labels are not touched: the
+    targets are built from the new scan afterwards, as they are after `--mirror`."""
+    ranges = np.asarray(scan, np.float64)
+    heading = rng.uniform(0.0, np.pi)
+    c, s = np.cos(heading), np.sin(heading)
+    half = rng.uniform(*ENCLOSE_HALF_EXTENT_M, size=2)
+    offset = rng.uniform(-0.7, 0.7, size=2) * half
+    center = np.array([c * offset[0] - s * offset[1], s * offset[0] + c * offset[1]])
+    margin = rng.uniform(*ENCLOSE_MARGIN_M)
+    objects = np.concatenate([np.asarray(people_polar, np.float64).reshape(-1, 2),
+                              *(np.asarray(o, np.float64).reshape(-1, 2) for o in others)])
+    if len(objects):
+        ox, oy = objects[:, 0] * np.cos(objects[:, 1]), objects[:, 0] * np.sin(objects[:, 1])
+        bx, by = ranges * np.cos(angles), ranges * np.sin(angles)
+        on = (np.hypot(bx[:, None] - ox, by[:, None] - oy) <= ENCLOSE_PROTECT_M).any(axis=1)
+        keep_x, keep_y = np.concatenate([ox, bx[on]]) - center[0], np.concatenate([oy, by[on]]) - center[1]
+        inside = np.stack([np.abs(c * keep_x + s * keep_y), np.abs(-s * keep_x + c * keep_y)], axis=1)   # room frame
+        half = np.maximum(half, inside.max(axis=0) + margin)
+    walled = room_distances(angles, center, heading, half) + rng.normal(0.0, ENCLOSE_NOISE_M, size=len(angles))
+    return np.minimum(ranges, walled).astype(np.asarray(scan).dtype)
+
+
 def frame_batch(split: "FrameSplit", frames: np.ndarray, device) -> torch.Tensor:
     """The scans `[B, N]` of global `frames`."""
     return torch.from_numpy(split.scans[frames]).to(device)
@@ -2024,6 +2079,11 @@ def train_calibration(args) -> None:
                        for s, g, o, w in zip(scans, people, by_class, windows, strict=True)]
                 scans, people, by_class = [c[0] for c in cut], [c[1] for c in cut], [c[2] for c in cut]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+            if args.enclose:
+                # After the mirror, so the room is drawn around the people where this scan has them.
+                walled = rng.random(len(frames)) < args.enclose
+                scans = [enclose(s, g, o, angles, rng) if w else s for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             logit, votes, _ = net(ranges)
             targets = [make_targets(anchor_ranges(s, net.max_range_m), angles,
                                     class_annotations(spec, g, o, net.head_kind),
@@ -2785,6 +2845,9 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--context-dropout", type=float, default=0.0, help="item 107: the probability that a training scan "
                        "keeps only a random window of 30-70%% of its beams, the rest read as no return and the people outside "
                        "it dropped from the targets, so no fixed layout of a training recording can be relied on; 0 is off")
+    step2.add_argument("--enclose", type=float, default=0.0, help="the probability that a training scan is enclosed by a "
+                       "synthetic room: each beam reads the nearer of its return and a random rectangle's wall, the room grown "
+                       "until its wall stands behind every labelled object, so open scenes are also seen enclosed; 0 is off")
     step2.add_argument("--local-level", action="store_true", help="item 104's arm L: a cutout-like branch over a 1 m metric window "
                        "sets each beam's logit, and the U-Net's logit is added with its mean over the scan removed, so whole-scan "
                        "context re-ranks beams inside a scan and cannot move the scan's level")

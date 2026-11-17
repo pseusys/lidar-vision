@@ -2,7 +2,7 @@
 
 **Temporary doc** (`memory/dos-and-donts.md`), opened 2026-11-16.
 It refines one proposal: train stage 2 on open scans that have been enclosed by synthetic walls, so DROW's enclosed test scenes are not outside what it has seen.
-**Status: a design awaiting the owner's approval; nothing is built.**
+**Status: approved 2026-11-17 as a phase-1 screen; built and checked on the real files 2026-11-18, four one-seed arms queued (`utils/queue_phase1.py`).**
 It ends at that decision: approved and measured, the augmentation goes to `docs/ARCHITECTURE.md`'s training recipe, its condition to the A2 conditions page, and the result to `CHANGELOG.md`; rejected, to `memory/rejected-ideas.md`.
 Every number here is in `CHANGELOG.md`; person AP at DROW's own radii, stage 2 alone, unless a row says otherwise.
 
@@ -36,7 +36,8 @@ Every number here is in `CHANGELOG.md`; person AP at DROW's own radii, stage 2 a
 - **With probability `p`, a training scan is enclosed by a rectangle around the sensor**: a random orientation, half-extents drawn from 1-4 m (a long, narrow draw is a corridor), and every beam's range becomes `min(r, d(theta))`, the nearer of its own return and the rectangle's wall along its bearing.
   Beams nearer than the wall are untouched: people, furniture, and real walls already near; beams past it, no-return beams included, now return off a wall.
 - **Every labelled object stays in view, by construction.**
-  The rectangle is grown until, along the bearing of each annotated person, wheelchair and walker, its wall lies a margin behind the object, the margin drawn from 0.2-1.0 m so the person-in-front-of-a-wall case of the enclosed test is trained.
+  The rectangle's sides are pushed out, each only as far as it must, until every annotated person, wheelchair and walker -- and every beam within 0.6 m of one -- lies a margin inside it, the margin drawn from 0.2-1.0 m so the person-in-front-of-a-wall case of the enclosed test is trained.
+  Each side moves on its own, so a person far down one axis lengthens the room rather than widening it; the first version grew the whole room about the sensor, and a single far label then inflated it in every direction (section 3).
   No label is removed and no label moves; the targets are built afterwards from the new scan, as they are after `--mirror`.
 - **The walls carry 1 cm of range noise**, a fixed figure in metres rather than a DROW constant, so the augmentation is the same on every dataset.
 - **Stage 2 only.**
@@ -56,6 +57,20 @@ The evidence rule (`memory/dos-and-donts.md`) applies: a synthetic unit test is 
 1. **No labelled object's beams change**, counted over the whole augmented training split: the number must be zero.
 2. **The asymmetry moves**: with the training split augmented at `p` = 0.5, the share of official test scans under the augmented train's 10th percentile of median return, from 72.3% now; if it does not approach the other partitions' 9-11%, the rooms are the wrong size and the design is revised before a run.
 3. **A picture**: a handful of augmented training scans beside enclosed test scans, for the owner to look at.
+
+**Done 2026-11-18** (`utils/enclose_check.py`, official DROW):
+
+| check | result |
+| --- | --- |
+| labels and beams read in one convention: labelled objects with a beam endpoint within 0.6 m | 99.2% of 40,408 |
+| beams on a labelled object whose range changed, every training scan enclosed | **0** of 834,599 |
+| official test under the training split's 10th percentile of median return: unaugmented / at 0.5 / at 1.0 | 72.3% / **53.5%** / **39.8%** |
+| the same with the first, uniform growth | -- / 55.1% / 45.5% |
+
+The first two hold.
+The third moves about half way rather than to 9-11%, and the picture (`results/enclose_check.png`) says why: official DROW's enclosed test scans are corridors -- two walls 1-3 m apart, open along the axis -- and a 1-4 m room around open training scenes is a different shape.
+Under the owner's one-seed rules (no bars, decisions in phase 3) the design is not revised before running: both probabilities run, 0.5 as designed and 1.0 as a dose point.
+**A corridor-shaped draw** -- two parallel walls 0.7-2 m from the sensor, 10 m or more along the axis -- is the revision this check points to, and it is the owner's call.
 
 ## 4. The measurement, and what would count
 

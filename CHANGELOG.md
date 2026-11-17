@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The geometry augmentation built and checked on the real files, and phase 1's first seven screens queued (2026-11-18)
+
+*keywords: item 113, step2 --enclose, enclose, room_distances, ENCLOSE_HALF_EXTENT_M ENCLOSE_MARGIN_M ENCLOSE_NOISE_M ENCLOSE_PROTECT_M, utils/enclose_check.py, results/enclose_check.json, results/enclose_check.png, per-axis growth, 0 of 834,599 protected beams changed, 99.2% of labels have a beam within 0.6 m, test under train p10 72.3 53.5 39.8, corridors, items 130 131 132 queued, utils/queue_phase1.py, gate failed while code was being edited*
+
+**Built** (`train_takheliped.py`, tests first in `tests/test_geometry_augmentation.py`): `step2 --enclose P` encloses
+each training scan with probability `P` in a random rectangle around the sensor -- half-extents 1-4 m, any heading,
+the sensor in its inner seven tenths -- each beam reading the nearer of its return and the wall, with 1 cm of wall
+noise. Every labelled person, wheelchair and walker, and every beam within 0.6 m of one, is kept a drawn 0.2-1.0 m
+inside the room. Off by default, and it draws nothing when off.
+
+**The checks on official DROW** (`utils/enclose_check.py`, before any training):
+
+| check | result |
+| --- | --- |
+| labels and beams in one convention: labelled objects with a beam endpoint within 0.6 m | **99.2%** of 40,408 |
+| beams on a labelled object whose range changed, every training scan enclosed | **0** of 834,599 |
+| official test scans under the training split's 10th percentile of median return: unaugmented / enclosed at 0.5 / at 1.0 | 72.3% / **53.5%** / **39.8%** |
+
+**The growth rule changed once, on what the third check showed.** As first written, the room grew uniformly about the
+sensor until it held every label, so one person 10 m away inflated the whole room and the scan barely changed (55.1% /
+45.5% on the third check). The design says only that the room grows until its wall stands behind every labelled
+object; growing each side only as far as the labels need meets that and keeps a corridor a corridor (53.5% / 39.8%).
+
+**The asymmetry moves, but not to the other partitions' 9-11%**: the picture (`results/enclose_check.png`) shows why --
+official DROW's enclosed test scans are corridors, two walls 1-3 m apart and open along the axis, and a 1-4 m room
+around open training scenes reaches about half way. A corridor-shaped draw would be a change to the agreed design, so it
+is the owner's to choose; under the one-seed rules both probabilities run instead, 0.5 as designed and 1.0 as a dose
+point.
+
+**Phase 1's queue** (`utils/queue_phase1.py`, task `lidar_phase1`), seven stage-2 runs at seed 0, each an existing run
+plus one change, pinned flag for flag by `tests/test_phase1_queue.py`: the scan-wide DROW stage 2 under the softmax
+head (row 130); the per-beam norm on FROG under DROW's annotation pattern (131) and at 0.5 deg (132); and the
+augmentation on the per-beam norm at kernel 5 -- official DROW at 0.5 and 1.0, `geometry-balanced` at 0.5, FROG at 0.5.
+A first launch at 00:30 stopped at its gate: three tests that read `train_takheliped.py`'s source failed while the
+augmentation was being written into it; they pass on the finished file, as the full suite does (2,153 passed). A
+quarter-epoch FROG smoke run with every scan enclosed trained and tested.
+
 ## Phase 0 done: FROG's per-beam detector on peak-centred averages reads 85.46% at one seed, and the queue launchers no longer import torch (2026-11-18)
 
 *keywords: item 120 closed, frog_k5_val_chosen_freeze_s0 85.46, FROG cost of the per-beam norm 0.65 pp at seed 0, chain stopped at seed 1, item 121 closed spec passed to evaluate, item 129 closed utils/run_tables.py, item 112 closed fused layer_norm, tests/test_queue_imports.py, results/drow_stage3_k5.json, softmax mean 62.34, access violation in dropout once*

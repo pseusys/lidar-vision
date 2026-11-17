@@ -62,3 +62,13 @@ def test_the_launcher_imports_no_torch():
     probe = f"import sys; sys.path.insert(0, {str(UTILS)!r}); import queue_phase1; print('torch' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=UTILS, timeout=120)
     assert out.stdout.strip().splitlines()[-1] == "False", out.stderr
+
+
+def test_the_geometry_arms_are_their_stage_2s_plus_enclose_alone():
+    import queue_frog_field as frog_field
+    pairs = {"drow_field_k5_enclose_s0": (k5.drow_stage2("drow_field_k5", 0), 0.5),
+             "drow_field_k5_enclose_all_s0": (k5.drow_stage2("drow_field_k5", 0), 1.0),
+             "drow_balanced_k5_enclose_s0": (k5.drow_stage2("drow_balanced_k5", 0), 0.5),
+             "frog_field_k5_enclose_s0": (frog_field.stage2("frog_field_k5", 0), 0.5)}
+    for name, (reference, probability) in pairs.items():
+        assert differences(job(name, q.JOBS), reference) == {"enclose": probability}, name
