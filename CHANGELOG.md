@@ -38,6 +38,53 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW end to end on the new stage 2: the whole detector from 43.8% to 54.8%, and 62.3% with the softmax head (2026-11-17)
+
+*keywords: item 115 closed, drow_default_radii_stage3_s0 s1, drow_field_k5_stage3_s0 s1, drow_softmax_k5_stage3_s0 s1, step2_calibration.val_chosen.pth, --val-chosen, frozen stage-3 recipe on DROW, whole detector 43.82 54.77 62.35, memory lift 13.98 14.03 15.95, prediction met, seeds 0-1 the high pair, exchange rate inf means no false negative added, DR-SPAAM published weights 69.08, cutout 63.20*
+
+**The run**: `queue_position_norm_k5.py`, stage 3 at the frozen recipe (`--dataset drow --recurrence mingru --chunk-s 10
+--no-exchange --no-learned-match --no-coast`) on three stage 2s at seeds 0-1, each averaged by the rule the owner
+approved on 2026-11-16 (`average_checkpoints.py --val-chosen`). Val chose the unaveraged val-best checkpoint for
+four of the six (all three seed-0 runs and the softmax seed 1) and a window centred on the run's peak for the other two
+(old norm s1 7.24-8.24, per-beam s1 9.73-11.23), as row 114's reading predicted. Whole recordings, every annotated
+test frame (stride 1), read from each run's `step3a_results.json`; the queue's own `drow-stage3` reading runs after
+FROG's stage-3 runs and reads the same files. Each run took 3.5-7.7 h: about an hour of candidate caches, then
+7-minute epochs, 15-48 of them.
+
+| stage 2 under the memory | candidates, s0 / s1 / **mean** | whole detector, s0 / s1 / **mean** | the memory's lift |
+| --- | --- | --- | ---: |
+| scan-wide norm, binary head (the frozen architecture, the control) | 28.62 / 31.06 / **29.84%** | 45.19 / 42.44 / **43.82%** | +13.98 pp |
+| per-beam norm, kernel 5, binary head | 40.28 / 41.19 / **40.74%** | 54.54 / 54.99 / **54.77%** | +14.03 pp |
+| per-beam norm, kernel 5, softmax head | 45.86 / 46.94 / **46.40%** | 63.32 / 61.37 / **62.35%** | +15.95 pp |
+
+**The prediction is met**: the whole-detector gain is at least the candidates' gain -- per-beam against the control
++10.95 against +10.90 pp, the softmax head against the control +18.53 against +16.56 pp, the softmax head against the
+binary one +7.58 against +5.66. The memory's lift does not shrink as its candidates improve; under the softmax head it
+grows.
+
+**Against the DROW references scored by this harness on the same frames** (`docs/DROW.temp.md`):
+
+| detector | DROW test AP | CPU ms/frame, 4 threads, FROG's 720-beam scans |
+| --- | ---: | ---: |
+| **ours, per-beam norm + softmax head, two seeds** | **62.35%** | 20.04 with the binary head; the softmax head's two extra columns not timed |
+| DROW3 `T=1`, retrained here on DR-SPAAM's recipe | 63.20% | not timed at `T=1` |
+| DROW3, its published weights | 66.48% | 320.93 |
+| DR-SPAAM, its published weights, streaming | 69.08% | 1,195.88 |
+
+Our detector is temporal, so DR-SPAAM is the like-for-like reference: 6.7 pp behind its published weights, at about a
+sixtieth of its CPU cost. No DR-SPAAM has been retrained on DROW here.
+
+**The caveat that governs the level**: seeds 0-1 are the high pair of five for both per-beam stage 2s (softmax
+46.40% against the five-seed 42.77%, binary 41.79% against 40.05%), so the whole-detector means above compare the
+three stage 2s at the same seeds and overstate the per-beam detector's level by an unmeasured amount. **What it means
+for the A1 / A2 call**: the per-beam stage 2 (with the softmax head on a dataset that annotates look-alikes) is worth
++11 to +18.5 pp to DROW's whole detector, where on FROG the per-beam norm cost the whole detector 1.78 pp (row 108),
+before row 120's better-placed FROG averages report.
+
+**Read on the way**: the softmax seed-0 log prints an exchange rate of `inf`. It is false positives removed per false
+negative added (`exchange_rate`), unbounded when the memory adds none -- there it removed half the candidates' false
+positives at 0.3 (1.957 -> 0.939 per frame) and lowered false negatives (0.192 -> 0.187). Not a fault.
+
 ## Two designs for the owner: a receptive field in metres, and enclosing open training scans (2026-11-16)
 
 *keywords: item 111, item 113, docs/METRIC_FIELD.temp.md, docs/GEOMETRY_AUGMENTATION.temp.md, range-conditioned dilated convolutions, Bewley CoRL 2020, arXiv 2005.09927, soft range gating, --field-m proposed, --enclose proposed, synthetic room, background transplant, field sweep by band, best field shrinks with range, donor count deferred*

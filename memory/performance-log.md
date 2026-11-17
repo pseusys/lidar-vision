@@ -37,8 +37,8 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | Li2Former | published | 76.4% *(Li2Former-A, `T=5`; 74.8% without the AFM; 72.5% at `d=0.3`)* | gap² | 81.4% |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
-| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **29.5%**¹⁴ | **82.8%**¹² *(superseded recipe 82.2%⁹; old recipe 77.7%⁴)* | **59.7%**¹⁵ |
-| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **46.0%**¹⁴ | **86.3%**¹² *(superseded architecture 86.0%¹¹; with the coasting head 85.9%⁹; old recipe 83.3%⁵)* | **59.3%**¹⁵ |
+| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **28.9%**¹⁶ *(DROW drop-in 42.8%¹⁶; one seed 2026-11-05 29.5%¹⁴)* | **82.8%**¹² *(superseded recipe 82.2%⁹; old recipe 77.7%⁴)* | **59.7%**¹⁵ |
+| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **43.8%**¹⁶ *(DROW drop-in **62.3%**¹⁶; one seed 2026-11-05 46.0%¹⁴)* | **86.3%**¹² *(superseded architecture 86.0%¹¹; with the coasting head 85.9%⁹; old recipe 83.3%⁵)* | **59.3%**¹⁵ |
 
 **DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the frozen detector clears it by 10.7 pp.**
 That margin was **7.7 pp** while this file still led with the old recipe's 83.3%, and the sentence outlived the number by three weeks -- which is the failure the stale-number audit existed to fix and the reason each cell here now carries the configuration it was measured on.
@@ -91,6 +91,12 @@ When quoting FROG, always say which `d`.
 ⁰ **The algorithm is not this project's**: `AlgorithmicDetector` is the two-tier leg+chest clustering-and-tracking detector written by **prof. O. Aycard**, ported here from his C++ (`library/cpp_core/sources/detector.cpp`, "Written by O. Aycard").
 Credit it as his in anything published from this repo; only the pybind11 binding, the Python wrapper and the evaluation harness around it are ours.
 It is a classical reference point, not a baseline taken from any of the papers compared here (`../docs/RESEARCH.md` §2.1), and the formal reference to cite is `../TODO.md` §A.
+
+¹⁶ **DROW-native, 2026-11-16/17** (`CHANGELOG.md`), at DROW's own radii (0.35 / 0.6 / 0.4 m) and its 29.99 m limit, every annotated test frame.
+The plain cells are the frozen architecture: stage 2 at five seeds, 28.92%; the whole detector at seeds 0-1, each on its stage 2's val-chosen weights (`average_checkpoints.py --val-chosen`), 43.82%.
+**The drop-in is the per-beam norm at kernel 5 with DROW's softmax head over its three classes, and it is not adopted** -- the A1 / A2 call is the owner's: stage 2 42.77% at five seeds, the whole detector 62.35% at seeds 0-1, which are the high pair of the five, so that cell is a same-seed comparison with the 43.82% beside it rather than the drop-in's level.
+The like-for-like reference for a temporal detector is DR-SPAAM's published weights scored by this harness, 69.08%; no DR-SPAAM has been retrained on DROW here, and DROW3 `T=1` retrained here reads 63.20%.
+CPU on the protocol below, with the per-beam stage 2 and the binary head: 20.04 ms per frame, against DR-SPAAM's 1,195.88.
 
 ¹⁵ **JRDB-native, one seed, 2026-11-14** (`CHANGELOG.md`): the frozen architecture with JRDB's own values only -- the driver's 25 m range limit and a 0.4 m label radius -- read DR-SPAAM's way (`data-model.md`): DR-SPAAM's 10 test recordings, every labelled frame, ground truth the labels the laser sees.
 Trained on 14 of DR-SPAAM's 17 training recordings, with 3 held out as val; stage 3 on stage 2's val-best checkpoint, unaveraged.

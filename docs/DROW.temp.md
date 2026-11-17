@@ -145,36 +145,40 @@ DROW runs peak at epochs 5.5-10.5.
 
 ## 6. The whole detector on DROW
 
-| | candidates | whole detector | the memory's lift |
+Stage 3 at the frozen recipe on each stage 2's val-chosen weights, seeds 0-1, every annotated test frame (2026-11-17):
+
+| stage 2 under the memory | candidates | whole detector | the memory's lift |
 | --- | ---: | ---: | ---: |
-| scan-wide norm, 0.6 m labels, one seed (2026-11-05) | 23.45% | **46.0%** | +22.56 pp |
+| scan-wide norm, binary head (the frozen architecture) | 29.84% | **43.82%** | +13.98 pp |
+| per-beam norm, kernel 5, binary head | 40.74% | **54.77%** | +14.03 pp |
+| per-beam norm, kernel 5, softmax head | 46.40% | **62.35%** | +15.95 pp |
 | FROG, frozen, three seeds, for scale | 82.80% | 86.29% | +3.49 pp |
 
-- **This is the only DROW whole-detector figure, and it is a floor**: one seed, the superseded stage 2, labels at 0.6 m, and a stage 2 averaged well before its peak.
-- **The memory's lift is large on DROW and rose with its candidates** in the earlier DROW chains that still stand (+22.56 pp over 23.45%, +17.69 pp over 19.82%), so a better stage 2 should be expected to lift the whole detector at least as much as it lifts the candidates.
-  That is the prediction the next DROW stage-3 runs test.
-- **No whole-detector number exists yet on the per-beam stage 2**, binary or softmax.
+- **The new stage 2's gain carries through the memory whole**: +10.95 pp to the whole detector for +10.90 to the candidates, and +18.53 for +16.56 with the softmax head, which is the prediction the runs were set (the whole-detector gain at least the candidates').
+- **Against DROW's temporal reference**, DR-SPAAM's published weights scored here at 69.08%, the softmax arm is 6.7 pp behind at about a sixtieth of the CPU cost; against the cutout retrained here at `T=1`, 63.20%, it is level.
+- **Seeds 0-1 are the high pair of five for both per-beam stage 2s**, so these are same-seed comparisons, not the detector's level.
+- The earlier figure, 46.0% at one seed (2026-11-05), stood on the old stage 2 at 0.6 m labels averaged well before its peak, and is superseded by the control row.
 
 ## 7. The DROW architecture as it stands
 
 | part | frozen FROG detector | on DROW now | measured end to end on DROW |
 | --- | --- | --- | --- |
-| block normalisation | scan-wide, `GroupNorm(1, C)` | per beam, ConvNeXt's (`--norm position`) | no |
-| depthwise kernel | 7 | 5 | no |
-| head | binary | softmax over person / wheelchair / walker | no |
-| label radii | 0.6 m | 0.35 / 0.6 / 0.4 m per class | the 46.0% used 0.6 m |
+| block normalisation | scan-wide, `GroupNorm(1, C)` | per beam, ConvNeXt's (`--norm position`) | yes, seeds 0-1: whole detector 43.82 -> 54.77% |
+| depthwise kernel | 7 | 5 | yes, with the norm above |
+| head | binary | softmax over person / wheelchair / walker | yes, seeds 0-1: 54.77 -> 62.35% |
+| label radii | 0.6 m | 0.35 / 0.6 / 0.4 m per class | yes, every run since 2026-11-16 |
 | range limit | 10 m | 29.99 m | yes |
-| weight averaging | the standard menu | proposed: val chooses, unaveraged allowed | no |
-| stage 3 | minGRU memory, 10 s chunks, no exchange, no learned match, no coasting | the same recipe | yes, on the old stage 2 |
+| weight averaging | the standard menu | val chooses, unaveraged allowed (approved 2026-11-16) | yes, every run since 2026-11-16 |
+| stage 3 | minGRU memory, 10 s chunks, no exchange, no learned match, no coasting | the same recipe | yes, on all three stage 2s |
 
 ## 8. DROW against FROG: what each change does on each
 
-| change | DROW, stage 2 | FROG, stage 2 | FROG, whole detector |
-| --- | ---: | ---: | ---: |
-| per-beam norm, kernel 5, in place of the scan-wide norm | **+11.1 pp** (five seeds each; +12.8 at two) | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
-| averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | +0.78 pp for the per-beam norm, none for the frozen | not measured |
-| softmax head over three classes | +2.7 pp (five seeds), +1.6 pp on `geometry-balanced` | not applicable: one class | -- |
-| `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | -- | -- |
+| change | DROW, stage 2 | DROW, whole detector | FROG, stage 2 | FROG, whole detector |
+| --- | ---: | ---: | ---: | ---: |
+| per-beam norm, kernel 5, in place of the scan-wide norm | **+11.1 pp** (five seeds each; +12.8 at two) | **+10.95 pp** (43.82 -> 54.77%, seeds 0-1) | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
+| averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | not measured apart | +0.78 pp for the per-beam norm, none for the frozen | not measured |
+| softmax head over three classes | +2.7 pp (five seeds), +1.6 pp on `geometry-balanced` | **+7.58 pp** (54.77 -> 62.35%, seeds 0-1) | not applicable: one class | -- |
+| `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | not measured | -- | -- |
 
 ### What each partition looks like before any model is trained (2026-11-16)
 
