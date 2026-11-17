@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The work from here runs in phases, one seed per test, decisions together afterwards (2026-11-17)
+
+*keywords: one-seed screening, phases 0-5, TODO section 0, no automatic bars, phase 3 decisions, phase 4 finalisation multi-seed, third party one seed no bug fixing, item 120 seed 0 only, items 129-137 opened, items 91 97 102 104 108 110 closed, A39 kept as a phase-1 screen*
+
+**The owner's rules** (recorded in `TODO.md` §A section 0 and `memory/dos-and-donts.md`): every test in phases 1-2
+runs at one seed; nothing is gated on another test or declared a winner -- the owner and the agent decide together
+in phase 3, on the numbers; multiple seeds only in phase 4, for the architecture being frozen; third-party models at
+one seed on their published recipe, a far-off result left as it is unless the authors published documented training
+scripts (LFE on FROG is investigated, Li2Former's and LFE-on-DROW's results are not). **The phases**: 0 wrap up,
+1 DROW tests, 2 JRDB tests, 3 decide, 4 finalise on every dataset and re-freeze, 5 third-party final numbers. A new
+experiment goes into its phase after the existing ones. The estimate given the owner: about 10-12 days and 100-150
+GPU-hours to final numbers.
+
+**Row 120 runs at seed 0 only**: seeds 1-2 are multi-seed validation of an architecture not yet frozen, so they move
+to phase 4, about 15 GPU-hours later.
+
+**Opened**: 129 a queue launcher without torch (phase 0); 130 the scan-wide norm under the softmax head, 131 FROG at
+DROW's training volume, 132 FROG at 0.5 deg under the per-beam norm -- the three cheap arms that separate the
+candidate properties the 2026-11-16 statistics left standing (phase 1); 133 two more seeds of JRDB's baseline, a
+calibration the owner may take (phase 2); 134 the finalisation runs (phase 4); 135 DR-SPAAM retrained on DROW, 136
+DROW3's cutout retrained on FROG, 137 every third-party detector timed on DROW's and JRDB's own scans (phase 5).
+
+**Closed, with what each row still held**:
+
+- **91**, the stopping rule as DROW's variance source: a noise measurement needs seeds by nature, which the rules
+  reserve for phase 4. Its two cheap moves -- evaluate every 0.5 epoch, or `--min-epochs 8` -- are recipe choices
+  phase 3 can make for phase 4 without a screen.
+- **97**, the four-cell design: the receptive-field dose-response ran (the field sweep, 2026-11-10/11), and its last
+  cell, the cutout trained on FROG, is row 136.
+- **102**: done -- the property was the whole-scan `GroupNorm(1, C)`, found by row 107.
+- **104**, locality as a stage-2 option: its arms were measured (scan-normalised range and the local level, 2026-11-09),
+  its receptive-field cap became the field sweep and row 111, its geometry augmentation row 113. Not carried: the
+  per-beam gate on whole-scan context, since the per-beam norm removed the coupling it was meant to gate. The A1 / A2
+  framing it carried stays in `TODO.md`'s "How this line ends".
+- **108** and **110**: measured (2026-11-12), both in this file; they are phase 3's inputs.
+
+**A39** (a locally range-centred input channel) is kept, as an optional phase-1 screen: it is untested and absorbed
+one of §D's DROW ideas, so deleting it would lose the idea.
+
 ## DROW end to end on the new stage 2: the whole detector from 43.8% to 54.8%, and 62.3% with the softmax head (2026-11-17)
 
 *keywords: item 115 closed, drow_default_radii_stage3_s0 s1, drow_field_k5_stage3_s0 s1, drow_softmax_k5_stage3_s0 s1, step2_calibration.val_chosen.pth, --val-chosen, frozen stage-3 recipe on DROW, whole detector 43.82 54.77 62.35, memory lift 13.98 14.03 15.95, prediction met, seeds 0-1 the high pair, exchange rate inf means no false negative added, DR-SPAAM published weights 69.08, cutout 63.20*
