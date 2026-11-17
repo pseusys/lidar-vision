@@ -96,9 +96,9 @@ after that phase's existing items.**
 | 1 | 124 | DROW's bursts densified by interpolating real labels, leave-one-out validated first (the validation loads DROW: GPU idle only) | ~15 min | ½ day | agreed |
 | 1 | 125 | stage 2's coarse temporal convolution, on 124's densified bursts | ~40 min + ~6 h end to end | ½ day | agreed |
 | 1 | 78 | beam-roll augmentation | ~15 min | 1-2 h | agreed |
-| 1 | 130 | **the scan-wide norm under the softmax head** -- what: one DROW seed of the frozen stage 2 with `--head multiclass --class-norm softmax`; why: if look-alikes are why the per-beam norm helps, its gain shrinks under a head that teaches them (`CHANGELOG.md`, the property statistics); the old arm carried the broken softmax score | ~15 min | -- | agreed |
-| 1 | 131 | **FROG cut to DROW's training volume** -- what: per-beam and scan-wide stage 2 on ~17.7k FROG training frames; why: separates volume from the other DROW properties (119) | ~30 min | 1 h | agreed |
-| 1 | 132 | **FROG at 0.5 deg under the per-beam norm** (`--beam-stride 2`; the scan-wide half exists) -- why: separates angular resolution (119) | ~25 min | -- | agreed |
+| 1 | 130 | **the scan-wide norm under the softmax head** -- what: one DROW seed of the frozen stage 2 with `--head multiclass --class-norm softmax`; why: if look-alikes are why the per-beam norm helps, its gain shrinks under a head that teaches them (`CHANGELOG.md`, the property statistics); the old arm carried the broken softmax score | ~15 min | -- | queued (`queue_phase1.py`) |
+| 1 | 131 | **FROG supervised as sparsely as DROW** -- what: the per-beam norm at kernel 5 under DROW's annotation pattern (5% of scans, in bursts; FROG keeps about 5.3k supervised frames against DROW's 17.7k), against the scan-wide norm's run under the same pattern (`frog_drow_pattern_s0`, which cost the scan-wide norm 0.55 pp); why: separates supervision from the other DROW properties (119) | ~25 min | -- | queued (`queue_phase1.py`) |
+| 1 | 132 | **FROG at 0.5 deg under the per-beam norm** (`--beam-stride 2`; the scan-wide half exists) -- why: separates angular resolution (119) | ~25 min | -- | queued (`queue_phase1.py`) |
 | 1 | -- | each change above that phase 3 may want, end to end on DROW at one seed | ~5-7 h each | readings | after its stage 2 |
 | 1 | 76, 77 | DROW memory chunk length 35 s; slot capacity K = 64 / 128 | ~11½ h; ~7-14 h | small | optional |
 | 1 | A39 | a locally range-centred input channel -- untested, and cheap at one seed | ~15 min | code | optional |
