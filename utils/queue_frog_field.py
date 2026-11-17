@@ -13,7 +13,7 @@ and kernel 3 under the per-beam norm, two FROG seeds each, read against the per-
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import FROG_FIELD_RUNS, NORM_SEEDS
+from run_tables import FROG_FIELD_RUNS, NORM_SEEDS
 from run_queue import Job, REPO, main
 
 RECIPE = ("--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3", "--norm", "position")

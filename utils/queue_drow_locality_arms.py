@@ -19,7 +19,7 @@ way. No bar: the owner reads the results, and nothing is adopted automatically.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import ARM_RUNS, ARM_SEEDS
+from run_tables import ARM_RUNS, ARM_SEEDS
 from run_queue import Job, REPO, main
 
 DROW = ("--dataset", "drow")

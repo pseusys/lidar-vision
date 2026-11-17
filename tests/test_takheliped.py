@@ -216,6 +216,20 @@ class TestTheNormalisation:
         assert torch.allclose(y.mean(dim=1), torch.zeros(2, 7), atol=1e-5)
         assert torch.allclose(y.var(dim=1, unbiased=False), torch.ones(2, 7), atol=1e-3)
 
+    def test_the_per_position_norm_is_its_formula_with_any_learnt_scale_and_shift(self):
+        """Whatever kernel computes it, the norm stays `(x - mean) / sqrt(var + eps) * w + b` over the channels alone,
+        so every checkpoint trained with it reads the same numbers."""
+        torch.manual_seed(0)
+        norm = ChannelNorm(6)
+        with torch.no_grad():
+            norm.weight.copy_(torch.randn(6))
+            norm.bias.copy_(torch.randn(6))
+        x = torch.randn(3, 6, 11) * 5.0 + 2.0
+        mean = x.mean(dim=1, keepdim=True)
+        var = (x - mean).pow(2).mean(dim=1, keepdim=True)
+        expected = (x - mean) / (var + norm.eps).sqrt() * norm.weight[:, None] + norm.bias[:, None]
+        torch.testing.assert_close(norm(x), expected, atol=1e-5, rtol=1e-5)
+
     def test_the_default_is_the_scan_wide_norm_every_checkpoint_was_trained_with(self):
         net = CalibrationNetwork(_angles(64, 60.0), channels=(8, 16, 32), blocks=(1, 1, 1), bottleneck_blocks=1, max_range_m=30.0)
         assert isinstance(net.encoder[0][0].norm, torch.nn.GroupNorm)

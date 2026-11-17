@@ -14,7 +14,7 @@ train AP falls toward the cutout's and far-range test AP rises; nothing moving a
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import FIELD_RUNS, NORM_SEEDS
+from run_tables import FIELD_RUNS, NORM_SEEDS
 from run_queue import Job, REPO, main
 
 RECIPE = ("--dataset", "drow", "--max-range-m", "29.99", "--eval-max-range-m", "10", "--label-radius", "0.35", "0.6", "0.4",

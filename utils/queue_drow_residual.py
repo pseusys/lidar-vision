@@ -19,7 +19,7 @@ Two seeds each, the headline's exact recipe at DROW's default radii; `drow_defau
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import RESIDUAL_RUNS, RESIDUAL_SEEDS
+from run_tables import RESIDUAL_RUNS, RESIDUAL_SEEDS
 from run_queue import Job, REPO, main
 
 DROW = ("--dataset", "drow")

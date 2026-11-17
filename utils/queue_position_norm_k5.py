@@ -26,8 +26,7 @@ Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` sh
 
 from pathlib import Path
 
-from average_checkpoints import VAL_CHOSEN_NAME as VAL_CHOSEN
-from drow_locality_property import DROW_STAGE3_RUNS, DROW_STAGE3_SOURCES, FREEZE_RUNS, FREEZE_SEEDS, HEAD_SEEDS, NORM_SEEDS
+from run_tables import DROW_STAGE3_RUNS, DROW_STAGE3_SOURCES, FREEZE_RUNS, FREEZE_SEEDS, HEAD_SEEDS, NORM_SEEDS, VAL_CHOSEN_NAME as VAL_CHOSEN
 from run_queue import CHECKPOINTS, Job, REPO, main
 
 NEW = ("--norm", "position", "--kernel-size", "5")

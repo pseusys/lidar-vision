@@ -119,80 +119,23 @@ from train_takheliped import (DROW, FROG, MATCH_RADIUS_M, EVAL_BATCH, FrameSplit
                               evaluate_calibration, frames_from_dataset, keep_window, load_frames, recording_bounds,
                               score_detections)
 
+from run_tables import (ARM_RUNS, AVERAGING_RUNS, BALANCED_HEAD_RUNS, CUTOUT, CUTOUT_BALANCED, DROW_STAGE3_RUNS, FIELD_RUNS,
+                        FOLLOWUP_RUNS, FREEZE_RUNS, FROG_FIELD_RUNS, HEAD_RUNS, NORM_RUNS, OURS, OURS_FROG, PARTITION_RUNS,
+                        PARTS_RUNS, RESIDUAL_RUNS)
+
 _HERE = Path(__file__).parent
-CHECKPOINTS = _HERE.parent / "checkpoints_three_horizon"
-#: The headline stage 2's two seeds, and DROW3 retrained here on DR-SPAAM's recipe (`TODO.md` item 92).
-OURS = {"ours_s0": CHECKPOINTS / "drow_stage2_s0" / "step2_calibration.best.pth",
-        "ours_s1": CHECKPOINTS / "drow_headline_s1" / "step2_calibration.best.pth"}
-CUTOUT = _HERE.parent / "checkpoints_drow" / "drow_t1_drspaam_recipe.pth"
-#: The same recipe on `geometry-balanced` (item 106's phase 2).
-CUTOUT_BALANCED = _HERE.parent / "checkpoints_drow" / "drow_t1_drspaam_recipe_geometry_balanced.pth"
 #: Reading 12's bands of the person's range: DROW test's median person stands at 2.76 m, its train's at 4.51 m.
 RANGE_EDGES_M = (0.0, 2.0, 3.0, 5.0, 10.0, 30.0)
-#: Reading 13's runs (`queue_drow_residual.py` trains them): each with the partition it trained on, two seeds.
-RESIDUAL_SEEDS = (0, 1)
 #: Reading 14's context probe: the half-width of the arc a person keeps around them, the rest blanked.
 PROBE_ARC_M = 0.75
-#: Reading 15's runs (`queue_drow_norm.py` trains the new ones): the per-beam norm against the scan-wide one, two seeds.
-NORM_SEEDS = (0, 1)
-NORM_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in NORM_SEEDS]
-             for name in ("drow_default_radii", "drow_position_norm", "frog_scan_norm", "frog_position_norm")}
-#: Reading 16's runs (`queue_drow_field.py`): the per-beam norm at three receptive fields, 180 / 104 / 58 beams against the
-#: headline shape's 256, two seeds each, beside the per-beam norm at the headline shape.
-FIELD_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in NORM_SEEDS]
-              for name in ("drow_position_norm", "drow_field_k5", "drow_field_k3", "drow_field_k3_small")}
-#: Reading 17's runs: the headline, the per-beam norm and its three smaller fields, two seeds each.
-PARTS_RUNS = {"drow_default_radii": NORM_RUNS["drow_default_radii"], **FIELD_RUNS}
 CROWDING_BINS = ("no person", "one person", "2-3 people", "4 or more")
-#: Reading 18's FROG runs (`queue_frog_field.py` trains the two new ones): both norms, and the per-beam norm at two fields.
-FROG_FIELD_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in NORM_SEEDS]
-                   for name in ("frog_scan_norm", "frog_position_norm", "frog_field_k5", "frog_field_k3")}
-#: Reading 19's runs (`queue_position_norm_k5.py` trains the new ones): the per-beam norm at kernel 5 with the multi-class
-#: head on official DROW, and on `geometry-balanced`, beside the binary head on official and the old stage 2 on the partition.
-FOLLOWUP_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in NORM_SEEDS]
-                 for name in ("drow_field_k5", "drow_multiclass_k5", "drow_geometry_balanced", "drow_balanced_k5",
-                              "drow_multiclass_k5_long", "drow_softmax_k5")}
-#: Reading 20's stage-3 runs: the frozen detector's three seeds, and the same pipeline on the per-beam norm at kernel 5.
-FREEZE_SEEDS = (0, 1, 2)
-FREEZE_RUNS = {"frozen": [CHECKPOINTS / f"a71_freeze_s{s}" for s in FREEZE_SEEDS],
-               "per_beam_norm_k5": [CHECKPOINTS / f"frog_k5_freeze_s{s}" for s in FREEZE_SEEDS],
-               "per_beam_norm_k5_val_chosen": [CHECKPOINTS / f"frog_k5_val_chosen_freeze_s{s}" for s in FREEZE_SEEDS]}
-#: Reading 24's stage-3 runs on DROW, each on its stage 2's `--val-chosen` checkpoint, keyed by the stage-2 run.
-DROW_STAGE3_SOURCES = {"scan_norm": "drow_default_radii", "per_beam_norm_k5": "drow_field_k5",
-                       "per_beam_norm_k5_softmax": "drow_softmax_k5"}
-DROW_STAGE3_RUNS = {name: [CHECKPOINTS / f"{source}_stage3_s{s}" for s in NORM_SEEDS] for name, source in DROW_STAGE3_SOURCES.items()}
-#: Reading 23: the per-beam stage 2's two heads, five seeds on official DROW and two on `geometry-balanced`.
-HEAD_SEEDS = (0, 1, 2, 3, 4)
-HEAD_RUNS = {name: [CHECKPOINTS / f"{name}_s{s}" / "step2_calibration.best.pth" for s in HEAD_SEEDS]
-             for name in ("drow_field_k5", "drow_softmax_k5")}
-BALANCED_HEAD_RUNS = {name: [CHECKPOINTS / f"{name}_s{s}" / "step2_calibration.best.pth" for s in NORM_SEEDS]
-                      for name in ("drow_balanced_k5", "drow_balanced_softmax_k5")}
-RESIDUAL_RUNS = {name: (mode, [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in RESIDUAL_SEEDS])
-                 for name, mode in (("drow_default_radii", "official"), ("drow_context_dropout", "official"),
-                                    ("drow_places_50", "official-places-50"), ("drow_places_25", "official-places-25"))}
-#: Our FROG stage 2 whose train and test AP (93.66% / 80.89%) item 96 measured, and the stride that 80.89% is at.
-OURS_FROG = CHECKPOINTS / "a69_no_aggregator_s0" / "step2_calibration.best.pth"
+#: The stride our FROG stage 2's 80.89% test AP (`OURS_FROG`) is at.
 FROG_TEST_STRIDE = 5
-#: Reading 22's stage 2s, as run directories since averaging reads their periodic checkpoints: on FROG the frozen
-#: detector's three (each `a71_freeze_s*` stored which) and the per-beam norm at kernel 5, on DROW the per-beam norm
-#: against the old norm at DROW's own radii.
-AVERAGING_RUNS = {"frog": {"frozen": [CHECKPOINTS / n for n in ("a71_soft_label_s0", "a72_soft_s1", "a72_soft_s2")],
-                           "per_beam_norm_k5": [CHECKPOINTS / f"frog_field_k5_s{s}" for s in FREEZE_SEEDS]},
-                  "drow": {"old_norm": [CHECKPOINTS / f"drow_default_radii_s{s}" for s in NORM_SEEDS],
-                           "per_beam_norm_k5": [CHECKPOINTS / f"drow_field_k5_s{s}" for s in NORM_SEEDS]}}
 READINGS = ("novelty", "drow-test", "drow-train", "frog-ranking", "score-level", "geometry", "val-geometry", "partitions", "arms",
             "ranges", "residual", "context", "norm", "field", "parts", "frog-field", "followups", "freeze", "multiclass",
             "averaging", "heads", "drow-stage3")
-#: Reading 10's stage-2 runs, one directory per geometry partition and seed (`queue_drow_partitions.py` trains them), and
-#: the rule written into `TODO.md` row 106 before any of them ran.
-PARTITION_SEEDS = (0, 1)
-PARTITION_RUNS = {mode: [CHECKPOINTS / f"drow_{mode.replace('-', '_')}_s{seed}" / "step2_calibration.best.pth" for seed in PARTITION_SEEDS]
-                  for mode in ("geometry-balanced", "geometry-shifted")}
+#: The `partitions` reading's rule, written before any of its runs.
 PARTITION_RULE = dict(balanced_ratio=1.4, balanced_comparability=0.80, shifted_ratio=1.8, shifted_comparability=0.72)
-#: Reading 11: item 104's two arms (`queue_drow_locality_arms.py` trains them) and the headline at the same two seeds.
-ARM_SEEDS = (0, 1)
-ARM_RUNS = {name: [CHECKPOINTS / f"{name}_s{seed}" / "step2_calibration.best.pth" for seed in ARM_SEEDS]
-            for name in ("drow_default_radii", "drow_scan_norm", "drow_local_level")}
 #: The rule for reading 7, written before its run (`TODO.md` row 102): a statistic moves our level at |rho| >= 0.3 for
 #: both seeds with the cutout under half of ours, and is the property if DROW test's median also leaves the
 #: interquartile range of both DROW train and FROG test.

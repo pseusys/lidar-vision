@@ -46,7 +46,7 @@ measures is supervision density and does not depend on the head.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from average_checkpoints import RANK_ONLY_NAME
+from run_tables import RANK_ONLY_NAME
 from run_queue import CHECKPOINTS, REPO, Job, main
 
 #: FROG at its native 0.25 deg: the stage 2 the frozen headline seed was trained on, and that seed's memory.

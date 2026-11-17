@@ -1973,3 +1973,18 @@ class TestTheCarriedStateGradientClip:
         args = build_parser().parse_args(["step3a", "--stage2", "x.pth", "--state-grad-clip", "10"])
         assert args.state_grad_clip == 10.0
         assert vars(args)["state_grad_clip"] == 10.0     # this dict is what the checkpoint stores
+
+
+class TestStage3ScoresOnItsOwnDatasetsGrid:
+    """`evaluate` defaults its `spec` to FROG, whose beam grid then reaches the memory's visibility feature; every
+    stage-3 pass in the trainer must hand it the run's own dataset, or a visibility-on arm outside FROG is scored on
+    the wrong sectors. Read off the source, since a visibility-on run needs a trained memory to exercise."""
+
+    def test_every_call_to_evaluate_passes_the_runs_spec(self):
+        import ast
+        source = (Path(__file__).parent.parent / "utils" / "train_takheliped.py").read_text(encoding="utf-8")
+        calls = [node for node in ast.walk(ast.parse(source))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "evaluate"]
+        assert calls, "no call to evaluate found, so the test checks nothing"
+        missing = [node.lineno for node in calls if not any(k.arg == "spec" for k in node.keywords)]
+        assert not missing, f"evaluate called without spec at lines {missing}"

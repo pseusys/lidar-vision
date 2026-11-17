@@ -13,7 +13,7 @@ reading 10 of `drow_locality_property.py`, whose verdict is the rule written int
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import PARTITION_RUNS, PARTITION_SEEDS
+from run_tables import PARTITION_RUNS, PARTITION_SEEDS
 from run_queue import Job, REPO, main
 
 DROW = ("--dataset", "drow")

@@ -46,6 +46,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from duration_curve import checkpoints  # noqa: E402
+from run_tables import AVERAGED_NAME, RANK_ONLY_NAME, RANKING_NAME, VAL_CHOSEN_NAME, VAL_CHOSEN_RANKING_NAME  # noqa: E402
 from train_takheliped import (DATASETS, DEFAULT_DATASET, DEFAULT_MODE, calibration_network,  # noqa: E402
                               dataset_spec, detect_device, evaluate_calibration, load_frames)
 
@@ -55,16 +56,8 @@ PLACED_WIDTHS = (0.5, 1.0, 1.5, 2.0)
 VAL_FRAMES = 2000
 EVAL_BATCH = 64
 EPOCH_MATCH = 1e-6
-AVERAGED_NAME = "step2_calibration.averaged.pth"
-RANKING_NAME = "averaging.json"
-VAL_CHOSEN_NAME = "step2_calibration.val_chosen.pth"
-VAL_CHOSEN_RANKING_NAME = "averaging.val_chosen.json"
 #: The unaveraged candidate's key in a `--val-chosen` ranking.
 BEST = "best"
-#: A `--rank-only` pass writes here instead. `averaging.json` is the record of what a run's window **was**
-#: chosen on, and for the three runs ranked on the wrong val split it is the evidence that found the defect --
-#: so a re-ranking pass must not overwrite the thing it is being compared against.
-RANK_ONLY_NAME = "averaging.rank_only.json"
 
 
 def window_members(epochs: Sequence[float], window: Tuple[float, float]) -> List[float]:

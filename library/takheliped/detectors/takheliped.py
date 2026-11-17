@@ -18,7 +18,7 @@ from torch import (
     no_grad, ones, sin, stack, tanh, where, zeros, zeros_like,
 )
 from torch import log as tlog
-from torch.nn.functional import interpolate, pad, softmax, softplus
+from torch.nn.functional import interpolate, layer_norm, pad, softmax, softplus
 # The Hungarian arm's association only. The default path is pure torch, so this import costs nothing it does not use, and scipy
 # is already a dependency of `takheliped.utils.drow_utils`.
 from scipy.optimize import linear_sum_assignment
@@ -822,7 +822,10 @@ class ObjectMemory(nn.Module):
 
 class ChannelNorm(nn.Module):
     """ConvNeXt's own LayerNorm on a `[B, C, N]` tensor: each beam standardised over its channels alone, then a learnt
-    scale and shift per channel. Its parameters are named as `GroupNorm`'s, so a checkpoint's keys fit either."""
+    scale and shift per channel. Its parameters are named as `GroupNorm`'s, so a checkpoint's keys fit either.
+
+    Computed by torch's fused `layer_norm` over the channel axis rather than by hand: the same formula, one kernel
+    instead of five, since the norms rather than the depthwise kernels are where stage 2's CPU time goes."""
 
     def __init__(self, channels: int, eps: float = 1e-6):
         super().__init__()
@@ -831,9 +834,7 @@ class ChannelNorm(nn.Module):
         self.eps = eps
 
     def forward(self, x: Tensor) -> Tensor:
-        mean = x.mean(dim=1, keepdim=True)
-        var = (x - mean).pow(2).mean(dim=1, keepdim=True)
-        return (x - mean) / (var + self.eps).sqrt() * self.weight[:, None] + self.bias[:, None]
+        return layer_norm(x.transpose(1, 2), (x.shape[1],), self.weight, self.bias, self.eps).transpose(1, 2)
 
 
 #: How a block normalises (item 107 (f)). `scan`, every checkpoint's: `GroupNorm(1, C)`, over the channels **and every

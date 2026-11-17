@@ -38,6 +38,50 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 0 done: FROG's per-beam detector on peak-centred averages reads 85.46% at one seed, and the queue launchers no longer import torch (2026-11-18)
+
+*keywords: item 120 closed, frog_k5_val_chosen_freeze_s0 85.46, FROG cost of the per-beam norm 0.65 pp at seed 0, chain stopped at seed 1, item 121 closed spec passed to evaluate, item 129 closed utils/run_tables.py, item 112 closed fused layer_norm, tests/test_queue_imports.py, results/drow_stage3_k5.json, softmax mean 62.34, access violation in dropout once*
+
+**Row 120 at its one seed** (the owner's rules, the entry below): stage 3 at the frozen recipe on `frog_field_k5_s0`'s
+`--val-chosen` average, which val placed on the run's own peak (1.75-3.75 epochs; the other two seeds' choices were
+2.25-3.25 and 2.50-3.50, as the row planned). FROG official test, every 5th annotated frame:
+
+| seed 0 | candidates | whole detector |
+| --- | ---: | ---: |
+| frozen detector (`a71_freeze_s0`; three-seed mean 86.29%) | 82.76% | **86.11%** |
+| per-beam norm, kernel 5, the recipe's averages (`frog_k5_freeze_s0`; three-seed mean 84.51%) | 79.81% | 84.36% |
+| **per-beam norm, kernel 5, peak-centred averages** | 80.61% | **85.46%** |
+
+**The prediction is met, by more than it said**: the whole-detector gap to the frozen detector at the same seed falls
+from 1.75 to **0.65 pp** (the row said by about the stage-2 gain, 0.78, to about 1.0), and it stays below every frozen
+seed (86.11-86.43%). So the per-beam norm's cost on FROG, measured on averages placed where its stage 2 peaks, is about
+**two thirds of a point** at seed 0 -- the number phase 3 reads against DROW's +11 to +18.5 pp. Not re-timed: the
+architecture is row 108's, whose sweep put it at 20.04 against 19.00 ms. The run trained for 52 epochs, 10.2 h, new
+bests of a few hundredths arriving to epoch 44; the whole run took 11.7 h with its caches and test pass.
+
+**The chain was stopped at seed 1** by the owner's decision, 6 s after it started (`progress.txt` carries the line; the
+queue had logged a retry for the killed attempt). Seeds 1-2 belong to phase 4.
+
+**DROW's end-to-end reading** (`drow_locality_property.py --readings drow-stage3`, `results/drow_stage3_k5.json`)
+reproduces the 2026-11-17 entry's six numbers; the softmax arm's mean is **62.34%**, where that entry averaged the two
+rounded seeds to 62.35%.
+
+**Phase 0's code**, tests first (written while the GPU was busy and run after; each was checked to fail on the old code):
+
+- **Stage 3 scores on its own dataset's grid** (row 121): `spec=spec` at all four `evaluate` calls in
+  `train_takheliped.py` -- the row named three, and `run_ablations` had the same defect. No number on file moves: the
+  grid reaches the memory only through the visibility feature, off in every run outside FROG.
+- **The queue launchers import no torch** (row 129): the run tables moved to `utils/run_tables.py`, paths and seeds
+  only, and the averaging file names with them; `drow_locality_property.py` and `average_checkpoints.py` import from it,
+  as do the nine queues that used to reach the tables through torch-importing modules. `tests/test_queue_imports.py`
+  imports every one of the 47 queue scripts in a fresh interpreter and fails if torch comes with it.
+- **The per-beam norm is torch's fused `layer_norm`** (row 112), tested equal to its formula with any learnt scale and
+  shift; the CPU sweep of phase 4 times it.
+
+**Tests**: 2,057 passed. The first full run died once with a Windows access violation inside torch's `dropout`, in the
+JRDB cutout-training test, minutes after the stopped run's GPU processes were killed; that file passed alone and the
+whole suite passed on the rerun.
+
 ## The work from here runs in phases, one seed per test, decisions together afterwards (2026-11-17)
 
 *keywords: one-seed screening, phases 0-5, TODO section 0, no automatic bars, phase 3 decisions, phase 4 finalisation multi-seed, third party one seed no bug fixing, item 120 seed 0 only, items 129-137 opened, items 91 97 102 104 108 110 closed, A39 kept as a phase-1 screen*

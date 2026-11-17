@@ -1723,7 +1723,7 @@ def train_memory(args) -> None:
             epoch += 1
             train_s = time.time() - t_epoch
             val = evaluate(model, splits["val"], device, args.val_stride, args.max_streams,
-                           evaluation_segments(splits["val"], args.val_windows, round(args.val_window_s / val_period), round(args.val_warmup_s / val_period)))
+                           evaluation_segments(splits["val"], args.val_windows, round(args.val_window_s / val_period), round(args.val_warmup_s / val_period)), spec=spec)
             first_candidate_ap = history[0]["val_ap_candidates"] if history else val["candidates"]["ap"]
             fault = training_fault(first_candidate_ap, val["candidates"]["ap"], float(np.mean(losses)))
             if fault is not None:
@@ -1762,7 +1762,7 @@ def train_memory(args) -> None:
     print(f"\nstage 3 alone, one stream: {results['memory_ms_per_frame']:.2f} ms per frame", flush=True)
     for stride in args.test_strides:
         results["test"][f"stride_{stride}"] = evaluate(model, splits["test"], device, stride, args.max_streams, evaluation_segments(splits["test"], 0, 0, 0),
-                                                       extra_radii=EXTRA_TEST_RADII_M)
+                                                       extra_radii=EXTRA_TEST_RADII_M, spec=spec)
         r = results["test"][f"stride_{stride}"]
         c, m = r["candidates"], r["memory"]
         print(f"\ntest, every {stride} annotated frame: candidates AP {c['ap']:.2%} (0.3 m {c['ap_0.3m']:.2%}) P {c['precision']:.1%} R {c['recall']:.1%} "
@@ -2442,7 +2442,7 @@ def score_checkpoint(args) -> None:
         played = {} if args.eval_max_range_m else None
         results["test"][f"stride_{stride}"] = evaluate(model, split, device, stride, args.max_streams,
                                                        evaluation_segments(split, 0, 0, 0),
-                                                       extra_radii=EXTRA_TEST_RADII_M, frames_out=played)
+                                                       extra_radii=EXTRA_TEST_RADII_M, frames_out=played, spec=spec)
         c, m = (results["test"][f"stride_{stride}"][k] for k in ("candidates", "memory"))
         print(f"{args.split}, every {stride} annotated frame: "
               f"candidates AP {c['ap']:.2%} (0.3 m {c['ap_0.3m']:.2%}) P {c['precision']:.1%} "
@@ -2504,7 +2504,7 @@ def run_ablations(args) -> None:
     test_segments = evaluation_segments(SimpleNamespace(lengths=recording_bounds(test.start)[1]), 0, 0, 0)
     for slots in args.slots:
         memory = object_memory(memory_checkpoint, candidates.data.features.shape[-1], capacity=slots).to(device)
-        r = evaluate(memory, candidates, device, 1, args.streams, whole)["memory"]
+        r = evaluate(memory, candidates, device, 1, args.streams, whole, spec=spec)["memory"]
         results["memory_slots"][slots] = r
         print(f"stage 3 on stage 2's candidates, {slots} slots: AP {r['ap']:.2%}  P {r['precision']:.1%}  R {r['recall']:.1%}  "
               f"FP {r['fp_per_frame']:.3f}  FN {r['fn_per_frame']:.3f}", flush=True)

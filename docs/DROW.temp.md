@@ -176,7 +176,7 @@ Stage 3 at the frozen recipe on each stage 2's val-chosen weights, seeds 0-1, ev
 | change | DROW, stage 2 | DROW, whole detector | FROG, stage 2 | FROG, whole detector |
 | --- | ---: | ---: | ---: | ---: |
 | per-beam norm, kernel 5, in place of the scan-wide norm | **+11.1 pp** (five seeds each; +12.8 at two) | **+10.95 pp** (43.82 -> 54.77%, seeds 0-1) | -1.5 pp | **-1.78 pp** (86.29 -> 84.51%), +1.04 ms on the CPU |
-| averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | not measured apart | +0.78 pp for the per-beam norm, none for the frozen | not measured |
+| averaging centred on the run's peak, in place of the standard menu | +5.0 pp (on a stage 2 averaged anyway) | not measured apart | +0.78 pp for the per-beam norm, none for the frozen | **+1.10 pp** for the per-beam norm at seed 0 (84.36 -> 85.46%), leaving it 0.65 pp under the frozen seed 0 |
 | softmax head over three classes | +2.7 pp (five seeds), +1.6 pp on `geometry-balanced` | **+7.58 pp** (54.77 -> 62.35%, seeds 0-1) | not applicable: one class | -- |
 | `geometry-balanced` in place of `official` | ours 0.66 -> 0.90 of the cutout | not measured | -- | -- |
 

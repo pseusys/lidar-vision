@@ -19,7 +19,7 @@ train and test share their scenes' statistics -- the change is small.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from drow_locality_property import NORM_RUNS, NORM_SEEDS
+from run_tables import NORM_RUNS, NORM_SEEDS
 from run_queue import Job, REPO, main
 
 RECIPE = ("--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3")
