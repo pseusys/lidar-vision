@@ -60,14 +60,22 @@ Every number here is in `CHANGELOG.md`; person AP at DROW's own label radii on o
 
 ## 2. The reference on DROW: the cutout detectors
 
-| | `official` test | `geometry-balanced` test | train / test |
-| --- | ---: | ---: | ---: |
-| DROW3 at `T=1`, retrained here on DR-SPAAM's recipe | **63.20%** | **53.75%** | 1.05 / 1.27 |
-| DR-SPAAM's own `T=1` figure for the same model | 66.6% | -- | -- |
-| published: DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- | -- |
+| | `official` test | `geometry-balanced` test | train / test | CPU ms/frame |
+| --- | ---: | ---: | ---: | ---: |
+| DROW3 at `T=1`, retrained here on DR-SPAAM's recipe | **63.20%** | **53.75%** | 1.05 / 1.27 | not timed at `T=1` |
+| DROW3, its published weights, scored here | 66.48% | -- | -- | 320.93 |
+| DR-SPAAM, its published weights, scored here: streaming / windowed `T=5` | 69.08% / 67.84% | -- | -- | 1,195.88 |
+| Li2Former, its authors' network trained here | 48.1%, against their 76.4%: the reproduction did not land | -- | -- | not timed |
+| LFE-Peaks / LFE-PPN | never trained on DROW | -- | -- | 1.14 / 2.06 |
+| DR-SPAAM's own `T=1` figure for the same model | 66.6% | -- | -- | -- |
+| published: DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- | -- | -- |
+
+CPU is the one protocol of `memory/performance-log.md`: four threads, batch 1, 2,000 consecutive FROG test scans (720 beams), so a cutout detector pays for 720 cutouts per scan and step where DROW's 450 beams would cost it less; DROW3 is timed at `T=5` and DR-SPAAM at the `T=10` of its released config.
+Our whole detector on the same protocol: 19.00 ms frozen against 20.04 ms with the per-beam stage 2, in one interleaved sweep.
 
 Our retrained cutout is the comparison that counts: same frames, same scorer, same protocol.
 It transfers from DROW's training recordings to its test ones almost without loss, where our stage 2 did not.
+The published weights scored here are the next best thing -- same frames and scorer, but trained elsewhere -- and they are the only in-house reading of the temporal cutout detectors on DROW: **no DR-SPAAM and no LFE has been retrained on DROW here.**
 
 ## 3. Our stage 2 on DROW: from 29% to 43%
 
