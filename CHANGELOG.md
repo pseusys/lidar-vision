@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB is DROW-like: the per-beam norm +5.7 pp end to end, the geometry augmentation +5.6 pp more, and the memory still adds nothing (2026-11-18)
+
+*keywords: item 118, phase 2, utils/queue_phase2.py, jrdb_field_k5_s0 65.47, jrdb_field_k5_enclose_s0 71.11, jrdb_field_k5_stage3_s0 64.96, jrdb_stage2_s0 59.78, jrdb_stage3_s0 59.34, unseen test places, memory below its candidates on JRDB, A2 condition candidate*
+
+**The run**: `utils/queue_phase2.py` (task `lidar_overnight`), one seed, each arm `queue_jrdb.py`'s baseline -- the frozen
+architecture with JRDB's own values -- plus one change; stage 3 read the baseline's way, on stage 2's val-best checkpoint.
+JRDB test as DR-SPAAM reads it, every labelled frame.
+
+| JRDB, seed 0 | stage 2 | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| scan-wide norm (the baseline) | 59.78% | 59.34% | -0.37 pp |
+| **per-beam norm, kernel 5** | **65.47%** | **64.96%** | -0.48 pp |
+| per-beam norm, kernel 5, half the training scans enclosed | **71.11%** | -- | -- |
+
+**JRDB is DROW-like** (row 118's question): the per-beam norm gains 5.7 pp at stage 2 and carries it through the whole
+detector (+5.62), where on FROG it costs 1.5. **And it narrows the condition.** JRDB is crowded (7.5 labels the laser
+sees per frame) and has no wheelchairs or walkers, so neither DROW's sparse crowding nor its look-alikes can be what
+the norm needs; with supervision density, angular resolution and the train / test geometry shift already ruled out
+(phase 1), **what DROW and JRDB share and FROG lacks is a test set recorded in places the training set never saw** --
+FROG trains and tests in one venue. That is the A2 condition candidate phase 3 has to word.
+
+**The geometry augmentation transfers**: +5.6 pp on JRDB on top of the per-beam norm, after +7.8 on official DROW and
++3.0 on `geometry-balanced`, and -0.5 on FROG -- the same split: it helps where test places are unseen.
+
+**The memory adds nothing on JRDB under either norm** (half a point under its own candidates), as the first JRDB run
+found; a JRDB property, not the norm's, and a phase-3 item beside the condition.
+
 ## Phase 1's first seven screens: enclosing half the training scans lifts DROW's stage 2 by 7.8 pp, and the metric field as designed cannot be built (2026-11-18)
 
 *keywords: items 130 131 132 closed, item 113 screened, item 111 blocked, drow_scan_softmax_s0 36.52, frog_field_k5_drow_pattern_s0 77.49, frog_field_k5_half_s0 79.87, drow_field_k5_enclose_s0 48.05, drow_field_k5_enclose_all_s0 30.17, drow_balanced_k5_enclose_s0 50.76, frog_field_k5_enclose_s0 79.27, look-alikes partial, supervision and resolution ruled out, RangeConditionedConv, interpolation leak, rounding collapse, range-gated kernels proposed*
