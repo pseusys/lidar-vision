@@ -47,3 +47,10 @@ def test_the_augmented_arm_adds_enclose_alone():
 def test_every_job_declares_the_file_its_stage_writes_last():
     for j in q.JOBS:
         assert [p.name for p in j.outputs] in (["step2_results.json"], ["step3a_results.json"])
+
+
+def test_the_augmented_arm_goes_end_to_end_the_baseline_s_way():
+    stage3 = job("jrdb_field_k5_enclose_stage3_s0", q.JOBS)
+    assert differences(stage3, job("stage3", baseline.JOBS)) == {}
+    assert "jrdb_field_k5_enclose_s0" in stage3.cli[stage3.cli.index("--stage2") + 1]
+    assert stage3.needs == ("jrdb_field_k5_enclose_s0",)

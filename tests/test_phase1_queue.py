@@ -89,3 +89,12 @@ def test_the_augmented_stage_2_goes_end_to_end_as_the_drow_runs_did():
             for a in reference.cli]
     assert list(stage3.cli) == swap
     assert stage3.needs == ("drow_field_k5_enclose_s0_val_chosen",)
+
+
+def test_the_combined_stage_2_goes_end_to_end_as_the_softmax_run_did():
+    stage3 = job("drow_softmax_k5_enclose_stage3_s0", q.JOBS)
+    reference = job("drow_softmax_k5_stage3_s0", k5.JOBS)
+    swap = [a.replace("drow_softmax_k5_s0", "drow_softmax_k5_enclose_s0").replace("drow_softmax_k5_stage3_s0", "drow_softmax_k5_enclose_stage3_s0")
+            for a in reference.cli]
+    assert list(stage3.cli) == swap
+    assert job("drow_softmax_k5_enclose_s0_val_chosen", q.JOBS).needs == ("drow_softmax_k5_enclose_s0",)

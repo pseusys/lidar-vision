@@ -38,6 +38,31 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The geometry augmentation carries end to end on DROW: 54.54% -> 63.50% at one seed, and it stacks with the softmax head at stage 2 (2026-11-18)
+
+*keywords: item 113 end to end, drow_field_k5_enclose_stage3_s0 63.50, drow_softmax_k5_enclose_s0 51.95, val chose the unaveraged best epoch 8.0, memory lift 15.45, softmax and enclose mostly additive, end-to-end jobs queued for drow_softmax_k5_enclose and jrdb_field_k5_enclose*
+
+**The run**: the rest of the overnight chain (`utils/queue_phase1.py`), seed 0. Val kept the augmented stage 2's
+unaveraged best checkpoint (epoch 8.0); stage 3 at the frozen recipe, every annotated DROW test frame.
+
+| official DROW, seed 0 | candidates | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| per-beam norm, kernel 5, binary head | 40.28% | 54.54% | +14.26 pp |
+| the same, softmax head | 45.86% | 63.32% | +17.46 pp |
+| **the binary head, half the training scans enclosed** | 48.05% | **63.50%** | +15.45 pp |
+
+**The augmentation's gain grows through the memory** -- +7.77 pp at stage 2, **+8.96 pp end to end** -- and the
+augmented binary detector reaches the softmax one's 63.32% and the cutout's 63.20% at one scan (a reference, not a
+like-for-like comparison: ours is temporal).
+
+**And it stacks with the softmax head at stage 2**: `drow_softmax_k5_enclose_s0` reads **51.95%** against the softmax
+head's 45.86% (+6.09) and the augmented binary head's 48.05% -- +11.67 pp over the binary per-beam stage 2 for the two
+together, against 13.35 if they added, so they overlap little. 0.82 of the cutout at stage 2 alone, where the frozen
+architecture's stage 2 sat at 0.46.
+
+**Queued next, under the plan's "each change end to end at one seed"**: the combined stage 2 end to end on DROW, and
+the augmented JRDB stage 2 end to end.
+
 ## JRDB is DROW-like: the per-beam norm +5.7 pp end to end, the geometry augmentation +5.6 pp more, and the memory still adds nothing (2026-11-18)
 
 *keywords: item 118, phase 2, utils/queue_phase2.py, jrdb_field_k5_s0 65.47, jrdb_field_k5_enclose_s0 71.11, jrdb_field_k5_stage3_s0 64.96, jrdb_stage2_s0 59.78, jrdb_stage3_s0 59.34, unseen test places, memory below its candidates on JRDB, A2 condition candidate*

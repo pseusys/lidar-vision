@@ -20,7 +20,6 @@ from run_queue import CHECKPOINTS, Job, REPO, main
 
 PER_BEAM_K5 = ("--norm", "position", "--kernel-size", "5")
 SEED = 0
-FIELD = CHECKPOINTS / f"jrdb_field_k5_s{SEED}"
 
 GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)
 
@@ -31,12 +30,16 @@ def stage2(name: str, *flags: str) -> Job:
                cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *RECIPE, *flags, "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
-STAGE3 = CHECKPOINTS / f"jrdb_field_k5_stage3_s{SEED}"
-JOBS = [stage2("jrdb_field_k5", *PER_BEAM_K5),
-        Job(name=STAGE3.name, outputs=(STAGE3 / "step3a_results.json",), needs=(FIELD.name,),
-            cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(FIELD / BEST), *FROZEN,
-                 "--chunk-s", "10", "--seed", str(SEED), "--out-dir", str(STAGE3), "--resume")),
-        stage2("jrdb_field_k5_enclose", *PER_BEAM_K5, "--enclose", "0.5")]
+def stage3(name: str) -> Job:
+    """Stage 3 at the baseline's recipe on a stage 2's val-best checkpoint, as `jrdb_stage3_s0` was."""
+    source, out = CHECKPOINTS / f"{name}_s{SEED}", CHECKPOINTS / f"{name}_stage3_s{SEED}"
+    return Job(name=out.name, outputs=(out / "step3a_results.json",), needs=(source.name,),
+               cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(source / BEST), *FROZEN,
+                    "--chunk-s", "10", "--seed", str(SEED), "--out-dir", str(out), "--resume"))
+
+
+JOBS = [stage2("jrdb_field_k5", *PER_BEAM_K5), stage3("jrdb_field_k5"),
+        stage2("jrdb_field_k5_enclose", *PER_BEAM_K5, "--enclose", "0.5"), stage3("jrdb_field_k5_enclose")]
 
 
 if __name__ == "__main__":

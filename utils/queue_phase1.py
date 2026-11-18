@@ -54,10 +54,12 @@ def stage2(name: str) -> Job:
                cli=("train_takheliped.py", "step2", *STAGE2, *ARMS[name], "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
-ENCLOSED = CHECKPOINTS / f"drow_field_k5_enclose_s{SEED}"
-JOBS = [stage2(name) for name in ARMS] + [
-    val_chosen(ENCLOSED, "--dataset", "drow", needs=(ENCLOSED.name,)),
-    stage3(f"drow_field_k5_enclose_stage3_s{SEED}", ENCLOSED, SEED, "--dataset", "drow")]
+#: Stage 2s taken end to end: averaged by val's choice, then stage 3 at the frozen recipe.
+END_TO_END = ("drow_field_k5_enclose", "drow_softmax_k5_enclose")
+JOBS = [stage2(name) for name in ARMS]
+for name in END_TO_END:
+    run = CHECKPOINTS / f"{name}_s{SEED}"
+    JOBS += [val_chosen(run, "--dataset", "drow", needs=(run.name,)), stage3(f"{name}_stage3_s{SEED}", run, SEED, "--dataset", "drow")]
 
 
 if __name__ == "__main__":
