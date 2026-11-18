@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## A memory without decoder features, trained out-of-fold, takes the full JRDB stage 2 to 76.01% (+5.00 pp); in-fold it loses 2.21 (2026-11-19)
+
+*keywords: item 140, jrdb_field_k5_enclose_oof_nofeat_stage3_s0 76.01, jrdb_field_k5_enclose_nofeat_stage3_s0 68.80, --no-candidate-features, out-of-fold is the fix not the features, JRDB val misleads, best JRDB detector, recipe question for phase 3*
+
+**The runs** (`queue_out_of_fold.py`, seed 0): stage 3 at JRDB's baseline recipe reading each candidate's score and
+place alone (`--no-candidate-features`), tested on the **full** stage 2 (`jrdb_field_k5_enclose_s0`, all 14
+recordings) -- once trained on out-of-fold candidates (item 139's two fold networks), once on in-fold ones, the control.
+
+| JRDB test, full stage 2's candidates (71.01%) | memory | lift | recall | FP / frame | best val (candidates 67.03%) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| in-fold, with features (`jrdb_field_k5_enclose_stage3_s0`) | 70.66% | -0.35 pp | 92.3% | 13.26 | 66.74% at epoch 1 |
+| in-fold, no features (control) | 68.80% | **-2.21 pp** | 87.8% | 8.36 | 70.36% at epoch 15 |
+| **out-of-fold, no features** | **76.01%** | **+5.00 pp** | 88.6% | 12.80 | 68.10% at epoch 12 |
+
+**Out-of-fold training is the fix; dropping the features is what lets the full stage 2 serve at test.** Without
+features the in-fold memory learns something -- val climbs past its candidates, which with features it never did --
+but what it learns is still the training recordings' candidates, and on test it loses more than before. The
+out-of-fold one gains +5.00 pp on the same candidates. **76.01% is JRDB's best whole detector here**: +5.35 pp over the
+in-fold recipe, +3.16 over item 139's best fold network (72.85%).
+
+**JRDB's val split misled both runs, in opposite directions**: +3.33 pp on val became -2.21 on test, +1.07 became
++5.00. Its three recordings are a small sample of places; a val-best checkpoint chosen on them is a weak guide, and a
+JRDB stage-3 number is a test number only.
+
+Item 141 (four hold-out folds, features kept) runs next; together they decide phase 3's recipe question: out-of-fold
+candidates with or without features, and at what fold count.
+
 ## The metric field costs 3 ms on the CPU; out-of-fold folds by day, by recording and held out, built and checked on all three datasets (2026-11-18)
 
 *keywords: item 142, item 140, item 141, item 143, item 139 DROW, latency_field_k5, latency_field_metric_1m, stage 2 13.6 to 16.6 ms, +22%, --fold-by index recording day, --hold-out, --no-candidate-features, assign_folds balanced by annotated frames, DROW 2015-11-25 against 11-24 and 11-26, FROG one recording per fold, queue_out_of_fold.py*

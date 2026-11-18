@@ -632,6 +632,8 @@ Its odometry is clean (static structure aligns to 3.6 cm, `utils/odometry_alignm
 FROG's stage 2 reads 93.66 / 80.89% with false positives *falling*, 2.9 -> 2.1; DROW's 63.57 / 29.45%.
 Stage 3 trains on the training split's candidates, so on JRDB it meets at test twice the false positives it ever trained against, and the memory adds nothing (`CHANGELOG.md`, 2026-11-18).
 Trained instead on out-of-fold candidates -- each training recording's from a stage 2 that never saw it -- the same memory adds +7.95 and +7.75 pp over its candidates (`CHANGELOG.md`, 2026-11-18): the null was the training candidates, not the people.
+Without stage 2's decoder features the out-of-fold memory can run on the full stage 2 and takes it from 71.01 to **76.01%**; the same featureless memory trained in-fold loses 2.21 pp (`CHANGELOG.md`, 2026-11-19).
+JRDB's three-recording val split is a weak guide for stage 3: it put the in-fold run 3.3 pp up and the out-of-fold one 1.1 up, and test reversed the order.
 
 ## What is not measured yet
 
