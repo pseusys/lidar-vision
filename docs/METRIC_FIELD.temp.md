@@ -123,8 +123,9 @@ Per-beam norm, kernel 5, binary head, seed 0, stage 2 alone on val-best weights,
 | --- | ---: | ---: | ---: | ---: | ---: |
 | DROW, `W` = 1 m | **44.51%** | 40.28% (`drow_field_k5_s0`) | **+4.23 pp** | 87.8 -> 93.0% | 6.43 -> 6.64 |
 | DROW, `W` = 2 m | **42.14%** | 40.28% | **+1.86 pp** | 87.8 -> 92.4% | 6.43 -> 5.96 |
-| FROG, `W` = 1 m | queued | `frog_field_k5_s0` | | | |
+| FROG, `W` = 1 m | **77.08%** | 79.79% (`frog_field_k5_s0`) | **-2.71 pp** | 91.5 -> 92.9% | 2.48 -> 3.19 |
 | FROG, `W` = 2 m | queued | `frog_field_k5_s0` | | | |
 
 On DROW both fields gain recall at the reference's false-positive rate, the 1 m field more (best val 34.32 -> 36.60%; 2 m 32.98%).
 All three runs peak on val at the last epoch, 9.98, so the field does not change how long DROW trains.
+On FROG the 1 m field costs 2.71 pp: a little recall bought with 0.7 more false positives a frame (best val 73.88 -> 69.98%), the per-beam norm's own pattern of helping DROW and not FROG.
