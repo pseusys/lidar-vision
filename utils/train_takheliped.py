@@ -25,6 +25,7 @@ import json
 import math
 import os
 import pickle
+import re
 import sys
 import time
 import traceback
@@ -44,7 +45,7 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
-from takheliped.datasets.drow_dataset import DROW_Dataset
+from takheliped.datasets.drow_dataset import DROW_Dataset, partition_files
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
 from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
 from takheliped.detectors import LFEPeaksDetector
@@ -422,6 +423,12 @@ def without_odometry(split: Split) -> Split:
     """`split` as if the robot never moved: every pose `(0, 0, 0)`, so the memory's world frame is the sensor's own.
     A trained stage 3 scored on it shows what the odometry it was given is worth to it, with no retraining."""
     return replace(split, data=replace(split.data, pose=np.zeros_like(split.data.pose)))
+
+
+def without_features(split: Split) -> Split:
+    """`split` with no decoder features on its candidates (`step3a --no-candidate-features`): the memory then reads each
+    candidate's score and place alone, so it is not tied to the stage 2 whose features it trained on."""
+    return replace(split, data=replace(split.data, features=split.data.features[..., :0]))
 
 
 def frame_periods(time: np.ndarray, offsets: np.ndarray, lengths: np.ndarray, frames: int) -> np.ndarray:
@@ -1672,40 +1679,53 @@ def load_split(name: str, limit: int, stage2: Optional[Path], device, mode: str 
     return pack(load_sequences(name, limit, stage2, device, mode, spec), spec)
 
 
-def out_of_fold_sequences(per_network: Sequence[Callable[[], Sequence]]) -> list:
-    """Each recording's candidates from a network that never trained on it: `per_network[k]()` loads every recording's
-    candidates from the stage 2 trained on fold `k` (`step2 --fold k`, the recordings at `i % N == k`), so recording `i`
-    takes fold `(i % N + 1) % N`'s.
+def out_of_fold_sequences(per_network: Sequence[Callable[[], Sequence]], assign: Optional[Callable[[Sequence], np.ndarray]] = None,
+                          hold_out: bool = False) -> list:
+    """Each recording's candidates from a network that never trained on it. `per_network[k]()` loads every recording's
+    candidates from the stage 2 of fold `k` (`step2 --fold k`); `assign`, given the first network's recordings, returns
+    each one's fold (`fold_assignment`; alternate recordings when None). A recording of fold `j` takes the network that
+    held fold `j` out (`--hold-out`), or else the next fold's, which trained on that fold alone.
 
     One network's candidates are alive at a time -- each is cut to the recordings it serves before the next loads --
     because DROW's training candidates are 1.7 GB a copy, and `pack` makes another."""
-    folds, chosen = len(per_network), None
+    folds, chosen, serves = len(per_network), None, None
     for k, load in enumerate(per_network):
         seqs = load()
         if chosen is None:
             chosen = [None] * len(seqs)
+            fold = np.asarray(assign(seqs)) if assign else np.arange(len(seqs)) % folds
+            serves = fold if hold_out else (fold + 1) % folds
         elif len(seqs) != len(chosen):
             raise ValueError(f"the fold networks' candidates cover different recordings: {len(chosen)} and {len(seqs)} of them")
-        for i in range(len(chosen)):
-            if (i % folds + 1) % folds == k:
-                chosen[i] = seqs[i]
+        for i in np.flatnonzero(serves == k):
+            chosen[i] = seqs[i]
         del seqs
     return chosen
 
 
 def fold_order_problem(stored: Sequence[Dict[str, str]]) -> Optional[str]:
-    """Why the stage-2 checkpoints whose stored `args` are `stored` are not folds 0..N-1 of N in that order, or None."""
+    """Why the stage-2 checkpoints whose stored `args` are `stored` are not folds 0..N-1 of N in that order, drawn the
+    same way, or None. A checkpoint from before `--fold-by` and `--hold-out` reads as by index, on its own fold."""
     for k, args in enumerate(stored):
         if args.get("folds") != str(len(stored)) or args.get("fold") != str(k):
             return (f"--fold-stage2's checkpoint {k} was trained with --fold {args.get('fold')} --folds {args.get('folds')}, "
                     f"not --fold {k} --folds {len(stored)}: give the fold checkpoints in fold order")
+    drawn = {(args.get("fold_by", "index"), args.get("hold_out", "False")) for args in stored}
+    if len(drawn) > 1:
+        return f"--fold-stage2's checkpoints draw their folds differently (--fold-by, --hold-out): {sorted(drawn)}"
     return None
 
 
+def fold_reading(stored: Sequence[Dict[str, str]]) -> Tuple[str, bool]:
+    """How the fold checkpoints drew their folds, from the first one's stored `args` (`fold_order_problem` has checked
+    the rest agree): `--fold-by`, and whether each held its fold out."""
+    return stored[0].get("fold_by", "index"), stored[0].get("hold_out", "False") == "True"
+
+
 def train_memory(args) -> None:
-    if args.fold_stage2 and args.stage2 not in args.fold_stage2:
+    if args.fold_stage2 and not args.no_candidate_features and args.stage2 not in args.fold_stage2:
         raise SystemExit("--stage2 must be one of --fold-stage2: the memory reads stage 2's decoder features, and it has "
-                         "only learned those of the fold networks")
+                         "only learned those of the fold networks (--no-candidate-features lifts this)")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
@@ -1714,14 +1734,21 @@ def train_memory(args) -> None:
     splits = {name: load_split(name, args.limit_recordings, args.stage2, device, args.frog_mode, spec)
               for name in ("train", "val") if not (name == "train" and args.fold_stage2)}
     if args.fold_stage2:
-        problem = fold_order_problem([torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2])
+        stored = [torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2]
+        problem = fold_order_problem(stored)
         if problem:
             raise SystemExit(problem)
+        by, hold_out = fold_reading(stored)
+        days = training_days(spec, args.frog_mode) if by == "day" else None
         seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
-                                      for p in args.fold_stage2])
+                                      for p in args.fold_stage2],
+                                     assign=lambda seqs: fold_assignment([s.time for s in seqs], len(stored), by, days), hold_out=hold_out)
         splits = {"train": pack(seqs, spec), **splits}
         print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
-              f"never saw it; val and test from {args.stage2.parent.name}", flush=True)
+              f"never saw it (folds by {by}{', each held out' if hold_out else ''}); val and test from {args.stage2.parent.name}", flush=True)
+    if args.no_candidate_features:
+        splits = {name: without_features(split) for name, split in splits.items()}
+        print("candidates without stage 2's decoder features: the memory reads each one's score and place alone", flush=True)
     for name, split in splits.items():
         print(f"{name}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, {int(split.data.annotated.sum())} annotated", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -1880,6 +1907,8 @@ def train_memory(args) -> None:
             model.load_state_dict(torch.load(best.path, map_location=device)["model"])     # the next stage resumes from the run's best
     del splits["train"], splits["val"]                  # the test candidates are only needed now, and three splits at once exhaust a 16 GB host
     splits["test"] = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec)
+    if args.no_candidate_features:
+        splits["test"] = without_features(splits["test"])
     print(f"test: {len(splits['test'].lengths)} recordings, {splits['test'].lengths.sum()} frames, "
           f"{int(splits['test'].data.annotated.sum())} annotated", flush=True)
     results = dict(history=history, test={}, memory_ms_per_frame=memory_ms_per_frame(model, splits["test"], device))
@@ -2076,8 +2105,9 @@ def train_calibration(args) -> None:
     print(parameter_table(spec, args.max_range_m), flush=True)
     splits = {name: load_frames(name, args.frog_mode, spec) for name in SPLITS}
     if args.folds:
-        splits["train"] = fold_recordings(splits["train"], args.fold, args.folds)
-        print(f"train: fold {args.fold} of {args.folds}, the training recordings at index {args.fold} mod {args.folds}; "
+        days = training_days(spec, args.frog_mode) if args.fold_by == "day" else None
+        splits["train"] = fold_recordings(splits["train"], args.fold, args.folds, args.fold_by, args.hold_out, days)
+        print(f"train: {'every fold but' if args.hold_out else 'fold'} {args.fold} of {args.folds}, folds drawn by {args.fold_by}; "
               "val and test whole", flush=True)
     if args.annotation_pattern == "drow":
         splits["train"] = drow_annotation_pattern(splits["train"])
@@ -2495,14 +2525,67 @@ def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
                       [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end])
 
 
-def fold_recordings(split: FrameSplit, fold: int, folds: int) -> FrameSplit:
-    """The recordings of `split` at index `fold` mod `folds`, with their annotations, re-indexed end to end: one fold's
-    training recordings for `step2 --fold`, the assignment `out_of_fold_sequences` reads back."""
+#: What `step2 --fold-by` draws folds over: each recording alone, alternating (as JRDB's first folds were); a physical
+#: recording -- consecutive recordings less than FROG's `RECORDING_GAP_S` apart, so FROG's 54 training sequences are its
+#: two recordings; or a calendar day, read from DROW's file names, whose staged scenarios were recorded minutes apart.
+FOLD_BY = ("index", "recording", "day")
+
+
+def fold_groups(times: Sequence[np.ndarray], by: str, days: Optional[Sequence[str]] = None) -> np.ndarray:
+    """Each recording's group under `--fold-by`, from its frame times (and its date, `days`, for "day"); groups are
+    numbered in time order. A clock that restarts -- JRDB's and DROW's count from each recording's first scan -- starts
+    a new physical recording."""
+    if by == "index":
+        return np.arange(len(times))
+    if by == "day":
+        if days is None or len(days) != len(times):
+            raise ValueError(f"--fold-by day needs one date per recording: {len(times)} recordings, {0 if days is None else len(days)} dates")
+        return np.unique(np.asarray(days), return_inverse=True)[1]
+    if by == "recording":
+        groups = [0]
+        for previous, current in zip(times[:-1], times[1:]):
+            groups.append(groups[-1] + int(not 0.0 <= float(current[0]) - float(previous[-1]) <= FROG_Dataset.RECORDING_GAP_S))
+        return np.array(groups)
+    raise ValueError(f"--fold-by {by!r}: expected one of {', '.join(FOLD_BY)}")
+
+
+def assign_folds(groups: np.ndarray, folds: int, by: str) -> np.ndarray:
+    """Each recording's fold: alternating recordings by index; otherwise whole groups, in their order, cut into `folds`
+    contiguous runs of about equal recording count -- so DROW's 40 files of one day face the 38 of the next two."""
+    groups = np.asarray(groups)
+    if by == "index":
+        return groups % folds
+    sizes = np.bincount(groups)
+    fold_of_group = np.minimum(((np.cumsum(sizes) - sizes / 2) * folds / sizes.sum()).astype(int), folds - 1)
+    if len(np.unique(fold_of_group)) < folds:
+        raise ValueError(f"{len(sizes)} groups by {by} cannot fill {folds} folds")
+    return fold_of_group[groups]
+
+
+def fold_assignment(times: Sequence[np.ndarray], folds: int, by: str, days: Optional[Sequence[str]] = None) -> np.ndarray:
+    """Each recording's fold, from what step 2 and step 3 both hold of it: its frame times, and DROW's file dates."""
+    return assign_folds(fold_groups(times, by, days), folds, by)
+
+
+def training_days(spec: DatasetSpec, mode: str) -> List[str]:
+    """The date in each training recording's file name, in the loader's order: DROW's alone carry one."""
+    if spec.name != "drow":
+        raise ValueError(f"--fold-by day reads each recording's date from its file name, which only DROW's carry, not {spec.name}'s")
+    names = partition_files(signature(DROW_Dataset).parameters["datapath"].default, "train", mode)
+    return [re.search(r"\d{4}-\d{2}-\d{2}", Path(name).name).group(0) for name in names]
+
+
+def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index", hold_out: bool = False,
+                    days: Optional[Sequence[str]] = None) -> FrameSplit:
+    """One fold's training recordings for `step2 --fold`, with their annotations, re-indexed end to end: the recordings
+    `fold_assignment` puts in fold `fold`, or with `hold_out` every other fold's -- the assignment `out_of_fold_sequences`
+    reads back."""
     if folds < 2 or not 0 <= fold < folds:
         raise ValueError(f"--fold {fold} --folds {folds}: needs at least two folds and 0 <= fold < folds")
     offsets, lengths = recording_bounds(split.start)
+    assignment = fold_assignment([split.time[o:o + n] for o, n in zip(offsets, lengths)], folds, by, days)
     frames = np.zeros(len(split.start), bool)
-    for i in range(fold, len(offsets), folds):
+    for i in np.flatnonzero(assignment != fold if hold_out else assignment == fold):
         frames[offsets[i]:offsets[i] + lengths[i]] = True
     new_index = np.cumsum(frames) - 1
     keep = frames[split.annotated]
@@ -2588,6 +2671,9 @@ def score_checkpoint(args) -> None:
         print("  poses zeroed (--no-odometry): the memory is scored as if the robot never moved", flush=True)
     print(f"{args.split}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, "
           f"{int(split.data.annotated.sum())} annotated", flush=True)
+    if memory_checkpoint.get("args", {}).get("no_candidate_features") == "True":
+        split = without_features(split)
+        print("  candidates without decoder features, as this memory was trained", flush=True)
     model = object_memory(memory_checkpoint, split.data.features.shape[-1]).to(device)
     results = dict(partitions=note, odometry=not args.no_odometry, test={})
     for stride in args.test_strides:
@@ -2844,6 +2930,9 @@ def build_parser() -> argparse.ArgumentParser:
                                        help="stage 2 checkpoints trained with --fold 0..N-1 --folds N, in fold order: each training "
                                             "recording's candidates come from one that never saw it; --stage2, which scores val and "
                                             "test, must be one of them, because the memory reads the network's decoder features")
+    sub.choices["step3a"].add_argument("--no-candidate-features", action="store_true",
+                                       help="the memory reads each candidate's score and place alone, without stage 2's decoder "
+                                            "features, so any stage 2 can serve at test")
     step3b = sub.choices["step3b"]
     step3b.set_defaults(lr=1e-4)
     step3b.add_argument("--stage2", type=Path, required=True, help="trained stage 1-2 checkpoint")
@@ -2958,6 +3047,11 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--fold", type=int, default=0, help="with --folds: train on the training recordings at this index "
                        "mod --folds, so stage 3 can learn from candidates on recordings this network never saw (step3a --fold-stage2)")
     step2.add_argument("--folds", type=int, default=0, help="split the training recordings into this many folds; 0 trains on all")
+    step2.add_argument("--fold-by", choices=FOLD_BY, default="index", help="what a fold is drawn over: alternate recordings "
+                       "(index), physical recordings, the sequences closer than FROG's recording gap (recording), or "
+                       "calendar days from DROW's file names (day)")
+    step2.add_argument("--hold-out", action="store_true", help="train on every fold but --fold, so each network sees "
+                       "(N-1)/N of the recordings; stage 3 then takes each recording's candidates from the one that held its fold out")
     step2.add_argument("--local-level", action="store_true", help="item 104's arm L: a cutout-like branch over a 1 m metric window "
                        "sets each beam's logit, and the U-Net's logit is added with its mean over the scan removed, so whole-scan "
                        "context re-ranks beams inside a scan and cannot move the scan's level")
