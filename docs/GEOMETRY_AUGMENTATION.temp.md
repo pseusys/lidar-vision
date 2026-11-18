@@ -107,4 +107,5 @@ Stage 2, per-beam norm at kernel 5, binary head, seed 0 (`utils/queue_phase1.py`
 - **Enclosing everything collapses the run** (best val AP 10.29%): nothing open is ever seen, and DROW's val recording is open. The mix is what helps.
 - **The prediction for `geometry-balanced` was wrong**: it gains 3.0 pp rather than less than its seed spread, so the augmentation does something general (about 3 pp) besides the asymmetry-specific part (about 5 pp more on official).
 - **FROG pays half a point.**
-- Still to read: where on official DROW the gain lands -- the prediction is enclosed scans (44.42% against the cutout's 68.27%) -- and whether it carries end to end.
+- **Where it lands** (seed 0 each, share of the cutout's AP): enclosed scans 0.63 -> 0.76 and open ones 0.67 -> 0.79, so it is not confined to enclosed scans; 5-10 m 0.41 -> 0.63; scans with 4 or more people 0.88 -> 1.02; a look-alike within 1 m 0.67 -> 0.82.
+- Still to read: whether it carries end to end.

@@ -77,8 +77,15 @@ At half, official DROW gains more than three DROW seed spreads and lands above t
 (43.30%); enclosing everything collapses the run, since nothing open is seen and val is an open recording -- it is the
 mix that helps. The design predicted `geometry-balanced` to move by less than its seed spread; it gained 3.0 pp, so the
 augmentation does something general (about 3 pp) besides the asymmetry-specific (about 5 pp more on official). FROG pays
-half a point. Not yet read: where on official DROW the 7.8 pp lands, against the prediction that it lands in enclosed
-scans.
+half a point.
+
+**Where the 7.8 pp lands** (`drow_locality_property.parts_reading`, `results/drow_enclose_parts.json`, seed 0 each,
+the run's AP and its share of the cutout's): **enclosed scans 43.19 -> 51.68% (0.63 -> 0.76), open 36.71 -> 43.50%
+(0.67 -> 0.79)** -- the prediction (enclosed up, open not down) holds, but the gain is not confined to enclosed scans.
+By crowding +9.6 / +7.6 / +10.5 pp for one person / 2-3 / 4 or more, the last at 77.79% against the cutout's 76.18%;
+by look-alikes +10.6 pp with one within 1 m of the person, +1.5 elsewhere in the scan, -2.0 with none; by range +3.8 /
++7.0 / +2.1 / **+7.8** / -0.3 pp at 0-2 / 2-3 / 3-5 / 5-10 / past 10 m, 5-10 m going from 0.41 to 0.63 of the cutout.
+A broad gain, like `geometry-balanced`'s, rather than a correction of the enclosed scans alone.
 
 **The metric field (row 111) cannot be built as designed.** The design (`docs/METRIC_FIELD.temp.md`) spreads a field of
 `W` metres over the U-Net's eleven depthwise layers and the context convolution, each reading taps a fixed number of
