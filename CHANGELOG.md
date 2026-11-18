@@ -38,6 +38,27 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Both changes end to end: DROW 65.76% with the softmax head and the augmentation, JRDB 70.66% with the augmentation (2026-11-18)
+
+*keywords: drow_softmax_k5_enclose_stage3_s0 65.76, jrdb_field_k5_enclose_stage3_s0 70.66, softmax and enclose stack less end to end, 3.3 pp under DR-SPAAM's published weights, the memory adds nothing on JRDB a third time, val chose the unaveraged best epoch 13.5*
+
+**The run**: `lidar_overnight`'s second launch, seed 0, stage 3 at each dataset's frozen recipe (DROW on stage 2's
+`--val-chosen` checkpoint, which val left unaveraged at epoch 13.5; JRDB on its val-best, as its baseline).
+
+| seed 0, whole detector | candidates | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| DROW, per-beam, softmax head | 45.86% | 63.32% | +17.46 pp |
+| DROW, per-beam, half enclosed | 48.05% | 63.50% | +15.45 pp |
+| **DROW, per-beam, softmax head, half enclosed** | **51.95%** | **65.76%** | +13.81 pp |
+| JRDB, per-beam | 65.44% | 64.96% | -0.48 pp |
+| **JRDB, per-beam, half enclosed** | **71.01%** | **70.66%** | -0.35 pp |
+
+**On DROW the two stack less end to end than at stage 2**: +2.4 pp over either alone, where at stage 2 the pair added
++3.9 / +6.1; the memory's lift falls from 15-17 to 13.8 pp as its candidates improve. 65.76% is above the cutout
+retrained here (63.20%, one scan) and 3.3 pp under DR-SPAAM's published weights scored here (69.08%, temporal). **On
+JRDB the augmentation's +5.7 pp holds end to end** -- the frozen architecture's 59.34% has become 70.66% -- and the
+memory adds nothing a third time, which item 138 now investigates.
+
 ## The geometry augmentation carries end to end on DROW: 54.54% -> 63.50% at one seed, and it stacks with the softmax head at stage 2 (2026-11-18)
 
 *keywords: item 113 end to end, drow_field_k5_enclose_stage3_s0 63.50, drow_softmax_k5_enclose_s0 51.95, val chose the unaveraged best epoch 8.0, memory lift 15.45, softmax and enclose mostly additive, end-to-end jobs queued for drow_softmax_k5_enclose and jrdb_field_k5_enclose*
