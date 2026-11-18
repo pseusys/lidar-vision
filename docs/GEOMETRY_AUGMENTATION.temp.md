@@ -114,3 +114,10 @@ Stage 2, per-beam norm at kernel 5, binary head, seed 0 (`utils/queue_phase1.py`
 Its real-data check (`python enclose_check.py --shape corridor`, `results/enclose_check_corridor.json`): **0** of 834,599 protected beams changed, and official test under the augmented train's 10th percentile of median return at 0.5 / 1.0 is **54.4% / 39.0%**, against the room's 53.5% / 39.8%.
 So by this measure the corridor moves the asymmetry no further than the room: the median return reads how near the walls are, not their shape, and the shape is what the corridor changes.
 Its one-seed screens on DROW and FROG run regardless (no bars before phase 3).
+
+| corridor screen, seed 0 | room-shaped | corridor | difference | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| official DROW, half enclosed | 48.05% | **48.88%** | +0.83 pp | 94.1 -> 86.6% | 6.80 -> 4.02 |
+| FROG, half enclosed | 79.27% | running | | | |
+
+On DROW the two shapes tie at one seed (+0.83 pp is inside DROW's 2-3.5 pp seed spread), both about 8 pp over no walls, at different operating points: the corridor trades recall for a third fewer false positives, and it trained twice as long before val peaked (epoch 16.47 against 7.99).
