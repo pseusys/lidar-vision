@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Out-of-fold candidates give JRDB's memory its lift back: +7.95 and +7.75 pp, where in-fold it lost 0.35 (2026-11-18)
+
+*keywords: item 138 closed, item 139, jrdb_field_k5_enclose_oof_stage3_s0 70.19, oof_jrdb_fold1_test_s0 72.85, out-of-fold candidates, stage 2 memorises its training recordings, the memory learns from candidates it meets, val climbs to epoch 37, fold networks 62.36 and 65.13, false positives 20.8 to 9.1, teardown hang exit 1, phase 4 recipe question*
+
+**The runs** (`lidar_overnight`, 18:43-21:45, seed 0): JRDB's augmented per-beam stage 2 trained on alternate halves of
+the 14 training recordings; stage 3 at the baseline's recipe on each recording's candidates from the fold network that
+never saw it, tested on fold 0's candidates in its own pass and on fold 1's through `score`.
+
+| JRDB test, seed 0 | candidates | memory | the memory's lift |
+| --- | ---: | ---: | ---: |
+| full stage 2, stage 3 on in-fold candidates (`jrdb_field_k5_enclose_stage3_s0`) | 71.01% | 70.66% | -0.35 pp |
+| **fold 0's network, stage 3 on out-of-fold candidates** | 62.24% | **70.19%** | **+7.95 pp** |
+| **fold 1's network, the same stage 3** | 65.10% | **72.85%** | **+7.75 pp** |
+
+**Item 138's reading holds.** With candidates it will meet, the memory learns: val crosses its candidates at epoch 9 and
+climbs to 69.38% at epoch 37 (candidates 64.28%), where every in-fold JRDB stage 3 peaked at epoch 1 under its
+candidates and stopped at epoch 9. On fold 1's candidates, the noisier set (20.8 false positives a frame), it cuts
+them to 9.1 for 6.9 points of recall; on fold 0's it trades less (14.95 -> 13.25). Both lifts sit in the band the memory
+gives DROW (14-17 pp on weaker candidates) and above FROG's 3.5.
+
+**The price is the fold networks themselves**: trained on half the recordings they score 62.36 / 65.13% at stage 2,
+against 71.11% on all 14, so the best whole detector here (72.85%) is 2.2 pp over the in-fold one (70.66%) rather than
+7.8. Recovering it means a test-time stage 2 trained on every recording whose features the memory has also learned --
+a recipe question for phase 3, alongside running the same on DROW (`TODO.md` 139), whose stage 2 also fits its
+training split (63.6 against 29.5%).
+
+`stage 3 alone, one stream: 5.21 ms per frame` in the run's own output is on the GPU that trained it, so it is not the
+CPU figure (`AGENTS.md` rule 2b). The stage-3 job exited 1: the known teardown hang after `step3a_results.json` was
+written, killed by `run_queue` and counted done.
+
 ## Stage 3 on out-of-fold candidates built, checked on JRDB's files, and queued (2026-11-18)
 
 *keywords: item 139, step2 --fold --folds, step3a --fold-stage2, fold_recordings, out_of_fold_sequences, fold_order_problem, load_sequences, test on the fold networks, decoder features, one network's candidates alive at a time, jrdb_field_k5_enclose_fold0_s0, jrdb_field_k5_enclose_fold1_s0, jrdb_field_k5_enclose_oof_stage3_s0, oof_score_fold1*

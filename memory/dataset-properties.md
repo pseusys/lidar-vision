@@ -631,6 +631,7 @@ Its odometry is clean (static structure aligns to 3.6 cm, `utils/odometry_alignm
 **What sets JRDB apart is how completely stage 2 learns its training recordings**: 95.60% AP on train against 71.11% on test, false positives 6.2 -> 13.9 a frame.
 FROG's stage 2 reads 93.66 / 80.89% with false positives *falling*, 2.9 -> 2.1; DROW's 63.57 / 29.45%.
 Stage 3 trains on the training split's candidates, so on JRDB it meets at test twice the false positives it ever trained against, and the memory adds nothing (`CHANGELOG.md`, 2026-11-18).
+Trained instead on out-of-fold candidates -- each training recording's from a stage 2 that never saw it -- the same memory adds +7.95 and +7.75 pp over its candidates (`CHANGELOG.md`, 2026-11-18): the null was the training candidates, not the people.
 
 ## What is not measured yet
 
