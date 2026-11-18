@@ -1742,7 +1742,8 @@ def train_memory(args) -> None:
         days = training_days(spec, args.frog_mode) if by == "day" else None
         seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
                                       for p in args.fold_stage2],
-                                     assign=lambda seqs: fold_assignment([s.time for s in seqs], len(stored), by, days), hold_out=hold_out)
+                                     assign=lambda seqs: fold_assignment([s.time for s in seqs], [int(s.annotated.sum()) for s in seqs],
+                                                                         len(stored), by, days), hold_out=hold_out)
         splits = {"train": pack(seqs, spec), **splits}
         print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
               f"never saw it (folds by {by}{', each held out' if hold_out else ''}); val and test from {args.stage2.parent.name}", flush=True)
@@ -2549,22 +2550,30 @@ def fold_groups(times: Sequence[np.ndarray], by: str, days: Optional[Sequence[st
     raise ValueError(f"--fold-by {by!r}: expected one of {', '.join(FOLD_BY)}")
 
 
-def assign_folds(groups: np.ndarray, folds: int, by: str) -> np.ndarray:
-    """Each recording's fold: alternating recordings by index; otherwise whole groups, in their order, cut into `folds`
-    contiguous runs of about equal recording count -- so DROW's 40 files of one day face the 38 of the next two."""
+def assign_folds(groups: np.ndarray, folds: int, by: str, weights: Optional[np.ndarray] = None) -> np.ndarray:
+    """Each recording's fold: alternating recordings by index; otherwise whole groups balanced by `weights`, each
+    recording's annotated frames -- the heaviest group first, each into the lightest fold. Balanced in files instead,
+    DROW's short staged day would have been a fold of its own with 11% of the labelled people (owner, 2026-11-18)."""
     groups = np.asarray(groups)
     if by == "index":
         return groups % folds
-    sizes = np.bincount(groups)
-    fold_of_group = np.minimum(((np.cumsum(sizes) - sizes / 2) * folds / sizes.sum()).astype(int), folds - 1)
+    if weights is None:
+        raise ValueError(f"--fold-by {by} balances whole groups by their annotated frames: pass each recording's count")
+    load, fold_of_group = np.zeros(folds), np.zeros(groups.max() + 1, int)
+    totals = np.bincount(groups, weights=np.asarray(weights, float))
+    for g in sorted(range(len(totals)), key=lambda g: (-totals[g], g)):
+        fold_of_group[g] = int(np.argmin(load))
+        load[fold_of_group[g]] += totals[g]
     if len(np.unique(fold_of_group)) < folds:
-        raise ValueError(f"{len(sizes)} groups by {by} cannot fill {folds} folds")
+        raise ValueError(f"{len(totals)} groups by {by} cannot fill {folds} folds")
     return fold_of_group[groups]
 
 
-def fold_assignment(times: Sequence[np.ndarray], folds: int, by: str, days: Optional[Sequence[str]] = None) -> np.ndarray:
-    """Each recording's fold, from what step 2 and step 3 both hold of it: its frame times, and DROW's file dates."""
-    return assign_folds(fold_groups(times, by, days), folds, by)
+def fold_assignment(times: Sequence[np.ndarray], annotated: Sequence[int], folds: int, by: str,
+                    days: Optional[Sequence[str]] = None) -> np.ndarray:
+    """Each recording's fold, from what step 2 and step 3 both hold of it: its frame times, its count of annotated
+    frames, and DROW's file dates."""
+    return assign_folds(fold_groups(times, by, days), folds, by, weights=np.asarray(annotated, float))
 
 
 def training_days(spec: DatasetSpec, mode: str) -> List[str]:
@@ -2583,7 +2592,8 @@ def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index",
     if folds < 2 or not 0 <= fold < folds:
         raise ValueError(f"--fold {fold} --folds {folds}: needs at least two folds and 0 <= fold < folds")
     offsets, lengths = recording_bounds(split.start)
-    assignment = fold_assignment([split.time[o:o + n] for o, n in zip(offsets, lengths)], folds, by, days)
+    annotated = np.bincount(np.searchsorted(offsets, split.annotated, side="right") - 1, minlength=len(offsets))
+    assignment = fold_assignment([split.time[o:o + n] for o, n in zip(offsets, lengths)], annotated, folds, by, days)
     frames = np.zeros(len(split.start), bool)
     for i in np.flatnonzero(assignment != fold if hold_out else assignment == fold):
         frames[offsets[i]:offsets[i] + lengths[i]] = True

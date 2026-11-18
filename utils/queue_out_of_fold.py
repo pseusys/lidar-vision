@@ -10,8 +10,9 @@ than on the full stage 2 (71.11%). In the owner's order:
   place alone, tested on the full stage 2 -- and the same featureless memory on in-fold candidates as its control;
 - **four folds, each held out** (`--hold-out`): every stage 2 on three quarters of the recordings, so the candidates
   are nearly full quality and still out-of-fold; tested on fold 0's network and again on the other three;
-- **DROW**, folds **by day** (owner): the 40 training files of 2015-11-24 against the 38 of 2015-11-25/26, on the
-  per-beam softmax half-enclosed stage 2 (`drow_softmax_k5_enclose_s0`, 65.76% end to end), averaged by val's choice;
+- **DROW**, folds **by day** (owner): 2015-11-25 against 11-24 and 11-26 together, whole days balanced by annotated
+  frames (8,962 against 8,703; in date order the short staged day would have been a fold of 11% of the people), on
+  the per-beam softmax half-enclosed stage 2 (`drow_softmax_k5_enclose_s0`, 65.76% end to end), averaged by val's choice;
 - **FROG**, folds **by physical recording**: its two training recordings, on the frozen recipe (`a71_freeze_s0`,
   86.11% end to end), the recipe average, and the adopted stage 3.
 

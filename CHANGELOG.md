@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The metric field costs 3 ms on the CPU; out-of-fold folds by day, by recording and held out, built and checked on all three datasets (2026-11-18)
+
+*keywords: item 142, item 140, item 141, item 143, item 139 DROW, latency_field_k5, latency_field_metric_1m, stage 2 13.6 to 16.6 ms, +22%, --fold-by index recording day, --hold-out, --no-candidate-features, assign_folds balanced by annotated frames, DROW 2015-11-25 against 11-24 and 11-26, FROG one recording per fold, queue_out_of_fold.py*
+
+**The metric field on the CPU** (`tracking_baselines.py latency --device cpu --threads 4`, 2,000 DROW scans, batch 1,
+three interleaved rounds, the two per-beam kernel-5 stage 2s behind one shared memory):
+
+| phase, median ms | without the field (r1 / r2 / r3) | `--field-m 1.0` (r1 / r2 / r3) | delta |
+| --- | ---: | ---: | ---: |
+| stage 2 | 13.62 / 13.61 / 13.71 | 16.45 / 16.60 / 16.71 | **+2.94 (+22%)** |
+| decode | 1.85 / 1.85 / 1.86 | 1.83 / 1.88 / 1.88 | +0.01 |
+| memory | 7.08 / 7.07 / 7.21 | 7.09 / 7.21 / 7.14 | +0.03 |
+| whole detector | 22.61 / 22.63 / 22.81 | 25.44 / 25.77 / 25.79 | **+3.0 (+14%)** |
+
+Decode and memory are the noise floor and agree. The field's +4.23 pp on DROW's stage 2 costs a fifth more stage-2 time:
+a gated layer runs its whole kernel and its centre tap both; computing only the kept taps is where it would come back.
+
+**Folds by group** (`step2 --fold-by`): alternate recordings (`index`, as JRDB's first folds and unchanged), physical
+recordings (`recording`: sequences closer than FROG's 300 s recording gap), or calendar days from DROW's file names
+(`day`). Whole groups are balanced by annotated frames, heaviest first into the lightest fold -- the owner's revised
+DROW split after the first, by date order, turned out 3,384 annotated frames against 14,281. `--hold-out` trains a fold
+network on every fold but its own; stage 3 reads how the folds were drawn back from the fold checkpoints and refuses a
+mixture. `step3a --no-candidate-features` drops stage 2's decoder features from every split, and `score` does the same
+for such a memory.
+
+**Checked on the real training splits**, step 2's frame split against step 3's cached candidates:
+
+| dataset, folds by | fold 0 | fold 1 | candidates agree |
+| --- | --- | --- | --- |
+| DROW, day | 2015-11-25: 8,962 annotated frames, 13,027 people | 11-24 + 11-26: 8,703, 10,879 | same counts, same folds |
+| FROG, recording | one recording (25 sequences): 56,101 | the other (29 sequences): 50,299 | same counts, same folds |
+| JRDB, index | 7 recordings: 8,180 (as the finished runs) | 7 recordings: 9,377 | same counts, same folds |
+
+DROW's 78 training recordings are its files, in `partition_files` order, length for length. Every fold conserves the
+split's frames, annotations and people. `utils/queue_out_of_fold.py` holds the approved runs in the owner's order:
+the featureless memory and its control, four hold-out folds, DROW by day, FROG by recording.
+
 ## DROW's odometry is clean; FROG's is clean but for 30 glitched windows in one training recording (2026-11-18)
 
 *keywords: item 144, odometry_alignment.py --dataset drow, DROW odometry 1.7 cm, FROG train recording 1, 30 windows, odometry worse than none, glitched windows not a misaligned file, FROG clock hint withdrawn, odometry checks closed*

@@ -534,6 +534,9 @@ python train_takheliped.py score --dataset drow --stage2 <averaged> --memory <st
 # recording's candidates from the fold that never saw it, tested on one of the fold networks (never the full one).
 python train_takheliped.py step2 --dataset jrdb ... --fold 0 --folds 2 --out-dir ../checkpoints_three_horizon/<run>_fold0_s0
 python train_takheliped.py step3a --dataset jrdb --stage2 <fold0 best> --fold-stage2 <fold0 best> <fold1 best> ...
+#   --fold-by recording|day draws folds over FROG's physical recordings or DROW's file dates, whole groups balanced by
+#   annotated frames; --hold-out trains each network on every fold but its own; step3a --no-candidate-features drops the
+#   decoder features, so the full stage 2 can serve at test. The approved runs: python queue_out_of_fold.py --list
 # The same memory scored as if the robot never moved (every pose zeroed): what its odometry is worth to it.
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
     --out ../results/odometry_rescore_<run>_no_odometry.json

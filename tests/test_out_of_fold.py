@@ -170,23 +170,31 @@ class TestAssignFolds:
     def test_by_index_the_recordings_alternate_as_the_first_jrdb_folds_did(self):
         np.testing.assert_array_equal(assign_folds(np.arange(5), 2, "index"), [0, 1, 0, 1, 0])
 
-    def test_drow_s_staged_day_against_the_other_two(self):
-        """The owner's split (2026-11-18): the 40 files of 2015-11-24 against the 38 of 2015-11-25/26."""
-        out = assign_folds(np.repeat([0, 1, 2], [40, 15, 23]), 2, "day")
-        assert (out[:40] == 0).all() and (out[40:] == 1).all()
+    def test_drow_s_days_balance_by_annotated_frames(self):
+        """The owner's split (2026-11-18): 2015-11-25 (8,962 annotated frames) against 11-24 and 11-26 together (3,384 and
+        5,319) -- cutting the days in date order would have left 11-24's short staged files a fold of their own, 11% of
+        the labelled people."""
+        groups = np.repeat([0, 1, 2], [40, 15, 23])
+        out = assign_folds(groups, 2, "day", weights=np.repeat([3384 / 40, 8962 / 15, 5319 / 23], [40, 15, 23]))
+        assert len(set(out[groups == 1])) == 1 and set(out[groups == 0]) == set(out[groups == 2]) != set(out[groups == 1])
 
     def test_frog_s_two_recordings_one_fold_each(self):
-        out = assign_folds(np.repeat([0, 1], [29, 25]), 2, "recording")
-        assert (out[:29] == 0).all() and (out[29:] == 1).all()
+        groups = np.repeat([0, 1], [29, 25])
+        out = assign_folds(groups, 2, "recording", weights=np.repeat([50299 / 29, 56101 / 25], [29, 25]))
+        assert len(set(out[:29])) == 1 and len(set(out[29:])) == 1 and set(out) == {0, 1}
 
     def test_a_group_never_straddles_two_folds(self):
         groups = np.repeat(np.arange(7), [3, 9, 1, 4, 4, 8, 2])
-        out = assign_folds(groups, 3, "day")
+        out = assign_folds(groups, 3, "day", weights=np.ones(len(groups)))
         assert all(len(np.unique(out[groups == g])) == 1 for g in range(7)) and set(out) == {0, 1, 2}
+
+    def test_groups_need_their_weights(self):
+        with pytest.raises(ValueError, match="annotated"):
+            assign_folds(np.repeat([0, 1], [5, 5]), 2, "day")
 
     def test_more_folds_than_groups_is_refused(self):
         with pytest.raises(ValueError, match="fold"):
-            assign_folds(np.repeat([0, 1], [5, 5]), 3, "day")
+            assign_folds(np.repeat([0, 1], [5, 5]), 3, "day", weights=np.ones(10))
 
 
 class TestHoldOut:
