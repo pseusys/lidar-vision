@@ -109,3 +109,8 @@ Stage 2, per-beam norm at kernel 5, binary head, seed 0 (`utils/queue_phase1.py`
 - **FROG pays half a point.**
 - **Where it lands** (seed 0 each, share of the cutout's AP): enclosed scans 0.63 -> 0.76 and open ones 0.67 -> 0.79, so it is not confined to enclosed scans; 5-10 m 0.41 -> 0.63; scans with 4 or more people 0.88 -> 1.02; a look-alike within 1 m 0.67 -> 0.82.
 - Still to read: whether it carries end to end.
+
+**The corridor draw, built 2026-11-18** (approved the same day): `--enclose-shape corridor` keeps the room's clamp and its margin rule, and changes the shape to two parallel walls 0.7-2 m either side of the sensor, its ends 10-20 m away along the axis each way, at a random orientation; `--enclose-shape room` is the screened draw and stays the default.
+Its real-data check (`python enclose_check.py --shape corridor`, `results/enclose_check_corridor.json`): **0** of 834,599 protected beams changed, and official test under the augmented train's 10th percentile of median return at 0.5 / 1.0 is **54.4% / 39.0%**, against the room's 53.5% / 39.8%.
+So by this measure the corridor moves the asymmetry no further than the room: the median return reads how near the walls are, not their shape, and the shape is what the corridor changes.
+Its one-seed screens on DROW and FROG run regardless (no bars before phase 3).

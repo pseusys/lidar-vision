@@ -87,13 +87,23 @@ def odometry_at(times: np.ndarray, odom_t: np.ndarray, odom: np.ndarray) -> np.n
                      np.angle(np.exp(1j * yaw))], 1)
 
 
+def box_polar(boxes: Sequence[Mapping]) -> np.ndarray:
+    """One labelled frame's box centres as `[K, 2]` (range, bearing) in the laser's frame, in the file's box order.
+
+    The one place this arithmetic lives: `utils/trajectory_predictability.py` finds each written row's frame by
+    recomputing exactly these values."""
+    cos, sin = np.cos(LABEL_TO_LASER_YAW), np.sin(LABEL_TO_LASER_YAW)
+    xy = np.array([[b["box"]["cx"], b["box"]["cy"]] for b in boxes], np.float64).reshape(-1, 2)
+    x, y = cos * xy[:, 0] - sin * xy[:, 1], sin * xy[:, 0] + cos * xy[:, 1]
+    return np.stack([np.hypot(x, y), np.arctan2(y, x)], 1)
+
+
 def labels_on_scans(labels: Mapping[str, list], frame_times: Mapping[str, float],
                     scan_t: np.ndarray) -> Tuple[Dict[int, np.ndarray], Dict[str, float]]:
     """Each labelled frame's boxes as (range, bearing) in the laser's frame, on the scan nearest the frame in time.
 
     Where two frames are nearest one scan, the nearer keeps it. Returns the people per scan index and the counts:
     labelled frames, frames kept, frames that lost a shared scan, and the largest frame-to-scan gap of any frame."""
-    cos, sin = np.cos(LABEL_TO_LASER_YAW), np.sin(LABEL_TO_LASER_YAW)
     nearest: Dict[int, Tuple[float, np.ndarray]] = {}
     gaps = []
     for name, boxes in labels.items():
@@ -101,10 +111,8 @@ def labels_on_scans(labels: Mapping[str, list], frame_times: Mapping[str, float]
         i = int(np.argmin(np.abs(scan_t - t)))
         gap = abs(float(scan_t[i]) - t)
         gaps.append(gap)
-        xy = np.array([[b["box"]["cx"], b["box"]["cy"]] for b in boxes], np.float64).reshape(-1, 2)
-        x, y = cos * xy[:, 0] - sin * xy[:, 1], sin * xy[:, 0] + cos * xy[:, 1]
         if i not in nearest or gap < nearest[i][0]:
-            nearest[i] = (gap, np.stack([np.hypot(x, y), np.arctan2(y, x)], 1))
+            nearest[i] = (gap, box_polar(boxes))
     stats = dict(frames=len(labels), kept=len(nearest), shared_scan=len(labels) - len(nearest),
                  max_gap_s=max(gaps) if gaps else float("nan"))
     return {i: people for i, (_, people) in nearest.items()}, stats

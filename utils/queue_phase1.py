@@ -19,6 +19,10 @@ Each arm is an existing run plus one change, so the pair prices that change alon
 - Once each had its own reading (2026-11-18): the augmentation on the softmax head, `drow_softmax_k5_enclose_s0`
   against `drow_softmax_k5_s0`; and the augmented stage 2 end to end on DROW, averaged by val's choice and stage 3 at
   the frozen recipe, as the DROW end-to-end runs were (`queue_position_norm_k5.py`).
+- The two designs the owner approved on 2026-11-18, on the per-beam norm at kernel 5 with the binary head: the
+  range-gated metric field (`--field-m`, `docs/METRIC_FIELD.temp.md`) at 1 and 2 m on DROW and FROG, against
+  `drow_field_k5_s0` and `frog_field_k5_s0`; and the corridor-shaped draw (`--enclose-shape corridor`) on both,
+  against the room-shaped `drow_field_k5_enclose_s0` and `frog_field_k5_enclose_s0`.
 
 Stage 2 alone, val-best weights; each run's `step2_results.json` holds its test AP.
 
@@ -43,7 +47,13 @@ ARMS = {"drow_scan_softmax": (*DROW, *SOFTMAX),
         "drow_field_k5_enclose_all": (*DROW, *PER_BEAM_K5, "--enclose", "1.0"),
         "drow_balanced_k5_enclose": (*DROW, *PER_BEAM_K5, "--frog-mode", "geometry-balanced", "--enclose", "0.5"),
         "frog_field_k5_enclose": (*PER_BEAM_K5, "--enclose", "0.5"),
-        "drow_softmax_k5_enclose": (*DROW, *PER_BEAM_K5, *SOFTMAX, "--enclose", "0.5")}
+        "drow_softmax_k5_enclose": (*DROW, *PER_BEAM_K5, *SOFTMAX, "--enclose", "0.5"),
+        "drow_field_k5_metric_1m": (*DROW, *PER_BEAM_K5, "--field-m", "1.0"),
+        "drow_field_k5_metric_2m": (*DROW, *PER_BEAM_K5, "--field-m", "2.0"),
+        "frog_field_k5_metric_1m": (*PER_BEAM_K5, "--field-m", "1.0"),
+        "frog_field_k5_metric_2m": (*PER_BEAM_K5, "--field-m", "2.0"),
+        "drow_field_k5_corridor": (*DROW, *PER_BEAM_K5, "--enclose", "0.5", "--enclose-shape", "corridor"),
+        "frog_field_k5_corridor": (*PER_BEAM_K5, "--enclose", "0.5", "--enclose-shape", "corridor")}
 
 GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)
 

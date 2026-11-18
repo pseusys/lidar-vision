@@ -38,6 +38,100 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's memory: the odometry is clean and unused, the people are easy to follow, and stage 2 has memorised the training recordings (2026-11-18)
+
+*keywords: item 138, item 111, item 113, odometry_alignment.py, score --no-odometry, trajectory_predictability.py, extract_jrdb box_polar, JRDB odometry clean 3.6 cm, memory indifferent to poses on JRDB, DROW memory 65.76 to 47.18 with poses zeroed, constant-velocity oracle, in view 2.7 s, JRDB stage 2 train AP 95.60, val best at epoch 1, false positives double from train to test, out-of-fold candidates proposed, range-gated kernels built, --field-m, corridor draw built, --enclose-shape corridor, phase-1 screens queued*
+
+**The question** (owner, 2026-11-18): the memory scores 0.35-0.48 pp *under* its own candidates on JRDB under every
+stage 2, where it adds 14-17 pp on DROW and 3.5 on FROG -- "it might mean we are not handling the dataset correctly".
+Three steps were agreed, odometry first; a fourth followed from the third's answer.
+
+### 1. The odometry agrees with the scans (`utils/odometry_alignment.py`)
+
+Model-free: pairs of test scans 0.5 s apart where the robot moved, both put into the world frame the way the memory's
+`sensor_to_world` does, and the median distance from each point of the later scan to the earlier one's nearest.
+Each alternative changes one convention.
+
+| median residual, m | JRDB (400 moving pairs) | FROG, control (88 pairs) |
+| --- | ---: | ---: |
+| **as used** | **0.036** | **0.087** |
+| no odometry | 0.230 | 0.313 |
+| laser yawed +90 / -90 / 180 deg | 0.367 / 0.378 / 0.345 | 0.431 / 0.393 / 0.439 |
+| laser mirrored | 0.130 | 0.094 |
+| heading negated | 0.405 | 0.678 |
+| best clock shift | +1 scan, 0.035 | -5 scans, 0.072 |
+
+JRDB's conventions are right and its clock is right to a scan. FROG is a weak control -- its robot moves in 0.2% of
+half-second windows, JRDB's in 21.6% -- and its residual falls by 1.5 cm with the poses read 5 scans (125 ms) early,
+which is noted, not acted on: 88 pairs, mostly turns on the spot.
+
+### 2. The JRDB memory does not use the odometry; DROW's lives on it (`score --no-odometry`)
+
+The same trained stage 3, scored as is and with every pose zeroed, through one `score` path (the as-is rows reproduce
+each training run's own test to the hundredth):
+
+| seed 0, test | candidates | memory | memory, poses zeroed |
+| --- | ---: | ---: | ---: |
+| JRDB, frozen architecture | 59.71% | 59.34% | 59.35% |
+| JRDB, per-beam, half enclosed | 71.01% | 70.66% | 70.69% |
+| DROW, per-beam, softmax, half enclosed (control) | 51.95% | 65.76% | **47.18%** |
+
+On DROW the memory's whole lift is world-frame tracking: without the poses it falls 4.8 pp below its own candidates.
+On JRDB nothing it carries depends on where the robot is.
+
+### 3. JRDB's people are the easiest of the three to follow (`utils/trajectory_predictability.py`)
+
+JRDB's labels carry their identities, which the extraction dropped; they are read back from `labels_3d` and matched to
+the extracted rows by exact content (every one of the 6,915 test rows matched; the extractor's box arithmetic is now
+one function, `box_polar`, so the match cannot drift). DROW and FROG are linked greedily at `motion_analysis.py`'s
+gate. People the laser sees, a constant-velocity forecast from the last 0.5 s against standing still:
+
+| test, seen people | JRDB (identities) | FROG (linked) | DROW (linked) |
+| --- | ---: | ---: | ---: |
+| people seen per labelled frame | 7.53 | 3.07 | 0.81 |
+| tracks | 387 | 672 | 128 |
+| 1 s ahead: forecast / standing still, median | **0.11** / 0.18 m | 0.23 / 0.54 m | 0.35 / 0.63 m |
+| 1 s ahead: moved over 0.5 m | 35% | 52% | 62% |
+| 2 s ahead: forecast median / p90 | 0.25 / 0.86 m | 0.45 / 1.14 m | 0.59 / 1.30 m |
+| 2 s ahead: forecast beats standing still | 59% | 67% | 64% |
+| in view without a gap over 1 s: median, share over 5 s | 2.7 s, 37% | 4.1 s, 43% | (bursts) |
+
+JRDB's people move least and are forecast best in absolute terms; their paths bend sooner (the forecast's edge over
+standing still at 2 s is the smallest) and they leave view sooner, 2.7 s against FROG's 4.1. None of that predicts a
+memory adding *nothing*: a crowd that mostly stands is the easiest thing a world-frame memory can hold. DROW's sample
+is small (441 pairs at 1 s) and its in-view spans are cut by its annotation bursts.
+
+### 4. What is left: stage 2 has memorised JRDB's training recordings
+
+Stage 3 trains on stage 2's candidates over the **training** split. On JRDB the val-best memory is its **first** epoch,
+already under its candidates (55.39 vs 55.55%; 66.74 vs 67.03% for the augmented run), and every later epoch is
+lower while the training loss falls 8.0 -> 1.9; on DROW val climbs 42 -> 56% over the same recipe. Stage 2 alone on
+each split (`score`, no memory):
+
+| stage 2 alone, seed 0 | train AP | val AP | test AP | false positives / frame, train -> test |
+| --- | ---: | ---: | ---: | --- |
+| FROG (`a69_no_aggregator`) | 93.66% | -- | 80.89% | 2.92 -> 2.09 |
+| DROW (`drow_stage2`, the older network) | 63.57% | 27.67% | 29.45% | 7.05 -> 8.28 |
+| **JRDB, per-beam, half enclosed** | **95.60%** | 65.03% | 71.11% | **6.20 -> 13.91** |
+
+A clean training split alone does not explain it -- FROG's is as clean and its memory gains -- but FROG's test errors
+are misses, the kind a memory recovers by carrying people, at *fewer* false positives than training. JRDB's are false
+positives at 2.2 times the rate its memory ever trained against, in places none of the 14 training recordings show.
+**The reading: on JRDB the memory learns from candidates it will never meet.** The candidate fix is out-of-fold
+candidates -- each training recording's candidates from a stage 2 that never saw it -- which would apply to DROW too;
+it is a recipe change, so it waits for the owner (`TODO.md`).
+
+### Built and merged beside it
+
+- `--field-m W`, the range-gated kernels the owner chose over range-conditioned taps: a 1 m field measures 0.98 / 1.06
+  / 1.47 m at 1 / 3 / 7 m (`docs/METRIC_FIELD.temp.md`); a new `network_shape` key, so old checkpoints rebuild at 0.
+- `--enclose-shape corridor`: two walls 0.7-2 m either side, the ends 10-20 m away each way. Its real-data check
+  changes 0 of 834,599 protected beams and leaves 54.4% / 39.0% of official test under the augmented train's 10th
+  percentile of median return at 0.5 / 1.0 -- the room's 53.5% / 39.8%: the statistic reads how near the walls are,
+  not their shape, so it cannot tell the two draws apart, and the screens decide.
+- Phase 1's six one-seed screens of both, queued in `queue_phase1.py`: the field at 1 and 2 m on DROW and FROG
+  against `drow_field_k5_s0` / `frog_field_k5_s0`, the corridor on both against the room-shaped runs.
+
 ## Both changes end to end: DROW 65.76% with the softmax head and the augmentation, JRDB 70.66% with the augmentation (2026-11-18)
 
 *keywords: drow_softmax_k5_enclose_stage3_s0 65.76, jrdb_field_k5_enclose_stage3_s0 70.66, softmax and enclose stack less end to end, 3.3 pp under DR-SPAAM's published weights, the memory adds nothing on JRDB a third time, val chose the unaveraged best epoch 13.5*

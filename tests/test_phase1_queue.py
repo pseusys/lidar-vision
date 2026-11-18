@@ -98,3 +98,19 @@ def test_the_combined_stage_2_goes_end_to_end_as_the_softmax_run_did():
             for a in reference.cli]
     assert list(stage3.cli) == swap
     assert job("drow_softmax_k5_enclose_s0_val_chosen", q.JOBS).needs == ("drow_softmax_k5_enclose_s0",)
+
+
+def test_the_metric_field_arms_are_their_stage_2s_plus_the_field_alone():
+    import queue_frog_field as frog_field
+    pairs = {"drow_field_k5_metric_1m_s0": (k5.drow_stage2("drow_field_k5", 0), 1.0),
+             "drow_field_k5_metric_2m_s0": (k5.drow_stage2("drow_field_k5", 0), 2.0),
+             "frog_field_k5_metric_1m_s0": (frog_field.stage2("frog_field_k5", 0), 1.0),
+             "frog_field_k5_metric_2m_s0": (frog_field.stage2("frog_field_k5", 0), 2.0)}
+    for name, (reference, field) in pairs.items():
+        assert differences(job(name, q.JOBS), reference) == {"field_m": field}, name
+
+
+def test_the_corridor_arms_are_the_room_arms_with_the_other_shape():
+    for name in ("drow_field_k5", "frog_field_k5"):
+        room = job(f"{name}_enclose_s0", q.JOBS)
+        assert differences(job(f"{name}_corridor_s0", q.JOBS), room) == {"enclose_shape": "corridor"}, name

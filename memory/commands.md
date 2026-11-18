@@ -351,6 +351,9 @@ python horizon_sweep.py --detector lfe-peaks            # how long a horizon eac
 python horizon_sweep.py --discrimination                # the role-C bound on POPULATED frames, where a filter can destroy people too
 python range_probe.py                                   # recall vs range, and the sub-threshold miss budget
 python repr_probe.py                                    # scale vs capacity, 1-NN over four window parameterisations
+python odometry_alignment.py --dataset jrdb              # do the scans and the odometry agree? static structure across moving pairs, against yaw / mirror / heading alternatives and clock shifts
+python trajectory_predictability.py --dataset jrdb       # how predictable people's paths are: a constant-velocity oracle at 0.5 / 1 / 2 s, and how long each stays in view (JRDB's own identities; DROW, FROG linked greedily)
+python enclose_check.py --shape corridor                 # the corridor draw against the enclosed test scans it imitates (loads DROW)
 python nms_sweep.py --skip lfe_ppn         # range-aware merge radius r(d) = a + b*d
 python nms_sweep.py --skip lfe_ppn --score-by operating-point   # the same radius, scored on recall/duplicates/close-pairs instead of AP
 python persistence_map.py                               # role C: world-location persistence over detections
@@ -527,6 +530,9 @@ python queue_drow_radius_seeds.py --list
 # Prints and stores both readings: labels truncated alone, and labels with the far detections dropped too.
 python train_takheliped.py score --dataset drow --stage2 <averaged> --memory <step3a best> \
     --eval-max-range-m 10 --test-strides 1 5 --out ../results/drow_within_10m.json
+# The same memory scored as if the robot never moved (every pose zeroed): what its odometry is worth to it.
+python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
+    --out ../results/odometry_rescore_<run>_no_odometry.json
 
 # the whole DROW chain, with the two stage-2 arms that make its number readable
 python queue_drow.py --list

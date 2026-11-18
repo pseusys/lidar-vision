@@ -610,9 +610,32 @@ Two consequences, both negative and both worth knowing before building anything:
 
 **A denser phantom field is harder to filter temporally, not easier.** LFE-PPN has the larger *transient* fraction (22% against 12%) yet benefits *less* from tracking at every setting, because at 4.23 phantoms per frame a flickering phantom is usually close enough to a *different* phantom for a tracker to associate them into one continuing track. Phantom density, not phantom persistence alone, sets what association can do.
 
+## JRDB beside DROW and FROG: the people are easy to follow, the training places are memorised (2026-11-18)
+
+Model-free from the labels (`utils/trajectory_predictability.py`, `results/trajectory_predictability_<dataset>_test.json`).
+JRDB's tracks are its own label identities, read back from `labels_3d` and matched to the extracted rows by exact content.
+DROW's and FROG's are linked greedily at `motion_analysis.py`'s gate.
+A constant-velocity forecast from the last 0.5 s against standing still, over the people the laser sees:
+
+| test, seen people | JRDB | FROG | DROW |
+| --- | ---: | ---: | ---: |
+| seen per labelled frame | 7.53 | 3.07 | 0.81 |
+| 1 s ahead: forecast / standing still, median | 0.11 / 0.18 m | 0.23 / 0.54 m | 0.35 / 0.63 m |
+| 1 s ahead: moved over 0.5 m | 35% | 52% | 62% |
+| 2 s ahead: forecast beats standing still | 59% | 67% | 64% |
+| in view without a 1 s gap: median | 2.7 s | 4.1 s | cut by the bursts |
+
+**JRDB's people move least and are forecast best**; their paths bend sooner and they leave view sooner.
+Its odometry is clean (static structure aligns to 3.6 cm, `utils/odometry_alignment.py`), and its robot moves in 21.6% of half-second windows against FROG's 0.2%.
+
+**What sets JRDB apart is how completely stage 2 learns its training recordings**: 95.60% AP on train against 71.11% on test, false positives 6.2 -> 13.9 a frame.
+FROG's stage 2 reads 93.66 / 80.89% with false positives *falling*, 2.9 -> 2.1; DROW's 63.57 / 29.45%.
+Stage 3 trains on the training split's candidates, so on JRDB it meets at test twice the false positives it ever trained against, and the memory adds nothing (`CHANGELOG.md`, 2026-11-18).
+
 ## What is not measured yet
 
 - **Whether temporal *ordering* carries information about the label at all**, model-free. The 0.5pp shuffle result tested one architecture with a known-weak spatial backbone; it is not evidence about the data.
 - **Whether missed people leave sub-threshold evidence.** If the 21% of people a detector misses mostly produce weak-but-persistent responses, a temporal model has recall headroom that a tracker which only filters cannot reach. A tracker that *rescores* from track confidence can (CBMOT, `../docs/RESEARCH.md` §7.4.1), so that part of the headroom is not exclusive to an architecture, and E14-E15 measure how much of it a rule reaches.
-- **JRDB**, at all: its train split has been on disk since 2026-11-11 (`data-model.md`), and nothing has been measured on it yet.
+- **JRDB's displacement horizons and phantoms**: only its forecast, its in-view spans and its stage-2 fit are measured
+  (the section above); `motion_analysis.py` and `phantom_analysis.py` have not been run on it.
 - **Any venue beyond these two.**

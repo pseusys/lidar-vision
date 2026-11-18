@@ -418,6 +418,12 @@ class Split:
     dt: np.ndarray
 
 
+def without_odometry(split: Split) -> Split:
+    """`split` as if the robot never moved: every pose `(0, 0, 0)`, so the memory's world frame is the sensor's own.
+    A trained stage 3 scored on it shows what the odometry it was given is worth to it, with no retraining."""
+    return replace(split, data=replace(split.data, pose=np.zeros_like(split.data.pose)))
+
+
 def frame_periods(time: np.ndarray, offsets: np.ndarray, lengths: np.ndarray, frames: int) -> np.ndarray:
     """Stage 3's time step for every frame `[F]` of recordings packed end to end: a causal running average of the stamped intervals, the
     plain mean until `frames` intervals have passed and an exponential average with rate `1 / frames` after, clipped to
@@ -2491,6 +2497,8 @@ def score_checkpoint(args) -> None:
     Without `--memory` it scores stage 2 alone (`score_stage2`), which is how a train-split AP is set beside a
     test AP of the same weights.
     """
+    if args.no_odometry and args.memory is None:
+        raise SystemExit("--no-odometry needs --memory: stage 2 alone reads no pose")
     device, _ = detect_device()
     stage2_checkpoint = torch.load(args.stage2, map_location="cpu")
     if args.memory is None:
@@ -2508,10 +2516,13 @@ def score_checkpoint(args) -> None:
         print("  same-partition number without saying so (AGENTS.md rule 3).", flush=True)
 
     split = load_split(args.split, args.limit_recordings, args.stage2, device, args.frog_mode, spec)
+    if args.no_odometry:
+        split = without_odometry(split)
+        print("  poses zeroed (--no-odometry): the memory is scored as if the robot never moved", flush=True)
     print(f"{args.split}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, "
           f"{int(split.data.annotated.sum())} annotated", flush=True)
     model = object_memory(memory_checkpoint, split.data.features.shape[-1]).to(device)
-    results = dict(partitions=note, test={})
+    results = dict(partitions=note, odometry=not args.no_odometry, test={})
     for stride in args.test_strides:
         # Item 82's columns come off this same replay: `frames_out` hands back the frames it scored, so the
         # restricted reading costs no second pass and -- more to the point -- cannot be a second pass, since
@@ -2799,6 +2810,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="item 82: also score this run against the labels inside this radius, both with the far "
                             "detections kept and with them dropped. Scoring only -- unlike step2's --max-range-m, "
                             "which shapes the network, this narrows what a finished run is read on. 0 is off")
+    score.add_argument("--no-odometry", action="store_true",
+                       help="score the memory with every pose zeroed, as if the robot never moved; needs --memory")
     score.add_argument("--out", type=Path, default=_HERE.parent / "results" / "score_results.json")
 
     step4 = sub.add_parser("step4")

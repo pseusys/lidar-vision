@@ -100,3 +100,17 @@ The finest levels spend first (level 0's three layers at 4 beams each, then leve
 The field is then `W` metres to one layer's grain, capped near the sensor at the whole network's beam field (164 beams: `W` <= 1.7 m at 1 m on DROW).
 No interpolation, the same weights as the beam-counted network, and one mask per layer and position -- cheap, where the CPU cost was the old design's open risk.
 It is a different mechanism from the approved one, so it is the owner's call; the old draft and its tests are kept outside the tree.
+
+**Built, 2026-11-18** (the owner's choice over the range-conditioned taps): `--field-m W` on the per-beam-norm ConvNeXt network without the aggregator, `0` keeping today's network; `tests/test_metric_field.py`.
+The field each output position sees, measured by gradient on an all-wall scan at three ranges:
+
+| network | 1 m | 3 m | 7 m |
+| --- | --- | --- | --- |
+| beam-counted, kernel 7 (`W` = 0) | 1.80 m | 5.40 m | 12.61 m |
+| `W` = 1 m, 0.5 deg grid | 0.98 m | 1.06 m | 1.47 m |
+| `W` = 1 m, 0.25 deg grid | 0.77 m | 0.95 m | 1.22 m |
+| `W` = 2 m, 0.5 deg grid | 1.80 m | 1.95 m | 2.47 m |
+
+The far overshoot is the resampling's: a centre tap still reads one coarse position, eight finest beams wide at level 3, about 0.5 m at 7 m on a 0.5 deg grid.
+`W` = 2 m at 1 m is the cap: the whole network's beam field is all it can see there.
+One-seed screens at `W` = 1 and 2 m on DROW and FROG are next (`TODO.md` phase 1).
