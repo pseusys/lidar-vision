@@ -49,7 +49,8 @@ KEYWORD_INDEX = f"{MEMORY_DIR}{POSIX_SEP}{KEYWORDS_FILENAME}"
 # Directories that hold markdown which is not part of the knowledge base proper.
 # Archived changelogs are indexed as a group rather than file by file.
 UNINDEXED_DIRS = {"changelog-archive", "scripts", "experiments"}
-SKIP_TREE = {".git", ".venv", ".venv312", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache"}
+# `.claude` holds the agent's git worktrees, whole second copies of this tree whose gitignored folders are absent.
+SKIP_TREE = {".git", ".venv", ".venv312", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache", ".claude"}
 
 # A knowledge-base document sits directly inside memory/, so its path splits
 # into exactly two segments; anything deeper lives in a subdirectory.
