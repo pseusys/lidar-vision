@@ -2,7 +2,7 @@
 
 **Temporary doc** (`memory/dos-and-donts.md`), opened 2026-11-16.
 It refines one proposal: that stage 2's spatial convolutions read a window fixed in metres at every range, rather than a fixed count of beams.
-**Status: a design awaiting the owner's approval; nothing is built.**
+**Status: approved 2026-11-17 as a phase-1 screen; on 2026-11-18 its own tests showed the design cannot realise a metric field, and a variant awaits the owner (section 6). Nothing is in the tree.**
 It ends at that decision: approved and measured, the mechanism goes to `docs/ARCHITECTURE.md` and `docs/RESEARCH.md` and the result to `CHANGELOG.md`; rejected, to `memory/rejected-ideas.md`.
 Every number here is in `CHANGELOG.md`; person AP at DROW's own radii on official DROW test, stage 2 alone, unless a row says otherwise.
 
@@ -81,3 +81,22 @@ FROG's whole detector is at 20.04 of its 25 ms, so the budget is about 5 ms, and
 2. The widths: 1.0 and 2.0 m, three seeds each?
 3. The head: binary, to keep the field the one variable against the field sweep, or the softmax head that DROW now prefers by 2.7 pp?
 4. Soft range gating: left for a second step, as proposed?
+
+## 6. What the tests found, and the variant that would work (2026-11-18)
+
+The design was built outside the tree with its tests written first: the field measured by gradient at 1, 3 and 7 m, on a 0.25- and a 0.5-degree grid.
+It fails them two ways, one for each way of reading a tap that falls between grid positions:
+
+| taps read by | 1 m field at 1 / 3 / 7 m | why |
+| --- | --- | --- |
+| linear interpolation (Bewley et al.'s) | 1.8 / 2.5 / 5.9 m, the same as a 0.001 m field | a coarse position is eight beams wide, so a tap a tenth of a metre off centre takes a fifth of the neighbour, and every layer reaches a whole position |
+| the nearest position | 0.85 / 0.21 / 0.49 m | spacing over grid step is the same at every level, `W / (1.43 r)` at 0.5 deg, so past about 1.4 `W` m every tap reads its own position |
+
+So spreading one metric field evenly over the layers of a U-Net whose coarse positions are wider than the field cannot work, however the taps are read.
+
+**The variant, proposed and not built: range-gated kernels.**
+Every layer keeps its ordinary beam kernel, and at each position it is either that kernel or its centre tap alone: it stays whole while the field the layers before it have spent, counted in metres at that position's range, plus its own reach, is within `W`.
+The finest levels spend first (level 0's three layers at 4 beams each, then level 1's at 8, level 2's at 16, the bottleneck's at 32 and the context's 16).
+The field is then `W` metres to one layer's grain, capped near the sensor at the whole network's beam field (164 beams: `W` <= 1.7 m at 1 m on DROW).
+No interpolation, the same weights as the beam-counted network, and one mask per layer and position -- cheap, where the CPU cost was the old design's open risk.
+It is a different mechanism from the approved one, so it is the owner's call; the old draft and its tests are kept outside the tree.

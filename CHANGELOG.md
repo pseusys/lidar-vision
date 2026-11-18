@@ -38,6 +38,67 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 1's first seven screens: enclosing half the training scans lifts DROW's stage 2 by 7.8 pp, and the metric field as designed cannot be built (2026-11-18)
+
+*keywords: items 130 131 132 closed, item 113 screened, item 111 blocked, drow_scan_softmax_s0 36.52, frog_field_k5_drow_pattern_s0 77.49, frog_field_k5_half_s0 79.87, drow_field_k5_enclose_s0 48.05, drow_field_k5_enclose_all_s0 30.17, drow_balanced_k5_enclose_s0 50.76, frog_field_k5_enclose_s0 79.27, look-alikes partial, supervision and resolution ruled out, RangeConditionedConv, interpolation leak, rounding collapse, range-gated kernels proposed*
+
+**The run**: `utils/queue_phase1.py` (task `lidar_phase1`), seven stage-2 runs at seed 0 under the owner's rules (one seed,
+no bars, decisions in phase 3); test AP from each run's `step2_results.json`, val-best weights. Each arm is an existing
+run plus one change.
+
+**Which DROW property the per-beam norm's gain rides on** (rows 130-132):
+
+| arm | its pair | the per-beam norm's effect |
+| --- | --- | --- |
+| DROW, binary head | scan-wide 28.62%, per-beam 40.28% | **+11.66 pp** |
+| DROW, softmax head (130) | scan-wide **36.52%**, per-beam 45.86% | **+9.34 pp** |
+| FROG, full supervision | scan-wide 81.26%, per-beam 79.79% | -1.47 pp |
+| FROG under DROW's annotation pattern (131) | scan-wide 80.29%, per-beam **77.49%** | **-2.80 pp** |
+| FROG at 0.5 deg (132) | scan-wide 81.35%, per-beam **79.87%** | **-1.48 pp** |
+
+Sparse supervision does not make the norm help on FROG -- it makes it cost more -- and halving FROG's angular
+resolution changes neither norm nor the norm's cost. Teaching the look-alikes (the softmax head) takes 2.3 pp of the
+norm's 11.7 off DROW, so they are part of why it helps and not most of it. With the geometry shift already ruled out by
+`geometry-balanced`, what is left on these readings is **crowding** and **DROW's cross-recording split** (its test is
+other recordings than its train, where FROG trains and tests in one venue) -- JRDB, crowded and with no look-alikes,
+is where both are tested next. The softmax head itself is worth +7.90 pp on the frozen stage 2, more than the +5.58 it
+adds on the per-beam one.
+
+**The geometry augmentation** (row 113, `--enclose`; per-beam norm at kernel 5, binary head):
+
+| run | without | with | difference |
+| --- | ---: | ---: | ---: |
+| official DROW, half the training scans enclosed | 40.28% | **48.05%** | **+7.77 pp** |
+| official DROW, every training scan enclosed | 40.28% | 30.17% (best val AP 10.29%) | -10.11 pp |
+| `geometry-balanced` DROW, half enclosed | 47.75% | **50.76%** | **+3.01 pp** |
+| FROG, half enclosed | 79.79% | 79.27% | -0.52 pp |
+
+At half, official DROW gains more than three DROW seed spreads and lands above the best of the five unaugmented seeds
+(43.30%); enclosing everything collapses the run, since nothing open is seen and val is an open recording -- it is the
+mix that helps. The design predicted `geometry-balanced` to move by less than its seed spread; it gained 3.0 pp, so the
+augmentation does something general (about 3 pp) besides the asymmetry-specific (about 5 pp more on official). FROG pays
+half a point. Not yet read: where on official DROW the 7.8 pp lands, against the prediction that it lands in enclosed
+scans.
+
+**The metric field (row 111) cannot be built as designed.** The design (`docs/METRIC_FIELD.temp.md`) spreads a field of
+`W` metres over the U-Net's eleven depthwise layers and the context convolution, each reading taps a fixed number of
+metres apart, the spacing doubling per level. Its tests, written first, measure the field by gradient, and they found
+two failures, one per way of reading an off-grid tap:
+
+- **Interpolated** (Bewley et al.'s way): at the coarse levels a position is eight beams wide, so a tap a tenth of a
+  metre off centre takes a fifth of the neighbouring position, and every layer reaches a whole position whatever its
+  metres -- a 1 m field measured 5.9 m at 7 m, the same as a 0.001 m field.
+- **Rounded to the nearest position**: the spacing over the grid step is the same at every level, `W / (1.43 r)` on a
+  0.5-degree grid, so beyond about 1.4 W metres every tap rounds to its own position and the network goes pointwise --
+  a 1 m field measured 0.21 m at 3 m.
+
+**The variant that would work**, proposed and not built: **range-gated kernels** -- every layer keeps its beam kernel,
+and at each position it reads only its centre tap once the field the layers before it have already spent, counted in
+metres at that position's range, would pass `W`; the finest levels spend first. The field is then `W` metres to the
+grain of one layer (4 beams at level 0, 32 at the bottleneck), capped at the network's whole beam field near the
+sensor. It is a different mechanism from the approved one, so it is the owner's call; the draft and its tests are
+kept outside the tree.
+
 ## The geometry augmentation built and checked on the real files, and phase 1's first seven screens queued (2026-11-18)
 
 *keywords: item 113, step2 --enclose, enclose, room_distances, ENCLOSE_HALF_EXTENT_M ENCLOSE_MARGIN_M ENCLOSE_NOISE_M ENCLOSE_PROTECT_M, utils/enclose_check.py, results/enclose_check.json, results/enclose_check.png, per-axis growth, 0 of 834,599 protected beams changed, 99.2% of labels have a beam within 0.6 m, test under train p10 72.3 53.5 39.8, corridors, items 130 131 132 queued, utils/queue_phase1.py, gate failed while code was being edited*

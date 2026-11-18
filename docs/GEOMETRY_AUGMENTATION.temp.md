@@ -91,3 +91,20 @@ They can be measured apart, part by part, and combined only after each has its o
 1. Synthetic rooms first, with the background transplant as a later comparison, or the transplant first?
 2. `p` = 0.5 and rooms of 1-4 m half-extent, fixed in advance?
 3. Which runs first on the GPU once the queue frees it: this, the metric field, or both side by side?
+
+## 5. The screens (2026-11-18, one seed each)
+
+Stage 2, per-beam norm at kernel 5, binary head, seed 0 (`utils/queue_phase1.py`):
+
+| run | without | with | difference |
+| --- | ---: | ---: | ---: |
+| official DROW, half the training scans enclosed | 40.28% | **48.05%** | **+7.77 pp** |
+| official DROW, every training scan enclosed | 40.28% | 30.17% | -10.11 pp |
+| `geometry-balanced` DROW, half enclosed | 47.75% | 50.76% | +3.01 pp |
+| FROG, half enclosed | 79.79% | 79.27% | -0.52 pp |
+
+- **At half, official DROW gains more than three of its seed spreads**, above the best of five unaugmented seeds.
+- **Enclosing everything collapses the run** (best val AP 10.29%): nothing open is ever seen, and DROW's val recording is open. The mix is what helps.
+- **The prediction for `geometry-balanced` was wrong**: it gains 3.0 pp rather than less than its seed spread, so the augmentation does something general (about 3 pp) besides the asymmetry-specific part (about 5 pp more on official).
+- **FROG pays half a point.**
+- Still to read: where on official DROW the gain lands -- the prediction is enclosed scans (44.42% against the cutout's 68.27%) -- and whether it carries end to end.
