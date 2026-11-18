@@ -77,6 +77,11 @@ ENCLOSE_HALF_EXTENT_M = (1.0, 4.0)
 ENCLOSE_MARGIN_M = (0.2, 1.0)
 ENCLOSE_NOISE_M = 0.01
 ENCLOSE_PROTECT_M = 0.6
+#: `step2 --enclose-shape corridor`: two parallel walls this far from the sensor on either side, and a length that leaves
+#: the corridor open along its axis -- the shape of official DROW's enclosed test scans (`enclose`).
+ENCLOSE_CORRIDOR_WALL_M = (0.7, 2.0)
+ENCLOSE_CORRIDOR_LENGTH_M = (10.0, 20.0)
+ENCLOSE_SHAPES = ("room", "corridor")
 CANDIDATE_FLOOR = 0.01
 TOP_P = 64
 OPERATING_THRESHOLD = 0.3
@@ -950,7 +955,9 @@ def network_shape(args: Dict[str, str]) -> Dict[str, object]:
             # Item 104's arm L adds weights, so it is a shape key; a checkpoint written before it existed has none.
             "local_level": parameters["local_level"].default if args.get("local_level") in unset else literal_eval(args["local_level"]),
             # Item 107 (f): the same weights under different arithmetic, so a shape key like `head`.
-            "norm": parameters["norm"].default if args.get("norm") in unset else args["norm"]}
+            "norm": parameters["norm"].default if args.get("norm") in unset else args["norm"],
+            # The field in metres gates the same weights by range, so a shape key like `norm`.
+            "field_m": parameters["field_m"].default if args.get("field_m") in unset else float(args["field_m"])}
 
 
 def stage2_training(args: Dict[str, str]) -> Dict[str, object]:
@@ -1107,7 +1114,7 @@ def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, hal
 
 
 def enclose(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
-            rng: np.random.Generator) -> np.ndarray:
+            rng: np.random.Generator, shape: str = "room") -> np.ndarray:
     """`scan` (a copy) inside a synthetic room: each beam reads the nearer of its own return and the room's wall
     (`step2 --enclose`), so an open training scan is also seen enclosed.
 
@@ -1117,12 +1124,21 @@ def enclose(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray
     beams keep their recorded ranges, no label is removed or moved, and the person-in-front-of-a-wall case is trained.
     Each side moves on its own, so a person far down one axis lengthens the room rather than widening it: a corridor
     stays a corridor. Nothing ever gets longer, and a missing return becomes a wall. The labels are not touched: the
-    targets are built from the new scan afterwards, as they are after `--mirror`."""
+    targets are built from the new scan afterwards, as they are after `--mirror`.
+
+    `shape` "corridor" draws two parallel walls `ENCLOSE_CORRIDOR_WALL_M` from the sensor on either side, the sensor
+    midway along a corridor `ENCLOSE_CORRIDOR_LENGTH_M` long each way -- open along its axis, as official DROW's enclosed
+    test scans are; the labels grow it the same way."""
     ranges = np.asarray(scan, np.float64)
     heading = rng.uniform(0.0, np.pi)
     c, s = np.cos(heading), np.sin(heading)
-    half = rng.uniform(*ENCLOSE_HALF_EXTENT_M, size=2)
-    offset = rng.uniform(-0.7, 0.7, size=2) * half
+    if shape == "corridor":
+        sides = rng.uniform(*ENCLOSE_CORRIDOR_WALL_M, size=2)
+        half = np.array([rng.uniform(*ENCLOSE_CORRIDOR_LENGTH_M), sides.mean()])
+        offset = np.array([0.0, (sides[1] - sides[0]) / 2])
+    else:
+        half = rng.uniform(*ENCLOSE_HALF_EXTENT_M, size=2)
+        offset = rng.uniform(-0.7, 0.7, size=2) * half
     center = np.array([c * offset[0] - s * offset[1], s * offset[0] + c * offset[1]])
     margin = rng.uniform(*ENCLOSE_MARGIN_M)
     objects = np.concatenate([np.asarray(people_polar, np.float64).reshape(-1, 2),
@@ -2082,7 +2098,8 @@ def train_calibration(args) -> None:
             if args.enclose:
                 # After the mirror, so the room is drawn around the people where this scan has them.
                 walled = rng.random(len(frames)) < args.enclose
-                scans = [enclose(s, g, o, angles, rng) if w else s for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
+                scans = [enclose(s, g, o, angles, rng, args.enclose_shape) if w else s
+                         for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             logit, votes, _ = net(ranges)
             targets = [make_targets(anchor_ranges(s, net.max_range_m), angles,
@@ -2842,12 +2859,18 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--norm", choices=("scan", "position"), default="scan", help="item 107 (f): how every block normalises "
                        "-- scan, GroupNorm(1, C) over the channels and every beam of the scan, which every checkpoint on file "
                        "used; position, ConvNeXt's own LayerNorm, each beam over its channels alone")
+    step2.add_argument("--field-m", type=float, default=0.0, help="a receptive field of about this many metres at every range: "
+                       "each spatial layer, at each position, reads its whole kernel only while the field already spent there, "
+                       "in metres at that position's range, stays within it, and its centre tap alone after; needs --norm "
+                       "position and --no-aggregator; 0, the default, keeps the field counted in beams")
     step2.add_argument("--context-dropout", type=float, default=0.0, help="item 107: the probability that a training scan "
                        "keeps only a random window of 30-70%% of its beams, the rest read as no return and the people outside "
                        "it dropped from the targets, so no fixed layout of a training recording can be relied on; 0 is off")
     step2.add_argument("--enclose", type=float, default=0.0, help="the probability that a training scan is enclosed by a "
                        "synthetic room: each beam reads the nearer of its return and a random rectangle's wall, the room grown "
                        "until its wall stands behind every labelled object, so open scenes are also seen enclosed; 0 is off")
+    step2.add_argument("--enclose-shape", choices=ENCLOSE_SHAPES, default="room", help="--enclose's walls: room, a random "
+                       "rectangle 1-4 m about the sensor; corridor, two parallel walls 0.7-2 m either side, open along the axis")
     step2.add_argument("--local-level", action="store_true", help="item 104's arm L: a cutout-like branch over a 1 m metric window "
                        "sets each beam's logit, and the U-Net's logit is added with its mean over the scan removed, so whole-scan "
                        "context re-ranks beams inside a scan and cannot move the scan's level")
