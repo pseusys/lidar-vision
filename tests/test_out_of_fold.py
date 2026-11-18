@@ -6,7 +6,9 @@ recording's candidates come from a stage 2 that never saw it. The memory also re
 network it is tested on must be one of the fold networks it trained on -- which these tests pin, along with the fold
 bookkeeping that makes "never saw it" true.
 """
+import ast
 import gc
+import inspect
 import sys
 import weakref
 from pathlib import Path
@@ -17,8 +19,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "library"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
+import train_takheliped  # noqa: E402
 from train_takheliped import (  # noqa: E402
-    FrameSplit, build_parser, fold_order_problem, fold_recordings, out_of_fold_sequences, recording_bounds, train_memory,
+    DATASETS, FrameSplit, SequenceCandidates, Split, assign_folds, build_parser, fold_groups, fold_order_problem, fold_recordings,
+    out_of_fold_sequences, recording_bounds, train_memory, training_days, without_features,
 )
 
 LENGTHS = (3, 5, 2, 4)
@@ -129,3 +133,118 @@ class TestTheFlags:
                                           "--out-dir", str(tmp_path)])
         with pytest.raises(SystemExit, match="--fold-stage2"):
             train_memory(args)
+
+    def test_step2_folds_by_index_and_trains_on_its_fold_unless_asked(self):
+        args = build_parser().parse_args(["step2"])
+        assert args.fold_by == "index" and args.hold_out is False
+
+    def test_step3a_reads_the_decoder_features_unless_asked(self):
+        assert build_parser().parse_args(["step3a", "--stage2", "a.pth"]).no_candidate_features is False
+
+
+class TestFoldGroups:
+    """What a fold is drawn over: each recording alone, a physical recording (FROG's two training recordings are 54
+    sequences), or a calendar day (DROW's staged scenarios, recorded minutes apart on one day)."""
+
+    def test_by_index_every_recording_is_its_own(self):
+        np.testing.assert_array_equal(fold_groups([np.zeros(2)] * 3, "index"), [0, 1, 2])
+
+    def test_sequences_closer_than_the_recording_gap_are_one_recording(self):
+        times = [np.array([0.0, 10.0]), np.array([12.0, 20.0]), np.array([5000.0, 5010.0]), np.array([5011.0, 5020.0])]
+        np.testing.assert_array_equal(fold_groups(times, "recording"), [0, 0, 1, 1])
+
+    def test_a_clock_that_restarts_starts_a_new_recording(self):
+        """JRDB's and DROW's times count from each recording's first scan."""
+        np.testing.assert_array_equal(fold_groups([np.array([0.0, 5.0]), np.array([0.0, 7.0])], "recording"), [0, 1])
+
+    def test_by_day_the_dates_group_in_order(self):
+        days = ["2015-11-24", "2015-11-24", "2015-11-25", "2015-11-26"]
+        np.testing.assert_array_equal(fold_groups([np.zeros(1)] * 4, "day", days=days), [0, 0, 1, 2])
+
+    def test_only_drow_has_dated_recordings(self):
+        with pytest.raises(ValueError, match="DROW"):
+            training_days(DATASETS["jrdb"], "official")
+
+
+class TestAssignFolds:
+    def test_by_index_the_recordings_alternate_as_the_first_jrdb_folds_did(self):
+        np.testing.assert_array_equal(assign_folds(np.arange(5), 2, "index"), [0, 1, 0, 1, 0])
+
+    def test_drow_s_staged_day_against_the_other_two(self):
+        """The owner's split (2026-11-18): the 40 files of 2015-11-24 against the 38 of 2015-11-25/26."""
+        out = assign_folds(np.repeat([0, 1, 2], [40, 15, 23]), 2, "day")
+        assert (out[:40] == 0).all() and (out[40:] == 1).all()
+
+    def test_frog_s_two_recordings_one_fold_each(self):
+        out = assign_folds(np.repeat([0, 1], [29, 25]), 2, "recording")
+        assert (out[:29] == 0).all() and (out[29:] == 1).all()
+
+    def test_a_group_never_straddles_two_folds(self):
+        groups = np.repeat(np.arange(7), [3, 9, 1, 4, 4, 8, 2])
+        out = assign_folds(groups, 3, "day")
+        assert all(len(np.unique(out[groups == g])) == 1 for g in range(7)) and set(out) == {0, 1, 2}
+
+    def test_more_folds_than_groups_is_refused(self):
+        with pytest.raises(ValueError, match="fold"):
+            assign_folds(np.repeat([0, 1], [5, 5]), 3, "day")
+
+
+class TestHoldOut:
+    def test_holding_fold_0_of_2_out_trains_on_fold_1(self):
+        np.testing.assert_array_equal(fold_recordings(_split(), 0, 2, hold_out=True).scans, fold_recordings(_split(), 1, 2).scans)
+
+    def test_holding_one_of_four_out_keeps_the_other_three(self):
+        out = fold_recordings(_split(), 1, 4, hold_out=True)                       # recording 1 is frames 3-7
+        np.testing.assert_array_equal(out.scans[:, 0], [0, 1, 2, 8, 9, 10, 11, 12, 13])
+
+    def test_each_recording_takes_the_network_that_held_its_fold_out(self):
+        out = out_of_fold_sequences(_loaders(*([f"{k}{i}" for i in range(8)] for k in range(4))), hold_out=True)
+        assert out == [f"{i % 4}{i}" for i in range(8)]
+
+    def test_the_assignment_can_come_from_the_recordings_themselves(self):
+        out = out_of_fold_sequences(_loaders(list("abcd"), list("ABCD")), assign=lambda seqs: np.array([0, 0, 1, 1]))
+        assert out == ["A", "B", "c", "d"]
+
+    def test_mixed_hold_out_readings_are_named(self):
+        assert fold_order_problem([{"fold": "0", "folds": "2", "hold_out": "True"}, {"fold": "1", "folds": "2"}]) is not None
+
+    def test_mixed_fold_units_are_named(self):
+        assert fold_order_problem([{"fold": "0", "folds": "2", "fold_by": "day"}, {"fold": "1", "folds": "2"}]) is not None
+
+    def test_checkpoints_from_before_the_flags_read_as_by_index_on_their_own_fold(self):
+        assert fold_order_problem([{"fold": "0", "folds": "2"}, {"fold": "1", "folds": "2", "fold_by": "index", "hold_out": "False"}]) is None
+
+
+def _candidates(frames=3, dim=5):
+    rng = np.random.default_rng(0)
+    data = SequenceCandidates(
+        xy=rng.normal(size=(frames, 2, 2)), score=rng.random((frames, 2)), valid=np.ones((frames, 2), bool),
+        target=np.zeros((frames, 2), bool), pose=np.zeros((frames, 3)), time=np.arange(frames, dtype=float),
+        annotated=np.ones(frames, bool), gt_xy=np.zeros((frames, 1, 2)), gt_valid=np.ones((frames, 1), bool),
+        gt_covered=np.zeros((frames, 1), bool), features=rng.normal(size=(frames, 2, dim)), free_range=np.ones((frames, 2)))
+    return Split(data, np.array([0]), np.array([frames]), np.full(frames, 0.1))
+
+
+class TestWithoutFeatures:
+    """The memory read only each candidate's score and place, so any stage 2 can serve at test (item 140)."""
+
+    def test_the_features_go_and_nothing_else_moves(self):
+        split = _candidates()
+        out = without_features(split)
+        assert out.data.features.shape == (3, 2, 0)
+        for name in ("xy", "score", "valid", "pose", "time", "gt_xy"):
+            np.testing.assert_array_equal(getattr(out.data, name), getattr(split.data, name))
+        assert split.data.features.shape == (3, 2, 5)
+
+    def test_without_them_the_test_network_need_not_be_a_fold_network(self, tmp_path):
+        args = build_parser().parse_args(["step3a", "--stage2", str(tmp_path / "full.pth"), "--fold-stage2", "a.pth", "b.pth",
+                                          "--no-candidate-features", "--out-dir", str(tmp_path)])
+        with pytest.raises(FileNotFoundError):                                     # past the refusal, at the first file read
+            train_memory(args)
+
+    @pytest.mark.parametrize("fn", ["train_memory", "score_checkpoint"])
+    def test_every_path_that_builds_the_memory_strips_them_under_the_flag(self, fn):
+        tree = ast.parse(inspect.getsource(getattr(train_takheliped, fn)))
+        guarded = [n for n in ast.walk(tree) if isinstance(n, (ast.If, ast.IfExp, ast.DictComp)) and "no_candidate_features" in ast.unparse(n)
+                   and "without_features" in ast.unparse(n)]
+        assert guarded, f"{fn} does not strip the features under no_candidate_features"
