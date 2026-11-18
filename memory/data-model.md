@@ -247,6 +247,11 @@ At FROG's 0.25°/beam that is a **4-beam step with ±2 beams of quantization noi
 Below `dtime≈5` the true rotation is smaller than that quantum, so the rotation correction injects more jitter than it removes — expect odometry to start paying for itself only at wider windows, and treat "real odometry scored below no odometry at small `dtime`" as expected rather than as a bug.
 Translation is unaffected: x/y are quantized at ~0.5 cm, well below the ~1.2 cm the robot moves per frame.
 
+**The odometry agrees with the scans everywhere but 30 windows of one training recording** (`utils/odometry_alignment.py`, 2026-11-18): static structure from two poses 0.5 s apart lines up to 3.4 cm in the first training recording and 8.7 cm in test, with the odometry beating none in 66% and 99% of moving pairs.
+In the second training recording (25 sequences, 1,859 s) the 30 windows where the odometry claims a large motion -- median 12.6 deg and 0.5 m in 0.5 s -- line up *worse* with it than without (1.005 against 0.587 m), and no convention, heading scale or clock shift within 10 s repairs them.
+On 600 random pairs the same recording looks like the others (the laser almost never moves while the odometry is still; 1.3 cm median residual when it is), so these are glitched windows, under 1% of the recording, not a misaligned file.
+Left as recorded: too few to move a training run. DROW's and JRDB's odometry line up throughout (1.7 and 3.6 cm, clock right to a scan).
+
 **Rebuilding the ICP pseudo-odometry sidecar** (`utils/generate_frog_odometry.py`, only relevant when a session has no real file) writes `<h5-stem>_odom.npz` next to the source `.h5`.
 It computes real timestamp gaps itself and forces zero relative motion across any gap exceeding `max_dt` (default 0.1s) *before* asking ICP for an estimate at all — ICP's own magnitude clamp cannot be trusted alone, since a small, plausible-looking delta can come from matching two genuinely unrelated scenes across a gap.
 Any training run that used a since-regenerated sidecar, or the pre-real-odometry fallback for a session that now has a real file, has stale results and should be re-evaluated.

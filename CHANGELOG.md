@@ -38,6 +38,28 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's odometry is clean; FROG's is clean but for 30 glitched windows in one training recording (2026-11-18)
+
+*keywords: item 144, odometry_alignment.py --dataset drow, DROW odometry 1.7 cm, FROG train recording 1, 30 windows, odometry worse than none, glitched windows not a misaligned file, FROG clock hint withdrawn, odometry checks closed*
+
+**DROW** (test, 400 moving pairs): static structure lines up to **1.7 cm** under the conventions in use, against 9.1-29.7 cm
+under every alternative (no odometry 9.8 cm), and the clock is right to a scan. DROW's memory, which falls 65.76 ->
+47.18% with the poses zeroed, is reading correct poses.
+
+**FROG**, re-measured on the training split and broken down by physical recording:
+
+| FROG, moving pairs 0.5 s apart | pairs | median claimed turn | with odometry | without | odometry better in |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| training recording 0 | 116 | 0.0 deg | **0.034 m** | 0.052 m | 66% |
+| training recording 1 | 30 | 12.6 deg | 1.005 m | **0.587 m** | 13% |
+| test | 88 | 0.1 deg | **0.087 m** | 0.313 m | 99% |
+
+In recording 1's 30 large-motion windows, no laser yaw, mirror, heading sign, heading scale or clock shift within
++/-10 s brings the odometry under "no odometry". On 600 random pairs the recording looks like the clean ones (the laser
+almost never moves while the odometry is still; 1.3 cm median residual when it is), so these are **glitched windows,
+under 1% of the recording, not a misaligned file** -- too few to move a training run, and left as recorded
+(`memory/data-model.md`). The test split's 125 ms clock hint does not survive the wider shifts.
+
 ## Out-of-fold candidates give JRDB's memory its lift back: +7.95 and +7.75 pp, where in-fold it lost 0.35 (2026-11-18)
 
 *keywords: item 138 closed, item 139, jrdb_field_k5_enclose_oof_stage3_s0 70.19, oof_jrdb_fold1_test_s0 72.85, out-of-fold candidates, stage 2 memorises its training recordings, the memory learns from candidates it meets, val climbs to epoch 37, fold networks 62.36 and 65.13, false positives 20.8 to 9.1, teardown hang exit 1, phase 4 recipe question*
