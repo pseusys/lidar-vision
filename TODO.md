@@ -97,12 +97,12 @@ after that phase's existing items.**
 | 1 | 124 | DROW's bursts densified by interpolating real labels, leave-one-out validated first (the validation loads DROW: GPU idle only) | ~15 min | ½ day | agreed |
 | 1 | 125 | stage 2's coarse temporal convolution, on 124's densified bursts | ~40 min + ~6 h end to end | ½ day | agreed |
 | 1 | 78 | beam-roll augmentation | ~15 min | 1-2 h | agreed |
-| 1 | -- | each change above that phase 3 may want, end to end on DROW at one seed | ~5-7 h each | readings | after its stage 2 |
+| 1 | -- | each change above that phase 3 may want, end to end on DROW at one seed -- the geometry augmentation queued (`drow_field_k5_enclose_stage3_s0`), and its stage 2 on the softmax head (`drow_softmax_k5_enclose_s0`) | ~5-7 h each | readings | queued |
 | 1 | 76, 77 | DROW memory chunk length 35 s; slot capacity K = 64 / 128 | ~11½ h; ~7-14 h | small | optional |
 | 1 | A39 | a locally range-centred input channel -- untested, and cheap at one seed | ~15 min | code | optional |
-| **2. JRDB, one seed each** | 118 | both norms on JRDB, stage 2 and end to end | ~1 h | ¼ day | agreed |
+| **2. JRDB, one seed each** | 118 | both norms on JRDB, stage 2 and end to end -- the per-beam arm queued (`queue_phase2.py`; the scan-wide half is `jrdb_stage2_s0` / `jrdb_stage3_s0`) | ~1 h | ¼ day | queued |
 | 2 | 122 | DROW's other levers on JRDB | ~4 h | ½ day | agreed |
-| 2 | -- | phase 1's changes on JRDB | ~1 h each | -- | agreed |
+| 2 | -- | phase 1's changes on JRDB -- the geometry augmentation queued (`jrdb_field_k5_enclose_s0`) | ~1 h each | -- | queued |
 | 2 | 123 | what JRDB's false positives sit on, against the images (loads JRDB: GPU idle only) | -- | ½ day | agreed |
 | 2 | 133 | **two more seeds of JRDB's baseline** -- why: JRDB has one seed of anything, so phase 3 would read its differences with no known spread; a calibration, not a validation | ~1 h | -- | optional, the owner's |
 | 2 | 119 | dataset properties against model behaviour, all three datasets | -- | 1 day | agreed |

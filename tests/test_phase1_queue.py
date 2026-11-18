@@ -36,7 +36,7 @@ def differences(arm, reference):
 
 
 def test_every_arm_parses_and_declares_the_file_its_stage_writes_last():
-    for arm in q.JOBS:
+    for arm in (j for j in q.JOBS if j.cli[:2] == ("train_takheliped.py", "step2")):
         assert parsed(arm.cli)["seed"] == 0
         assert [p.name for p in arm.outputs] == ["step2_results.json"]
 
@@ -72,3 +72,20 @@ def test_the_geometry_arms_are_their_stage_2s_plus_enclose_alone():
              "frog_field_k5_enclose_s0": (frog_field.stage2("frog_field_k5", 0), 0.5)}
     for name, (reference, probability) in pairs.items():
         assert differences(job(name, q.JOBS), reference) == {"enclose": probability}, name
+
+
+def test_the_combined_arm_is_the_softmax_run_plus_enclose_alone():
+    reference = k5.drow_stage2("drow_softmax_k5", 0)
+    assert differences(job("drow_softmax_k5_enclose_s0", q.JOBS), reference) == {"enclose": 0.5}
+
+
+def test_the_augmented_stage_2_goes_end_to_end_as_the_drow_runs_did():
+    """Averaged by val's choice and stage 3 at the frozen recipe, flag for flag the DROW end-to-end runs' commands."""
+    average = job("drow_field_k5_enclose_s0_val_chosen", q.JOBS)
+    assert average.cli[0] == "average_checkpoints.py" and average.needs == ("drow_field_k5_enclose_s0",)
+    stage3 = job("drow_field_k5_enclose_stage3_s0", q.JOBS)
+    reference = job("drow_field_k5_stage3_s0", k5.JOBS)
+    swap = [a.replace("drow_field_k5_s0", "drow_field_k5_enclose_s0").replace("drow_field_k5_stage3_s0", "drow_field_k5_enclose_stage3_s0")
+            for a in reference.cli]
+    assert list(stage3.cli) == swap
+    assert stage3.needs == ("drow_field_k5_enclose_s0_val_chosen",)

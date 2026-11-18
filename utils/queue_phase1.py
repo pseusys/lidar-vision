@@ -16,6 +16,9 @@ Each arm is an existing run plus one change, so the pair prices that change alon
   probability 0.5 as designed and at 1.0 as a dose point, against `drow_field_k5_s0`; on `geometry-balanced` DROW at
   0.5, where there is little asymmetry for it to remove, against `drow_balanced_k5_s0`; and on FROG at 0.5, against
   `frog_field_k5_s0`, to know whether it is harmless there.
+- Once each had its own reading (2026-11-18): the augmentation on the softmax head, `drow_softmax_k5_enclose_s0`
+  against `drow_softmax_k5_s0`; and the augmented stage 2 end to end on DROW, averaged by val's choice and stage 3 at
+  the frozen recipe, as the DROW end-to-end runs were (`queue_position_norm_k5.py`).
 
 Stage 2 alone, val-best weights; each run's `step2_results.json` holds its test AP.
 
@@ -25,6 +28,7 @@ Stage 2 alone, val-best weights; each run's `step2_results.json` holds its test 
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
+from queue_position_norm_k5 import stage3, val_chosen
 from run_queue import CHECKPOINTS, Job, REPO, main
 
 STAGE2 = ("--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3")
@@ -38,7 +42,8 @@ ARMS = {"drow_scan_softmax": (*DROW, *SOFTMAX),
         "drow_field_k5_enclose": (*DROW, *PER_BEAM_K5, "--enclose", "0.5"),
         "drow_field_k5_enclose_all": (*DROW, *PER_BEAM_K5, "--enclose", "1.0"),
         "drow_balanced_k5_enclose": (*DROW, *PER_BEAM_K5, "--frog-mode", "geometry-balanced", "--enclose", "0.5"),
-        "frog_field_k5_enclose": (*PER_BEAM_K5, "--enclose", "0.5")}
+        "frog_field_k5_enclose": (*PER_BEAM_K5, "--enclose", "0.5"),
+        "drow_softmax_k5_enclose": (*DROW, *PER_BEAM_K5, *SOFTMAX, "--enclose", "0.5")}
 
 GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)
 
@@ -49,7 +54,10 @@ def stage2(name: str) -> Job:
                cli=("train_takheliped.py", "step2", *STAGE2, *ARMS[name], "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
-JOBS = [stage2(name) for name in ARMS]
+ENCLOSED = CHECKPOINTS / f"drow_field_k5_enclose_s{SEED}"
+JOBS = [stage2(name) for name in ARMS] + [
+    val_chosen(ENCLOSED, "--dataset", "drow", needs=(ENCLOSED.name,)),
+    stage3(f"drow_field_k5_enclose_stage3_s{SEED}", ENCLOSED, SEED, "--dataset", "drow")]
 
 
 if __name__ == "__main__":
