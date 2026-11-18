@@ -115,8 +115,10 @@ class TestNeitherEndHoldsTheWholeCacheTwice:
 
     @pytest.mark.parametrize("name", ["write_candidate_cache", "read_candidate_cache"])
     def test_load_split_uses_these_helpers_rather_than_its_own_calls(self, name):
-        """Otherwise the helpers are tested and the caller keeps the defect."""
-        assert name in tak.load_split.__code__.co_names
+        """Otherwise the helpers are tested and the caller keeps the defect. The cache is read and written by
+        `load_sequences`, which `load_split` packs -- and which the out-of-fold path calls once per fold network."""
+        assert name in tak.load_sequences.__code__.co_names
+        assert "load_sequences" in tak.load_split.__code__.co_names
 class TestTheDatasetIsReleasedBeforePackDoublesTheArrays:
     """`pack` concatenates every field across recordings, so it needs a second full copy of the candidates --
     1.7 GB on DROW's train split. Whatever is still alive at that moment is added to the peak, and the raw
@@ -134,13 +136,14 @@ class TestTheDatasetIsReleasedBeforePackDoublesTheArrays:
         code = fn.__code__
         return set(code.co_varnames) | set(code.co_cellvars)
 
-    def test_load_split_does_not_keep_the_dataset_in_its_own_frame(self):
-        held = self._names(tak.load_split)
+    @pytest.mark.parametrize("fn", ["load_split", "load_sequences", "train_memory"])
+    def test_no_loader_keeps_the_dataset_in_its_own_frame(self, fn):
+        held = self._names(getattr(tak, fn))
         assert "ds" not in held, "the raw dataset stays alive through pack(); decode in a frame that is discarded"
         assert "net" not in held and "candidates_of" not in held, sorted(held)
 
     def test_the_decode_is_what_holds_them_instead(self):
-        assert "decode_split_candidates" in tak.load_split.__code__.co_names
+        assert "decode_split_candidates" in tak.load_sequences.__code__.co_names
         held = self._names(tak.decode_split_candidates)
         for name in ("ds", "angles", "candidates_of"):
             assert name in held, (name, sorted(held))

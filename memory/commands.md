@@ -530,6 +530,10 @@ python queue_drow_radius_seeds.py --list
 # Prints and stores both readings: labels truncated alone, and labels with the far detections dropped too.
 python train_takheliped.py score --dataset drow --stage2 <averaged> --memory <step3a best> \
     --eval-max-range-m 10 --test-strides 1 5 --out ../results/drow_within_10m.json
+# Stage 3 on out-of-fold candidates: stage 2 on each half of the training recordings, then stage 3 on each
+# recording's candidates from the fold that never saw it, tested on one of the fold networks (never the full one).
+python train_takheliped.py step2 --dataset jrdb ... --fold 0 --folds 2 --out-dir ../checkpoints_three_horizon/<run>_fold0_s0
+python train_takheliped.py step3a --dataset jrdb --stage2 <fold0 best> --fold-stage2 <fold0 best> <fold1 best> ...
 # The same memory scored as if the robot never moved (every pose zeroed): what its odometry is worth to it.
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
     --out ../results/odometry_rescore_<run>_no_odometry.json

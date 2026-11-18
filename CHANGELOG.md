@@ -38,6 +38,31 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Stage 3 on out-of-fold candidates built, checked on JRDB's files, and queued (2026-11-18)
+
+*keywords: item 139, step2 --fold --folds, step3a --fold-stage2, fold_recordings, out_of_fold_sequences, fold_order_problem, load_sequences, test on the fold networks, decoder features, one network's candidates alive at a time, jrdb_field_k5_enclose_fold0_s0, jrdb_field_k5_enclose_fold1_s0, jrdb_field_k5_enclose_oof_stage3_s0, oof_score_fold1*
+
+**The design** (owner, 2026-11-18, of three offered): stage 2 trained on alternate halves of the training recordings
+(`step2 --fold k --folds 2`); stage 3 on each recording's candidates from the fold network that never saw it
+(`step3a --fold-stage2 A B`). The memory reads stage 2's decoder features as well as each candidate's score and place,
+so it is tested on a network it trained on -- fold 0's in its own test pass, fold 1's again through `score` -- never on
+the full stage 2; `train_memory` refuses a `--stage2` outside `--fold-stage2`, and fold checkpoints out of fold order
+(read from their stored arguments).
+
+**Checked on JRDB's training split**: the folds are 7 recordings each (8,497 and 9,744 frames), every frame,
+annotation and labelled person in exactly one; an annotated frame keeps its own scan and people; and the cached
+candidates list the 14 recordings in the frame split's order, length for length and time for time -- so the index
+`step2 --fold` assigns is the one `step3a --fold-stage2` reads back.
+
+**Memory**: the assembly loads one fold network's training candidates at a time and keeps only the recordings it
+serves before loading the next -- two whole copies on DROW would be 3.4 GB before `pack`'s own. The cache I/O moved
+from `load_split` into `load_sequences`, which `load_split` packs; `tests/test_candidate_cache_io.py`'s structural
+checks follow it, and add `train_memory` to the frames that must not hold the dataset.
+
+**Queued** in `queue_phase2.py`: the two fold stage 2s of JRDB's augmented per-beam run, the out-of-fold stage 3, and its
+test on fold 1's candidates. The reading is the memory's lift over the same network's candidates, against -0.35 pp in
+`jrdb_field_k5_enclose_stage3_s0`.
+
 ## Phase 1's two approved designs screened: the metric field is DROW's (+4.23 pp, -2.7 on FROG), the corridor ties the room on DROW and costs FROG nothing (2026-11-18)
 
 *keywords: item 111, item 113, drow_field_k5_metric_1m_s0 44.51, drow_field_k5_metric_2m_s0 42.14, frog_field_k5_metric_1m_s0 77.08, frog_field_k5_metric_2m_s0 77.29, drow_field_k5_corridor_s0 48.88, frog_field_k5_corridor_s0 80.23, --field-m, range-gated kernels, --enclose-shape corridor, the field helps DROW not FROG, corridor fewer false positives, CPU cost unmeasured, phase 3 inputs*

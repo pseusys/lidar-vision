@@ -6,7 +6,9 @@ recording's candidates come from a stage 2 that never saw it. The memory also re
 network it is tested on must be one of the fold networks it trained on -- which these tests pin, along with the fold
 bookkeeping that makes "never saw it" true.
 """
+import gc
 import sys
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -62,19 +64,41 @@ class TestFoldRecordings:
             fold_recordings(_split(), fold, folds)
 
 
+class _Recordings(list):
+    """A list that can be watched with a weak reference, as a plain list cannot."""
+
+
+def _loaders(*per_network):
+    return [lambda seqs=seqs: _Recordings(seqs) for seqs in per_network]
+
+
 class TestOutOfFoldSequences:
     def test_each_recording_takes_the_network_that_never_saw_it(self):
         a, b = ["a0", "a1", "a2", "a3"], ["b0", "b1", "b2", "b3"]       # a trained on recordings 0, 2; b on 1, 3
-        assert out_of_fold_sequences([a, b]) == ["b0", "a1", "b2", "a3"]
+        assert out_of_fold_sequences(_loaders(a, b)) == ["b0", "a1", "b2", "a3"]
 
     def test_three_folds_still_never_use_the_recording_s_own_network(self):
-        per = [[f"{k}{i}" for i in range(6)] for k in range(3)]
-        out = out_of_fold_sequences(per)
+        out = out_of_fold_sequences(_loaders(*([f"{k}{i}" for i in range(6)] for k in range(3))))
         assert all(not name.startswith(str(i % 3)) for i, name in enumerate(out))
 
     def test_networks_that_saw_different_recordings_are_refused(self):
         with pytest.raises(ValueError, match="recordings"):
-            out_of_fold_sequences([["a0", "a1"], ["b0", "b1", "b2"]])
+            out_of_fold_sequences(_loaders(["a0", "a1"], ["b0", "b1", "b2"]))
+
+    def test_one_network_s_candidates_are_alive_at_a_time(self):
+        """DROW's training candidates are 1.7 GB a copy: the next network's load only once the last's are dropped."""
+        alive = []
+
+        def loader(prefix):
+            def load():
+                gc.collect()
+                assert all(ref() is None for ref in alive), "the previous network's candidates are still alive"
+                out = _Recordings(f"{prefix}{i}" for i in range(4))
+                alive.append(weakref.ref(out))
+                return out
+            return load
+
+        assert out_of_fold_sequences([loader("a"), loader("b")]) == ["b0", "a1", "b2", "a3"]
 
 
 class TestTheFoldCheckpoints:

@@ -1672,15 +1672,25 @@ def load_split(name: str, limit: int, stage2: Optional[Path], device, mode: str 
     return pack(load_sequences(name, limit, stage2, device, mode, spec), spec)
 
 
-def out_of_fold_sequences(per_network: Sequence[Sequence]) -> list:
-    """Each recording's candidates from a network that never trained on it: `per_network[k]` holds every recording's
+def out_of_fold_sequences(per_network: Sequence[Callable[[], Sequence]]) -> list:
+    """Each recording's candidates from a network that never trained on it: `per_network[k]()` loads every recording's
     candidates from the stage 2 trained on fold `k` (`step2 --fold k`, the recordings at `i % N == k`), so recording `i`
-    takes fold `(i % N + 1) % N`'s."""
-    counts = {len(seqs) for seqs in per_network}
-    if len(counts) != 1:
-        raise ValueError(f"the fold networks' candidates cover different recordings: {sorted(counts)} of them")
-    folds = len(per_network)
-    return [per_network[(i % folds + 1) % folds][i] for i in range(counts.pop())]
+    takes fold `(i % N + 1) % N`'s.
+
+    One network's candidates are alive at a time -- each is cut to the recordings it serves before the next loads --
+    because DROW's training candidates are 1.7 GB a copy, and `pack` makes another."""
+    folds, chosen = len(per_network), None
+    for k, load in enumerate(per_network):
+        seqs = load()
+        if chosen is None:
+            chosen = [None] * len(seqs)
+        elif len(seqs) != len(chosen):
+            raise ValueError(f"the fold networks' candidates cover different recordings: {len(chosen)} and {len(seqs)} of them")
+        for i in range(len(chosen)):
+            if (i % folds + 1) % folds == k:
+                chosen[i] = seqs[i]
+        del seqs
+    return chosen
 
 
 def fold_order_problem(stored: Sequence[Dict[str, str]]) -> Optional[str]:
@@ -1707,7 +1717,7 @@ def train_memory(args) -> None:
         problem = fold_order_problem([torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2])
         if problem:
             raise SystemExit(problem)
-        seqs = out_of_fold_sequences([load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
+        seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
                                       for p in args.fold_stage2])
         splits = {"train": pack(seqs, spec), **splits}
         print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
