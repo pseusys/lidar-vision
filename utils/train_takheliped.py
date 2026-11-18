@@ -1652,29 +1652,66 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
     return build_candidates(ds, candidates_of, TOP_P, MATCH_RADIUS_M, recordings=limit, spec=spec)
 
 
-def load_split(name: str, limit: int, stage2: Optional[Path], device, mode: str = DEFAULT_MODE,
-               spec: DatasetSpec = FROG) -> Split:
-    """Cached candidates of every recording of `spec`'s `name` split, packed into one `Split`."""
+def load_sequences(name: str, limit: int, stage2: Optional[Path], device, mode: str = DEFAULT_MODE,
+                   spec: DatasetSpec = FROG) -> List[SequenceCandidates]:
+    """Cached candidates of every recording of `spec`'s `name` split, one `SequenceCandidates` per recording."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     path = candidate_cache_path(name, limit, stage2, mode, spec)
     if path.exists():
-        seqs = read_candidate_cache(path)
-    else:
-        t0 = time.time()
-        seqs = decode_split_candidates(name, limit, stage2, device, mode, spec)
-        write_candidate_cache(path, seqs)
-        print(f"built {path.name}: {len(seqs)} recordings, {sum(len(s.time) for s in seqs)} frames, {time.time() - t0:.0f} s", flush=True)
-    return pack(seqs, spec)
+        return read_candidate_cache(path)
+    t0 = time.time()
+    seqs = decode_split_candidates(name, limit, stage2, device, mode, spec)
+    write_candidate_cache(path, seqs)
+    print(f"built {path.name}: {len(seqs)} recordings, {sum(len(s.time) for s in seqs)} frames, {time.time() - t0:.0f} s", flush=True)
+    return seqs
+
+
+def load_split(name: str, limit: int, stage2: Optional[Path], device, mode: str = DEFAULT_MODE,
+               spec: DatasetSpec = FROG) -> Split:
+    """Cached candidates of every recording of `spec`'s `name` split, packed into one `Split`."""
+    return pack(load_sequences(name, limit, stage2, device, mode, spec), spec)
+
+
+def out_of_fold_sequences(per_network: Sequence[Sequence]) -> list:
+    """Each recording's candidates from a network that never trained on it: `per_network[k]` holds every recording's
+    candidates from the stage 2 trained on fold `k` (`step2 --fold k`, the recordings at `i % N == k`), so recording `i`
+    takes fold `(i % N + 1) % N`'s."""
+    counts = {len(seqs) for seqs in per_network}
+    if len(counts) != 1:
+        raise ValueError(f"the fold networks' candidates cover different recordings: {sorted(counts)} of them")
+    folds = len(per_network)
+    return [per_network[(i % folds + 1) % folds][i] for i in range(counts.pop())]
+
+
+def fold_order_problem(stored: Sequence[Dict[str, str]]) -> Optional[str]:
+    """Why the stage-2 checkpoints whose stored `args` are `stored` are not folds 0..N-1 of N in that order, or None."""
+    for k, args in enumerate(stored):
+        if args.get("folds") != str(len(stored)) or args.get("fold") != str(k):
+            return (f"--fold-stage2's checkpoint {k} was trained with --fold {args.get('fold')} --folds {args.get('folds')}, "
+                    f"not --fold {k} --folds {len(stored)}: give the fold checkpoints in fold order")
+    return None
 
 
 def train_memory(args) -> None:
+    if args.fold_stage2 and args.stage2 not in args.fold_stage2:
+        raise SystemExit("--stage2 must be one of --fold-stage2: the memory reads stage 2's decoder features, and it has "
+                         "only learned those of the fold networks")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
     spec = dataset_spec(args)
     print(parameter_table(spec), flush=True)
     splits = {name: load_split(name, args.limit_recordings, args.stage2, device, args.frog_mode, spec)
-              for name in ("train", "val")}
+              for name in ("train", "val") if not (name == "train" and args.fold_stage2)}
+    if args.fold_stage2:
+        problem = fold_order_problem([torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2])
+        if problem:
+            raise SystemExit(problem)
+        seqs = out_of_fold_sequences([load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
+                                      for p in args.fold_stage2])
+        splits = {"train": pack(seqs, spec), **splits}
+        print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
+              f"never saw it; val and test from {args.stage2.parent.name}", flush=True)
     for name, split in splits.items():
         print(f"{name}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, {int(split.data.annotated.sum())} annotated", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -2028,6 +2065,10 @@ def train_calibration(args) -> None:
     spec = dataset_spec(args)
     print(parameter_table(spec, args.max_range_m), flush=True)
     splits = {name: load_frames(name, args.frog_mode, spec) for name in SPLITS}
+    if args.folds:
+        splits["train"] = fold_recordings(splits["train"], args.fold, args.folds)
+        print(f"train: fold {args.fold} of {args.folds}, the training recordings at index {args.fold} mod {args.folds}; "
+              "val and test whole", flush=True)
     if args.annotation_pattern == "drow":
         splits["train"] = drow_annotation_pattern(splits["train"])
         print("train annotations thinned to DROW's pattern: bursts of 20 at every 5th scan, one per 400 scans", flush=True)
@@ -2444,6 +2485,22 @@ def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
                       [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end])
 
 
+def fold_recordings(split: FrameSplit, fold: int, folds: int) -> FrameSplit:
+    """The recordings of `split` at index `fold` mod `folds`, with their annotations, re-indexed end to end: one fold's
+    training recordings for `step2 --fold`, the assignment `out_of_fold_sequences` reads back."""
+    if folds < 2 or not 0 <= fold < folds:
+        raise ValueError(f"--fold {fold} --folds {folds}: needs at least two folds and 0 <= fold < folds")
+    offsets, lengths = recording_bounds(split.start)
+    frames = np.zeros(len(split.start), bool)
+    for i in range(fold, len(offsets), folds):
+        frames[offsets[i]:offsets[i] + lengths[i]] = True
+    new_index = np.cumsum(frames) - 1
+    keep = frames[split.annotated]
+    return FrameSplit(split.scans[frames], split.poses[frames], new_index[split.start[frames]], new_index[split.annotated[keep]],
+                      [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames])
+
+
 # ---------------------------------------------------------------- step 4: ablations that need no training
 
 def replay_sort(split: Split, min_hits: int, match_radius: float = MATCH_RADIUS_M) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
@@ -2773,6 +2830,10 @@ def build_parser() -> argparse.ArgumentParser:
                                 "when it shifted the whole score distribution down")
     sub.choices["step1"].set_defaults(stage2=None)
     sub.choices["step3a"].add_argument("--stage2", type=Path, required=True, help="trained stage 1-2 checkpoint whose candidates stage 3 learns from")
+    sub.choices["step3a"].add_argument("--fold-stage2", type=Path, nargs="+", default=None,
+                                       help="stage 2 checkpoints trained with --fold 0..N-1 --folds N, in fold order: each training "
+                                            "recording's candidates come from one that never saw it; --stage2, which scores val and "
+                                            "test, must be one of them, because the memory reads the network's decoder features")
     step3b = sub.choices["step3b"]
     step3b.set_defaults(lr=1e-4)
     step3b.add_argument("--stage2", type=Path, required=True, help="trained stage 1-2 checkpoint")
@@ -2884,6 +2945,9 @@ def build_parser() -> argparse.ArgumentParser:
                        "until its wall stands behind every labelled object, so open scenes are also seen enclosed; 0 is off")
     step2.add_argument("--enclose-shape", choices=ENCLOSE_SHAPES, default="room", help="--enclose's walls: room, a random "
                        "rectangle 1-4 m about the sensor; corridor, two parallel walls 0.7-2 m either side, open along the axis")
+    step2.add_argument("--fold", type=int, default=0, help="with --folds: train on the training recordings at this index "
+                       "mod --folds, so stage 3 can learn from candidates on recordings this network never saw (step3a --fold-stage2)")
+    step2.add_argument("--folds", type=int, default=0, help="split the training recordings into this many folds; 0 trains on all")
     step2.add_argument("--local-level", action="store_true", help="item 104's arm L: a cutout-like branch over a 1 m metric window "
                        "sets each beam's logit, and the U-Net's logit is added with its mean over the scan removed, so whole-scan "
                        "context re-ranks beams inside a scan and cannot move the scan's level")
