@@ -12,12 +12,14 @@ A synthetic test cannot catch a convention mismatch between the labels and the b
 4. **A picture**: four enclosed training scans beside four enclosed test scans, `results/enclose_check.png`.
 
     python enclose_check.py
+    python enclose_check.py --shape corridor
 
 It loads DROW, about 5 GB of commit: run it only with no training job alive (`memory/gotchas.md`).
 """
 
 import json
 import sys
+from argparse import ArgumentParser, RawDescriptionHelpFormatter
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +30,7 @@ sys.path.insert(0, str(_HERE))
 
 from dataset_properties import geometry_shift  # noqa: E402
 from drow_locality_property import scan_statistics  # noqa: E402
-from train_takheliped import DROW, ENCLOSE_PROTECT_M, enclose, load_frames  # noqa: E402
+from train_takheliped import DROW, ENCLOSE_PROTECT_M, ENCLOSE_SHAPES, enclose, load_frames  # noqa: E402
 
 OUT = _HERE.parent / "results"
 
@@ -47,21 +49,25 @@ def near_mask(scan, objects, angles):
     return close.any(axis=1), close.any(axis=0)
 
 
-def enclosed(split, angles, probability, seed):
+def enclosed(split, angles, probability, seed, shape):
     rng = np.random.default_rng(seed)
     out = []
     for a, frame in enumerate(split.annotated):
         scan = split.scans[frame].astype(np.float64)
-        out.append(enclose(scan, split.people_polar[a], split.other_by_class[a], angles, rng)
+        out.append(enclose(scan, split.people_polar[a], split.other_by_class[a], angles, rng, shape)
                    if rng.random() < probability else scan)
     return np.stack(out)
 
 
 def main() -> int:
+    ap = ArgumentParser(description=__doc__, formatter_class=RawDescriptionHelpFormatter)
+    ap.add_argument("--shape", choices=ENCLOSE_SHAPES, default="room")
+    shape = ap.parse_args().shape
+    suffix = "" if shape == "room" else f"_{shape}"
     angles = DROW.angles()
     train, test = load_frames("train", "official", DROW), load_frames("test", "official", DROW)
     seen, total, changed, protected = 0, 0, 0, 0
-    walled = enclosed(train, angles, 1.0, 0)
+    walled = enclosed(train, angles, 1.0, 0, shape)
     for a, frame in enumerate(train.annotated):
         objects = objects_of(train, a)
         on, hit = near_mask(train.scans[frame].astype(np.float64), objects, angles)
@@ -73,7 +79,7 @@ def main() -> int:
     test_median = scan_statistics(test.scans[test.annotated], test_people, DROW.spacing_deg)["median_range_m"]
     shift = {}
     for p in (0.0, 0.5, 1.0):
-        scans = train.scans[train.annotated] if p == 0.0 else (walled if p == 1.0 else enclosed(train, angles, p, 1))
+        scans = train.scans[train.annotated] if p == 0.0 else (walled if p == 1.0 else enclosed(train, angles, p, 1, shape))
         shift[str(p)] = geometry_shift(scan_statistics(scans, people, DROW.spacing_deg)["median_range_m"], test_median)
     result = dict(objects=total, objects_with_a_beam_within_protect=seen / total, protected_beams=protected,
                   protected_beams_changed=changed,
@@ -81,12 +87,12 @@ def main() -> int:
                   train_p10_m={p: s["train_p10_m"] for p, s in shift.items()})
     print(json.dumps(result, indent=1))
     OUT.mkdir(exist_ok=True)
-    (OUT / "enclose_check.json").write_text(json.dumps(result, indent=1))
-    picture(train, test, angles, walled, test_median)
+    (OUT / f"enclose_check{suffix}.json").write_text(json.dumps(result, indent=1))
+    picture(train, test, angles, walled, test_median, OUT / f"enclose_check{suffix}.png")
     return 0
 
 
-def picture(train, test, angles, walled, test_median):
+def picture(train, test, angles, walled, test_median, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -111,7 +117,7 @@ def picture(train, test, angles, walled, test_median):
         ax.set_aspect("equal")
     axes[0][0].legend(loc="upper left", fontsize=7)
     fig.tight_layout()
-    fig.savefig(OUT / "enclose_check.png", dpi=90)
+    fig.savefig(path, dpi=90)
 
 
 if __name__ == "__main__":

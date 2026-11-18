@@ -14,7 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "library"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
-from train_takheliped import ENCLOSE_PROTECT_M, build_parser, enclose, room_distances  # noqa: E402
+from train_takheliped import ENCLOSE_CORRIDOR_WALL_M, ENCLOSE_PROTECT_M, build_parser, enclose, room_distances  # noqa: E402
 
 
 class TestTheRoomsWalls:
@@ -93,3 +93,26 @@ def test_off_by_default_so_every_run_on_file_trains_as_it_did():
     args = build_parser().parse_args(["step2"])
     assert args.enclose == 0.0
     assert build_parser().parse_args(["step2", "--enclose", "0.5"]).enclose == 0.5
+
+
+class TestACorridor:
+    """`--enclose-shape corridor`: two walls 0.7-2 m either side of the sensor, open along the axis."""
+
+    @pytest.mark.parametrize("seed", range(20))
+    def test_its_walls_are_near_and_its_axis_is_open(self, seed):
+        _, _, _, angles = _scene()
+        out = enclose(np.full(361, 30.0), np.zeros((0, 2)), (), angles, np.random.default_rng(seed), "corridor")
+        assert ENCLOSE_CORRIDOR_WALL_M[0] - 0.05 < out.min() < ENCLOSE_CORRIDOR_WALL_M[1] + 0.05
+        assert out.max() > 9.0
+
+    @pytest.mark.parametrize("seed", range(20))
+    def test_every_beam_on_a_labelled_object_keeps_its_range_in_a_corridor_too(self, seed):
+        scan, people, others, angles = _scene()
+        out = enclose(scan, people, others, angles, np.random.default_rng(seed), "corridor")
+        on = _on_objects(scan, people, others, angles)
+        np.testing.assert_array_equal(out[on], scan[on])
+        assert np.all(out <= scan + 1e-9)
+
+
+def test_the_room_is_the_default_shape():
+    assert build_parser().parse_args(["step2"]).enclose_shape == "room"

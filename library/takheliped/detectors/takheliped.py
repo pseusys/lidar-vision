@@ -18,7 +18,7 @@ from torch import (
     no_grad, ones, sin, stack, tanh, where, zeros, zeros_like,
 )
 from torch import log as tlog
-from torch.nn.functional import interpolate, layer_norm, pad, softmax, softplus
+from torch.nn.functional import conv1d, interpolate, layer_norm, max_pool1d, pad, softmax, softplus
 # The Hungarian arm's association only. The default path is pure torch, so this import costs nothing it does not use, and scipy
 # is already a dependency of `takheliped.utils.drow_utils`.
 from scipy.optimize import linear_sum_assignment
@@ -843,19 +843,53 @@ class ChannelNorm(nn.Module):
 NORMS = {"scan": lambda channels: nn.GroupNorm(1, channels), "position": ChannelNorm}
 
 
-class ConvNeXtBlock(nn.Module):
-    """Depthwise large-kernel convolution, normalisation, pointwise widen-GELU-narrow, residual (ConvNeXt, Liu et al., CVPR 2022)."""
+class RangeGatedConv1d(nn.Conv1d):
+    """A convolution that, at each position, is either its whole kernel or its centre tap alone, by the position's range:
+    whole while the receptive field the network has already spent there plus this layer's own reach, counted in metres
+    across the line of sight at that range, stays within `field_m` -- so the network's field is about `field_m` metres
+    at every range, to the grain of one layer, instead of a fixed count of beams (`CalibrationNetwork(field_m=...)`).
 
-    def __init__(self, channels: int, kernel_size: int = 7, expansion: int = 4, norm: str = "scan"):
+    `spent` and `reach` are in the network's finest beams: the layers before this one in the order the field is spent
+    (the finest levels first), and this kernel's `k - 1` gaps at its level. The parameters are `nn.Conv1d`'s, so a
+    checkpoint of the beam-counted network fits it one for one. Without `ranges` it is the plain convolution.
+
+    It replaces range-conditioned taps (Bewley et al., CoRL 2020), which the U-Net cannot realise: interpolated taps
+    leak a whole coarse position per layer, rounded ones go pointwise past about 1.4 times the field in metres."""
+
+    def __init__(self, channels: int, kernel_size: int, step_rad: float, spent: float, reach: float, field_m: float,
+                 groups: int = 1):
+        super().__init__(channels, channels, kernel_size, padding=kernel_size // 2, groups=groups)
+        self.step_rad, self.spent, self.reach, self.field_m = step_rad, spent, reach, field_m
+
+    def forward(self, x: Tensor, ranges: Optional[Tensor] = None) -> Tensor:
+        whole = super().forward(x)
+        if ranges is None:
+            return whole
+        budget = 2 * arctan(self.field_m / (2 * ranges.clamp(min=1e-3))) / self.step_rad      # beams the field may span
+        centre = self.kernel_size[0] // 2
+        alone = conv1d(x, self.weight[..., centre:centre + 1], self.bias, groups=self.groups)
+        return where((self.spent + self.reach <= budget)[:, None, :], whole, alone)
+
+
+class ConvNeXtBlock(nn.Module):
+    """Depthwise large-kernel convolution, normalisation, pointwise widen-GELU-narrow, residual (ConvNeXt, Liu et al., CVPR 2022).
+
+    `gate`, a `(step_rad, spent, reach, field_m)` tuple, makes the depthwise convolution a `RangeGatedConv1d`, which
+    then reads each position's range; without it the block is exactly the one every checkpoint on file trained."""
+
+    def __init__(self, channels: int, kernel_size: int = 7, expansion: int = 4, norm: str = "scan",
+                 gate: Optional[Tuple[float, float, float, float]] = None):
         super().__init__()
-        self.depthwise = nn.Conv1d(channels, channels, kernel_size, padding=kernel_size // 2, groups=channels)
+        self.depthwise = nn.Conv1d(channels, channels, kernel_size, padding=kernel_size // 2, groups=channels) \
+            if gate is None else RangeGatedConv1d(channels, kernel_size, *gate, groups=channels)
         self.norm = NORMS[norm](channels)
         self.widen = nn.Conv1d(channels, expansion * channels, 1)
         self.activation = nn.GELU()
         self.narrow = nn.Conv1d(expansion * channels, channels, 1)
 
-    def forward(self, x: Tensor) -> Tensor:
-        return x + self.narrow(self.activation(self.widen(self.norm(self.depthwise(x)))))
+    def forward(self, x: Tensor, ranges: Optional[Tensor] = None) -> Tensor:
+        mixed = self.depthwise(x) if ranges is None else self.depthwise(x, ranges)
+        return x + self.narrow(self.activation(self.widen(self.norm(mixed))))
 
 
 class ResidualBlock(nn.Module):
@@ -961,8 +995,50 @@ class MetricGather(nn.Module):
         return x + self.norm(self.mix(gather_beams(x, offsets))[..., 0])
 
 
-def _stage(channels: int, blocks: int, kernel_size: int, expansion: int, block: str = "convnext", norm: str = "scan") -> nn.Sequential:
-    return nn.Sequential(*(BLOCKS[block](channels, kernel_size, expansion, norm) for _ in range(blocks)))
+def _stage(channels: int, blocks: int, kernel_size: int, expansion: int, block: str = "convnext", norm: str = "scan",
+           gates: Optional[List[Tuple[float, float, float, float]]] = None) -> nn.Sequential:
+    if gates is None:
+        return nn.Sequential(*(BLOCKS[block](channels, kernel_size, expansion, norm) for _ in range(blocks)))
+    return nn.Sequential(*(ConvNeXtBlock(channels, kernel_size, expansion, norm, gate) for gate in gates))
+
+
+def _run(stage: nn.Sequential, x: Tensor, ranges: Optional[Tensor]) -> Tensor:
+    """A stage on `x`, its blocks handed each position's range when the field is metric."""
+    if ranges is None:
+        return stage(x)
+    for block in stage:
+        x = block(x, ranges)
+    return x
+
+
+def level_ranges(ranges: Tensor, levels: int) -> List[Tensor]:
+    """The range each position stands for at the U-Net's levels `[B, N]`, `[B, N/2]`, ...: at each halving the nearer of
+    the two beams merged, so a person in front of a wall keys the field on the person."""
+    out = [ranges]
+    for _ in range(levels - 1):
+        out.append(-max_pool1d(-out[-1][:, None], 2)[:, 0])
+    return out
+
+
+def field_gates(step_rad: float, field_m: float, kernel_size: int, blocks: Tuple[int, int, int],
+                bottleneck_blocks: int) -> dict:
+    """Each spatial layer's `(step_rad, spent, reach, field_m)` for `RangeGatedConv1d` -- `step_rad` the finest beam step at
+    every level, since `spent` and `reach` are counted in finest beams -- keyed `encoder/<level>`,
+    `decoder/<level>`, `context` and `bottleneck`: the field is spent finest level first -- a level's encoder blocks,
+    then its decoder block (the context and the bottleneck at the coarsest) -- each layer reaching its `k - 1` gaps of
+    `2 ** level` finest beams (the context's 3 taps, 2 gaps)."""
+    gates, spent = {}, 0.0
+    order = [("encoder", level, kernel_size, n) for level, n in enumerate(blocks)]
+    order = [entry for level in range(3) for entry in (order[level], ("decoder", level, kernel_size, 1))] \
+        + [("context", 3, 3, 1), ("bottleneck", 3, kernel_size, bottleneck_blocks)]
+    for part, level, k, n in order:
+        layers = []
+        for _ in range(n):
+            reach = (k - 1) * 2 ** level
+            layers.append((step_rad, spent, float(reach), field_m))   # finest-beam step: `spent` and `reach` count finest beams
+            spent += reach
+        gates[part if part in ("context", "bottleneck") else f"{part}/{level}"] = layers
+    return gates
 
 
 #: The U-Net halves the beam axis three times, so a scan whose beam count this does not divide cannot come back
@@ -1055,8 +1131,11 @@ class CalibrationNetwork(nn.Module):
                  prior_channels: int = 0, dropout: float = 0.0, max_range_m: float = MAX_RANGE_M, input_features: str = "beam",
                  gather_width_m: float = 0.0, gather_samples: int = 9, vote_frame: str = "beam", block: str = "convnext",
                  aggregator: bool = True, head: str = "binary", class_norm: str = "softmax", classes: int = 1, local_level: bool = False,
-                 norm: str = "scan"):
+                 norm: str = "scan", field_m: float = 0.0):
         super().__init__()
+        if field_m > 0 and (norm != "position" or block != "convnext" or aggregator):
+            raise ValueError("a field in metres needs the per-beam norm, the ConvNeXt block and no whole-scan aggregator: "
+                             "under the scan-wide norm or the aggregator every beam already reads the whole scan")
         if input_features not in INPUT_CHANNELS:
             raise ValueError(f"input_features must be one of {sorted(INPUT_CHANNELS)}, not {input_features!r}")
         if vote_frame not in VOTE_FRAMES:
@@ -1085,7 +1164,12 @@ class CalibrationNetwork(nn.Module):
         # sensor has a different increment, and the window is specified in metres.
         self.gather = MetricGather(c0, gather_width_m, gather_samples, float(angles[1] - angles[0]), norm) \
             if gather_width_m > 0 else None
-        self.encoder = nn.ModuleList([_stage(c, n, kernel_size, expansion, block, norm) for c, n in zip(channels, blocks)])
+        # A receptive field of `field_m` metres at every range, off (0) by default and identical to the beam-counted
+        # network when off: every spatial layer is gated by range (`RangeGatedConv1d`, `field_gates`).
+        self.field_m = field_m
+        gates = field_gates(float(angles[1] - angles[0]), field_m, kernel_size, blocks, bottleneck_blocks) if field_m > 0 else None
+        self.encoder = nn.ModuleList([_stage(c, n, kernel_size, expansion, block, norm, gates and gates[f"encoder/{level}"])
+                                      for level, (c, n) in enumerate(zip(channels, blocks))])
         self.down = nn.ModuleList([nn.Conv1d(c0, c1, 2, stride=2), nn.Conv1d(c1, c2, 2, stride=2), nn.Conv1d(c2, c2, 2, stride=2)])
         # The whole-scan max, and the ablation of it. It is the one path by which a return at one end of
         # the field of view can reach the other end's logits: the U-Net's receptive field is wide but finite. Named as a
@@ -1097,10 +1181,11 @@ class CalibrationNetwork(nn.Module):
         self.aggregate = nn.Conv1d(pooled * c2 + prior_channels, c2, 1)
         with no_grad():
             self.aggregate.weight[:, pooled * c2:].zero_()   # the memory prior starts silent
-        self.context = nn.Conv1d(c2, c2, 3, padding=1)
-        self.bottleneck = _stage(c2, bottleneck_blocks, kernel_size, expansion, block, norm)
+        self.context = nn.Conv1d(c2, c2, 3, padding=1) if gates is None else RangeGatedConv1d(c2, 3, *gates["context"][0])
+        self.bottleneck = _stage(c2, bottleneck_blocks, kernel_size, expansion, block, norm, gates and gates["bottleneck"])
         self.merge = nn.ModuleList([nn.Conv1d(2 * c2, c2, 1), nn.Conv1d(c2 + c1, c1, 1), nn.Conv1d(c1 + c0, c0, 1)])
-        self.decoder = nn.ModuleList([_stage(c, 1, kernel_size, expansion, block, norm) for c in (c2, c1, c0)])
+        self.decoder = nn.ModuleList([_stage(c, 1, kernel_size, expansion, block, norm, gates and gates[f"decoder/{level}"])
+                                      for c, level in ((c2, 2), (c1, 1), (c0, 0))])
         self.dropout = nn.Dropout(dropout)
         # The head, and the one place the dataset's own classes reach the architecture. `binary` is the head every
         # number on file was measured with -- three channels, the logit in channel 0 -- and the attribute keeps its
@@ -1138,20 +1223,20 @@ class CalibrationNetwork(nn.Module):
             return logits[..., c]
         return logits[..., c] - logsumexp(cat([logits[..., :c], logits[..., c + 1:]], dim=-1), dim=-1)
 
-    def _encode(self, x: Tensor, prior: Optional[Tensor]) -> Tuple[List[Tensor], Tensor]:
+    def _encode(self, x: Tensor, prior: Optional[Tensor], levels: Optional[List[Tensor]] = None) -> Tuple[List[Tensor], Tensor]:
         skips = []
-        for block, down in zip(self.encoder, self.down):
-            x = block(x)
+        for level, (block, down) in enumerate(zip(self.encoder, self.down)):
+            x = _run(block, x, None if levels is None else levels[level])
             skips.append(x)
             x = down(x)
         bottom = [x] + ([x.amax(dim=-1, keepdim=True).expand_as(x)] if self.aggregator else []) \
             + ([prior] if self.prior_channels else [])
         return skips, self.aggregate(cat(bottom, dim=1))
 
-    def _decode(self, bottom: Tensor, skips: List[Tensor]) -> Tuple[Tensor, Tensor, Tensor]:
-        x = self.bottleneck(bottom)
-        for merge, block, skip in zip(self.merge, self.decoder, reversed(skips)):
-            x = block(merge(cat([interpolate(x, scale_factor=2), skip], dim=1)))
+    def _decode(self, bottom: Tensor, skips: List[Tensor], levels: Optional[List[Tensor]] = None) -> Tuple[Tensor, Tensor, Tensor]:
+        x = _run(self.bottleneck, bottom, None if levels is None else levels[3])
+        for level, (merge, block, skip) in zip((2, 1, 0), zip(self.merge, self.decoder, reversed(skips))):
+            x = _run(block, merge(cat([interpolate(x, scale_factor=2), skip], dim=1)), None if levels is None else levels[level])
         out = self.head(self.dropout(x))
         columns = self.class_columns
         # `binary` keeps its 2-D logit rather than a `[B, N, 1]` one, so every caller written against it is
@@ -1173,8 +1258,13 @@ class CalibrationNetwork(nn.Module):
         # cropped back off below, leaving nothing of it visible to any caller.
         n = lifted.shape[-1]
         left, _ = beam_pad(n)
-        skips, bottom = self._encode(pad_beams(lifted, n), prior)
-        logit, votes, features = self._decode(self.context(bottom), skips)
+        if self.field_m > 0:
+            levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n), 4)
+            skips, bottom = self._encode(pad_beams(lifted, n), prior, levels)
+            logit, votes, features = self._decode(self.context(bottom, levels[3]), skips, levels)
+        else:
+            skips, bottom = self._encode(pad_beams(lifted, n), prior)
+            logit, votes, features = self._decode(self.context(bottom), skips)
         if left or features.shape[-1] != n:
             logit, votes, features = logit[:, left:left + n], votes[:, left:left + n], features[..., left:left + n]
         if self.local_level:
