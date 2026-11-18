@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 1's two approved designs screened: the metric field is DROW's (+4.23 pp, -2.7 on FROG), the corridor ties the room on DROW and costs FROG nothing (2026-11-18)
+
+*keywords: item 111, item 113, drow_field_k5_metric_1m_s0 44.51, drow_field_k5_metric_2m_s0 42.14, frog_field_k5_metric_1m_s0 77.08, frog_field_k5_metric_2m_s0 77.29, drow_field_k5_corridor_s0 48.88, frog_field_k5_corridor_s0 80.23, --field-m, range-gated kernels, --enclose-shape corridor, the field helps DROW not FROG, corridor fewer false positives, CPU cost unmeasured, phase 3 inputs*
+
+**The runs**: `lidar_phase1`'s third launch, 16:07-18:33, gate green, six stage 2s at seed 0 on the per-beam norm at
+kernel 5 with the binary head, val-best weights, each against the run that differs only in the change.
+
+| stage 2, seed 0 | reference | with the change | difference | recall | FP / frame |
+| --- | ---: | ---: | ---: | --- | --- |
+| DROW, metric field `W` = 1 m | 40.28% | **44.51%** | **+4.23 pp** | 87.8 -> 93.0% | 6.43 -> 6.64 |
+| DROW, metric field `W` = 2 m | 40.28% | 42.14% | +1.86 pp | 87.8 -> 92.4% | 6.43 -> 5.96 |
+| FROG, metric field `W` = 1 m | 79.79% | 77.08% | -2.71 pp | 91.5 -> 92.9% | 2.48 -> 3.19 |
+| FROG, metric field `W` = 2 m | 79.79% | 77.29% | -2.50 pp | 91.5 -> 90.7% | 2.48 -> 2.35 |
+| DROW, half enclosed, corridor against room | 48.05% | **48.88%** | +0.83 pp | 94.1 -> 86.6% | 6.80 -> 4.02 |
+| FROG, half enclosed, corridor against room | 79.27% | **80.23%** | +0.96 pp | 89.2 -> 90.4% | 1.99 -> 2.13 |
+
+**The metric field splits the datasets the way the per-beam norm does.** On DROW the 1 m field is the larger gain,
+recall at an unchanged false-positive rate, and above DROW's 2-3.5 pp seed spread; on FROG both widths cost 2.5-2.7 pp.
+It goes to phase 3 as a candidate drop-in keyed to whatever condition phase 3 settles for the norm, not as a default
+-- and **its CPU cost is unmeasured**: a gated layer runs its whole kernel and its centre tap both, so under the CPU
+rule it has not won anything yet.
+
+**The corridor ties the room on DROW and is the shape FROG does not pay for**: on DROW both are about 8 pp over no
+walls, the corridor at a third fewer false positives and less recall, peaking on val at epoch 16.47 against 7.99; on
+FROG it reads 80.23% against 79.79% unwalled, where the room cost half a point. Of the two, it is phase 3's candidate
+default. Its real-data check could not tell the shapes apart (the median-return statistic reads how near the walls
+are, not their shape), which is why both ran.
+
+The tables filling in as they reported are `docs/METRIC_FIELD.temp.md` section 7 and `docs/GEOMETRY_AUGMENTATION.temp.md` section 5.
+
 ## JRDB's memory: the odometry is clean and unused, the people are easy to follow, and stage 2 has memorised the training recordings (2026-11-18)
 
 *keywords: item 138, item 111, item 113, odometry_alignment.py, score --no-odometry, trajectory_predictability.py, extract_jrdb box_polar, JRDB odometry clean 3.6 cm, memory indifferent to poses on JRDB, DROW memory 65.76 to 47.18 with poses zeroed, constant-velocity oracle, in view 2.7 s, JRDB stage 2 train AP 95.60, val best at epoch 1, false positives double from train to test, out-of-fold candidates proposed, range-gated kernels built, --field-m, corridor draw built, --enclose-shape corridor, phase-1 screens queued*

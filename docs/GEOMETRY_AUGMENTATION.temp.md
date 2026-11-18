@@ -118,6 +118,8 @@ Its one-seed screens on DROW and FROG run regardless (no bars before phase 3).
 | corridor screen, seed 0 | room-shaped | corridor | difference | recall | FP / frame |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | official DROW, half enclosed | 48.05% | **48.88%** | +0.83 pp | 94.1 -> 86.6% | 6.80 -> 4.02 |
-| FROG, half enclosed | 79.27% | running | | | |
+| FROG, half enclosed | 79.27% | **80.23%** | +0.96 pp | 89.2 -> 90.4% | 1.99 -> 2.13 |
 
 On DROW the two shapes tie at one seed (+0.83 pp is inside DROW's 2-3.5 pp seed spread), both about 8 pp over no walls, at different operating points: the corridor trades recall for a third fewer false positives, and it trained twice as long before val peaked (epoch 16.47 against 7.99).
+On FROG the corridor reads 80.23%, against 79.79% with no walls and the room's 79.27%: where the room cost half a point, the corridor costs nothing.
+**Reading for phase 3**: the two shapes tie on DROW, and the corridor is the one FROG does not pay for, so of the two it is the candidate default.
