@@ -114,3 +114,16 @@ The field each output position sees, measured by gradient on an all-wall scan at
 The far overshoot is the resampling's: a centre tap still reads one coarse position, eight finest beams wide at level 3, about 0.5 m at 7 m on a 0.5 deg grid.
 `W` = 2 m at 1 m is the cap: the whole network's beam field is all it can see there.
 One-seed screens at `W` = 1 and 2 m on DROW and FROG are next (`TODO.md` phase 1).
+
+## 7. The one-seed screens (2026-11-18, filling in)
+
+Per-beam norm, kernel 5, binary head, seed 0, stage 2 alone on val-best weights, each against the same run without the field.
+
+| run | test AP | reference | difference | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DROW, `W` = 1 m | **44.51%** | 40.28% (`drow_field_k5_s0`) | **+4.23 pp** | 87.8 -> 93.0% | 6.43 -> 6.64 |
+| DROW, `W` = 2 m | running | 40.28% | | | |
+| FROG, `W` = 1 m | queued | `frog_field_k5_s0` | | | |
+| FROG, `W` = 2 m | queued | `frog_field_k5_s0` | | | |
+
+The DROW gain is recall at an unchanged false-positive rate; best val moved 34.32 -> 36.60%.
