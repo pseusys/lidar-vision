@@ -69,6 +69,7 @@ DROW_ANNOTATION_STRIDE = 5      # DROW annotates every 5th scan of a burst,
 DROW_BURST_FRAMES = 20          # 20 frames to a burst,
 DROW_BURST_PERIOD = 400         # one burst every 400 scans (`memory/dataset-properties.md`)
 MIRROR_PROBABILITY = 0.5        # share of training clips `step2 --mirror` reverses
+ROLL_PROBABILITY = 0.5          # share of training scans `step2 --roll-deg` yaws
 #: `step2 --context-dropout`'s kept window, as a share of the scan's beams, drawn uniformly per scan (item 107).
 CONTEXT_KEEP = (0.3, 0.7)
 #: `step2 --enclose`'s synthetic room (`enclose`), fixed in metres before any run so it is the same on every dataset: its
@@ -280,8 +281,18 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     non-positive reading, and writes a missing return as a finite value at the sensor limit (29.96-29.99 m).
     There is nothing to rewrite, and a 29.99 m range limit makes `sanitize_ranges` map the 29.99 marker onto
     "nothing within range" on its own -- which is also why `voting_beams` lets no such beam cast a vote.
+
+    `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
+    the unannotated scans between them (item 124, `utils/densify_bursts.py`); val and test are left as they are.
     """
-    return DROW_Dataset(split=split, verbose=False, mode=mode)
+    densified = mode == "official-densified"
+    ds = DROW_Dataset(split=split, verbose=False, mode="official" if densified else mode)
+    if densified and split == "train":
+        from densify_bursts import densify
+        totals = densify(ds)
+        print(f"train: DROW's bursts densified -- {totals['kept']} of {totals['intervals']} intervals matched, "
+              f"{totals['scans_added']} scans labelled by interpolation", flush=True)
+    return ds
 
 
 def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
@@ -302,7 +313,8 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    max_range_m=29.99, rated_range_m=30.0, annotated_share=0.05, people_per_annotated_frame=0.81,
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
-                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25"))
+                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25",
+                               "official-densified"))
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
@@ -1110,6 +1122,65 @@ def keep_window(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.nda
     return kept, inside(people_polar), tuple(inside(o) for o in others)
 
 
+def roll_scan(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray, shift: int,
+              max_range_m: float, full_circle: bool) -> Tuple[np.ndarray, np.ndarray, Tuple[np.ndarray, ...]]:
+    """`scan` (a copy) as a sensor yawed `shift` beams sees it, with its people and objects (`step2 --roll-deg`, item 78):
+    every return and label moves `shift` beams up the grid. On a scan that is not a full circle the beams it opens read
+    as no return and the labels it carries past an edge are removed -- they are not in the scan any more; a full circle
+    (JRDB) wraps both."""
+    n = len(scan)
+    step = float(angles[1] - angles[0])
+    if full_circle:
+        rolled = np.roll(np.asarray(scan), shift)
+    else:
+        rolled = np.full_like(np.asarray(scan), max_range_m)
+        if shift >= 0:
+            rolled[shift:] = scan[:n - shift]
+        else:
+            rolled[:n + shift] = scan[-shift:]
+
+    def move(polar):
+        polar = np.array(polar, dtype=np.float64).reshape(-1, 2)
+        if not len(polar):
+            return polar
+        polar[:, 1] += shift * step
+        if full_circle:
+            polar[:, 1] = angles[0] + np.mod(polar[:, 1] - angles[0], n * step)
+            return polar
+        return polar[(polar[:, 1] >= angles[0] - step / 2) & (polar[:, 1] <= angles[-1] + step / 2)]
+    return rolled, move(people_polar), tuple(move(o) for o in others)
+
+
+#: A donor's median return is under this quantile of the training split's annotated scans': an enclosed scan.
+TRANSPLANT_ENCLOSED_QUANTILE = 0.25
+
+
+def transplant_donors(split: "FrameSplit", quantile: float = TRANSPLANT_ENCLOSED_QUANTILE) -> np.ndarray:
+    """The scans of `split` that can lend their background to `step2 --transplant`: annotated, with no person and no
+    object labelled in them -- an unlabelled person would be transplanted as background -- and enclosed, their median
+    return under `quantile` of the split's annotated scans'."""
+    annotated = np.asarray(split.annotated)
+    medians = np.median(split.scans[annotated], axis=1)
+    threshold = np.quantile(medians, quantile)
+    empty = np.array([not len(g) and not any(len(o) for o in objects) for g, objects in zip(split.people_polar, split.other_by_class)])
+    return annotated[empty & (medians < threshold)]
+
+
+def transplant(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
+               donor: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """`scan` (a copy) with a real enclosed background laid over it (`step2 --transplant`, item 113's alternative to the
+    room): each beam reads the nearer of its own return and `donor`'s, the donor first pushed behind every labelled
+    object -- to a drawn margin past its range, over the bearings within `ENCLOSE_PROTECT_M` of it -- so no label is
+    hidden or moved, and the person in front of a wall is what gets trained."""
+    behind = np.array(donor, dtype=np.float64)
+    margin = rng.uniform(*ENCLOSE_MARGIN_M)
+    objects = np.concatenate([np.asarray(people_polar, np.float64).reshape(-1, 2), *(np.asarray(o, np.float64).reshape(-1, 2) for o in others)])
+    for r, phi in objects:
+        near = np.abs(angles - phi) <= np.arctan2(ENCLOSE_PROTECT_M, max(r, 1e-3))
+        behind[near] = np.maximum(behind[near], r + margin)
+    return np.minimum(np.asarray(scan, np.float64), behind).astype(np.asarray(scan).dtype)
+
+
 def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
     """How far the sensor, at the origin and inside the rectangle, sees along each bearing before it meets a wall.
 
@@ -1192,6 +1263,20 @@ def ignore_beams(scan: np.ndarray, angles: np.ndarray, objects, radius: float, m
                              vote_collect_radius=radius)
     mask = labels > 0
     return mask if positives is None else mask & ~np.asarray(positives, bool)
+
+
+def ignore_near_labels(scan: np.ndarray, angles: np.ndarray, seen, unseen, beyond_m: float, positives: np.ndarray) -> np.ndarray:
+    """DR-SPAAM's JRDB targets as an ignore mask (`step2 --ignore-unseen-m`, item 122 (c)): the beams `[N]` whose endpoint
+    lies within `beyond_m` of a label, seen or not, and that are not a seen person's positive. `utils/train.py`'s
+    `jrdb_targets` calls exactly these beams -1 -- neither person nor background -- so a person the laser does not see,
+    and the ring around every person, stop being taught as background."""
+    labels = np.concatenate([np.asarray(seen, np.float64).reshape(-1, 2), np.asarray(unseen, np.float64).reshape(-1, 2)])
+    if not len(labels):
+        return np.zeros(len(scan), bool)
+    scan, angles = np.asarray(scan, np.float64), np.asarray(angles, np.float64)
+    distance = np.hypot(labels[:, 0] * -np.sin(labels[:, 1]) - (scan * -np.sin(angles))[:, None],
+                        labels[:, 0] * np.cos(labels[:, 1]) - (scan * np.cos(angles))[:, None])
+    return (distance.min(axis=1) <= beyond_m) & ~np.asarray(positives, bool)
 
 
 def head_class_count(head: str, spec: DatasetSpec) -> int:
@@ -1589,7 +1674,7 @@ def partition_tag(spec: DatasetSpec, mode: str) -> str:
     A decimated chain is tagged too. Its sector count already separates it, and saying it twice costs nothing
     and reads plainly in a directory listing of 64 cache files.
     """
-    tag = mode if spec.name == "frog" else spec.name
+    tag = mode if spec.name == "frog" else spec.name if mode == spec.partitions[0] else f"{spec.name}-{mode}"
     return tag if spec.decimate == 1 else f"{tag}-d{spec.decimate}"
 
 
@@ -1949,6 +2034,14 @@ class FrameSplit:
     #: loop indexes it without asking which dataset it is on.
     other_by_class: List[Tuple[np.ndarray, ...]]
     time: np.ndarray
+    #: Per annotated frame, the labels the dataset keeps but the laser does not see -- JRDB's visibility rule drops them
+    #: as ground truth (`det_hidden`) -- for `step2 --ignore-unseen-m`; None where the dataset has no such labels.
+    unseen: Optional[List[np.ndarray]] = None
+
+
+def _kept(items: Optional[list], keep: np.ndarray) -> Optional[list]:
+    """`items` where `keep` is set, or None for a split that carries none: an optional per-annotation list, subset."""
+    return None if items is None else [q for q, k in zip(items, keep) if k]
 
 
 def load_frames(name: str, mode: str = DEFAULT_MODE, spec: DatasetSpec = FROG) -> FrameSplit:
@@ -1964,6 +2057,7 @@ def load_frames(name: str, mode: str = DEFAULT_MODE, spec: DatasetSpec = FROG) -
 def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
     """Pack every recording of `ds` end to end, annotations placed on their own scans through `idet2iscan`."""
     scans, poses, start, annotated, polar, by_class, times = [], [], [], [], [], [], []
+    unseen = [] if hasattr(ds, "det_hidden") else None
     offset = 0
     for s in range(len(ds.scans)):
         n = len(ds.scans[s])
@@ -1975,10 +2069,12 @@ def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
             annotated.append(offset + int(ds.idet2iscan[s][d]))
             polar.append(spec.real_people(ds.det_wp[s][d]))
             by_class.append(tuple(spec.real_people(getattr(ds, name)[s][d]) for name in spec.other_detections))
+            if unseen is not None:
+                unseen.append(spec.real_people(ds.det_hidden[s][d]))
         offset += n
     xy = [np.array([project_cartesian_from_polar(r, phi) for r, phi in p], dtype=np.float64).reshape(-1, 2) for p in polar]
     return FrameSplit(np.concatenate(scans), np.concatenate(poses), np.concatenate(start), np.array(annotated), polar, xy,
-                      by_class, time=np.concatenate(times))
+                      by_class, time=np.concatenate(times), unseen=unseen)
 
 
 @dataclass
@@ -2137,7 +2233,14 @@ def train_calibration(args) -> None:
     resume_path = args.out_dir / "step2_resume.pth"
     resumed = load_resume(resume_path, args.resume, args.frog_mode)
 
+    if args.ignore_unseen_m and splits["train"].unseen is None:
+        raise SystemExit(f"--ignore-unseen-m needs a dataset that keeps the labels its laser does not see (JRDB's det_hidden), not {spec.name}")
     train_split, val_split = splits["train"], splits["val"]
+    donors = transplant_donors(train_split) if args.transplant else None
+    if args.transplant:
+        if not len(donors):
+            raise SystemExit("--transplant: no training scan can lend its background -- none is annotated, empty and enclosed")
+        print(f"--transplant: {len(donors)} enclosed empty training scans lend their backgrounds", flush=True)
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
     val_positions = np.unique(np.linspace(0, len(val_split.annotated) - 1, min(args.val_frames, len(val_split.annotated))).astype(int))
@@ -2168,6 +2271,10 @@ def train_calibration(args) -> None:
             ranges = frame_batch(train_split, frames, device)
             scans, people = [train_split.scans[f] for f in frames], [train_split.people_polar[c] for c in chunk]
             by_class = [train_split.other_by_class[c] for c in chunk]
+            if args.ignore_unseen_m:
+                # Carried as one more object class through the mirror, the roll, the context window and the room,
+                # which move or drop them with the scan, and split off again before the targets.
+                by_class = [o + (train_split.unseen[c],) for o, c in zip(by_class, chunk, strict=True)]
             if args.mirror:
                 flip = rng.random(len(frames)) < MIRROR_PROBABILITY
                 ranges = mirror_scans(ranges, flip)
@@ -2177,6 +2284,14 @@ def train_calibration(args) -> None:
                 # bearings, so an unmirrored object silences the beams on the wrong side of the robot.
                 by_class = [tuple(mirror_people(q, angles) if m else q for q in t)
                             for t, m in zip(by_class, flip, strict=True)]
+            if args.roll_deg:
+                # After the mirror, beside it: the sensor turned rather than reflected. Off, it draws nothing.
+                limit = max(1, round(np.radians(args.roll_deg) / float(angles[1] - angles[0])))
+                shifts = np.where(rng.random(len(frames)) < ROLL_PROBABILITY, rng.integers(-limit, limit + 1, len(frames)), 0)
+                turned = [roll_scan(s, g, o, angles, int(k), net.max_range_m, spec.fov_deg >= 359.0) if k else (s, g, o)
+                          for s, g, o, k in zip(scans, people, by_class, shifts, strict=True)]
+                scans, people, by_class = [t[0] for t in turned], [t[1] for t in turned], [t[2] for t in turned]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             if args.context_dropout:
                 windows = context_windows(len(angles), len(frames), args.context_dropout, rng)
                 cut = [keep_window(s, g, o, angles, w, net.max_range_m) if w else (s, g, o)
@@ -2189,6 +2304,15 @@ def train_calibration(args) -> None:
                 scans = [enclose(s, g, o, angles, rng, args.enclose_shape) if w else s
                          for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+            if args.transplant:
+                # After the room, as its alternative: a real enclosed background where the room draws a rectangle.
+                lent = rng.random(len(frames)) < args.transplant
+                scans = [transplant(s, g, o, angles, train_split.scans[rng.choice(donors)], rng) if w else s
+                         for s, g, o, w in zip(scans, people, by_class, lent, strict=True)]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+            unseen = None
+            if args.ignore_unseen_m:
+                unseen, by_class = [o[-1] for o in by_class], [o[:-1] for o in by_class]
             logit, votes, _ = net(ranges)
             targets = [make_targets(anchor_ranges(s, net.max_range_m), angles,
                                     class_annotations(spec, g, o, net.head_kind),
@@ -2212,6 +2336,10 @@ def train_calibration(args) -> None:
                                       for class_id, objects in zip(spec.class_ids[1:], q, strict=True)]
                                      + [np.zeros(len(s), bool)])
                 for s, q, t in zip(scans, by_class, targets, strict=True)])).to(device)
+            if unseen is not None:
+                ring = torch.from_numpy(np.stack([ignore_near_labels(anchor_ranges(s, net.max_range_m), angles, g, u, args.ignore_unseen_m, t[0] > 0)
+                                                  for s, g, u, t in zip(scans, people, unseen, targets, strict=True)])).to(device)
+                ignore = ring if ignore is None else ignore | ring
             loss, _, _ = compute_loss(logit.reshape(-1, net.class_columns), votes.reshape(-1, 2), labels.reshape(-1),
                                       vote_targets.reshape(-1, 2),
                                       soft_labels=None if soft is None else soft.reshape(-1),
@@ -2511,7 +2639,7 @@ def drow_annotation_pattern(split: FrameSplit) -> FrameSplit:
     keep = (position % DROW_BURST_PERIOD < DROW_BURST_FRAMES * DROW_ANNOTATION_STRIDE) & (position % DROW_ANNOTATION_STRIDE == 0)
     return FrameSplit(split.scans, split.poses, split.start, split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time)
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time, unseen=_kept(split.unseen, keep))
 
 
 def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
@@ -2523,7 +2651,7 @@ def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
     keep = split.annotated < end
     return FrameSplit(split.scans[:end], split.poses[:end], split.start[:end], split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end])
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end], unseen=_kept(split.unseen, keep))
 
 
 #: What `step2 --fold-by` draws folds over: each recording alone, alternating (as JRDB's first folds were); a physical
@@ -2601,7 +2729,7 @@ def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index",
     keep = frames[split.annotated]
     return FrameSplit(split.scans[frames], split.poses[frames], new_index[split.start[frames]], new_index[split.annotated[keep]],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames])
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames], unseen=_kept(split.unseen, keep))
 
 
 # ---------------------------------------------------------------- step 4: ablations that need no training
@@ -3126,6 +3254,14 @@ def build_parser() -> argparse.ArgumentParser:
                        )
     step2.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=True, help="reverse half the training clips beam for beam, "
                        "with their people and poses mirrored to match: exact on any uniform beam grid; on by default since 2026-10-06")
+    step2.add_argument("--transplant", type=float, default=0.0, help="item 113's alternative to --enclose: the probability a "
+                       "training scan has a real background laid over it, min(r, r_donor), the donor an annotated empty enclosed "
+                       "training scan pushed behind every label; 0 is off")
+    step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="item 122 (c), DR-SPAAM's JRDB targets: beams within "
+                       "this many metres of a label, seen or not, that are not a seen person's leave the loss instead of being "
+                       "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
+    step2.add_argument("--roll-deg", type=float, default=0.0, help="item 78: yaw half the training scans by up to this many "
+                       "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
     step2.add_argument("--batch", type=int, default=32)
     step2.add_argument("--eval-batch", type=int, default=EVAL_BATCH)
     step2.add_argument("--max-epochs", type=float, default=20)
