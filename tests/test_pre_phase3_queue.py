@@ -145,3 +145,25 @@ def test_the_launcher_imports_no_torch():
     probe = f"import sys; sys.path.insert(0, {str(UTILS)!r}); import queue_pre_phase3; print('torch' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=UTILS, timeout=120)
     assert out.stdout.strip().splitlines()[-1] == "False", out.stderr
+
+
+class TestBeamRoll:
+    def test_each_dataset_s_adopted_stage_2_plus_the_roll_alone(self):
+        assert differences(job("drow_softmax_k5_enclose_roll30_s0"), job("drow_softmax_k5_enclose_s0", phase1.JOBS)) == {"roll_deg": 30.0}
+        assert differences(job("jrdb_field_k5_enclose_roll30_s0"), job("jrdb_field_k5_enclose_s0", phase2.JOBS)) == {"roll_deg": 30.0}
+        assert differences(job("frog_soft_label_roll30_s0"), freeze.stage2(0)[0]) == {"roll_deg": 30.0}
+
+
+class TestDensify:
+    def test_the_validation_runs_before_the_training_it_informs(self):
+        check = job("densify_bursts_check")
+        assert check.cli == ("densify_bursts.py",) and check.outputs[0].name == "densify_bursts.json"
+        assert job("drow_softmax_k5_enclose_densified_s0").needs == ("densify_bursts_check",)
+
+    def test_the_densified_stage_2_is_the_adopted_one_on_the_densified_partition(self):
+        assert differences(job("drow_softmax_k5_enclose_densified_s0"), job("drow_softmax_k5_enclose_s0", phase1.JOBS)) == {"frog_mode": "official-densified"}
+
+    def test_its_stage_3_is_the_reference_s_on_the_densified_partition(self):
+        stage3 = job("drow_softmax_k5_enclose_densified_stage3_s0")
+        assert differences(stage3, job("drow_softmax_k5_enclose_stage3_s0", phase1.JOBS)) == {"frog_mode": "official-densified"}
+        assert path(stage3, "stage2") == ("drow_softmax_k5_enclose_densified_s0", k5.VAL_CHOSEN)

@@ -69,6 +69,7 @@ DROW_ANNOTATION_STRIDE = 5      # DROW annotates every 5th scan of a burst,
 DROW_BURST_FRAMES = 20          # 20 frames to a burst,
 DROW_BURST_PERIOD = 400         # one burst every 400 scans (`memory/dataset-properties.md`)
 MIRROR_PROBABILITY = 0.5        # share of training clips `step2 --mirror` reverses
+ROLL_PROBABILITY = 0.5          # share of training scans `step2 --roll-deg` yaws
 #: `step2 --context-dropout`'s kept window, as a share of the scan's beams, drawn uniformly per scan (item 107).
 CONTEXT_KEEP = (0.3, 0.7)
 #: `step2 --enclose`'s synthetic room (`enclose`), fixed in metres before any run so it is the same on every dataset: its
@@ -280,8 +281,18 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     non-positive reading, and writes a missing return as a finite value at the sensor limit (29.96-29.99 m).
     There is nothing to rewrite, and a 29.99 m range limit makes `sanitize_ranges` map the 29.99 marker onto
     "nothing within range" on its own -- which is also why `voting_beams` lets no such beam cast a vote.
+
+    `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
+    the unannotated scans between them (item 124, `utils/densify_bursts.py`); val and test are left as they are.
     """
-    return DROW_Dataset(split=split, verbose=False, mode=mode)
+    densified = mode == "official-densified"
+    ds = DROW_Dataset(split=split, verbose=False, mode="official" if densified else mode)
+    if densified and split == "train":
+        from densify_bursts import densify
+        totals = densify(ds)
+        print(f"train: DROW's bursts densified -- {totals['kept']} of {totals['intervals']} intervals matched, "
+              f"{totals['scans_added']} scans labelled by interpolation", flush=True)
+    return ds
 
 
 def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
@@ -302,7 +313,8 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    max_range_m=29.99, rated_range_m=30.0, annotated_share=0.05, people_per_annotated_frame=0.81,
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
-                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25"))
+                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25",
+                               "official-densified"))
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
@@ -1110,6 +1122,35 @@ def keep_window(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.nda
     return kept, inside(people_polar), tuple(inside(o) for o in others)
 
 
+def roll_scan(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray, shift: int,
+              max_range_m: float, full_circle: bool) -> Tuple[np.ndarray, np.ndarray, Tuple[np.ndarray, ...]]:
+    """`scan` (a copy) as a sensor yawed `shift` beams sees it, with its people and objects (`step2 --roll-deg`, item 78):
+    every return and label moves `shift` beams up the grid. On a scan that is not a full circle the beams it opens read
+    as no return and the labels it carries past an edge are removed -- they are not in the scan any more; a full circle
+    (JRDB) wraps both."""
+    n = len(scan)
+    step = float(angles[1] - angles[0])
+    if full_circle:
+        rolled = np.roll(np.asarray(scan), shift)
+    else:
+        rolled = np.full_like(np.asarray(scan), max_range_m)
+        if shift >= 0:
+            rolled[shift:] = scan[:n - shift]
+        else:
+            rolled[:n + shift] = scan[-shift:]
+
+    def move(polar):
+        polar = np.array(polar, dtype=np.float64).reshape(-1, 2)
+        if not len(polar):
+            return polar
+        polar[:, 1] += shift * step
+        if full_circle:
+            polar[:, 1] = angles[0] + np.mod(polar[:, 1] - angles[0], n * step)
+            return polar
+        return polar[(polar[:, 1] >= angles[0] - step / 2) & (polar[:, 1] <= angles[-1] + step / 2)]
+    return rolled, move(people_polar), tuple(move(o) for o in others)
+
+
 def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
     """How far the sensor, at the origin and inside the rectangle, sees along each bearing before it meets a wall.
 
@@ -1589,7 +1630,7 @@ def partition_tag(spec: DatasetSpec, mode: str) -> str:
     A decimated chain is tagged too. Its sector count already separates it, and saying it twice costs nothing
     and reads plainly in a directory listing of 64 cache files.
     """
-    tag = mode if spec.name == "frog" else spec.name
+    tag = mode if spec.name == "frog" else spec.name if mode == spec.partitions[0] else f"{spec.name}-{mode}"
     return tag if spec.decimate == 1 else f"{tag}-d{spec.decimate}"
 
 
@@ -2177,6 +2218,14 @@ def train_calibration(args) -> None:
                 # bearings, so an unmirrored object silences the beams on the wrong side of the robot.
                 by_class = [tuple(mirror_people(q, angles) if m else q for q in t)
                             for t, m in zip(by_class, flip, strict=True)]
+            if args.roll_deg:
+                # After the mirror, beside it: the sensor turned rather than reflected. Off, it draws nothing.
+                limit = max(1, round(np.radians(args.roll_deg) / float(angles[1] - angles[0])))
+                shifts = np.where(rng.random(len(frames)) < ROLL_PROBABILITY, rng.integers(-limit, limit + 1, len(frames)), 0)
+                turned = [roll_scan(s, g, o, angles, int(k), net.max_range_m, spec.fov_deg >= 359.0) if k else (s, g, o)
+                          for s, g, o, k in zip(scans, people, by_class, shifts, strict=True)]
+                scans, people, by_class = [t[0] for t in turned], [t[1] for t in turned], [t[2] for t in turned]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             if args.context_dropout:
                 windows = context_windows(len(angles), len(frames), args.context_dropout, rng)
                 cut = [keep_window(s, g, o, angles, w, net.max_range_m) if w else (s, g, o)
@@ -3126,6 +3175,8 @@ def build_parser() -> argparse.ArgumentParser:
                        )
     step2.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=True, help="reverse half the training clips beam for beam, "
                        "with their people and poses mirrored to match: exact on any uniform beam grid; on by default since 2026-10-06")
+    step2.add_argument("--roll-deg", type=float, default=0.0, help="item 78: yaw half the training scans by up to this many "
+                       "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
     step2.add_argument("--batch", type=int, default=32)
     step2.add_argument("--eval-batch", type=int, default=EVAL_BATCH)
     step2.add_argument("--max-epochs", type=float, default=20)

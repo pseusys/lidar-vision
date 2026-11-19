@@ -12,7 +12,10 @@ Each job is a reference run's command plus one change, so its reading is the cha
   three hold-out folds by day with the features kept;
 - **149, the featureless out-of-fold memory on FROG**, tested on the full frozen stage 2;
 - **133, JRDB's frozen baseline at seeds 1 and 2**, the spread phase 3 reads JRDB's differences against;
-- **77 and 76, DROW's memory capacity and chunk length**, on the adopted DROW stage 2 against its 65.76%.
+- **77 and 76, DROW's memory capacity and chunk length**, on the adopted DROW stage 2 against its 65.76%;
+- **78, beam-roll augmentation** (`--roll-deg 30`) on each dataset's adopted stage 2;
+- **124, DROW's bursts densified** (`--frog-mode official-densified`): the leave-one-out validation and the matcher's
+  accuracy on JRDB first (`densify_bursts.py`), then the densified stage 2 and its end-to-end run.
 
     python queue_pre_phase3.py --list
     python queue_pre_phase3.py
@@ -111,7 +114,25 @@ JRDB_SEEDS = [*jrdb_baseline(1), *jrdb_baseline(2)]
 DROW_MEMORY = [drow_stage3(f"drow_softmax_k5_enclose_slots{k}_stage3_s{SEED}", DROW_REFERENCE / VAL_CHOSEN, "--slots", str(k)) for k in (64, 128)]
 DROW_MEMORY.append(drow_stage3(f"drow_softmax_k5_enclose_chunk35_stage3_s{SEED}", DROW_REFERENCE / VAL_CHOSEN, "--chunk-s", "35"))
 
-JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY]
+# ---- 78: beam-roll augmentation, each dataset's adopted stage 2 plus `--roll-deg 30`
+ROLL = ("--roll-deg", "30")
+FROG_ROLL = CHECKPOINTS / f"frog_soft_label_roll30_s{SEED}"
+BEAM_ROLL = [drow_stage2("drow_softmax_k5_enclose_roll30", *ROLL), jrdb_stage2("jrdb_field_k5_enclose_roll30", *ENCLOSED, *ROLL),
+             Job(name=FROG_ROLL.name, outputs=(FROG_ROLL / "step2_results.json",),
+                 cli=("train_takheliped.py", "step2", "--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3", *ROLL,
+                      "--seed", str(SEED), "--out-dir", str(FROG_ROLL), "--resume"))]
+
+# ---- 124: DROW's bursts densified -- validated first, then trained, then end to end
+DENSIFY_CHECK = Job(name="densify_bursts_check", outputs=(REPO / "results" / "densify_bursts.json",), cli=("densify_bursts.py",))
+DENSIFIED = CHECKPOINTS / f"drow_softmax_k5_enclose_densified_s{SEED}"
+DENSIFY = [DENSIFY_CHECK,
+           Job(name=DENSIFIED.name, outputs=(DENSIFIED / "step2_results.json",), needs=(DENSIFY_CHECK.name,),
+               cli=drow_stage2("drow_softmax_k5_enclose_densified", "--frog-mode", "official-densified").cli),
+           val_chosen(DENSIFIED, "--dataset", "drow", needs=(DENSIFIED.name,)),
+           drow_stage3(f"drow_softmax_k5_enclose_densified_stage3_s{SEED}", DENSIFIED / VAL_CHOSEN, "--frog-mode", "official-densified",
+                       needs=(f"{DENSIFIED.name}_val_chosen",))]
+
+JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY, *BEAM_ROLL, *DENSIFY]
 
 
 if __name__ == "__main__":
