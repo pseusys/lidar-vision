@@ -14,7 +14,9 @@ than on the full stage 2 (71.11%). In the owner's order:
   frames (8,962 against 8,703; in date order the short staged day would have been a fold of 11% of the people), on
   the per-beam softmax half-enclosed stage 2 (`drow_softmax_k5_enclose_s0`, 65.76% end to end), averaged by val's choice;
 - **FROG**, folds **by physical recording**: its two training recordings, on the frozen recipe (`a71_freeze_s0`,
-  86.11% end to end), the recipe average, and the adopted stage 3.
+  86.11% end to end), the recipe average, and the adopted stage 3;
+- **the hold-out stage 3 again, held to 45 epochs** (owner, 2026-11-19): the first stopped at its first epoch on JRDB's
+  three-recording val and passed its candidates through, so it measured the stopping rule, not the folds.
 
     python queue_out_of_fold.py --list
     python queue_out_of_fold.py
@@ -113,7 +115,16 @@ FROG_JOBS = [
 REFERENCES = {"jrdb": CHECKPOINTS / f"jrdb_field_k5_enclose_stage3_s{SEED}", "drow": CHECKPOINTS / f"drow_softmax_k5_enclose_stage3_s{SEED}",
               "frog": CHECKPOINTS / f"a71_freeze_s{SEED}", "frog_stage2": CHECKPOINTS / STAGE2_DIRS[SEED]}
 
-JOBS = [*FEATURELESS, *HOLD_OUT_JOBS, *DROW_JOBS, *FROG_JOBS]
+# ---- the hold-out stage 3 again, held to 45 epochs (owner, 2026-11-19): the first stopped at its first epoch on JRDB's
+# three-recording val, which item 140 showed pointing the wrong way, and so measured the stopping rule, not the folds
+HOLD_OUT_LONG_STAGE3 = f"jrdb_field_k5_enclose_holdout_long_stage3_s{SEED}"
+HOLD_OUT_RERUN = [
+    jrdb_stage3(HOLD_OUT_LONG_STAGE3, HOLD_OUT[0] / BEST, "--fold-stage2", *(str(run / BEST) for run in HOLD_OUT), "--min-epochs", "45",
+                needs=tuple(run.name for run in HOLD_OUT)),
+    *(score(f"oof_jrdb_holdout_long{k}_test_s{SEED}", HOLD_OUT[k] / BEST, HOLD_OUT_LONG_STAGE3, *JRDB) for k in range(1, 4)),
+]
+
+JOBS = [*FEATURELESS, *HOLD_OUT_JOBS, *DROW_JOBS, *FROG_JOBS, *HOLD_OUT_RERUN]
 
 
 if __name__ == "__main__":

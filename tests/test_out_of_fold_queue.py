@@ -125,3 +125,22 @@ def test_the_launcher_imports_no_torch():
     probe = f"import sys; sys.path.insert(0, {str(UTILS)!r}); import queue_out_of_fold; print('torch' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=UTILS, timeout=120)
     assert out.stdout.strip().splitlines()[-1] == "False", out.stderr
+
+
+class TestHoldOutRerun:
+    """Item 141's stage 3 stopped at its first epoch on JRDB's weak val (2026-11-19); the rerun trains past it."""
+
+    def test_it_is_the_hold_out_stage_3_held_to_45_epochs(self):
+        rerun = job(q.HOLD_OUT_LONG_STAGE3)
+        assert differences(rerun, job(q.HOLD_OUT_STAGE3)) == {"min_epochs": 45.0}
+        assert fold_stage2(rerun) == fold_stage2(job(q.HOLD_OUT_STAGE3))
+        assert rerun.needs == job(q.HOLD_OUT_STAGE3).needs
+
+    def test_it_writes_its_own_run_so_the_first_is_kept(self):
+        assert parsed(job(q.HOLD_OUT_LONG_STAGE3).cli)["out_dir"].name == q.HOLD_OUT_LONG_STAGE3 != q.HOLD_OUT_STAGE3
+
+    def test_its_test_is_read_again_on_the_other_three_folds(self):
+        for k in range(1, 4):
+            score = job(f"oof_jrdb_holdout_long{k}_test_s0")
+            assert parsed(score.cli)["stage2"].parent.name == q.HOLD_OUT[k].name and score.needs == (q.HOLD_OUT_LONG_STAGE3,)
+            assert parsed(score.cli)["memory"].parent.name == q.HOLD_OUT_LONG_STAGE3
