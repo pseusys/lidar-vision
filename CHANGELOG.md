@@ -38,6 +38,28 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## On DROW, out-of-fold candidates raise the memory's lift to +16.68 pp (from +13.82), on a fold network 7 pp weaker (2026-11-19)
+
+*keywords: item 139 DROW, drow_softmax_k5_enclose_day_oof_stage3_s0 61.69, folds by day, 2015-11-25 against 11-24 and 11-26, day fold 0 45.00, the memory's lift 16.68 against 13.82, the whole detector 61.69 against 65.76, the full stage 2 at test is what item 140 answered*
+
+**The run** (`queue_out_of_fold.py`, seed 0): DROW's per-beam softmax half-enclosed stage 2 trained on each day fold
+(2015-11-25 against 11-24 + 11-26, balanced by annotated frames), each averaged by val's choice; stage 3 at the frozen
+recipe on each training recording's candidates from the fold that never saw it, features kept, tested on day fold 0's
+network.
+
+| DROW test, seed 0 | candidates | memory | lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| in-fold, full stage 2 (`drow_softmax_k5_enclose_stage3_s0`) | 51.95% | **65.76%** | +13.82 pp | 75.4% | 0.96 |
+| out-of-fold, day fold 0's network | 45.00% | 61.69% | **+16.68 pp** | 82.6% | 2.07 |
+
+**The lift rises by 2.9 pp, the whole detector falls by 4.1**: the fold network, trained on about half the labelled
+frames, gives 6.95 pp weaker candidates. So DROW's memory was held back by in-fold candidates too, less than JRDB's
+(where in-fold it added nothing), and recovering the full stage 2's quality is what item 140's featureless memory did
+on JRDB -- the DROW counterpart is not queued. The two lifts also differ in kind: in-fold the memory bought precision
+(recall 75.4%, 0.96 false positives a frame), out-of-fold it keeps recall (82.6%) and cuts false positives by a
+quarter. Val chose epoch 14 (52.64% against candidates 30.75%) after 22 epochs. The second reading, on day fold 1's
+candidates (46.66% at stage 2), runs after FROG's stage 3.
+
 ## Four hold-out folds: the stage 2s reach 64-69%, and the stage 3 stopped at its first epoch -- no reading yet (2026-11-19)
 
 *keywords: item 141, jrdb_field_k5_enclose_holdout0of4_s0 68.40, holdout1of4 68.52, holdout2of4 64.48, holdout3of4 66.53, jrdb_field_k5_enclose_holdout_stage3_s0 68.05, early stopping on JRDB's val, epoch 1 weights, --min-epochs rerun proposed, ROCm garbage index, DROW day folds 45.00 and 46.66, FROG recording folds 81.53 and 79.14*
