@@ -51,6 +51,8 @@ has not yet learned. Item 139's out-of-fold run with features crossed its candid
 item 140 showed JRDB's three-recording val pointing the wrong way, so stopping on it here measured the stopping rule,
 not the folds. The fix is to train past it -- the same job with `--min-epochs 45` (about 2 h), for the owner to approve.
 Its test pass also crashed once on a garbage slot index and passed on `run_queue`'s retry (`memory/gotchas.md`).
+The same epoch-1 memory on the other three fold networks: 68.44 -> 68.27%, 64.35 -> 63.92%, 66.40 -> 66.16% -- every
+lift -0.15 to -0.43 pp, a memory passing its candidates through.
 
 **The DROW and FROG fold stage 2s, for items 139 and 143:**
 
