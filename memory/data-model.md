@@ -35,6 +35,12 @@ built for `TODO.md` row 106 to ask whether DROW's train/test geometry shift is w
   `10-34-20`'s segments between val and test.
 - **Each dataset refuses the other's partitions** (`DatasetSpec.load`): `--frog-mode` is one flag for both, its name
   older than DROW's partitions.
+- **`official-densified` is not read from disk.** It is `official` with the training split's bursts densified inside
+  `train_takheliped.py`'s DROW loader (`utils/densify_bursts.py`): an interval between two annotated scans gets
+  labels interpolated in world coordinates, but only when every label at both ends pairs one to one within 1.25 m.
+  Val and test are official's own. So `DROW_Dataset` and the cutout path's `--frog-mode` (`train.py`,
+  `evaluate.py`) do not offer it, its candidate caches carry their own tag (`partition_tag`: `drow-official-densified`),
+  and an averaging job must still be given it (`average_checkpoints.py --frog-mode`).
 
 ## FROG (`FROG_Dataset`)
 

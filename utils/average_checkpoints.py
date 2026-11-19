@@ -47,7 +47,7 @@ sys.path.insert(0, str(_HERE))
 
 from duration_curve import checkpoints  # noqa: E402
 from run_tables import AVERAGED_NAME, RANK_ONLY_NAME, RANKING_NAME, VAL_CHOSEN_NAME, VAL_CHOSEN_RANKING_NAME  # noqa: E402
-from train_takheliped import (DATASETS, DEFAULT_DATASET, DEFAULT_MODE, calibration_network,  # noqa: E402
+from train_takheliped import (DATASETS, DEFAULT_DATASET, DEFAULT_MODE, PARTITIONS, calibration_network,  # noqa: E402
                               dataset_spec, detect_device, evaluate_calibration, load_frames)
 
 WINDOWS: Tuple[Tuple[float, float], ...] = ((0.5, 1.0), (0.75, 1.25), (0.5, 1.5), (1.0, 2.0), (0.5, 2.0), (0.25, 2.25))
@@ -102,8 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("runs", type=Path, nargs="+", help="run directories holding periodic checkpoints")
     ap.add_argument("--dataset", choices=tuple(DATASETS), default=DEFAULT_DATASET,
                     help="the dataset the runs trained on; a window ranked on another dataset's val is not ranked at all")
-    ap.add_argument("--frog-mode", choices=("official", "transferred", "balanced"), default=DEFAULT_MODE,
-                    help="FROG's partition, which decides what val holds")
+    ap.add_argument("--frog-mode", choices=PARTITIONS, default=DEFAULT_MODE,
+                    help="the partition the runs trained on, which decides what val holds; give the trainer's own")
     ap.add_argument("--beam-stride", type=int, default=1,
                     help="keep every Nth beam; must match the runs' own, or the network is ranked at a spacing it never saw")
     ap.add_argument("--rank-only", action="store_true",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's annotation bursts densified by interpolating its own labels (item 124, the owner's idea, 2026-11-14).
+"""DROW's annotation bursts densified by interpolating its own labels (the owner's idea, 2026-11-14).
 
 DROW annotates every 5th scan in bursts of about twenty, 0.39 s apart -- 5% of its frames. Between two consecutive
 annotations of a burst each class's labels are matched one to one in world coordinates (the robot's odometry, as the

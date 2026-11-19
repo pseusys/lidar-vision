@@ -119,7 +119,7 @@ Three things are not, none of them a change of method:
 
 **A fourth, found after the first run, and a change of method**: TAKHeLiPeD's JRDB stage 2 trains the beams beside a person the laser does not see as background, where DR-SPAAM's training ignores them, and the 0.4-0.8 m ring with them (section 1).
 The trainer reads the seen labels only, so the unseen people's returns were negatives.
-Section 5 bounds what it can have cost; a stage 2 trained with them ignored is proposed, not agreed.
+Section 5 bounds what it can have cost. A stage 2 trained with them ignored was **built on 2026-11-19 and queued** on the adopted JRDB stage 2. `step2 --ignore-unseen-m 0.8` ignores, rather than treats as background, any beam within 0.8 m of any label, seen or unseen, that is not a seen person's. This is the mask `train.py`'s `jrdb_targets` gives the cutout, checked beam for beam in `tests/test_jrdb_targets_trainer.py`.
 
 ### 3.1 The split
 

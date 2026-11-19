@@ -1,4 +1,4 @@
-"""`step2 --roll-deg`: the sensor yawed a random number of beams, the scan and its labels together (item 78).
+"""`step2 --roll-deg`: the sensor yawed a random number of beams, the scan and its labels together.
 
 It attacks absolute-beam-position memorisation -- "beam 200 is the doorway in this room". A scan that is not a full
 circle loses the beams it rolls past one edge and reads the beams it opens at the other as no return, like a turned

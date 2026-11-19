@@ -1,4 +1,4 @@
-"""`utils/densify_bursts.py`: DROW's bursts densified by interpolating its own labels (item 124).
+"""`utils/densify_bursts.py`: DROW's bursts densified by interpolating its own labels.
 
 A person's position on an unannotated scan is interpolated between two annotations in world coordinates and put back
 into that scan's own frame, so these tests check the geometry against cases whose answer is known -- a walker, a still

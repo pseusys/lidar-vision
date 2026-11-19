@@ -1,4 +1,4 @@
-"""`step2 --ignore-unseen-m`: DR-SPAAM's JRDB training targets in TAKHeLiPeD's trainer (item 122 (c)).
+"""`step2 --ignore-unseen-m`: DR-SPAAM's JRDB training targets in TAKHeLiPeD's trainer.
 
 DR-SPAAM calls a beam background only beyond 0.8 m of every label, seen or not, and ignores the beams nearer a label
 that are not a seen person's (`utils/train.py`'s `jrdb_targets`, which the cutout baseline trains with). Here that is an

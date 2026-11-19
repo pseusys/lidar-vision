@@ -283,7 +283,7 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     "nothing within range" on its own -- which is also why `voting_beams` lets no such beam cast a vote.
 
     `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
-    the unannotated scans between them (item 124, `utils/densify_bursts.py`); val and test are left as they are.
+    the unannotated scans between them (`utils/densify_bursts.py`); val and test are left as they are.
     """
     densified = mode == "official-densified"
     ds = DROW_Dataset(split=split, verbose=False, mode="official" if densified else mode)
@@ -1124,7 +1124,7 @@ def keep_window(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.nda
 
 def roll_scan(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray, shift: int,
               max_range_m: float, full_circle: bool) -> Tuple[np.ndarray, np.ndarray, Tuple[np.ndarray, ...]]:
-    """`scan` (a copy) as a sensor yawed `shift` beams sees it, with its people and objects (`step2 --roll-deg`, item 78):
+    """`scan` (a copy) as a sensor yawed `shift` beams sees it, with its people and objects (`step2 --roll-deg`):
     every return and label moves `shift` beams up the grid. On a scan that is not a full circle the beams it opens read
     as no return and the labels it carries past an edge are removed -- they are not in the scan any more; a full circle
     (JRDB) wraps both."""
@@ -1168,7 +1168,7 @@ def transplant_donors(split: "FrameSplit", quantile: float = TRANSPLANT_ENCLOSED
 
 def transplant(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
                donor: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """`scan` (a copy) with a real enclosed background laid over it (`step2 --transplant`, item 113's alternative to the
+    """`scan` (a copy) with a real enclosed background laid over it (`step2 --transplant`, an alternative to the
     room): each beam reads the nearer of its own return and `donor`'s, the donor first pushed behind every labelled
     object -- to a drawn margin past its range, over the bearings within `ENCLOSE_PROTECT_M` of it -- so no label is
     hidden or moved, and the person in front of a wall is what gets trained."""
@@ -1266,7 +1266,7 @@ def ignore_beams(scan: np.ndarray, angles: np.ndarray, objects, radius: float, m
 
 
 def ignore_near_labels(scan: np.ndarray, angles: np.ndarray, seen, unseen, beyond_m: float, positives: np.ndarray) -> np.ndarray:
-    """DR-SPAAM's JRDB targets as an ignore mask (`step2 --ignore-unseen-m`, item 122 (c)): the beams `[N]` whose endpoint
+    """DR-SPAAM's JRDB targets as an ignore mask (`step2 --ignore-unseen-m`): the beams `[N]` whose endpoint
     lies within `beyond_m` of a label, seen or not, and that are not a seen person's positive. `utils/train.py`'s
     `jrdb_targets` calls exactly these beams -1 -- neither person nor background -- so a person the laser does not see,
     and the ring around every person, stop being taught as background."""
@@ -3254,13 +3254,13 @@ def build_parser() -> argparse.ArgumentParser:
                        )
     step2.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=True, help="reverse half the training clips beam for beam, "
                        "with their people and poses mirrored to match: exact on any uniform beam grid; on by default since 2026-10-06")
-    step2.add_argument("--transplant", type=float, default=0.0, help="item 113's alternative to --enclose: the probability a "
+    step2.add_argument("--transplant", type=float, default=0.0, help="an alternative to --enclose: the probability a "
                        "training scan has a real background laid over it, min(r, r_donor), the donor an annotated empty enclosed "
                        "training scan pushed behind every label; 0 is off")
-    step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="item 122 (c), DR-SPAAM's JRDB targets: beams within "
+    step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="DR-SPAAM's JRDB targets: beams within "
                        "this many metres of a label, seen or not, that are not a seen person's leave the loss instead of being "
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
-    step2.add_argument("--roll-deg", type=float, default=0.0, help="item 78: yaw half the training scans by up to this many "
+    step2.add_argument("--roll-deg", type=float, default=0.0, help="beam roll: yaw half the training scans by up to this many "
                        "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
     step2.add_argument("--batch", type=int, default=32)
     step2.add_argument("--eval-batch", type=int, default=EVAL_BATCH)

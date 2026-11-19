@@ -38,6 +38,49 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Four more levers built and queued before phase 3 -- beam roll, DROW's bursts densified, DR-SPAAM's JRDB targets, the background transplant; A39 closed as the default input (2026-11-19)
+
+*keywords: item 78, item 124, item 122 (b) (c), item 113 transplant, A39 closed, --roll-deg, roll_scan, ROLL_PROBABILITY, official-densified, densify_bursts.py, densify_recording, match_all 1.25 m, leave_one_out, associator_accuracy, results/densify_bursts.json, --ignore-unseen-m, ignore_near_labels, FrameSplit.unseen, det_hidden, --transplant, transplant_donors, TRANSPLANT_ENCLOSED_QUANTILE, average_checkpoints PARTITIONS, train.PARTITIONS excludes official-densified, queue_pre_phase3.py*
+
+No numbers yet: each lever below is built, tested and queued in `utils/queue_pre_phase3.py` as its reference run's
+command plus the one change, under the owner's pre-phase-3 mandate.
+
+- **Beam roll** (`step2 --roll-deg`, item 78): half the time, the scan and every label roll together by a random number
+  of beams up to the given yaw. On a sector the beams it opens read as no return, and a label rolled past the edge
+  goes with its return; JRDB's full circle wraps. It attacks "beam 200 is the doorway" memorisation. Queued at 30 deg
+  on each dataset's adopted stage 2.
+- **DROW's bursts densified** (`--frog-mode official-densified`, item 124): each interval between two annotated scans
+  of a burst gets labels interpolated in world coordinates through the odometry. An interval counts only when every
+  label, of every class, at both ends pairs one to one within 1.25 m (Hungarian), so an appearance or departure
+  leaves it alone. Only the training split changes. `utils/densify_bursts.py` first writes the check the owner asked
+  for, to `results/densify_bursts.json`: leave-one-out on DROW's own triples (the middle annotation predicted from
+  its neighbours), and the matcher's link precision against JRDB's identities at DROW's interval. Then come the
+  densified stage 2 and its end-to-end run.
+- **DR-SPAAM's JRDB targets in TAKHeLiPeD's trainer** (`step2 --ignore-unseen-m 0.8`, item 122 (c)). Unseen labels
+  now ride `FrameSplit.unseen`, through every subset and augmentation. A beam within 0.8 m of any label, seen or not,
+  that is not a seen person's is ignored rather than background. This is the same mask `train.py`'s `jrdb_targets`
+  builds for the cutout, checked beam for beam. Item 122 (b), val's averaging choice on JRDB's adopted stage 2, scored
+  alone, is queued beside it.
+- **The background transplant** (`step2 --transplant`, item 113's alternative to the synthetic room). The donor is a
+  real training scan with nothing labelled in it, drawn from the enclosed quarter by median return. It is pushed
+  behind every label and laid over the scan by `min`, so real walls and clutter stand behind people and no label is
+  hidden. Queued at 0.5 in the room's place on DROW and JRDB.
+
+**Two misses caught by the full suite at the merge.** The densified run's averaging job lacked its partition, and
+`average_checkpoints.py` only offered FROG's three partitions. It now takes the trainer's `PARTITIONS`, so the
+averaging job passes `--frog-mode official-densified`; val is the same split either way, but the ranking file records
+the partition the run trained on. The cutout path's `--frog-mode` (`train.py`) deliberately does not offer
+`official-densified`, since that partition is built inside TAKHeLiPeD's trainer rather than read from disk, and
+`tests/test_drow_partition.py` now says so.
+
+**A39 closed: the input it asked for is the default.** A39 was "a locally range-centred input channel, built on
+Cartesian input" (§D's DROW idea 3, DR-SPAAM's centring without its per-beam architecture). `beam_features` already
+gives every beam its neighbours' endpoints in its own frame, measured from its own return (`neighbour * cos(dphi) -
+r`, `neighbour * sin(dphi)`), plus `r - median` over a local window. That is DR-SPAAM's centring on Cartesian
+offsets, and it has been the input since the architecture was built. The range-conditioned receptive field that the
+2026-09 representation probe paired it with is the metric field (`--field-m`), built and screened on 2026-11-18. What
+is left untested is a removal ablation of those channels, which is a different question from A39.
+
 ## The featureless memory costs nothing on the CPU; the latency sweep now uses each dataset's own sectors and period (2026-11-19)
 
 *keywords: item 150, latency_memory_features_jrdb, latency_memory_nofeat_jrdb, --no-candidate-features, memory phase 6.05-6.41 ms, JRDB whole detector 21-22 ms, free_range_profile spec.sectors, frame step 1 / rate_hz, tracking_baselines run_latency, queue_pre_phase3.py*

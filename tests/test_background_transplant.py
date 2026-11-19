@@ -1,4 +1,4 @@
-"""`step2 --transplant`: a real enclosed background laid over a training scan (item 113's alternative to the room).
+"""`step2 --transplant`: a real enclosed background laid over a training scan (an alternative to the synthetic room).
 
 `min(r, r_donor)`, where the donor is an annotated training scan with nothing labelled in it and an enclosed geometry,
 gives real walls, doors and clutter in place of a synthetic rectangle. As with the room, the donor is pushed behind
