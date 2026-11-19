@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Four hold-out folds, trained past JRDB's val: the memory adds +6.3 to +11.1 pp and the whole detector reaches 74.5-77.2% (2026-11-19)
+
+*keywords: item 141 rerun, jrdb_field_k5_enclose_holdout_long_stage3_s0 74.54, --min-epochs 45, val best at epoch 64, oof_jrdb_holdout_long1 75.82, long2 75.48, long3 77.16, the lift grows as the candidates weaken, best JRDB detector 77.16, features kept, the early-stopped run measured the stopping rule*
+
+**The rerun** (owner, 2026-11-19): the hold-out stage 3 of the entry below, the same out-of-fold candidates and features,
+held to at least 45 epochs instead of stopping on JRDB's three-recording val. Val crossed its candidates at epoch 20 and
+peaked at **73.41% at epoch 64** (candidates 65.22%) of 72 -- where the first run stopped at epoch 9 on epoch 1's weights.
+
+| JRDB test, seed 0 | candidates | memory | lift |
+| --- | ---: | ---: | ---: |
+| first run, stopped at epoch 9 (any fold network) | 64.35-68.44% | 63.92-68.27% | -0.15 to -0.43 pp |
+| **rerun, on hold-out fold 0's network** | 68.20% | 74.54% | +6.34 pp |
+| rerun, fold 1's | 68.44% | 75.82% | +7.38 pp |
+| rerun, fold 2's | 64.35% | 75.48% | +11.12 pp |
+| rerun, fold 3's | 66.40% | **77.16%** | +10.76 pp |
+
+**The stopping rule was the whole difference**: the same weights trained longer turn a pass-through into JRDB's best
+detector (77.16%; 75.75% over the four networks), above item 140's featureless memory on the full stage 2 (76.01%) and
+item 139's best two-fold network (72.85%). **The lift grows as the candidates weaken** -- +6.3 pp on the two strongest
+networks, +11 on the two weakest -- so the four whole detectors land within 2.6 pp of each other where their candidates
+spread 4.1. On fold 0 the memory halves the false positives (17.07 -> 8.94 a frame) for 5.6 points of recall.
+
+**For phase 3**: out-of-fold candidates are the fix on every dataset (JRDB -0.35 -> +5 to +11 pp, DROW +13.8 -> +15.5 /
++16.7, FROG +3.4 -> +4.2 / +4.5), and on JRDB at least 45 epochs, with val unable to choose. Two ways reach the full
+stage 2's quality: four hold-out folds keeping the features (74.5-77.2%) or two folds and a featureless memory on the
+full stage 2 (76.01%). One seed each; the recipe, its fold count and the featureless variant on DROW and FROG are the
+open choices.
+
 ## On FROG, out-of-fold candidates raise the memory's lift to +4.20 pp (from +3.35), and the whole detector ties the frozen one on half the training data (2026-11-19)
 
 *keywords: item 143, frog_freeze_rec_oof_stage3_s0 86.16, folds by recording, frog_freeze_rec0_s0 81.53, a71_freeze_s0 86.11, the memory's lift 4.20 against 3.35, recall 85.8 to 90.0, one FROG recording is enough for stage 2, the lift rises on all three datasets*
