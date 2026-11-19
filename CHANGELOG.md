@@ -38,6 +38,28 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## On FROG, out-of-fold candidates raise the memory's lift to +4.20 pp (from +3.35), and the whole detector ties the frozen one on half the training data (2026-11-19)
+
+*keywords: item 143, frog_freeze_rec_oof_stage3_s0 86.16, folds by recording, frog_freeze_rec0_s0 81.53, a71_freeze_s0 86.11, the memory's lift 4.20 against 3.35, recall 85.8 to 90.0, one FROG recording is enough for stage 2, the lift rises on all three datasets*
+
+**The run** (`queue_out_of_fold.py`, seed 0): FROG's frozen recipe -- the aggregator-free soft-label stage 2 and the
+recipe average -- trained on each of the two training recordings; the adopted stage 3 (`--dim 64`, minGRU) on each
+recording's candidates from the network trained on the other, tested on fold 0's.
+
+| FROG test, every 5th frame, seed 0 | candidates | memory | lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| frozen, in-fold (`a71_freeze_s0`) | 82.76% | 86.11% | +3.35 pp | 85.8% | 1.02 |
+| **out-of-fold, fold 0's network** | 81.96% | **86.16%** | **+4.20 pp** | 90.0% | 1.38 |
+
+**The lift rises by 0.85 pp and the whole detector ties the frozen one** (+0.05 pp, inside one seed's spread; the
+frozen three-seed mean is 86.29%) -- on a stage 2 trained on one of FROG's two recordings, 0.80 pp weaker. As on DROW,
+the out-of-fold memory keeps recall (85.8 -> 90.0%) where the in-fold one spent it on precision. FROG's val agreed with
+its test here, unlike JRDB's: best val 82.24% at epoch 30 against candidates 77.45%, after 38 epochs.
+
+**Across the three datasets the out-of-fold lift is larger every time**: JRDB -0.35 -> +7.95, DROW +13.82 -> +16.68,
+FROG +3.35 -> +4.20 pp -- the in-fold penalty largest where stage 2 memorises its training places hardest (JRDB, 95.60%
+train AP) and smallest on FROG, one venue. The second reading, on fold 1's candidates (79.14% at stage 2), follows.
+
 ## On DROW, out-of-fold candidates raise the memory's lift to +16.68 pp (from +13.82), on a fold network 7 pp weaker (2026-11-19)
 
 *keywords: item 139 DROW, drow_softmax_k5_enclose_day_oof_stage3_s0 61.69, folds by day, 2015-11-25 against 11-24 and 11-26, day fold 0 45.00, the memory's lift 16.68 against 13.82, the whole detector 61.69 against 65.76, the full stage 2 at test is what item 140 answered*
