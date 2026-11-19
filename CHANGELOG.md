@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's screened stage-2 levers combined: none clears the seed spread, and the metric field's gain does not carry onto the adopted stage 2 (2026-11-20)
+
+*keywords: item 145, drow_softmax_k5_corridor_s0 52.62, drow_softmax_k5_enclose_metric_1m_s0 49.89, drow_softmax_k5_corridor_metric_1m_s0 53.09, drow_softmax_k5_enclose_s0 51.95, --enclose-shape corridor, --field-m 1.0, the field's +4.23 pp does not carry over, corridor fewer false positives less recall, field +3.0 ms CPU, queue_pre_phase3.py*
+
+**The runs**: `queue_pre_phase3.py`, stage 2 at seed 0, val-best weights. Each is the adopted DROW stage 2
+(`drow_softmax_k5_enclose_s0`: the per-beam norm at kernel 5, the softmax head, half the training scans enclosed by
+the room) plus one or both of phase 1's other screened changes.
+
+| DROW test, stage 2, seed 0 | AP | difference | recall | FP / frame | AP, labels within 10 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the adopted stage 2 (room) | 51.95% | -- | 83.1% | 2.66 | 53.22% |
+| the corridor instead of the room | 52.62% | +0.67 pp | 77.5% | 2.15 | 54.86% |
+| the room and the metric field at 1 m | 49.89% | -2.06 pp | 84.2% | 2.85 | 50.93% |
+| the corridor and the metric field at 1 m | 53.09% | +1.14 pp | 80.7% | 2.52 | 54.35% |
+
+**None of the three clears DROW's 2-3.5 pp seed spread**, so at one seed they are ties with the adopted stage 2.
+
+**The metric field's gain does not carry over.** Its +4.23 pp (2026-11-18) was measured with the binary head and no
+walls (40.28 -> 44.51%), and it came as recall: 87.8 -> 93.0% at about 6.5 false positives a frame. The adopted stage
+2 sits at a different operating point, 83.1% recall at 2.66 false positives a frame. There the field reads -2.06 pp
+with the room and +0.47 pp over the corridor alone, while still costing 3.0 ms of stage 2 on the CPU (+22%). On
+DROW's adopted stage 2 it has not earned its CPU.
+
+**The corridor repeats its 2026-11-18 pattern**: fewer false positives (2.66 -> 2.15 a frame) for less recall
+(83.1 -> 77.5%), a tie on AP. FROG does not pay for it (80.23% against the room's 79.27%), so it stays the candidate
+shape for phase 3. The same two changes on JRDB are the next jobs in the queue.
+
 ## Four more levers built and queued before phase 3 -- beam roll, DROW's bursts densified, DR-SPAAM's JRDB targets, the background transplant; A39 closed as the default input (2026-11-19)
 
 *keywords: item 78, item 124, item 122 (b) (c), item 113 transplant, A39 closed, --roll-deg, roll_scan, ROLL_PROBABILITY, official-densified, densify_bursts.py, densify_recording, match_all 1.25 m, leave_one_out, associator_accuracy, results/densify_bursts.json, --ignore-unseen-m, ignore_near_labels, FrameSplit.unseen, det_hidden, --transplant, transplant_donors, TRANSPLANT_ENCLOSED_QUANTILE, average_checkpoints PARTITIONS, train.PARTITIONS excludes official-densified, queue_pre_phase3.py*

@@ -132,3 +132,7 @@ On FROG the 1 m field costs 2.71 pp: a little recall bought with 0.7 more false 
 At 2 m it costs 2.50 pp the other way, recall for precision, so on FROG neither width pays.
 **Reading for phase 3**: the 1 m field is DROW's (+4.23 pp, recall at the same false-positive rate) and costs FROG 2.5-2.7 pp, the per-beam norm's split again; it is a candidate drop-in keyed to the condition phase 3 settles, not a default.
 **Its CPU cost, measured** (2026-11-18, `tracking_baselines.py latency --device cpu --threads 4`, DROW, three interleaved rounds): stage 2 13.6 -> 16.6 ms (+3.0 ms, +22%), the whole detector 22.6 -> 25.8 ms; a gated layer runs its whole kernel and its centre tap, so a gather that computes only the kept taps is where that cost would come back.
+
+**On the adopted DROW stage 2 the gain does not carry over** (2026-11-20, seed 0, `queue_pre_phase3.py`). With the softmax head and half the training scans enclosed (51.95%), the 1 m field reads **49.89%** with the room (-2.06 pp) and **53.09%** with the corridor, against the corridor alone's 52.62% (+0.47 pp). Both are inside DROW's 2-3.5 pp seed spread.
+The +4.23 pp above was recall at about 6.5 false positives a frame; the adopted stage 2 already sits at 83.1% recall and 2.66 false positives, and there the field adds nothing for its 3 ms.
+**Reading for phase 3**, revised: on DROW's adopted stage 2 the field has not earned its CPU; JRDB's screen on its own adopted stage 2 is queued.
