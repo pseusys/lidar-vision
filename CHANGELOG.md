@@ -58,7 +58,8 @@ its test here, unlike JRDB's: best val 82.24% at epoch 30 against candidates 77.
 
 **Across the three datasets the out-of-fold lift is larger every time**: JRDB -0.35 -> +7.95, DROW +13.82 -> +16.68,
 FROG +3.35 -> +4.20 pp -- the in-fold penalty largest where stage 2 memorises its training places hardest (JRDB, 95.60%
-train AP) and smallest on FROG, one venue. The second reading, on fold 1's candidates (79.14% at stage 2), follows.
+train AP) and smallest on FROG, one venue. **On fold 1's candidates the same memory reads 81.22% -> 85.70% (+4.48 pp)**
+at every 5th frame (81.27 -> 85.71% at every frame), recall 90.6% -- the lift holds across both fold networks.
 
 ## On DROW, out-of-fold candidates raise the memory's lift to +16.68 pp (from +13.82), on a fold network 7 pp weaker (2026-11-19)
 
