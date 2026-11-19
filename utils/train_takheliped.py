@@ -1235,6 +1235,20 @@ def ignore_beams(scan: np.ndarray, angles: np.ndarray, objects, radius: float, m
     return mask if positives is None else mask & ~np.asarray(positives, bool)
 
 
+def ignore_near_labels(scan: np.ndarray, angles: np.ndarray, seen, unseen, beyond_m: float, positives: np.ndarray) -> np.ndarray:
+    """DR-SPAAM's JRDB targets as an ignore mask (`step2 --ignore-unseen-m`, item 122 (c)): the beams `[N]` whose endpoint
+    lies within `beyond_m` of a label, seen or not, and that are not a seen person's positive. `utils/train.py`'s
+    `jrdb_targets` calls exactly these beams -1 -- neither person nor background -- so a person the laser does not see,
+    and the ring around every person, stop being taught as background."""
+    labels = np.concatenate([np.asarray(seen, np.float64).reshape(-1, 2), np.asarray(unseen, np.float64).reshape(-1, 2)])
+    if not len(labels):
+        return np.zeros(len(scan), bool)
+    scan, angles = np.asarray(scan, np.float64), np.asarray(angles, np.float64)
+    distance = np.hypot(labels[:, 0] * -np.sin(labels[:, 1]) - (scan * -np.sin(angles))[:, None],
+                        labels[:, 0] * np.cos(labels[:, 1]) - (scan * np.cos(angles))[:, None])
+    return (distance.min(axis=1) <= beyond_m) & ~np.asarray(positives, bool)
+
+
 def head_class_count(head: str, spec: DatasetSpec) -> int:
     """How many classes the head is built to say: the dataset's for `multiclass`, one for `binary`.
 
@@ -1990,6 +2004,14 @@ class FrameSplit:
     #: loop indexes it without asking which dataset it is on.
     other_by_class: List[Tuple[np.ndarray, ...]]
     time: np.ndarray
+    #: Per annotated frame, the labels the dataset keeps but the laser does not see -- JRDB's visibility rule drops them
+    #: as ground truth (`det_hidden`) -- for `step2 --ignore-unseen-m`; None where the dataset has no such labels.
+    unseen: Optional[List[np.ndarray]] = None
+
+
+def _kept(items: Optional[list], keep: np.ndarray) -> Optional[list]:
+    """`items` where `keep` is set, or None for a split that carries none: an optional per-annotation list, subset."""
+    return None if items is None else [q for q, k in zip(items, keep) if k]
 
 
 def load_frames(name: str, mode: str = DEFAULT_MODE, spec: DatasetSpec = FROG) -> FrameSplit:
@@ -2005,6 +2027,7 @@ def load_frames(name: str, mode: str = DEFAULT_MODE, spec: DatasetSpec = FROG) -
 def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
     """Pack every recording of `ds` end to end, annotations placed on their own scans through `idet2iscan`."""
     scans, poses, start, annotated, polar, by_class, times = [], [], [], [], [], [], []
+    unseen = [] if hasattr(ds, "det_hidden") else None
     offset = 0
     for s in range(len(ds.scans)):
         n = len(ds.scans[s])
@@ -2016,10 +2039,12 @@ def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
             annotated.append(offset + int(ds.idet2iscan[s][d]))
             polar.append(spec.real_people(ds.det_wp[s][d]))
             by_class.append(tuple(spec.real_people(getattr(ds, name)[s][d]) for name in spec.other_detections))
+            if unseen is not None:
+                unseen.append(spec.real_people(ds.det_hidden[s][d]))
         offset += n
     xy = [np.array([project_cartesian_from_polar(r, phi) for r, phi in p], dtype=np.float64).reshape(-1, 2) for p in polar]
     return FrameSplit(np.concatenate(scans), np.concatenate(poses), np.concatenate(start), np.array(annotated), polar, xy,
-                      by_class, time=np.concatenate(times))
+                      by_class, time=np.concatenate(times), unseen=unseen)
 
 
 @dataclass
@@ -2178,6 +2203,8 @@ def train_calibration(args) -> None:
     resume_path = args.out_dir / "step2_resume.pth"
     resumed = load_resume(resume_path, args.resume, args.frog_mode)
 
+    if args.ignore_unseen_m and splits["train"].unseen is None:
+        raise SystemExit(f"--ignore-unseen-m needs a dataset that keeps the labels its laser does not see (JRDB's det_hidden), not {spec.name}")
     train_split, val_split = splits["train"], splits["val"]
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
@@ -2209,6 +2236,10 @@ def train_calibration(args) -> None:
             ranges = frame_batch(train_split, frames, device)
             scans, people = [train_split.scans[f] for f in frames], [train_split.people_polar[c] for c in chunk]
             by_class = [train_split.other_by_class[c] for c in chunk]
+            if args.ignore_unseen_m:
+                # Carried as one more object class through the mirror, the roll, the context window and the room,
+                # which move or drop them with the scan, and split off again before the targets.
+                by_class = [o + (train_split.unseen[c],) for o, c in zip(by_class, chunk, strict=True)]
             if args.mirror:
                 flip = rng.random(len(frames)) < MIRROR_PROBABILITY
                 ranges = mirror_scans(ranges, flip)
@@ -2238,6 +2269,9 @@ def train_calibration(args) -> None:
                 scans = [enclose(s, g, o, angles, rng, args.enclose_shape) if w else s
                          for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+            unseen = None
+            if args.ignore_unseen_m:
+                unseen, by_class = [o[-1] for o in by_class], [o[:-1] for o in by_class]
             logit, votes, _ = net(ranges)
             targets = [make_targets(anchor_ranges(s, net.max_range_m), angles,
                                     class_annotations(spec, g, o, net.head_kind),
@@ -2261,6 +2295,10 @@ def train_calibration(args) -> None:
                                       for class_id, objects in zip(spec.class_ids[1:], q, strict=True)]
                                      + [np.zeros(len(s), bool)])
                 for s, q, t in zip(scans, by_class, targets, strict=True)])).to(device)
+            if unseen is not None:
+                ring = torch.from_numpy(np.stack([ignore_near_labels(anchor_ranges(s, net.max_range_m), angles, g, u, args.ignore_unseen_m, t[0] > 0)
+                                                  for s, g, u, t in zip(scans, people, unseen, targets, strict=True)])).to(device)
+                ignore = ring if ignore is None else ignore | ring
             loss, _, _ = compute_loss(logit.reshape(-1, net.class_columns), votes.reshape(-1, 2), labels.reshape(-1),
                                       vote_targets.reshape(-1, 2),
                                       soft_labels=None if soft is None else soft.reshape(-1),
@@ -2560,7 +2598,7 @@ def drow_annotation_pattern(split: FrameSplit) -> FrameSplit:
     keep = (position % DROW_BURST_PERIOD < DROW_BURST_FRAMES * DROW_ANNOTATION_STRIDE) & (position % DROW_ANNOTATION_STRIDE == 0)
     return FrameSplit(split.scans, split.poses, split.start, split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time)
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time, unseen=_kept(split.unseen, keep))
 
 
 def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
@@ -2572,7 +2610,7 @@ def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
     keep = split.annotated < end
     return FrameSplit(split.scans[:end], split.poses[:end], split.start[:end], split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end])
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end], unseen=_kept(split.unseen, keep))
 
 
 #: What `step2 --fold-by` draws folds over: each recording alone, alternating (as JRDB's first folds were); a physical
@@ -2650,7 +2688,7 @@ def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index",
     keep = frames[split.annotated]
     return FrameSplit(split.scans[frames], split.poses[frames], new_index[split.start[frames]], new_index[split.annotated[keep]],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames])
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames], unseen=_kept(split.unseen, keep))
 
 
 # ---------------------------------------------------------------- step 4: ablations that need no training
@@ -3175,6 +3213,9 @@ def build_parser() -> argparse.ArgumentParser:
                        )
     step2.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=True, help="reverse half the training clips beam for beam, "
                        "with their people and poses mirrored to match: exact on any uniform beam grid; on by default since 2026-10-06")
+    step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="item 122 (c), DR-SPAAM's JRDB targets: beams within "
+                       "this many metres of a label, seen or not, that are not a seen person's leave the loss instead of being "
+                       "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
     step2.add_argument("--roll-deg", type=float, default=0.0, help="item 78: yaw half the training scans by up to this many "
                        "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
     step2.add_argument("--batch", type=int, default=32)

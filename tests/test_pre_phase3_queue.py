@@ -167,3 +167,14 @@ class TestDensify:
         stage3 = job("drow_softmax_k5_enclose_densified_stage3_s0")
         assert differences(stage3, job("drow_softmax_k5_enclose_stage3_s0", phase1.JOBS)) == {"frog_mode": "official-densified"}
         assert path(stage3, "stage2") == ("drow_softmax_k5_enclose_densified_s0", k5.VAL_CHOSEN)
+
+
+class TestJrdbRemainingLevers:
+    def test_val_chooses_the_average_and_stage_2_is_scored_alone_on_it(self):
+        average = job("jrdb_field_k5_enclose_s0_val_chosen")
+        assert average.cli == ("average_checkpoints.py", str(q.JRDB_ADOPTED), "--dataset", "jrdb", "--val-chosen")
+        score = parsed(job("jrdb_field_k5_enclose_val_chosen_score_s0").cli)
+        assert score["memory"] is None and score["dataset"] == "jrdb" and score["stage2"].name == k5.VAL_CHOSEN
+
+    def test_dr_spaam_s_jrdb_targets_on_the_adopted_stage_2(self):
+        assert differences(job("jrdb_field_k5_enclose_unseen08_s0"), job("jrdb_field_k5_enclose_s0", phase2.JOBS)) == {"ignore_unseen_m": 0.8}

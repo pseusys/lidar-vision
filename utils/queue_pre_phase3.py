@@ -15,7 +15,9 @@ Each job is a reference run's command plus one change, so its reading is the cha
 - **77 and 76, DROW's memory capacity and chunk length**, on the adopted DROW stage 2 against its 65.76%;
 - **78, beam-roll augmentation** (`--roll-deg 30`) on each dataset's adopted stage 2;
 - **124, DROW's bursts densified** (`--frog-mode official-densified`): the leave-one-out validation and the matcher's
-  accuracy on JRDB first (`densify_bursts.py`), then the densified stage 2 and its end-to-end run.
+  accuracy on JRDB first (`densify_bursts.py`), then the densified stage 2 and its end-to-end run;
+- **122 (b) and (c), DROW's remaining levers on JRDB**: val's averaging choice on JRDB's adopted stage 2, scored alone,
+  and DR-SPAAM's JRDB targets (`--ignore-unseen-m 0.8`) on it.
 
     python queue_pre_phase3.py --list
     python queue_pre_phase3.py
@@ -132,7 +134,16 @@ DENSIFY = [DENSIFY_CHECK,
            drow_stage3(f"drow_softmax_k5_enclose_densified_stage3_s{SEED}", DENSIFIED / VAL_CHOSEN, "--frog-mode", "official-densified",
                        needs=(f"{DENSIFIED.name}_val_chosen",))]
 
-JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY, *BEAM_ROLL, *DENSIFY]
+# ---- 122 (b), (c): val's averaging choice on JRDB, and DR-SPAAM's JRDB targets
+JRDB_ADOPTED = CHECKPOINTS / f"jrdb_field_k5_enclose_s{SEED}"
+JRDB_AVERAGED_SCORE = REPO / "results" / f"jrdb_field_k5_enclose_val_chosen_s{SEED}.json"
+JRDB_MORE = [val_chosen(JRDB_ADOPTED, "--dataset", "jrdb"),
+             Job(name=f"jrdb_field_k5_enclose_val_chosen_score_s{SEED}", outputs=(JRDB_AVERAGED_SCORE,), needs=(f"{JRDB_ADOPTED.name}_val_chosen",),
+                 cli=("train_takheliped.py", "score", *JRDB, "--stage2", str(JRDB_ADOPTED / VAL_CHOSEN), "--test-strides", "1",
+                      "--out", str(JRDB_AVERAGED_SCORE))),
+             jrdb_stage2("jrdb_field_k5_enclose_unseen08", *ENCLOSED, "--ignore-unseen-m", "0.8")]
+
+JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY, *BEAM_ROLL, *DENSIFY, *JRDB_MORE]
 
 
 if __name__ == "__main__":
