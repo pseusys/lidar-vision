@@ -394,6 +394,16 @@ non-finite readings in the test split alone. `NaN != NaN`, so
 Pass `equal_nan=True`, or compare the finite part and the NaN masks separately. This cost one false alarm
 while verifying that the decimated FROG grid really is every second beam of the full one (it is).
 
+## A stage-3 test pass once read a float's bits as a slot index, and the retry did not
+
+On 2026-11-19 `evaluate`'s second test pass (every 5th frame) of `jrdb_field_k5_enclose_holdout_stage3_s0` died on
+`backing[match_index[j][taken]]` with `IndexError: index 4632168647664939957` -- 0x4048F5C28F5C28F5, the bits of a
+float64 near 49.9. `manage_slots` builds `match_index` as `where(matched, nearest_candidate, -1)`, which cannot hold
+that, and the stride-1 pass over the same weights had just run clean; `run_queue`'s retry resumed, re-ran both passes
+on the same weights, matched the stride-1 numbers exactly and finished. Read as this ROCm build handing back a
+tensor before it was written, like the `cdist` entry below. **A retry is the remedy; a crash that repeats is not
+this.**
+
 ## `torch.cdist(p=1)` on this machine's ROCm build returns wrong distances on large blocks, silently
 
 Found 2026-11-09 by `utils/drow_locality_property.py`'s scene-novelty distance. A 5,009 x 4,096 `cdist(p=1)` on the

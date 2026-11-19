@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Four hold-out folds: the stage 2s reach 64-69%, and the stage 3 stopped at its first epoch -- no reading yet (2026-11-19)
+
+*keywords: item 141, jrdb_field_k5_enclose_holdout0of4_s0 68.40, holdout1of4 68.52, holdout2of4 64.48, holdout3of4 66.53, jrdb_field_k5_enclose_holdout_stage3_s0 68.05, early stopping on JRDB's val, epoch 1 weights, --min-epochs rerun proposed, ROCm garbage index, DROW day folds 45.00 and 46.66, FROG recording folds 81.53 and 79.14*
+
+**The hold-out stage 2s** (`--fold k --folds 4 --hold-out`, each on three quarters of JRDB's training recordings):
+68.40, 68.52, 64.48 and 66.53% at test, against 71.11% on all 14 and 62.36 / 65.13% for item 139's halves.
+
+**The stage 3 has no reading.** Its val never beat epoch 1 (65.12% against its candidates' 65.22%; 43.58% at epoch 7),
+so patience stopped it at epoch 9 and the test scored the epoch-1 weights: 68.20% -> 68.05% (-0.15 pp), a memory that
+has not yet learned. Item 139's out-of-fold run with features crossed its candidates at epoch 9 and peaked at 37, and
+item 140 showed JRDB's three-recording val pointing the wrong way, so stopping on it here measured the stopping rule,
+not the folds. The fix is to train past it -- the same job with `--min-epochs 45` (about 2 h), for the owner to approve.
+Its test pass also crashed once on a garbage slot index and passed on `run_queue`'s retry (`memory/gotchas.md`).
+
+**The DROW and FROG fold stage 2s, for items 139 and 143:**
+
+| stage 2, seed 0 | full | fold 0 | fold 1 |
+| --- | ---: | ---: | ---: |
+| DROW, days (11-25 / 11-24 + 11-26) | 51.95% | 45.00% | 46.66% |
+| FROG, recordings | 81.26% | 81.53% | 79.14% |
+
+Half of FROG's training data costs its stage 2 nothing -- one venue, and one recording of it is enough -- where JRDB's
+and DROW's halves cost 5-9 pp.
+
 ## A memory without decoder features, trained out-of-fold, takes the full JRDB stage 2 to 76.01% (+5.00 pp); in-fold it loses 2.21 (2026-11-19)
 
 *keywords: item 140, jrdb_field_k5_enclose_oof_nofeat_stage3_s0 76.01, jrdb_field_k5_enclose_nofeat_stage3_s0 68.80, --no-candidate-features, out-of-fold is the fix not the features, JRDB val misleads, best JRDB detector, recipe question for phase 3*
