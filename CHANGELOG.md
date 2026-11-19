@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The featureless memory costs nothing on the CPU; the latency sweep now uses each dataset's own sectors and period (2026-11-19)
+
+*keywords: item 150, latency_memory_features_jrdb, latency_memory_nofeat_jrdb, --no-candidate-features, memory phase 6.05-6.41 ms, JRDB whole detector 21-22 ms, free_range_profile spec.sectors, frame step 1 / rate_hz, tracking_baselines run_latency, queue_pre_phase3.py*
+
+**The memory with and without stage 2's decoder features**, behind the same full JRDB stage 2 (`tracking_baselines.py
+latency --device cpu --threads 4`, 2,000 consecutive JRDB test scans, batch 1, three interleaved rounds):
+
+| median ms, r1 / r2 / r3 | stage 2 | memory | whole detector |
+| --- | --- | --- | --- |
+| with features (`jrdb_field_k5_enclose_stage3_s0`) | 10.74 / 11.39 / 11.37 | 6.05 / 6.41 / 6.40 | 20.93 / 22.24 / 22.15 |
+| without (`jrdb_field_k5_enclose_oof_nofeat_stage3_s0`) | 10.87 / 11.36 / 11.39 | 6.05 / 6.34 / 6.33 | 21.10 / 22.09 / 22.07 |
+
+The features enter one linear layer, so dropping them saves nothing measurable: the choice between items 140 and 141
+is an accuracy choice. JRDB's whole detector runs in about 22 ms against its 67 ms scan period.
+
+**The sweep had FROG's numbers in two places.** `run_latency` built the memory's free-range profile with `720 //
+SECTOR_BEAMS` sectors (90) and stepped it 25 ms a frame, FROG's 720 beams and 40 Hz, whatever the dataset; the memory
+trains on `spec.sectors` (57 on DROW, 137 on JRDB) at the dataset's own period. Both now follow the spec, and a memory
+trained without features is timed without them (`tests/test_latency_spec.py`). Item 142's DROW sweep predates the fix,
+but it compared stage 2 alone, where the memory phase was the matched noise floor, so its +3.0 ms stands.
+
+**`utils/queue_pre_phase3.py`** holds every no-code item of the owner's pre-phase-3 mandate (items 145-149, 133, 77,
+76), each its reference's command plus one change.
+
 ## Four hold-out folds, trained past JRDB's val: the memory adds +6.3 to +11.1 pp and the whole detector reaches 74.5-77.2% (2026-11-19)
 
 *keywords: item 141 rerun, jrdb_field_k5_enclose_holdout_long_stage3_s0 74.54, --min-epochs 45, val best at epoch 64, oof_jrdb_holdout_long1 75.82, long2 75.48, long3 77.16, the lift grows as the candidates weaken, best JRDB detector 77.16, features kept, the early-stopped run measured the stopping rule*

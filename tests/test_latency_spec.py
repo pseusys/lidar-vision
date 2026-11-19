@@ -78,6 +78,18 @@ class TestNoGridIsHardcodedWhereAFlagHasToReachIt:
         """`laser_angles` maps a slot's bearing to a sector, and its default is FROG's full 720-beam grid."""
         assert "laser_angles(device, spec)" in LATENCY
 
+    def test_the_free_range_profile_has_the_datasets_own_sector_count(self):
+        """The memory is trained on `spec.sectors` sectors (57 on DROW, 137 on JRDB); FROG's 720 // 8 is 90."""
+        assert "720 // SECTOR_BEAMS" not in LATENCY and "spec.sectors" in LATENCY
+
+    def test_the_frame_step_is_the_datasets_own_period(self):
+        """FROG's 25 ms is DROW's 79 ms and JRDB's 67 ms: the memory decays its slots by the real step."""
+        assert "0.025" not in LATENCY and "spec.rate_hz" in LATENCY
+
+    def test_a_memory_trained_without_features_is_timed_without_them(self):
+        """`step3a --no-candidate-features` builds the memory at feature width 0; given stage 2's it would not load."""
+        assert "no_candidate_features" in LATENCY
+
     def test_the_baseline_tables_are_left_alone_because_frog_is_what_they_compare_against(self):
         """`run_arms` and `run_report` score published LFE detectors against ours on FROG. A dataset flag there
         would be meaningless, so their literal grids are correct and deliberately not parameterised."""

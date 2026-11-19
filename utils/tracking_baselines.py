@@ -871,7 +871,7 @@ def run_latency(args) -> None:
     """
     import torch
     from takheliped.detectors.takheliped import free_range_profile
-    from train_takheliped import (MAX_RANGE_M, SECTOR_BEAMS, TOP_P, beam_frame_votes, calibration_network, dataset_spec,
+    from train_takheliped import (TOP_P, beam_frame_votes, calibration_network, dataset_spec,
                                   decode_candidates, detect_device, laser_angles, object_memory)
 
     if args.threads:
@@ -882,6 +882,9 @@ def run_latency(args) -> None:
     angles = spec.angles()
     net = calibration_network(torch.load(args.stage2, map_location="cpu", weights_only=False), angles).to(device).eval()
     checkpoint = torch.load(args.memory, map_location="cpu", weights_only=False)
+    # A memory trained with `step3a --no-candidate-features` reads score and place alone: it is built at feature width
+    # 0 and handed none, as `score` hands it none.
+    featureless = checkpoint.get("args", {}).get("no_candidate_features") == "True"
     ds = spec.load("test", None, args.frog_mode)
     s = int(np.argmax([len(x) for x in ds.scans]))
     scans = spec.thin(np.asarray(ds.scans[s][:args.frames + 1], np.float32))
@@ -902,6 +905,8 @@ def run_latency(args) -> None:
             offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
             candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P, net.max_range_m)
             pooled = weights @ features[0].T.cpu().numpy()
+            if featureless:
+                pooled = pooled[:, :0]
             if memory is None:
                 memory = object_memory(checkpoint, pooled.shape[1]).to(device).eval()
                 slots = memory.initial_state(1, device)
@@ -909,9 +914,9 @@ def run_latency(args) -> None:
             xy, score, valid, feat = np.zeros((1, TOP_P, 2), np.float32), np.zeros((1, TOP_P), np.float32), np.zeros((1, TOP_P), bool), np.zeros((1, TOP_P, pooled.shape[1]), np.float32)
             xy[0, :k], score[0, :k], valid[0, :k], feat[0, :k] = candidates[:, 1:], candidates[:, 0], True, pooled
             t2 = tick()
-            free = free_range_profile(torch.from_numpy(np.asarray(scan, np.float32)[None]), 720 // SECTOR_BEAMS, MAX_RANGE_M).to(device)
+            free = free_range_profile(torch.from_numpy(np.asarray(scan, np.float32)[None]), spec.sectors, spec.max_range_m).to(device)
             out = memory.step(torch.from_numpy(xy).to(device), torch.from_numpy(score).to(device), torch.from_numpy(valid).to(device),
-                              torch.from_numpy(np.asarray(pose, np.float32)[None]).to(device), torch.full((1,), 0.025, device=device), slots,
+                              torch.from_numpy(np.asarray(pose, np.float32)[None]).to(device), torch.full((1,), 1.0 / spec.rate_hz, device=device), slots,
                               cand_features=torch.from_numpy(feat).to(device), free_range=free, angles=laser_angles(device, spec))
             slots = out.slots
             t3 = tick()
