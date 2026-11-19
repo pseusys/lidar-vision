@@ -87,6 +87,7 @@ after that phase's existing items.**
   it is where training was never published (Li2Former) or no number exists (LFE on DROW); it is investigated only
   where the authors published documented training scripts, since there a mismatch can mean a bug in how this
   repository reads the dataset (LFE on FROG).
+- **Everything before phase 3 runs now** (owner, 2026-11-19): every experiment that can still shape the final design, its parameters or its optional parts, and every number the article needs **except the final multi-seed numbers** of phase 4 -- so phase 5's one-seed third-party items run alongside phases 1-2, not after phase 4.
 
 | phase | id | what | GPU | agent | state |
 | --- | --- | --- | ---: | ---: | --- |
@@ -98,14 +99,20 @@ after that phase's existing items.**
 | 1 | 125 | stage 2's coarse temporal convolution, on 124's densified bursts | ~40 min + ~6 h end to end | ½ day | agreed |
 | 1 | 78 | beam-roll augmentation | ~15 min | 1-2 h | agreed |
 | 1 | -- | each change above that phase 3 may want, end to end on DROW at one seed -- **done**: the augmentation 54.54 -> 63.50%, with the softmax head **65.76%** (`CHANGELOG.md`) | ~5-7 h each | readings | done |
-| 1 | 76, 77 | DROW memory chunk length 35 s; slot capacity K = 64 / 128 | ~11½ h; ~7-14 h | small | optional |
 | 1 | A39 | a locally range-centred input channel -- untested, and cheap at one seed | ~15 min | code | optional |
+| 1 | 145 | **DROW's screened stage-2 levers combined** (owner, 2026-11-19) -- what: the per-beam norm at kernel 5 with the softmax head and half enclosed, against `drow_softmax_k5_enclose_s0` (51.95%), plus (a) the corridor draw instead of the room, (b) the metric field at 1 m, (c) both; how: `queue_pre_phase3.py`, stage 2 at seed 0; why: each was screened alone, and phase 3 chooses a combination | ~1 h | -- | queued |
+| 1 | 146 | **the out-of-fold recipe on DROW, both ways back to the full stage 2** (owner, 2026-11-19) -- what: (a) the memory without decoder features, trained on the two day folds' candidates and tested on the full stage 2 (`drow_softmax_k5_enclose_s0`, 51.95%); (b) three hold-out folds by day, features kept -- each network on two of the three days; how: `queue_pre_phase3.py`; why: out-of-fold raised DROW's lift to +16.7 pp but on a fold network 7 pp weaker, and these are JRDB's two routes past that (items 140, 141) | ~16 h | -- | queued |
+| 1 | 76, 77 | (moved from optional by the owner's 2026-11-19 mandate) DROW memory chunk length 35 s, and slot capacity K = 64 / 128 -- on the adopted DROW stage 2; 76 needs the host memory watch | ~11½ h; ~14 h | -- | queued after 145-146 |
 | **2. JRDB, one seed each** | 118 | both norms on JRDB -- **done 2026-11-18** (`CHANGELOG.md`): JRDB is DROW-like, the per-beam norm 59.78 -> 65.47% at stage 2 and 59.34 -> 64.96% end to end; the condition candidate is test places unseen in training | -- | -- | done |
 | 2 | 122 | DROW's other levers on JRDB | ~4 h | ½ day | agreed |
 | 2 | -- | phase 1's changes on JRDB -- the geometry augmentation **done**: 65.47 -> 71.11% at stage 2, **70.66%** end to end; the rest as phase 1 adds them | ~1 h each | -- | open |
 | 2 | 123 | what JRDB's false positives sit on, against the images (loads JRDB: GPU idle only) | -- | ½ day | agreed |
-| 2 | 133 | **two more seeds of JRDB's baseline** -- why: JRDB has one seed of anything, so phase 3 would read its differences with no known spread; a calibration, not a validation | ~1 h | -- | optional, the owner's |
+| 2 | 133 | **two more seeds of JRDB's baseline** -- why: JRDB has one seed of anything, so phase 3 would read its differences with no known spread; a calibration, not a validation | ~1 h | -- | queued (owner's mandate, 2026-11-19) |
 | 2 | 119 | dataset properties against model behaviour, all three datasets | -- | 1 day | agreed |
+| 2 | 147 | **the out-of-fold recipe on JRDB, finished** (owner, 2026-11-19) -- what: (a) item 140's featureless two-fold memory held to `--min-epochs 45` -- it stopped at epoch 20 on a val that misled item 141; (b) four hold-out folds with the featureless memory, tested on the full stage 2; how: `queue_pre_phase3.py`; why: item 141 reached 77.16% only once trained past JRDB's val, and the featureless memory is the route to the full stage 2 at test | ~5 h | -- | queued |
+| 2 | 148 | **phase 1's metric field (1 m) and corridor on JRDB** -- stage 2 on the per-beam norm at kernel 5, half enclosed, against `jrdb_field_k5_enclose_s0` (71.11%) | ~40 min | -- | queued |
+| 2 | 149 | **the out-of-fold recipe on FROG, without features** (owner, 2026-11-19) -- the memory without decoder features on the two recording folds' candidates, tested on the full frozen stage 2 (`a71_soft_label_s0`, 82.76%) | ~8 h | -- | queued |
+| 2 | 150 | **the featureless memory's CPU cost** -- the memory phase with and without stage 2's decoder features, matched and interleaved on JRDB's 1,091-beam scans; why: it changes the memory's input, and CPU is the deciding cost | -- | ½ h | before the queue |
 | **3. decide, together** | 116 | the A2 conditions page, written as phase 3's input | -- | ½ day | agreed |
 | 3 | -- | **the owner and the agent decide** each change (A1, a new default with every FROG figure recomputed; A2, a drop-in keyed to a measured property; or dropped), and phase 4's seed counts | -- | -- | -- |
 | **4. finalise, multi-seed** | 134 | **the chosen architecture on every dataset** -- FROG 3 seeds (~22-25 h), DROW 5 (~28 h; DROW's spread is 2-3.5 pp a seed), JRDB 3 (~2½ h), `geometry-balanced` DROW stage 2 at 2 (~½ h), one CPU sweep per dataset | ~45-55 h | -- | after 3 |
