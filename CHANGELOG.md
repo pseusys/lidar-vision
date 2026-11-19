@@ -79,8 +79,9 @@ frames, gives 6.95 pp weaker candidates. So DROW's memory was held back by in-fo
 (where in-fold it added nothing), and recovering the full stage 2's quality is what item 140's featureless memory did
 on JRDB -- the DROW counterpart is not queued. The two lifts also differ in kind: in-fold the memory bought precision
 (recall 75.4%, 0.96 false positives a frame), out-of-fold it keeps recall (82.6%) and cuts false positives by a
-quarter. Val chose epoch 14 (52.64% against candidates 30.75%) after 22 epochs. The second reading, on day fold 1's
-candidates (46.66% at stage 2), runs after FROG's stage 3.
+quarter. Val chose epoch 14 (52.64% against candidates 30.75%) after 22 epochs. **On day fold 1's candidates the same
+memory reads 46.66% -> 62.19% (+15.53 pp)**, recall 82.6%, 2.02 false positives a frame -- the lift holds across both
+fold networks.
 
 ## Four hold-out folds: the stage 2s reach 64-69%, and the stage 3 stopped at its first epoch -- no reading yet (2026-11-19)
 
