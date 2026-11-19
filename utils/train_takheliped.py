@@ -1151,6 +1151,36 @@ def roll_scan(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarr
     return rolled, move(people_polar), tuple(move(o) for o in others)
 
 
+#: A donor's median return is under this quantile of the training split's annotated scans': an enclosed scan.
+TRANSPLANT_ENCLOSED_QUANTILE = 0.25
+
+
+def transplant_donors(split: "FrameSplit", quantile: float = TRANSPLANT_ENCLOSED_QUANTILE) -> np.ndarray:
+    """The scans of `split` that can lend their background to `step2 --transplant`: annotated, with no person and no
+    object labelled in them -- an unlabelled person would be transplanted as background -- and enclosed, their median
+    return under `quantile` of the split's annotated scans'."""
+    annotated = np.asarray(split.annotated)
+    medians = np.median(split.scans[annotated], axis=1)
+    threshold = np.quantile(medians, quantile)
+    empty = np.array([not len(g) and not any(len(o) for o in objects) for g, objects in zip(split.people_polar, split.other_by_class)])
+    return annotated[empty & (medians < threshold)]
+
+
+def transplant(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
+               donor: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """`scan` (a copy) with a real enclosed background laid over it (`step2 --transplant`, item 113's alternative to the
+    room): each beam reads the nearer of its own return and `donor`'s, the donor first pushed behind every labelled
+    object -- to a drawn margin past its range, over the bearings within `ENCLOSE_PROTECT_M` of it -- so no label is
+    hidden or moved, and the person in front of a wall is what gets trained."""
+    behind = np.array(donor, dtype=np.float64)
+    margin = rng.uniform(*ENCLOSE_MARGIN_M)
+    objects = np.concatenate([np.asarray(people_polar, np.float64).reshape(-1, 2), *(np.asarray(o, np.float64).reshape(-1, 2) for o in others)])
+    for r, phi in objects:
+        near = np.abs(angles - phi) <= np.arctan2(ENCLOSE_PROTECT_M, max(r, 1e-3))
+        behind[near] = np.maximum(behind[near], r + margin)
+    return np.minimum(np.asarray(scan, np.float64), behind).astype(np.asarray(scan).dtype)
+
+
 def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
     """How far the sensor, at the origin and inside the rectangle, sees along each bearing before it meets a wall.
 
@@ -2206,6 +2236,11 @@ def train_calibration(args) -> None:
     if args.ignore_unseen_m and splits["train"].unseen is None:
         raise SystemExit(f"--ignore-unseen-m needs a dataset that keeps the labels its laser does not see (JRDB's det_hidden), not {spec.name}")
     train_split, val_split = splits["train"], splits["val"]
+    donors = transplant_donors(train_split) if args.transplant else None
+    if args.transplant:
+        if not len(donors):
+            raise SystemExit("--transplant: no training scan can lend its background -- none is annotated, empty and enclosed")
+        print(f"--transplant: {len(donors)} enclosed empty training scans lend their backgrounds", flush=True)
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
     val_positions = np.unique(np.linspace(0, len(val_split.annotated) - 1, min(args.val_frames, len(val_split.annotated))).astype(int))
@@ -2268,6 +2303,12 @@ def train_calibration(args) -> None:
                 walled = rng.random(len(frames)) < args.enclose
                 scans = [enclose(s, g, o, angles, rng, args.enclose_shape) if w else s
                          for s, g, o, w in zip(scans, people, by_class, walled, strict=True)]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+            if args.transplant:
+                # After the room, as its alternative: a real enclosed background where the room draws a rectangle.
+                lent = rng.random(len(frames)) < args.transplant
+                scans = [transplant(s, g, o, angles, train_split.scans[rng.choice(donors)], rng) if w else s
+                         for s, g, o, w in zip(scans, people, by_class, lent, strict=True)]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             unseen = None
             if args.ignore_unseen_m:
@@ -3213,6 +3254,9 @@ def build_parser() -> argparse.ArgumentParser:
                        )
     step2.add_argument("--mirror", action=argparse.BooleanOptionalAction, default=True, help="reverse half the training clips beam for beam, "
                        "with their people and poses mirrored to match: exact on any uniform beam grid; on by default since 2026-10-06")
+    step2.add_argument("--transplant", type=float, default=0.0, help="item 113's alternative to --enclose: the probability a "
+                       "training scan has a real background laid over it, min(r, r_donor), the donor an annotated empty enclosed "
+                       "training scan pushed behind every label; 0 is off")
     step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="item 122 (c), DR-SPAAM's JRDB targets: beams within "
                        "this many metres of a label, seen or not, that are not a seen person's leave the loss instead of being "
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")

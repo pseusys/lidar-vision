@@ -17,7 +17,8 @@ Each job is a reference run's command plus one change, so its reading is the cha
 - **124, DROW's bursts densified** (`--frog-mode official-densified`): the leave-one-out validation and the matcher's
   accuracy on JRDB first (`densify_bursts.py`), then the densified stage 2 and its end-to-end run;
 - **122 (b) and (c), DROW's remaining levers on JRDB**: val's averaging choice on JRDB's adopted stage 2, scored alone,
-  and DR-SPAAM's JRDB targets (`--ignore-unseen-m 0.8`) on it.
+  and DR-SPAAM's JRDB targets (`--ignore-unseen-m 0.8`) on it;
+- **113's background transplant** (`--transplant 0.5`) in place of the room on DROW's and JRDB's adopted stage 2s.
 
     python queue_pre_phase3.py --list
     python queue_pre_phase3.py
@@ -143,7 +144,12 @@ JRDB_MORE = [val_chosen(JRDB_ADOPTED, "--dataset", "jrdb"),
                       "--out", str(JRDB_AVERAGED_SCORE))),
              jrdb_stage2("jrdb_field_k5_enclose_unseen08", *ENCLOSED, "--ignore-unseen-m", "0.8")]
 
-JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY, *BEAM_ROLL, *DENSIFY, *JRDB_MORE]
+# ---- 113: the background transplant in place of the room
+TRANSPLANT = ("--enclose", "0", "--transplant", "0.5")
+TRANSPLANTS = [drow_stage2("drow_softmax_k5_transplant", *TRANSPLANT), jrdb_stage2("jrdb_field_k5_transplant", *ENCLOSED, *TRANSPLANT)]
+
+JOBS = [*COMBINED, *JRDB_LEVERS, *JRDB_OOF, *DROW_OOF, *FROG_OOF, *JRDB_SEEDS, *DROW_MEMORY, *BEAM_ROLL, *DENSIFY, *JRDB_MORE,
+        *TRANSPLANTS]
 
 
 if __name__ == "__main__":

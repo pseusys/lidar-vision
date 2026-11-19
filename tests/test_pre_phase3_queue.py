@@ -178,3 +178,9 @@ class TestJrdbRemainingLevers:
 
     def test_dr_spaam_s_jrdb_targets_on_the_adopted_stage_2(self):
         assert differences(job("jrdb_field_k5_enclose_unseen08_s0"), job("jrdb_field_k5_enclose_s0", phase2.JOBS)) == {"ignore_unseen_m": 0.8}
+
+
+class TestTransplant:
+    def test_the_transplant_replaces_the_room_on_drow_and_jrdb(self):
+        assert differences(job("drow_softmax_k5_transplant_s0"), job("drow_softmax_k5_enclose_s0", phase1.JOBS)) == {"enclose": 0.0, "transplant": 0.5}
+        assert differences(job("jrdb_field_k5_transplant_s0"), job("jrdb_field_k5_enclose_s0", phase2.JOBS)) == {"enclose": 0.0, "transplant": 0.5}
