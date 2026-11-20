@@ -135,4 +135,5 @@ At 2 m it costs 2.50 pp the other way, recall for precision, so on FROG neither 
 
 **On the adopted DROW stage 2 the gain does not carry over** (2026-11-20, seed 0, `queue_pre_phase3.py`). With the softmax head and half the training scans enclosed (51.95%), the 1 m field reads **49.89%** with the room (-2.06 pp) and **53.09%** with the corridor, against the corridor alone's 52.62% (+0.47 pp). Both are inside DROW's 2-3.5 pp seed spread.
 The +4.23 pp above was recall at about 6.5 false positives a frame; the adopted stage 2 already sits at 83.1% recall and 2.66 false positives, and there the field adds nothing for its 3 ms.
-**Reading for phase 3**, revised: on DROW's adopted stage 2 the field has not earned its CPU; JRDB's screen on its own adopted stage 2 is queued.
+On JRDB's adopted stage 2 (71.11%) the 1 m field reads **70.67%** (-0.44 pp): recall 92.7 -> 97.2% bought with 13.9 -> 19.5 false positives a frame.
+**Reading for phase 3**, revised: on both DROW's and JRDB's adopted stage 2s the field ties and has not earned its CPU.

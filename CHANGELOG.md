@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 1's metric field and corridor on JRDB: the field ties, the corridor reads 2.5 pp under the room (2026-11-20)
+
+*keywords: item 148, jrdb_field_k5_enclose_metric_1m_s0 70.67, jrdb_field_k5_corridor_s0 68.59, jrdb_field_k5_enclose_s0 71.11, --field-m 1.0, --enclose-shape corridor, JRDB seed spread unknown, item 133, the field buys recall with false positives*
+
+**The runs**: `queue_pre_phase3.py`, stage 2 at seed 0, val-best weights. Each is JRDB's adopted stage 2
+(`jrdb_field_k5_enclose_s0`: the per-beam norm at kernel 5, half the training scans enclosed by the room) plus one
+change.
+
+| JRDB test, stage 2, seed 0 | AP | difference | recall | FP / frame | trained to epoch |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the adopted stage 2 (room) | 71.11% | -- | 92.7% | 13.9 | 14.47 |
+| the metric field at 1 m | 70.67% | -0.44 pp | 97.2% | 19.5 | 18.97 |
+| the corridor instead of the room | 68.59% | -2.52 pp | 93.7% | 14.5 | 11.48 |
+
+**The field ties on JRDB too**, the same way it fails to help on DROW's adopted stage 2. It buys recall (+4.5 pp)
+with 5.6 more false positives a frame, and AP does not move. Its 3 ms of stage-2 CPU buys nothing on either dataset's
+adopted stage 2.
+
+**The corridor reads 2.52 pp under the room on JRDB.** That is inside DROW's 2-3.5 pp seed spread, but JRDB's own
+spread is not known yet: one seed of anything has been run there, and two more seeds of its baseline (item 133) are
+in this queue. Until they report, this is a one-seed difference of unknown weight, not a finding. On DROW the two
+shapes tie, and FROG does not pay for the corridor.
+
 ## DROW's screened stage-2 levers combined: none clears the seed spread, and the metric field's gain does not carry onto the adopted stage 2 (2026-11-20)
 
 *keywords: item 145, drow_softmax_k5_corridor_s0 52.62, drow_softmax_k5_enclose_metric_1m_s0 49.89, drow_softmax_k5_corridor_metric_1m_s0 53.09, drow_softmax_k5_enclose_s0 51.95, --enclose-shape corridor, --field-m 1.0, the field's +4.23 pp does not carry over, corridor fewer false positives less recall, field +3.0 ms CPU, queue_pre_phase3.py*
