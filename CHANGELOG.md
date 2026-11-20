@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The featureless out-of-fold memory held to 45 epochs: JRDB's whole detector at 77.6% on the full stage 2, by two folds or four (2026-11-20)
+
+*keywords: item 147, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, jrdb_field_k5_enclose_holdout_nofeat_stage3_s0 77.61, --no-candidate-features, --min-epochs 45, full stage 2 at test, val best at epoch 37 and 34, best JRDB detector 77.6, two folds tie four, item 140 76.01, item 141 77.16 and 75.75*
+
+**The runs**: `queue_pre_phase3.py`. The memory is trained without stage 2's decoder features on out-of-fold
+candidates and held to at least 45 epochs. At test it runs on the full stage 2 (`jrdb_field_k5_enclose_s0`, whose
+candidates score 71.01% through the whole-detector path). Seed 0, stride 1.
+
+| JRDB test, seed 0 | candidates | whole detector | lift | recall | FP / frame | val best |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **(a) the two folds' candidates** | 71.01% | **77.57%** | +6.56 pp | 92.4% | 16.0 | 69.94%, epoch 37 |
+| **(b) four hold-out folds' candidates** | 71.01% | **77.61%** | +6.60 pp | 89.6% | 10.8 | 70.44%, epoch 34 |
+| item 140: (a) stopped on val at epoch 20 | 71.01% | 76.01% | +5.00 pp | | | |
+| item 141: four hold-out folds with the features, each on its own fold network | 64.35-68.44% | 74.54-77.16% (mean 75.75%) | +6.3 to +11.1 pp | | | |
+
+**Held past JRDB's val, the two-fold featureless memory gains 1.56 pp** over its early-stopped self (76.01 ->
+77.57%). Val peaked at epoch 37, after the epoch-20 stop: the three-recording val misled this run as it misled item
+141's.
+
+**Two folds tie four** (+0.04 pp). At their own thresholds (b) runs at 5.2 fewer false positives a frame for 2.8 pp
+less recall. Matched to the candidates' 13.9 false positives a frame, (b) recalls 92.1% against (a)'s 91.3%. That is
+one seed of a sub-point difference, and the four hold-out networks cost twice the stage-2 training of the two folds.
+
+**Against item 141**: both featureless routes score above item 141's best fold network (77.16%) and 1.9 pp above its
+four-network mean. The features buy nothing measurable on JRDB, and they cost nothing on the CPU either (about 22 ms a
+frame whole, item 150). What the featureless memory buys is the full stage 2 at test.
+
+**For phase 3**, JRDB's recipe at one seed: two folds, a featureless memory, at least 45 epochs, the full stage 2 at
+test. DROW's and FROG's featureless runs are in this queue.
+
 ## Phase 1's metric field and corridor on JRDB: the field ties, the corridor reads 2.5 pp under the room (2026-11-20)
 
 *keywords: item 148, jrdb_field_k5_enclose_metric_1m_s0 70.67, jrdb_field_k5_corridor_s0 68.59, jrdb_field_k5_enclose_s0 71.11, --field-m 1.0, --enclose-shape corridor, JRDB seed spread unknown, item 133, the field buys recall with false positives*

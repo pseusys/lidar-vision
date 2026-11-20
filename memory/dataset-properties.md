@@ -633,6 +633,7 @@ FROG's stage 2 reads 93.66 / 80.89% with false positives *falling*, 2.9 -> 2.1; 
 Stage 3 trains on the training split's candidates, so on JRDB it meets at test twice the false positives it ever trained against, and the memory adds nothing (`CHANGELOG.md`, 2026-11-18).
 Trained instead on out-of-fold candidates -- each training recording's from a stage 2 that never saw it -- the same memory adds +7.95 and +7.75 pp over its candidates (`CHANGELOG.md`, 2026-11-18): the null was the training candidates, not the people.
 Without stage 2's decoder features the out-of-fold memory can run on the full stage 2 and takes it from 71.01 to **76.01%**; the same featureless memory trained in-fold loses 2.21 pp (`CHANGELOG.md`, 2026-11-19).
+Held to 45 epochs past JRDB's misleading val it reaches **77.57%**, and 77.61% on four hold-out folds' candidates: JRDB's best whole detector, on the full stage 2 (`CHANGELOG.md`, 2026-11-20).
 DROW's memory is held back the same way, less: out-of-fold, its lift rises from +13.82 to +16.68 pp, on a fold network 7 pp weaker at stage 2 (`CHANGELOG.md`, 2026-11-19).
 FROG's least: +3.35 -> +4.20 pp, the whole detector tying the frozen one on a stage 2 trained on one of its two recordings -- the in-fold penalty follows how hard stage 2 memorises its training places.
 With four hold-out folds and the features kept, trained at least 45 epochs, the memory reaches 74.5-77.2% on the four fold networks (`CHANGELOG.md`, 2026-11-19); stopped on val at epoch 9 it had passed its candidates through.
