@@ -636,6 +636,7 @@ Without stage 2's decoder features the out-of-fold memory can run on the full st
 Held to 45 epochs past JRDB's misleading val it reaches **77.57%**, and 77.61% on four hold-out folds' candidates: JRDB's best whole detector, on the full stage 2 (`CHANGELOG.md`, 2026-11-20).
 DROW's memory is held back the same way, less: out-of-fold, its lift rises from +13.82 to +16.68 pp, on a fold network 7 pp weaker at stage 2 (`CHANGELOG.md`, 2026-11-19).
 FROG's least: +3.35 -> +4.20 pp, the whole detector tying the frozen one on a stage 2 trained on one of its two recordings -- the in-fold penalty follows how hard stage 2 memorises its training places.
+Without the features the out-of-fold memory runs on each dataset's full stage 2 and is its best whole detector at one seed: DROW 67.18% (in-fold 65.76%), JRDB 77.57%, FROG **87.37%** against the frozen three seeds' 86.11-86.43% -- on FROG, beyond the seed spread (`CHANGELOG.md`, 2026-11-20).
 With four hold-out folds and the features kept, trained at least 45 epochs, the memory reaches 74.5-77.2% on the four fold networks (`CHANGELOG.md`, 2026-11-19); stopped on val at epoch 9 it had passed its candidates through.
 JRDB's three-recording val split is a weak guide for stage 3: it put the in-fold run 3.3 pp up and the out-of-fold one 1.1 up, and test reversed the order.
 

@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## On FROG the featureless out-of-fold memory beats the frozen detector: 87.37% on the frozen stage 2, 0.94 pp above its best seed (2026-11-20)
+
+*keywords: item 149, frog_freeze_rec_oof_nofeat_stage3_s0 87.37, a71_soft_label_s0 82.76, a71_freeze_s0 86.11, frozen seeds 86.11 86.33 86.43 sd 0.17, --no-candidate-features, folds by recording, frog_freeze_rec0_s0 frog_freeze_rec1_s0, the memory's lift 4.61, val best at epoch 30, best whole detector on all three datasets, phase 3 A1 candidate*
+
+**The run** (`queue_pre_phase3.py`, seed 0): the adopted stage 3 recipe (`--dim 64`, minGRU), trained without stage
+2's decoder features on each FROG training recording's candidates from the fold network trained on the other
+(`frog_freeze_rec0_s0`, `frog_freeze_rec1_s0`), and tested on the frozen stage 2 (`a71_soft_label_s0`, its recipe
+average). This differs from the frozen detector `a71_freeze_s0` only in where the memory's training candidates come
+from and in dropping the features.
+
+| FROG test, every 5th frame, seed 0 | candidates | whole detector | lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| frozen, in-fold (`a71_freeze_s0`) | 82.76% | 86.11% | +3.35 pp | 85.8% | 1.02 |
+| out-of-fold with features, fold 0's network (item 143) | 81.96% | 86.16% | +4.20 pp | 90.0% | 1.38 |
+| **out-of-fold, featureless, the frozen stage 2** | 82.76% | **87.37%** | **+4.61 pp** | 91.9% | 1.47 |
+
+Every frame gives 87.37% as well. Val agreed with test, as it did for item 143: best 82.43% at epoch 30 against
+candidates 77.46%, after 38 epochs.
+
+**This clears FROG's seed spread.** The frozen detector's three seeds read 86.11 / 86.33 / 86.43% (sample sd 0.17 pp).
+This one seed is 0.94 pp above the best of them and 1.08 pp above their mean. FROG is the one dataset whose spread is
+tight enough for a single seed to read a 1 pp difference; phase 4 still has to finalise it. The gain is recall kept:
+85.8 -> 91.9% for 0.45 more false positives a frame.
+
+**The same recipe is now each dataset's best whole detector at one seed**: DROW 67.18% (in-fold 65.76%), JRDB 77.57%
+(in-fold 70.66%), FROG 87.37% (in-fold 86.11%). The cost is at training only, two fold stage 2s beside the full one.
+At inference it is the frozen architecture with the features' input dropped from one linear layer, which cost nothing
+measurable on JRDB's CPU (item 150); this FROG arm's own CPU time is not measured. For phase 3 it is the candidate for
+the A1 route, a new default with every FROG figure recomputed, and that is the owner's call.
+
 ## The featureless out-of-fold memory held to 45 epochs: JRDB's whole detector at 77.6% on the full stage 2, by two folds or four (2026-11-20)
 
 *keywords: item 147, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, jrdb_field_k5_enclose_holdout_nofeat_stage3_s0 77.61, --no-candidate-features, --min-epochs 45, full stage 2 at test, val best at epoch 37 and 34, best JRDB detector 77.6, two folds tie four, item 140 76.01, item 141 77.16 and 75.75*
