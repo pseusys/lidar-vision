@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's memory at a quarter of its slots loses nothing: K = 64 68.18%, K = 128 66.53%, K = 256 65.76% (2026-11-21)
+
+*keywords: item 77, item 151, drow_softmax_k5_enclose_slots64_stage3_s0 68.18, drow_softmax_k5_enclose_slots128_stage3_s0 66.53, drow_softmax_k5_enclose_stage3_s0 65.76, --slots 64, --slots 128, 256 slots constructor default, slot count is CPU cost, CPU unmeasured, chunk-35 job stopped by a closed console, conhost --headless*
+
+**The runs**: `queue_pre_phase3.py`, seed 0. DROW's frozen stage 3 recipe on the adopted DROW stage 2
+(`drow_softmax_k5_enclose_s0`, val's averaging choice), in-fold candidates as in the reference, with only `--slots`
+changed from the constructor default of 256.
+
+| DROW test, whole detector, seed 0 | AP | vs K = 256 | recall | FP / frame | val best, epoch |
+| --- | ---: | ---: | ---: | ---: | --- |
+| K = 256 (`drow_softmax_k5_enclose_stage3_s0`) | 65.76% | -- | 75.4% | 0.96 | 57.89%, 17 of 25 |
+| K = 128 | 66.53% | +0.77 pp | 71.0% | 0.61 | 58.03%, 13 of 21 |
+| **K = 64** | **68.18%** | +2.42 pp | 71.3% | 0.62 | 57.63%, 9 of 17 |
+
+**Fewer slots cost DROW nothing measurable.** All three sit inside DROW's 2-3.5 pp seed spread, and val reads them
+within 0.4 pp of each other. The two smaller memories trade a few points of recall for a third fewer false positives
+a frame. DROW's annotated frames hold 0.81 people on average, so 64 slots are still several times what a scene
+needs.
+
+**What this has not measured is the saving.** Slot count is the memory's CPU cost, and no CPU sweep has been run at
+K = 64; `memory_ms_per_frame` in these files is timed on the GPU. Item 151 proposes that sweep, and FROG at K = 64 if
+it pays.
+
+**The chunk-35 job (item 76) lost its first launch.** It was stopped at 23:20 by exit 0xC000013A, a console's
+Ctrl+C or close, 19 s after Windows logged a wake from keyboard or mouse input; its relaunch's gate died the same way
+2 s in. `lidar_overnight` ran under `InteractiveToken` with a console window on the desktop. It now launches
+through `conhost.exe --headless`, with the same principal and no window, and the gate and the job ran from 00:23.
+
 ## On FROG the featureless out-of-fold memory beats the frozen detector: 87.37% on the frozen stage 2, 0.94 pp above its best seed (2026-11-20)
 
 *keywords: item 149, frog_freeze_rec_oof_nofeat_stage3_s0 87.37, a71_soft_label_s0 82.76, a71_freeze_s0 86.11, frozen seeds 86.11 86.33 86.43 sd 0.17, --no-candidate-features, folds by recording, frog_freeze_rec0_s0 frog_freeze_rec1_s0, the memory's lift 4.61, val best at epoch 30, best whole detector on all three datasets, phase 3 A1 candidate*
