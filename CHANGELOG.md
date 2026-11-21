@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's memory on 35 s chunks ties the 10 s default, at almost five times the training time (2026-11-21)
+
+*keywords: item 76, drow_softmax_k5_enclose_chunk35_stage3_s0 65.18, --chunk-s 35, drow_softmax_k5_enclose_stage3_s0 65.76, chunk length 10 s stays, 10.3 h against 2.2 h, 444 frames x 2 streams 385 iterations per epoch, the 2026-11-06 host memory ceiling not hit*
+
+**The run** (`queue_pre_phase3.py`, seed 0): DROW's frozen stage 3 recipe on the adopted DROW stage 2, in-fold
+candidates as in the reference, with `--chunk-s 35` in place of 10. Each rollout is 444 frames, 385 iterations an
+epoch. Why it was proposed: at DROW's 12.7 Hz and 1-in-5 annotation, a 10 s chunk carries 16 times less supervision
+per rollout than on FROG.
+
+| DROW test, whole detector, seed 0 | AP | vs 10 s | recall | FP / frame | val best, epoch | training |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| 10 s chunks (`drow_softmax_k5_enclose_stage3_s0`) | 65.76% | -- | 75.4% | 0.96 | 57.89%, 17 of 25 | 2.2 h |
+| 35 s chunks | 65.18% | -0.58 pp | 68.4% | 0.54 | 58.42%, 14 of 22 | 10.3 h |
+
+**A tie, and the 10 s default stays.** Longer rollouts move val by half a point and test the other way by as much, both
+inside DROW's 2-3.5 pp seed spread. The whole difference is the operating point again: 35 s chunks buy precision with
+recall, like the smaller slot counts. The supervision-per-rollout argument does not show at stage 3. The run did not
+hit the host memory ceiling that stopped its 2026-11-06 attempt, though it cost 4.8 times the 10 s run's training time.
+
 ## DROW's memory at a quarter of its slots loses nothing: K = 64 68.18%, K = 128 66.53%, K = 256 65.76% (2026-11-21)
 
 *keywords: item 77, item 151, drow_softmax_k5_enclose_slots64_stage3_s0 68.18, drow_softmax_k5_enclose_slots128_stage3_s0 66.53, drow_softmax_k5_enclose_stage3_s0 65.76, --slots 64, --slots 128, 256 slots constructor default, slot count is CPU cost, CPU unmeasured, chunk-35 job stopped by a closed console, conhost --headless*
