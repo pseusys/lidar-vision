@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The background transplant: DROW's stage 2 at 55.38% against the room's 51.95%, and JRDB has no scan to lend (2026-11-21)
+
+*keywords: item 113 transplant, --transplant 0.5, --enclose 0, transplant_donors, TRANSPLANT_ENCLOSED_QUANTILE 0.25, drow_softmax_k5_transplant_s0 55.38, drow_softmax_k5_enclose_s0 51.95, drow_softmax_k5_corridor_s0 52.62, 401 donors, jrdb_field_k5_transplant_s0 refused, no training scan can lend, JRDB has no empty annotated scan*
+
+**The runs** (`queue_pre_phase3.py`, seed 0): each dataset's adopted stage 2 with the synthetic room switched off
+(`--enclose 0`), and half the training scans laid under a real background (`--transplant 0.5`). The donor is an
+annotated training scan with nothing labelled in it, from the lowest quarter by median return. Val-best weights,
+stage 2 alone.
+
+| DROW test, stage 2 alone, seed 0 | AP | vs the room | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: |
+| the room, half enclosed (`drow_softmax_k5_enclose_s0`) | 51.95% | -- | 83.1% | 2.66 |
+| the corridor, half enclosed | 52.62% | +0.67 pp | 77.5% | 2.15 |
+| **a real background, half the scans** | **55.38%** | **+3.43 pp** | 82.0% | 2.42 |
+
+**DROW's training split holds 401 donors**, the count section 2 of `docs/GEOMETRY_AUGMENTATION.temp.md` left open.
+Real walls and clutter in place of a rectangle read +3.43 pp over the room, at the top of DROW's 2-3.5 pp spread,
+and keep the room's recall where the corridor gave it up. Of the three ways to put walls behind DROW's people, it
+reads highest at one seed. Beam roll's +3.13 pp on the same stage 2 sits at the same edge.
+
+**JRDB cannot run it.** `step2` refused all three attempts with "no training scan can lend its background": none of
+JRDB's 17,557 annotated training frames is empty. A crowded campus has someone in view in every frame, so on JRDB the
+synthetic shapes are the only walls available.
+
 ## Beam roll lifts stage 2 on the two sector-scan datasets and leaves JRDB's full circle alone (2026-11-21)
 
 *keywords: item 78, item 152, --roll-deg 30, roll_scan, drow_softmax_k5_enclose_roll30_s0 55.08, jrdb_field_k5_enclose_roll30_s0 70.15, frog_soft_label_roll30_s0 82.16, a71_soft_label_s0 81.26, a72_soft_s1 81.65, a72_soft_s2 81.45, FROG stage-2 spread sd 0.19, absolute-beam memorisation, fewer false positives*
