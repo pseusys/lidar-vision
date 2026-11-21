@@ -194,6 +194,7 @@ Test is DR-SPAAM's 10 recordings, every labelled frame, 6,915 frames and 52,049 
   That gap is not yet a measurement: the published figures are a README's, with split and class unverified, and no cutout detector has been retrained on these files, which is the comparison that counted on DROW.
 - **The memory adds nothing here** (-0.37 pp), where it added 3.5 pp on FROG and 22.6 on DROW.
   Its val AP peaked in the first epoch and never passed the candidates'; early stopping ended it at epoch 9.
+  **Corrected 2026-11-21**: that was the stopping rule. Seeds 1 and 2 trained past JRDB's val (best epochs 33 and 52) and lift their candidates by +8.12 and +11.78 pp, to 64.86 and 69.88% (`CHANGELOG.md`).
 - **Precision is the problem, not recall**: at 0.3 the candidates find 95% of the seen people with 22.8 false positives per frame.
   A candidate on a person the visibility rule drops counts as a false positive, as in DR-SPAAM's evaluation; section 5 measures how many of the 22.8 are that: 1.8.
 - **Val reads lower than test** (51-55% against 59-60%) and moved by up to 9 pp between evaluations: val is the most enclosed split, and three recordings.

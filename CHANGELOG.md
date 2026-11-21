@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's baseline at three seeds: the in-fold memory adds +8 to +12 pp once it trains, so seed 0's null was the stopping rule (2026-11-21)
+
+*keywords: item 133, item 153, jrdb_stage2_s0 59.78, jrdb_stage2_s1 56.79, jrdb_stage2_s2 58.12, jrdb_stage3_s0 59.34, jrdb_stage3_s1 64.86, jrdb_stage3_s2 69.88, JRDB stage-2 spread 3.0 pp sd 1.5, epoch-1 weights pass-through, jrdb_field_k5_enclose_stage3_s0 stopped at epoch 9, in-fold null reopened, out-of-fold reading reopened on JRDB*
+
+**The runs** (`queue_pre_phase3.py`): `queue_jrdb.py`'s two jobs, the frozen architecture's stage 2 then stage 3 on
+its val-best checkpoint, at seeds 1 and 2 beside seed 0 (2026-11-14). The stage 3s run under the recipe's early
+stopping on JRDB's three-recording val.
+
+| JRDB test | seed 0 | seed 1 | seed 2 |
+| --- | ---: | ---: | ---: |
+| stage 2 alone | 59.78% | 56.79% | 58.12% |
+| whole detector | 59.34% | 64.86% | **69.88%** |
+| the memory's lift over its candidates | -0.37 pp | **+8.12 pp** | **+11.78 pp** |
+| stage 3's val best, epoch / trained to | 1 / 9 | 33 / 41 | 52 / 60 |
+| FP / frame, whole detector | 22.1 | 11.9 | 13.0 |
+
+**Stage 2's spread is 3.0 pp** (sd 1.5 pp). That is the yardstick for JRDB's one-seed stage-2 differences, and it
+puts the corridor's -2.52 pp (2026-11-20) inside it.
+
+**The memory's null on JRDB was the stopping rule.** Seed 0's stage 3 stopped at epoch 9 on its epoch-1 weights,
+which pass the candidates through. Seeds 1 and 2 got past JRDB's val, peaked at epochs 33 and 52, and lifted their
+candidates by 8 and 12 points, halving the false positives a frame. The same stop hit the in-fold run with features
+on the adopted stage 2 (`jrdb_field_k5_enclose_stage3_s0`, 70.66%, best epoch 1 of 9). So **JRDB's in-fold penalty
+with features has never been measured.** The out-of-fold gains of items 140, 141 and 147 were each set against a
+pass-through. The featureless in-fold memory did train (best epoch 15) and lost 2.21 pp, so the in-fold-memorisation
+reading survives only for the featureless memory. Item 153 holds the adopted in-fold memory with features to 45
+epochs, which is the run that decides whether JRDB needs out-of-fold candidates at all.
+
+**The whole detector spreads 5 pp over the two trained seeds** (64.86 / 69.88%), and the longer-trained seed is the
+higher one. On JRDB, how long stage 3 trains is a large part of its result.
+
 ## The background transplant: DROW's stage 2 at 55.38% against the room's 51.95%, and JRDB has no scan to lend (2026-11-21)
 
 *keywords: item 113 transplant, --transplant 0.5, --enclose 0, transplant_donors, TRANSPLANT_ENCLOSED_QUANTILE 0.25, drow_softmax_k5_transplant_s0 55.38, drow_softmax_k5_enclose_s0 51.95, drow_softmax_k5_corridor_s0 52.62, 401 donors, jrdb_field_k5_transplant_s0 refused, no training scan can lend, JRDB has no empty annotated scan*

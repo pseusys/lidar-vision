@@ -100,7 +100,7 @@ CPU on the protocol below, with the per-beam stage 2 and the binary head: 20.04 
 
 ¹⁵ **JRDB-native, one seed, 2026-11-14** (`CHANGELOG.md`): the frozen architecture with JRDB's own values only -- the driver's 25 m range limit and a 0.4 m label radius -- read DR-SPAAM's way (`data-model.md`): DR-SPAAM's 10 test recordings, every labelled frame, ground truth the labels the laser sees.
 Trained on 14 of DR-SPAAM's 17 training recordings, with 3 held out as val; stage 3 on stage 2's val-best checkpoint, unaveraged.
-AP at 0.3 m: 54.7% stages 1-2, 54.3% with the memory, which **adds nothing on JRDB** (-0.37 pp at 0.5 m; val never beat the candidates).
+AP at 0.3 m: 54.7% stages 1-2, 54.3% with the memory, which **adds nothing on JRDB** (-0.37 pp at 0.5 m; val never beat the candidates). **That null was the stopping rule** (2026-11-21): seed 0 stopped on its epoch-1 weights, and seeds 1 and 2, trained past JRDB's val, read 64.86 and 69.88% whole (+8.12 / +11.78 pp over their candidates) -- one-seed numbers until phase 4.
 The protocol is not what keeps it low: ignoring the labels the laser cannot see, instead of charging the detections on them, gives 60.3%, and against every label within 25 m it is 28.1% (`interpreting-evaluation.md`).
 The in-house cutout reference, DROW3 `T=1` on DR-SPAAM's JRDB recipe and these frames, is training (2026-11-14); until it reports, the README cells beside this one are not a measured gap.
 **Not yet set against the published JRDB cells**: those are README figures whose split and class are unverified, and no cutout detector has been retrained here on these files, which is the comparison that counted on DROW.
