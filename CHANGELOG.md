@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Beam roll lifts stage 2 on the two sector-scan datasets and leaves JRDB's full circle alone (2026-11-21)
+
+*keywords: item 78, item 152, --roll-deg 30, roll_scan, drow_softmax_k5_enclose_roll30_s0 55.08, jrdb_field_k5_enclose_roll30_s0 70.15, frog_soft_label_roll30_s0 82.16, a71_soft_label_s0 81.26, a72_soft_s1 81.65, a72_soft_s2 81.45, FROG stage-2 spread sd 0.19, absolute-beam memorisation, fewer false positives*
+
+**The runs** (`queue_pre_phase3.py`, seed 0): each dataset's adopted stage 2 plus `--roll-deg 30`. Half the
+training scans are rolled with their labels by up to 30 deg; on a sector the opened beams read as no return, and
+JRDB's full circle wraps. Val-best weights, stage 2 alone, all against the same reference's val-best weights.
+
+| stage 2 alone, seed 0 | reference | + beam roll | difference | FP / frame | the reference's seed spread |
+| --- | ---: | ---: | ---: | --- | --- |
+| DROW, 224.5 deg sector | 51.95% | **55.08%** | +3.13 pp | 2.66 -> 2.25 | 2-3.5 pp |
+| FROG, sector | 81.26% | **82.16%** | +0.90 pp | 3.42 -> 2.37 | 81.26 / 81.65 / 81.45% (sd 0.19 pp) |
+| JRDB, full circle | 71.11% | 70.15% | -0.96 pp | 13.9 -> 14.9 | 3.0 pp over three baseline seeds |
+
+**On FROG the gain clears the spread.** It is 0.51 pp above the best of the frozen stage 2's three seeds and 0.71 pp
+above their mean, with a third fewer false positives a frame. **On DROW it sits at the top of the spread** (+3.13
+pp), again with fewer false positives. **On JRDB it is a tie.** So the two datasets whose scans cover a sector gain,
+and the one that sees a full circle does not. That is the pattern absolute-beam memorisation predicts, since on a
+sector each beam index keeps a fixed place relative to the scan's edges. One seed each, so the pattern is a candidate
+reading, not a finding.
+
+**What is not measured is the whole detector on a rolled stage 2.** That is item 152, queued under the owner's
+2026-11-19 mandate.
+
 ## DROW's memory on 35 s chunks ties the 10 s default, at almost five times the training time (2026-11-21)
 
 *keywords: item 76, drow_softmax_k5_enclose_chunk35_stage3_s0 65.18, --chunk-s 35, drow_softmax_k5_enclose_stage3_s0 65.76, chunk length 10 s stays, 10.3 h against 2.2 h, 444 frames x 2 streams 385 iterations per epoch, the 2026-11-06 host memory ceiling not hit*
