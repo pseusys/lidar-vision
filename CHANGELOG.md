@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's levers on JRDB, closed: val's averaging choice changes nothing, and DR-SPAAM's training targets cost ten points (2026-11-21)
+
+*keywords: item 122, jrdb_field_k5_enclose_s0 71.11, jrdb_field_k5_enclose_val_chosen_s0 71.15, averaging.val_chosen.json 11.23-11.73, jrdb_field_k5_enclose_unseen08_s0 61.00, --ignore-unseen-m 0.8, ignore_near_labels, FrameSplit.unseen, the 0.4-0.8 m ring, DR-SPAAM jrdb_targets, A63.3*
+
+The four parts of the owner's 2026-11-14 request -- every change that moved DROW, tried on JRDB:
+
+| JRDB test, stage 2 alone, seed 0 | AP | vs the adopted stage 2 | FP / frame |
+| --- | ---: | ---: | ---: |
+| (a) the per-beam norm at kernel 5, half enclosed (`jrdb_field_k5_enclose_s0`, 2026-11-18) | 71.11% | -- | 13.9 |
+| (b) val's averaging choice on it | 71.15% | +0.04 pp | 13.4 |
+| (c) DR-SPAAM's training targets on it (`--ignore-unseen-m 0.8`) | 61.00% | **-10.11 pp** | 17.5 |
+| (d) the whole detector: out of fold, featureless, 45 epochs (item 147) | 77.57% | +6.46 pp | 16.0 |
+
+**(b) changes nothing on JRDB.** Val chose a window centred on its own peak, epochs 11.23-11.73: 65.13% val against
+the unaveraged best's 65.10%. The averaged weights score 71.15% against 71.11%, a tie well inside JRDB's 3.0 pp
+spread. Unlike DROW, JRDB's stage 2 gains nothing from averaging.
+
+**(c) costs ten points, far past the spread.** DR-SPAAM calls a beam background only beyond 0.8 m of every label,
+seen or not, and ignores the rest that are not a seen person's; the mask matches `train.py`'s `jrdb_targets` beam for
+beam. In TAKHeLiPeD's per-beam trainer that loses 10.11 pp and adds 3.6 false positives a frame. The ignored
+0.4-0.8 m ring is where a per-beam head learns that a beam beside a person is not one, so without those negatives,
+detections spread around each person. That is the likely mechanism, not a measured one. A63.3 had bounded the
+scoring-side cost of the unseen labels at 0.93 pp; the training side, done DR-SPAAM's way, is far worse for this
+architecture. TAKHeLiPeD's JRDB targets stay as they are.
+
+**(d)** is item 147's 77.57%. Since item 133 found JRDB's in-fold memory with features never trained past epoch 1,
+how much of that is out-of-fold and how much is training length is item 153's question.
+
 ## JRDB's baseline at three seeds: the in-fold memory adds +8 to +12 pp once it trains, so seed 0's null was the stopping rule (2026-11-21)
 
 *keywords: item 133, item 153, jrdb_stage2_s0 59.78, jrdb_stage2_s1 56.79, jrdb_stage2_s2 58.12, jrdb_stage3_s0 59.34, jrdb_stage3_s1 64.86, jrdb_stage3_s2 69.88, JRDB stage-2 spread 3.0 pp sd 1.5, epoch-1 weights pass-through, jrdb_field_k5_enclose_stage3_s0 stopped at epoch 9, in-fold null reopened, out-of-fold reading reopened on JRDB*
