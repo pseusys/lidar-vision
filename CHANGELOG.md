@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's in-fold memory, trained to epoch 40, adds 1.9 pp where out-of-fold adds 6.6: on the adopted stage 2, out-of-fold candidates are needed (2026-11-22)
+
+*keywords: item 153, jrdb_field_k5_enclose_long_stage3_s0 72.87, --min-epochs 45, val best at epoch 40, jrdb_field_k5_enclose_stage3_s0 70.66 pass-through, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, in-fold memorisation confirmed on the adopted stage 2, baseline in-fold +8 to +12, queue_followups.py*
+
+**The run** (`queue_followups.py`, seed 0): the adopted in-fold stage 3, with features kept, on JRDB's adopted stage 2
+(`jrdb_field_k5_enclose_s0`, val-best), held to at least 45 epochs. That is the matched control item 133 found
+missing, since the original run stopped on its epoch-1 weights.
+
+| JRDB test, whole detector, seed 0 | candidates | whole detector | lift | FP / frame | val best, epoch |
+| --- | ---: | ---: | ---: | ---: | --- |
+| in-fold with features, stopped on val (`jrdb_field_k5_enclose_stage3_s0`) | 71.01% | 70.66% | -0.35 pp | -- | 1 of 9 |
+| **in-fold with features, at least 45 epochs** | 71.01% | **72.87%** | **+1.86 pp** | 8.9 | 40 of 48 |
+| out of fold, featureless, at least 45 epochs (item 147) | 71.01% | 77.57% | +6.56 pp | 16.0 | 37 of 45 |
+
+**Trained properly, the in-fold memory does learn on JRDB's adopted stage 2, but it adds 1.86 pp against out of
+fold's 6.56.** The out-of-fold recipe is worth +4.70 pp there, beyond the stopping rule. So the in-fold-memorisation
+reading of 2026-11-18 stands for the adopted stage 2, and what item 133 corrected was the size of the null, not its
+cause.
+
+**Why the baseline's in-fold memory adds 8-12 pp and this one 2**: the adopted stage 2 fits its training recordings
+far harder (95.60% train AP against 71.11% test). Its training candidates are cleaner than anything stage 3 meets at
+test, and the weaker baseline stage 2 leaves its training candidates closer to its test ones. That is consistent with
+the in-fold penalty growing with how hard stage 2 memorises, as across the three datasets on 2026-11-19, though it is
+not a direct measurement.
+
+**For phase 3**: JRDB keeps the featureless out-of-fold memory, as DROW and FROG do, with a training floor on stage 3.
+
 ## DROW's bursts densified: stage 2 at 55.61% and the whole detector at 67.53%, DROW's best at one seed (2026-11-22)
 
 *keywords: item 124, official-densified, densify_bursts.py, drow_softmax_k5_enclose_densified_s0 55.61, drow_softmax_k5_enclose_densified_stage3_s0 67.53, drow_softmax_k5_enclose_s0 51.95, drow_softmax_k5_enclose_stage3_s0 65.76, 61,392 interpolated scans, 17,665 -> 79,057 labelled, val chose the best checkpoint, 3.3 h stage 3*
