@@ -38,6 +38,39 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The out-of-fold recipe on DROW: the featureless memory on the full stage 2 is DROW's best whole detector, and three hold-out folds do not recover (2026-11-22)
+
+*keywords: item 146, drow_softmax_k5_enclose_day_oof_nofeat_stage3_s0 67.18, drow_softmax_k5_enclose_holdout_day_stage3_s0 53.09, oof_drow_holdout_day1_test_s0 61.74, oof_drow_holdout_day2_test_s0 59.42, drow_softmax_k5_enclose_hold0of3day_s0 45.31, hold1of3day 47.65, hold2of3day 46.09, --fold-by day --folds 3 --hold-out, --no-candidate-features, drow_softmax_k5_enclose_stage3_s0 65.76, drow_softmax_k5_enclose_day_oof_stage3_s0 61.69*
+
+**The runs** (`queue_pre_phase3.py`, seed 0, DROW's frozen stage 3 recipe on the adopted stage 2 family; the owner's
+2026-11-19 request to recover the full stage 2's quality both ways JRDB did):
+- **(a)** the memory without decoder features, trained on the two day folds' candidates, tested on the full stage 2;
+- **(b)** three hold-out folds by day, each stage 2 trained on two of DROW's three days and averaged by val's choice.
+  The memory keeps its features and trains on each recording's candidates from the network that held its day out,
+  and is tested on each fold network.
+
+| DROW test, whole detector, seed 0 | candidates | whole detector | lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| in-fold, full stage 2 (`drow_softmax_k5_enclose_stage3_s0`) | 51.95% | 65.76% | +13.82 pp | 75.4% | 0.96 |
+| two day folds, features kept, day fold 0's network (item 139) | 45.00% | 61.69% | +16.68 pp | 82.6% | 2.07 |
+| **(a) two day folds, featureless, full stage 2** | 51.95% | **67.18%** | +15.23 pp | 84.8% | 2.61 |
+| (b) three hold-out folds, features kept, hold-out fold 0's network | 45.31% | 53.09% | +7.78 pp | 72.2% | 1.19 |
+| (b) the same memory on fold 1's network | 47.65% | 61.74% | +14.09 pp | 73.6% | 0.96 |
+| (b) the same memory on fold 2's network | 46.09% | 59.42% | +13.33 pp | 82.0% | 1.74 |
+
+**(a) is DROW's best whole detector at one seed**, +1.42 pp over the in-fold one, which is inside DROW's spread. It
+is the same route that is JRDB's best (77.57%) and FROG's (87.37%).
+
+**(b) does not recover the full stage 2's quality.** Each hold-out network sees two thirds of the training days and
+reads only 45-48% at stage 2, no better than the two-fold networks trained on half. The memory's lift on them is
+smaller and less even, +7.8 to +14.1 pp against two folds' +15.5 to +16.7. The three whole detectors (53.1 / 61.7 /
+59.4%) all sit below the in-fold one. Val agreed with training here: best at epoch 30 of 38, 55.05% against
+candidates 30.39%. On JRDB the hold-out route reached 74.5-77.2%, but that was set against an in-fold run that never
+trained (2026-11-21). On DROW it simply trails.
+
+**For phase 3**: on DROW the featureless out-of-fold memory on the full stage 2 is the recipe to carry, and the
+hold-out route is not worth its three extra stage 2s.
+
 ## DROW's levers on JRDB, closed: val's averaging choice changes nothing, and DR-SPAAM's training targets cost ten points (2026-11-21)
 
 *keywords: item 122, jrdb_field_k5_enclose_s0 71.11, jrdb_field_k5_enclose_val_chosen_s0 71.15, averaging.val_chosen.json 11.23-11.73, jrdb_field_k5_enclose_unseen08_s0 61.00, --ignore-unseen-m 0.8, ignore_near_labels, FrameSplit.unseen, the 0.4-0.8 m ring, DR-SPAAM jrdb_targets, A63.3*
