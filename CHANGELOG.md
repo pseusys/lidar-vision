@@ -38,6 +38,32 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's bursts densified: stage 2 at 55.61% and the whole detector at 67.53%, DROW's best at one seed (2026-11-22)
+
+*keywords: item 124, official-densified, densify_bursts.py, drow_softmax_k5_enclose_densified_s0 55.61, drow_softmax_k5_enclose_densified_stage3_s0 67.53, drow_softmax_k5_enclose_s0 51.95, drow_softmax_k5_enclose_stage3_s0 65.76, 61,392 interpolated scans, 17,665 -> 79,057 labelled, val chose the best checkpoint, 3.3 h stage 3*
+
+**The runs** (`queue_pre_phase3.py`, seed 0): the adopted DROW stage 2 and its frozen stage 3 recipe, trained on
+`official-densified`. That is official DROW with each burst's unannotated scans labelled by interpolating the
+annotations at both ends in world coordinates. An interval counts only when every label pairs within 1.25 m, and val
+and test are untouched. The check run first (2026-11-21): held-out middle labels predicted to a median 0.08 m, 15,348
+of 16,775 intervals kept, 61,392 scans added, so training sees 79,057 labelled scans instead of 17,665.
+
+| DROW test, seed 0 | stage 2 alone | whole detector | lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| official (`drow_softmax_k5_enclose_s0` / `_stage3_s0`) | 51.95% | 65.76% | +13.82 pp | 75.4% | 0.96 |
+| **densified** | **55.61%** | **67.53%** | +11.92 pp | 78.1% | 0.87 |
+
+**Densifying lifts stage 2 by 3.66 pp, and 1.77 pp of it survives the memory.** Both are at or inside DROW's 2-3.5 pp
+seed spread, so this is one seed's reading. But it is the best DROW whole detector so far (the featureless
+out-of-fold memory reads 67.18%), and it holds more recall at fewer false positives than the official run. Val chose
+the unaveraged best checkpoint of stage 2 (val 45.20%). Stage 3's val peaked at epoch 18 of 26: 61.75% against
+candidates of 45.49%. Training cost 3.3 h against the official run's 2.2 h, since there are four times as many labels
+per epoch.
+
+**What it does not yet answer** is whether densifying combines with the other two levers that topped DROW's stage-2
+spread, the transplant (+3.43 pp) and beam roll (+3.13 pp). Each acts on something different: label density, wall
+geometry and beam position.
+
 ## The out-of-fold recipe on DROW: the featureless memory on the full stage 2 is DROW's best whole detector, and three hold-out folds do not recover (2026-11-22)
 
 *keywords: item 146, drow_softmax_k5_enclose_day_oof_nofeat_stage3_s0 67.18, drow_softmax_k5_enclose_holdout_day_stage3_s0 53.09, oof_drow_holdout_day1_test_s0 61.74, oof_drow_holdout_day2_test_s0 59.42, drow_softmax_k5_enclose_hold0of3day_s0 45.31, hold1of3day 47.65, hold2of3day 46.09, --fold-by day --folds 3 --hold-out, --no-candidate-features, drow_softmax_k5_enclose_stage3_s0 65.76, drow_softmax_k5_enclose_day_oof_stage3_s0 61.69*
