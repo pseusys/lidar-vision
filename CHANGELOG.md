@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's three stage-2 levers combined: stage 2 at 60.64%, the whole detector at 75.1% under either memory (2026-11-23)
+
+*keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0 60.64, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_stage3_s0 75.09, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, day folds 52.86 54.36, 1,824 donors, the levers add at stage 2, the memory's lift shrinks as stage 2 improves, in fold ties out of fold on DROW, Li2Former 76.4*
+
+**The runs** (`queue_combined_drow.py`, seed 0, the owner's choice of the three pre-phase-3 proposals). One DROW stage 2
+carries the transplant (`--enclose 0 --transplant 0.5`), beam roll at 30 deg and the densified bursts
+(`--frog-mode official-densified`). On the densified split the transplant has 1,824 donors, against 401 on official,
+because the interpolated scans between two empty annotations are empty too. Two day folds of the same stage 2 follow,
+val chooses each one's weights (the unaveraged best, all three times), and DROW's frozen stage 3 reads the result
+under the featureless out-of-fold memory and under the in-fold one.
+
+| DROW test, seed 0 | stage 2 alone | whole detector | memory lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the adopted stage 2, in fold (start of the mandate) | 51.95% | 65.76% | +13.82 pp | 75.4% | 0.96 |
+| the transplant alone, in fold | 55.38% | 73.66% | +18.28 pp | 80.2% | 0.92 |
+| **all three levers, featureless out of fold** | **60.64%** | **75.09%** | +14.45 pp | 83.8% | 1.13 |
+| **all three levers, in fold** | 60.64% | **75.06%** | +14.42 pp | 80.4% | 0.63 |
+
+**At stage 2 the levers add up**: +8.69 pp combined against +10.22 for the three alone summed. The combined stage 2 is
+2.6 pp under the retrained DROW3 cutout (63.20%), a complete single-frame detector. Each day-fold network, trained on
+about half the days, reads 52.86 / 54.36%, which is 8-9 pp over the earlier fold networks.
+
+**End to end the gain is smaller**: 75.1% against the transplant alone's 73.66% (+1.4 pp, inside DROW's spread). The
+memory's lift falls from +18.3 to +14.4 pp as stage 2 improves, so much of what the extra two levers add at stage 2
+the memory was already recovering from the scene over time. At 75.1% the whole detector is 1.3 pp under Li2Former's
+published 76.4%, above DROW3 (71.7%) and DR-SPAAM (70.3%), and about 20 ms a frame on the CPU.
+
+**On this stage 2, in fold and out of fold tie** (75.06 / 75.09%), at different operating points: in fold half the
+false positives, out of fold more recall. JRDB needs out-of-fold candidates (+4.7 pp, 2026-11-22), FROG gains from them
+past its spread (+1.08 pp), and DROW is indifferent once its stage 2 is strong. Both stage 3s stopped early on DROW's
+one-recording val, at epochs 9 and 8.
+
+**For phase 3**: DROW's stage-2 recipe is all three levers. They cost only training time (the densified split makes
+stage 2 2.5 times slower) and nothing at inference. The featureless out-of-fold memory can stay the one memory recipe
+for all three datasets, since DROW loses nothing by it. Whether the +1.4 pp over the transplant alone is real is a
+question for phase 4's seeds.
+
 ## DROW's three stage-2 levers queued together; day folds now run on the densified partition (2026-11-23)
 
 *keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0, --enclose 0 --transplant 0.5 --roll-deg 30 --frog-mode official-densified, training_days, source_partition, DENSIFIED, partition_files raised on official-densified, --fold-by day*
