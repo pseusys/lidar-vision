@@ -273,6 +273,15 @@ def _frog_loader(split: str, missing_return_m: Optional[float], mode: str):
     return FROG_Dataset(split=split, mode=mode, auto_download=False, verbose=False, missing_return_m=missing_return_m)
 
 
+#: DROW's partition built in the loader rather than read from disk: `official` with the training bursts densified.
+DENSIFIED = "official-densified"
+
+
+def source_partition(mode: str) -> str:
+    """The partition on disk that `mode` is built from -- itself, except for `DENSIFIED`, which is `official`'s files."""
+    return "official" if mode == DENSIFIED else mode
+
+
 def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     """`mode` is the partition: `official` is DROW's three directories, the geometry partitions are tables of
     recordings drawn from all three (`takheliped/datasets/drow_partitions.py`, TODO.md row 106).
@@ -285,9 +294,8 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
     the unannotated scans between them (`utils/densify_bursts.py`); val and test are left as they are.
     """
-    densified = mode == "official-densified"
-    ds = DROW_Dataset(split=split, verbose=False, mode="official" if densified else mode)
-    if densified and split == "train":
+    ds = DROW_Dataset(split=split, verbose=False, mode=source_partition(mode))
+    if mode == DENSIFIED and split == "train":
         from densify_bursts import densify
         totals = densify(ds)
         print(f"train: DROW's bursts densified -- {totals['kept']} of {totals['intervals']} intervals matched, "
@@ -314,7 +322,7 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
                    loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25",
-                               "official-densified"))
+                               DENSIFIED))
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
@@ -2708,7 +2716,7 @@ def training_days(spec: DatasetSpec, mode: str) -> List[str]:
     """The date in each training recording's file name, in the loader's order: DROW's alone carry one."""
     if spec.name != "drow":
         raise ValueError(f"--fold-by day reads each recording's date from its file name, which only DROW's carry, not {spec.name}'s")
-    names = partition_files(signature(DROW_Dataset).parameters["datapath"].default, "train", mode)
+    names = partition_files(signature(DROW_Dataset).parameters["datapath"].default, "train", source_partition(mode))
     return [re.search(r"\d{4}-\d{2}-\d{2}", Path(name).name).group(0) for name in names]
 
 

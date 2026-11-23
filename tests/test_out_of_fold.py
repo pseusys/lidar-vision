@@ -165,6 +165,16 @@ class TestFoldGroups:
         with pytest.raises(ValueError, match="DROW"):
             training_days(DATASETS["jrdb"], "official")
 
+    def test_the_densified_partition_reads_official_s_days(self, monkeypatch):
+        """`official-densified` is built in the loader from `official`, so it has no file table of its own: day folds
+        on it must read official's recordings, in official's order, which densifying leaves as they are."""
+        import train_takheliped
+        asked = []
+        monkeypatch.setattr(train_takheliped, "partition_files",
+                            lambda path, split, mode: asked.append(mode) or ["x/2015-11-24-10-00-00.bag"])
+        assert training_days(DATASETS["drow"], "official-densified") == ["2015-11-24"]
+        assert asked == ["official"]
+
 
 class TestAssignFolds:
     def test_by_index_the_recordings_alternate_as_the_first_jrdb_folds_did(self):
