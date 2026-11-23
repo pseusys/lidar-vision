@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The whole detector on the rolled and transplanted stage 2s: DROW's transplant reaches 73.66%, DROW's roll 69.94%, and FROG's roll ties (2026-11-23)
+
+*keywords: item 152, queue_followups.py, drow_softmax_k5_transplant_stage3_s0 73.66, drow_softmax_k5_enclose_roll30_stage3_s0 69.94, frog_soft_label_roll30_stage3_s0 86.31, drow_softmax_k5_enclose_stage3_s0 65.76, a71_freeze_s0 86.11, frozen seeds 86.11 86.33 86.43, the transplant's lift grows through the memory, the roll's FROG gain was val-best only, above DR-SPAAM and DROW3 published*
+
+**The runs** (`queue_followups.py`, seed 0, under the owner's 2026-11-19 mandate): each dataset's frozen stage 3 recipe,
+in fold as the references were, on the stage 2s that topped their spread. DROW's take val's averaging choice, which
+picked the unaveraged best checkpoint both times; FROG's takes the recipe average, as `a71_freeze_s0` did.
+
+| test, whole detector, seed 0 | candidates | whole detector | vs reference | memory lift | recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| DROW, adopted stage 2 (`drow_softmax_k5_enclose_stage3_s0`) | 51.95% | 65.76% | -- | +13.82 pp | 75.4% | 0.96 |
+| DROW, beam roll 30 deg | 55.08% | 69.94% | **+4.18 pp** | +14.86 pp | 85.1% | 1.22 |
+| **DROW, real-background transplant** | 55.38% | **73.66%** | **+7.90 pp** | **+18.28 pp** | 80.2% | 0.92 |
+| FROG, frozen (`a71_freeze_s0`), every 5th frame | 82.76% | 86.11% | -- | +3.35 pp | 85.8% | 1.02 |
+| FROG, beam roll 30 deg, every 5th frame | 82.47% | 86.31% | +0.20 pp | +3.84 pp | 80.5% | 0.75 |
+
+**On DROW both changes survive the memory, and the transplant's gain grows through it.** Its stage 2 rose by 3.43 pp,
+but the memory's lift rose from +13.8 to +18.3 pp, so the whole detector gains 7.9 pp. That is more than twice DROW's
+seed spread. Real walls and clutter behind the people are what the memory, which accumulates the scene in room
+coordinates, makes most of. At 73.66% the detector is above DR-SPAAM's (70.3%) and DROW3's (71.7%) published DROW
+figures and DR-SPAAM's own weights scored by this harness (69.08%), and below Li2Former's 76.4%, at about 20 ms a
+frame on the CPU. DROW's one-recording val ranked this run below the roll (59.49% against 62.24%), so val would not
+have picked it.
+
+**On FROG the roll ties.** Its stage-2 gain (2026-11-21) was on the val-best weights. On the recipe average that the
+frozen detector trains on, the rolled stage 2 reads 82.47% against 82.76%. The whole detector is 86.31% against the
+frozen three seeds' 86.11 / 86.33 / 86.43%, at a different operating point: precision up, recall down.
+
+**For phase 3**: the transplant and the roll are DROW's stage-2 levers, with the transplant first. Neither is FROG's,
+and JRDB cannot run the transplant. Whether they add up, and with the densified bursts and the featureless out-of-fold
+memory, is the combined DROW recipe proposed on 2026-11-22.
+
 ## JRDB's in-fold memory, trained to epoch 40, adds 1.9 pp where out-of-fold adds 6.6: on the adopted stage 2, out-of-fold candidates are needed (2026-11-22)
 
 *keywords: item 153, jrdb_field_k5_enclose_long_stage3_s0 72.87, --min-epochs 45, val best at epoch 40, jrdb_field_k5_enclose_stage3_s0 70.66 pass-through, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, in-fold memorisation confirmed on the adopted stage 2, baseline in-fold +8 to +12, queue_followups.py*
