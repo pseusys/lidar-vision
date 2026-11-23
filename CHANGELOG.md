@@ -38,6 +38,21 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's three stage-2 levers queued together; day folds now run on the densified partition (2026-11-23)
+
+*keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0, --enclose 0 --transplant 0.5 --roll-deg 30 --frog-mode official-densified, training_days, source_partition, DENSIFIED, partition_files raised on official-densified, --fold-by day*
+
+**Queued** (owner, 2026-11-23, of the three pre-phase-3 proposals): `utils/queue_combined_drow.py`. One DROW stage 2
+carries the transplant, beam roll and the densified bursts together; two day folds of it follow; then the whole
+detector is read under the featureless out-of-fold memory (the owner's arm, first) and under the in-fold memory, as
+each lever was read alone. `tests/test_combined_drow_queue.py` pins every command against the adopted DROW run.
+
+**A bug the queue would have hit.** `training_days`, which reads each training recording's date for `--fold-by day`,
+passed the partition's name to `partition_files`. That function only knows partitions with a file table, so
+`official-densified` raised before training began, and the out-of-fold stage 3 reading the assignment back would have
+failed the same way. Densifying is done in the loader from `official`'s files, so `source_partition()` now maps the
+derived partition to `official` for both the loader and the day lookup; `tests/test_out_of_fold.py` pins it.
+
 ## The whole detector on the rolled and transplanted stage 2s: DROW's transplant reaches 73.66%, DROW's roll 69.94%, and FROG's roll ties (2026-11-23)
 
 *keywords: item 152, queue_followups.py, drow_softmax_k5_transplant_stage3_s0 73.66, drow_softmax_k5_enclose_roll30_stage3_s0 69.94, frog_soft_label_roll30_stage3_s0 86.31, drow_softmax_k5_enclose_stage3_s0 65.76, a71_freeze_s0 86.11, frozen seeds 86.11 86.33 86.43, the transplant's lift grows through the memory, the roll's FROG gain was val-best only, above DR-SPAAM and DROW3 published*
