@@ -990,7 +990,10 @@ def network_shape(args: Dict[str, str]) -> Dict[str, object]:
             # Item 107 (f): the same weights under different arithmetic, so a shape key like `head`.
             "norm": parameters["norm"].default if args.get("norm") in unset else args["norm"],
             # The field in metres gates the same weights by range, so a shape key like `norm`.
-            "field_m": parameters["field_m"].default if args.get("field_m") in unset else float(args["field_m"])}
+            "field_m": parameters["field_m"].default if args.get("field_m") in unset else float(args["field_m"]),
+            # The temporal convolution's lags add weights and decide which frames a pass reads, so a shape key.
+            "temporal_lags": parameters["temporal_lags"].default if args.get("temporal_lags") in unset
+            else tuple(literal_eval(args["temporal_lags"]))}
 
 
 def stage2_training(args: Dict[str, str]) -> Dict[str, object]:
@@ -1177,16 +1180,24 @@ def transplant_donors(split: "FrameSplit", quantile: float = TRANSPLANT_ENCLOSED
 def transplant(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
                donor: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """`scan` (a copy) with a real enclosed background laid over it (`step2 --transplant`, an alternative to the
-    room): each beam reads the nearer of its own return and `donor`'s, the donor first pushed behind every labelled
-    object -- to a drawn margin past its range, over the bearings within `ENCLOSE_PROTECT_M` of it -- so no label is
-    hidden or moved, and the person in front of a wall is what gets trained."""
+    room): each beam reads the nearer of its own return and `transplant_background`'s, so no label is hidden or moved,
+    and the person in front of a wall is what gets trained."""
+    behind = transplant_background(people_polar, others, angles, donor, rng)
+    return np.minimum(np.asarray(scan, np.float64), behind).astype(np.asarray(scan).dtype)
+
+
+def transplant_background(people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray, donor: np.ndarray,
+                          rng: np.random.Generator) -> np.ndarray:
+    """The background `transplant` lays over a scan: `donor` pushed behind every labelled object, to a drawn margin past its
+    range over the bearings within `ENCLOSE_PROTECT_M` of it. Kept apart so a temporal clip can re-project the same
+    background into its past frames (`reproject_background`)."""
     behind = np.array(donor, dtype=np.float64)
     margin = rng.uniform(*ENCLOSE_MARGIN_M)
     objects = np.concatenate([np.asarray(people_polar, np.float64).reshape(-1, 2), *(np.asarray(o, np.float64).reshape(-1, 2) for o in others)])
     for r, phi in objects:
         near = np.abs(angles - phi) <= np.arctan2(ENCLOSE_PROTECT_M, max(r, 1e-3))
         behind[near] = np.maximum(behind[near], r + margin)
-    return np.minimum(np.asarray(scan, np.float64), behind).astype(np.asarray(scan).dtype)
+    return behind
 
 
 def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
@@ -1249,6 +1260,83 @@ def enclose(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray
 def frame_batch(split: "FrameSplit", frames: np.ndarray, device) -> torch.Tensor:
     """The scans `[B, N]` of global `frames`."""
     return torch.from_numpy(split.scans[frames]).to(device)
+
+
+def network_inputs(net: CalibrationNetwork, split: "FrameSplit", frames: np.ndarray, device) -> Tuple[torch.Tensor, ...]:
+    """What `net` reads for global `frames`: their scans, and for a temporal network the scans its lags point at and those
+    frames' poses seen from each current one, as `forward`'s positional arguments after the prior."""
+    ranges = frame_batch(split, frames, device)
+    if not net.temporal_lags:
+        return (ranges,)
+    back = past_frames(split, frames, net.temporal_lags)
+    return (ranges, None, torch.from_numpy(split.scans[back]).to(device),
+            torch.from_numpy(relative_poses(split.poses, frames, back).astype(np.float32)).to(device))
+
+
+def temporal_lags(span_s: float, taps: int, rate_hz: float) -> Tuple[int, ...]:
+    """`step2 --temporal-span-s`'s lags in frames: `taps - 1` past taps evenly spaced over `span_s` seconds at the dataset's
+    rate, so one setting means the same time on every laser (eight frames apart spans 0.8 s at FROG's 40 Hz, 2.52 s at
+    DROW's 12.7 Hz). Zero is no temporal convolution."""
+    if not span_s:
+        return ()
+    lags = tuple(max(1, round(k * span_s / (taps - 1) * rate_hz)) for k in range(1, taps))
+    if len(set(lags)) != len(lags):
+        raise ValueError(f"--temporal-span-s {span_s} with {taps} taps at {rate_hz} Hz puts two taps on one frame {lags}")
+    return lags
+
+
+def past_frames(split: "FrameSplit", frames: np.ndarray, lags: Sequence[int]) -> np.ndarray:
+    """The global frames `[B, L]` each lag reads back from `frames`, never before its recording's first frame."""
+    return np.maximum(np.asarray(frames)[:, None] - np.asarray(lags)[None], split.start[frames][:, None])
+
+
+def relative_poses(poses: np.ndarray, frames: np.ndarray, past: np.ndarray) -> np.ndarray:
+    """Each past frame's odometry pose seen from its current frame, `[B, L, 3]` `(forward, left, heading change)` --
+    `relative_pose` in numpy, for the clips the trainer builds and augments."""
+    to, fr = poses[frames][:, None, :].astype(np.float64), poses[past].astype(np.float64)
+    dx, dy, tt = fr[..., 0] - to[..., 0], fr[..., 1] - to[..., 1], to[..., 2]
+    turn = np.arctan2(np.sin(fr[..., 2] - tt), np.cos(fr[..., 2] - tt))
+    return np.stack([dx * np.cos(tt) + dy * np.sin(tt), -dx * np.sin(tt) + dy * np.cos(tt), turn], axis=-1)
+
+
+def mirror_past_poses(rel: np.ndarray) -> np.ndarray:
+    """Past poses `[..., 3]` of a mirrored clip: bearings change sign, so the left offset and the heading change do."""
+    return rel * np.array([1.0, -1.0, -1.0])
+
+
+def roll_past_poses(rel: np.ndarray, theta: np.ndarray) -> np.ndarray:
+    """Past poses `[B, L, 3]` of clips rolled by `theta` `[B]` radians: every bearing grows by it, so each past sensor's place
+    turns with them; heading changes, being differences of headings, stay."""
+    c, s = np.cos(theta)[:, None], np.sin(theta)[:, None]
+    out = np.array(rel, dtype=np.float64)
+    out[..., 0], out[..., 1] = c * rel[..., 0] - s * rel[..., 1], s * rel[..., 0] + c * rel[..., 1]
+    return out
+
+
+def reproject_background(background: np.ndarray, angles: np.ndarray, rel_pose: np.ndarray, max_range_m: float) -> np.ndarray:
+    """A background `[N]` drawn in the current frame, as the past frame at `rel_pose` (its place in the current frame) sees it:
+    each return becomes a point, the gaps between neighbouring returns are filled at four points a beam so a wall seen from
+    nearer stays solid, the points move into the past frame and each beam keeps its nearest. Beams nothing lands on read
+    `max_range_m`, no return, so laying the result over a scan by `min` leaves them as they were."""
+    r = np.asarray(background, np.float64)
+    hit = np.isfinite(r) & (r < max_range_m)
+    fwd, left = r * np.cos(angles), r * np.sin(angles)
+    pts = [np.stack([fwd[hit], left[hit]], 1)]
+    pair = hit[:-1] & hit[1:]
+    for t in (0.25, 0.5, 0.75):
+        pts.append(np.stack([fwd[:-1][pair] * (1 - t) + fwd[1:][pair] * t, left[:-1][pair] * (1 - t) + left[1:][pair] * t], 1))
+    p = np.concatenate(pts) - rel_pose[:2]
+    c, s = np.cos(rel_pose[2]), np.sin(rel_pose[2])
+    qf, ql = c * p[:, 0] + s * p[:, 1], -s * p[:, 0] + c * p[:, 1]
+    step, n = float(angles[1] - angles[0]), len(angles)
+    full_circle = step * n >= 2 * np.pi - 1e-6
+    idx = np.round((np.arctan2(ql, qf) - angles[0]) / step).astype(int)
+    if full_circle:
+        idx %= n
+    keep = (idx >= 0) & (idx < n)
+    out = np.full(n, np.inf)
+    np.minimum.at(out, idx[keep], np.hypot(qf, ql)[keep])
+    return np.where(np.isfinite(out), out, max_range_m)
 
 
 def ignore_beams(scan: np.ndarray, angles: np.ndarray, objects, radius: float, max_range_m: float,
@@ -1355,14 +1443,22 @@ def anchor_ranges(scans: np.ndarray, max_range_m: float) -> np.ndarray:
 
 
 @torch.no_grad()
-def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device) -> List[Tuple[np.ndarray, np.ndarray]]:
+def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device,
+                       poses: Optional[np.ndarray] = None) -> List[Tuple[np.ndarray, np.ndarray]]:
     """One recording `[T, N]` through the calibration network a frame at a time, each frame's candidates `(score, x, y)` decoded by
-    `decode_frame`, each with the decoder features pooled from the beams whose votes land near it."""
+    `decode_frame`, each with the decoder features pooled from the beams whose votes land near it. A temporal network streams
+    through its cache (`CalibrationNetwork.step`) and needs the recording's odometry `poses` `[T, 3]`."""
+    if net.temporal_lags and poses is None:
+        raise ValueError(f"a temporal stage 2 (lags {net.temporal_lags}) needs the recording's poses to make its candidates")
     net.eval()
     angles = net.angles.cpu().numpy()
-    out = []
-    for scan in scans:
-        logit, votes, features = net(torch.from_numpy(np.asarray(scan, np.float32)[None]).to(device))
+    out, cache = [], None
+    for t, scan in enumerate(scans):
+        ranges = torch.from_numpy(np.asarray(scan, np.float32)[None]).to(device)
+        if net.temporal_lags:
+            logit, votes, features, cache = net.step(ranges, torch.from_numpy(np.asarray(poses[t], np.float32)[None]).to(device), cache)
+        else:
+            logit, votes, features = net(ranges)
         offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
         candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P, net.max_range_m)
         out.append((candidates, weights @ features[0].T.cpu().numpy()))
@@ -1748,7 +1844,8 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
         net = calibration_network(torch.load(stage2, map_location="cpu"), angles).to(device)
 
         def candidates_of(s):
-            return network_candidates(net, spec.thin(np.asarray(ds.scans[s], np.float32)), device)
+            return network_candidates(net, spec.thin(np.asarray(ds.scans[s], np.float32)), device,
+                                      poses=np.asarray(ds.odoms[s]["xya"], np.float32) if net.temporal_lags else None)
     return build_candidates(ds, candidates_of, TOP_P, MATCH_RADIUS_M, recordings=limit, spec=spec)
 
 
@@ -2179,7 +2276,7 @@ def calibration_frames(net: CalibrationNetwork, split: FrameSplit, positions: np
     angles = net.angles.cpu().numpy()
     frames = []
     for chunk in np.array_split(positions, math.ceil(len(positions) / batch)):
-        logit, votes, _ = net(frame_batch(split, split.annotated[chunk], device))
+        logit, votes, _ = net(*network_inputs(net, split, split.annotated[chunk], device))
         prob = torch.sigmoid(net.person_logit(logit)).cpu().numpy()
         votes = beam_frame_votes(votes.cpu().numpy(), angles, net.vote_frame)
         for j, a in enumerate(chunk):
@@ -2226,6 +2323,16 @@ def train_calibration(args) -> None:
     args.label_radius = default_radii(spec, args.label_radius)
     radii = class_radii(spec, args.label_radius)
     print("label radius " + ", ".join(f"{name} {radii[class_id]} m" for name, class_id in zip(spec.classes, spec.class_ids, strict=True)), flush=True)
+    # A temporal stage 2 reads clips, and every augmentation has to draw once per clip and move its past frames with it:
+    # the mirror and the roll do (`mirror_past_poses`, `roll_past_poses`) and the transplant re-projects its background
+    # (`reproject_background`); the room and the context window do not yet, so they are refused rather than drawn per frame.
+    if args.temporal_span_s and args.enclose:
+        raise SystemExit("--temporal-span-s with --enclose: the room is not re-projected into a clip's past frames yet; use --transplant")
+    if args.temporal_span_s and args.context_dropout:
+        raise SystemExit("--temporal-span-s with --context-dropout: the kept window is not carried into a clip's past frames yet")
+    args.temporal_lags = temporal_lags(args.temporal_span_s, args.temporal_taps, spec.rate_hz)
+    if args.temporal_lags:
+        print(f"temporal stage 2: lags {args.temporal_lags} frames, {args.temporal_span_s} s at {spec.rate_hz} Hz", flush=True)
     stored_args = {k: str(v) for k, v in vars(args).items()}
     # The head's width is the dataset's rather than a flag of its own, and it is stored so the checkpoint rebuilds
     # the head it was trained as -- a multi-class checkpoint reopened as binary would score the wrong column.
@@ -2279,6 +2386,12 @@ def train_calibration(args) -> None:
             ranges = frame_batch(train_split, frames, device)
             scans, people = [train_split.scans[f] for f in frames], [train_split.people_polar[c] for c in chunk]
             by_class = [train_split.other_by_class[c] for c in chunk]
+            # A temporal stage 2's clips: each frame's past scans `[L, N]` and their poses seen from it `[B, L, 3]`,
+            # moved below by every augmentation the current scan gets.
+            past = past_rel = None
+            if net.temporal_lags:
+                back = past_frames(train_split, frames, net.temporal_lags)
+                past, past_rel = [train_split.scans[b] for b in back], relative_poses(train_split.poses, frames, back)
             if args.ignore_unseen_m:
                 # Carried as one more object class through the mirror, the roll, the context window and the room,
                 # which move or drop them with the scan, and split off again before the targets.
@@ -2292,6 +2405,9 @@ def train_calibration(args) -> None:
                 # bearings, so an unmirrored object silences the beams on the wrong side of the robot.
                 by_class = [tuple(mirror_people(q, angles) if m else q for q in t)
                             for t, m in zip(by_class, flip, strict=True)]
+                if past is not None:
+                    past = [np.ascontiguousarray(p[:, ::-1]) if m else p for p, m in zip(past, flip, strict=True)]
+                    past_rel = np.where(flip[:, None, None], mirror_past_poses(past_rel), past_rel)
             if args.roll_deg:
                 # After the mirror, beside it: the sensor turned rather than reflected. Off, it draws nothing.
                 limit = max(1, round(np.radians(args.roll_deg) / float(angles[1] - angles[0])))
@@ -2300,6 +2416,11 @@ def train_calibration(args) -> None:
                           for s, g, o, k in zip(scans, people, by_class, shifts, strict=True)]
                 scans, people, by_class = [t[0] for t in turned], [t[1] for t in turned], [t[2] for t in turned]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+                if past is not None:
+                    full_circle, none = spec.fov_deg >= 359.0, np.zeros((0, 2))
+                    past = [np.stack([roll_scan(q, none, (), angles, int(k), net.max_range_m, full_circle)[0] for q in p]) if k else p
+                            for p, k in zip(past, shifts, strict=True)]
+                    past_rel = roll_past_poses(past_rel, shifts * float(angles[1] - angles[0]))
             if args.context_dropout:
                 windows = context_windows(len(angles), len(frames), args.context_dropout, rng)
                 cut = [keep_window(s, g, o, angles, w, net.max_range_m) if w else (s, g, o)
@@ -2315,13 +2436,26 @@ def train_calibration(args) -> None:
             if args.transplant:
                 # After the room, as its alternative: a real enclosed background where the room draws a rectangle.
                 lent = rng.random(len(frames)) < args.transplant
-                scans = [transplant(s, g, o, angles, train_split.scans[rng.choice(donors)], rng) if w else s
-                         for s, g, o, w in zip(scans, people, by_class, lent, strict=True)]
+                # The donor drawn first and its margin second, as `transplant` always drew them, so a single-frame run
+                # draws exactly what it drew before this was split in two.
+                backgrounds = [transplant_background(g, o, angles, train_split.scans[rng.choice(donors)], rng) if w else None
+                               for g, o, w in zip(people, by_class, lent, strict=True)]
+                scans = [s if b is None else np.minimum(np.asarray(s, np.float64), b).astype(np.asarray(s).dtype)
+                         for s, b in zip(scans, backgrounds, strict=True)]
                 ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
+                if past is not None:
+                    # The same wall, where each past frame stood: re-projected through its pose, so it stays still in the room.
+                    past = [p if b is None else np.stack([np.minimum(q, reproject_background(b, angles, rel, net.max_range_m)).astype(q.dtype)
+                                                          for q, rel in zip(p, r, strict=True)])
+                            for p, b, r in zip(past, backgrounds, past_rel, strict=True)]
             unseen = None
             if args.ignore_unseen_m:
                 unseen, by_class = [o[-1] for o in by_class], [o[:-1] for o in by_class]
-            logit, votes, _ = net(ranges)
+            if past is None:
+                logit, votes, _ = net(ranges)
+            else:
+                logit, votes, _ = net(ranges, past_ranges=torch.from_numpy(np.stack(past).astype(np.float32)).to(device),
+                                      past_poses=torch.from_numpy(past_rel.astype(np.float32)).to(device))
             targets = [make_targets(anchor_ranges(s, net.max_range_m), angles,
                                     class_annotations(spec, g, o, net.head_kind),
                                     vote_collect_radius=radii, nearest=args.label_assign == "nearest",
@@ -2526,6 +2660,9 @@ def train_joint(args) -> None:
     # not from this step's flags, so fine-tuning minimises the objective stage 2 already minimised.
     trained = stage2_training(stage2.get("args", {}))
     targets = {k: v for k, v in trained.items() if k != "dropout"}
+    if network_shape(stage2.get("args", {}))["temporal_lags"]:
+        raise SystemExit("step3b fine-tunes stage 2 one frame at a time beside the memory; a temporal stage 2 "
+                         f"(temporal_lags {network_shape(stage2.get('args', {}))['temporal_lags']}) is not supported there")
     net = calibration_network(stage2, angles, prior_channels=args.prior_channels, dropout=trained["dropout"]).to(device)
     beam_target = "hard label" if not targets["sigma_m"] else f"Gaussian {targets['sigma_m']} m"
     assignment = "nearest" if targets["nearest"] else "last-listed"
@@ -3270,6 +3407,11 @@ def build_parser() -> argparse.ArgumentParser:
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
     step2.add_argument("--roll-deg", type=float, default=0.0, help="beam roll: yaw half the training scans by up to this many "
                        "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
+    step2.add_argument("--temporal-span-s", type=float, default=0.0,
+                       help="the coarse temporal convolution restored from e76aa94: the bottleneck also reads past frames spread "
+                            "over this many seconds, each turned onto the current sectors by odometry; 0 is off, one frame")
+    step2.add_argument("--temporal-taps", type=int, default=5,
+                       help="frames the temporal convolution reads, the current one included, evenly spaced over the span")
     step2.add_argument("--batch", type=int, default=32)
     step2.add_argument("--eval-batch", type=int, default=EVAL_BATCH)
     step2.add_argument("--max-epochs", type=float, default=20)

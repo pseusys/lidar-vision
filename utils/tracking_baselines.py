@@ -897,10 +897,16 @@ def run_latency(args) -> None:
             torch.cuda.synchronize()
         return time.perf_counter()
 
+    cache = None
     with torch.no_grad():
         for i, (scan, pose) in enumerate(zip(scans, poses)):
             t0 = tick()
-            logit, votes, features = net(torch.from_numpy(np.asarray(scan, np.float32)[None]).to(device))
+            ranges = torch.from_numpy(np.asarray(scan, np.float32)[None]).to(device)
+            if net.temporal_lags:
+                # Streamed through its cache, as deployed: one encoder pass a frame, the past frames' bottlenecks reused.
+                logit, votes, features, cache = net.step(ranges, torch.from_numpy(np.asarray(pose, np.float32)[None]).to(device), cache)
+            else:
+                logit, votes, features = net(ranges)
             t1 = tick()
             offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
             candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P, net.max_range_m)
