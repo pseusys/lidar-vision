@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## 64 slots cost no accuracy on any dataset: FROG 87.54%, JRDB 77.32%, DROW 68.18% -- the default for phase 3 (2026-11-24)
+
+*keywords: item 151, queue_slots64.py, frog_freeze_rec_oof_nofeat_slots64_stage3_s0 87.54, jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0 77.32, frog_freeze_rec_oof_nofeat_stage3_s0 87.37, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, --slots 64, memory phase 29% cheaper, the 2026-11-24 power cut resumed at epoch 13*
+
+**The runs** (`queue_slots64.py`, seed 0): FROG's and JRDB's best memories -- the featureless out-of-fold recipe -- with
+`--slots 64` and nothing else changed. They decide whether DROW's finding (2026-11-21) holds where frames are fuller.
+FROG's run was cut by an unclean power-off at epoch 13 (no bugcheck, no dump) and resumed from its checkpoint, losing
+about 20 minutes.
+
+| whole detector, seed 0 | people a frame | 256 slots | **64 slots** | difference | FP / frame |
+| --- | ---: | ---: | ---: | ---: | --- |
+| FROG, every 5th frame | ~3.1 | 87.37% | **87.54%** | +0.17 pp | 1.47 -> 1.15 |
+| JRDB | ~7.5 | 77.57% | **77.32%** | -0.25 pp | 16.0 -> 8.7 |
+| DROW (in-fold, 2026-11-21) | ~0.8 | 65.76% | **68.18%** | +2.42 pp | 0.96 -> 0.62 |
+
+**Every difference is inside its dataset's spread**: FROG's frozen seeds have an sd of 0.17 pp, JRDB's stage 2 a spread
+of 3.0 pp, and DROW's runs 2-3.5 pp. At 64 slots each memory runs at a lower false-positive rate for a little recall.
+FROG's trained fewer epochs (best at 19 of 27, against 30 of 38). On the CPU the memory phase is 29% cheaper
+(4.23 against 5.94 ms on DROW, the matched sweep below), about 8% of FROG's whole detector.
+
+**For phase 3: 64 slots is the default on all three datasets.** It costs nothing measurable in accuracy and saves CPU
+time, which is the cost that counts here. Even JRDB's crowds, about 7.5 people a frame, fit.
+
 ## Fewer slots are cheaper on the CPU: DROW's memory phase 5.9 -> 4.2 ms at K = 64 (2026-11-24)
 
 *keywords: item 151, tracking_baselines.py latency, --device cpu --threads 4, lat_drow_slots_k256 k64 k128, memory phase 5.94 4.89 4.23 ms, stage 2 noise floor 11.80-13.81 ms, drow_softmax_k5_enclose_slots64_stage3_s0, K = 64 ties on DROW accuracy, FROG and JRDB arms*
