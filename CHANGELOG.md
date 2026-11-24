@@ -38,6 +38,35 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Time inside stage 2 does not help DROW either: better candidates, a smaller memory lift, 74.44% against 75.06% (2026-11-24)
+
+*keywords: item 125, queue_temporal_drow.py, drow_softmax_k5_transplant_roll30_densified_temporal2p5_s0 63.34, drow_softmax_k5_transplant_roll30_densified_temporal2p5_stage3_s0 74.44, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, --temporal-span-s 2.5, lags 8 16 24 32, the memory already integrates the window, lat_drow_temporal, stage 2 12.98 against 12.38 ms, the FROG verdict holds at DROW's frame rate*
+
+**The runs** (`queue_temporal_drow.py`, seed 0, the owner's design): DROW's combined stage 2 (the transplant, beam roll and
+the densified bursts) with the coarse temporal convolution at 2.5 s, five taps eight frames apart. Val chose the window
+at epochs 5.00-5.50. The in-fold stage 3 is read against the same recipe without time.
+
+| DROW test, seed 0 | stage 2 (val-best) | candidates in stage 3 | whole detector | memory lift | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the combined recipe, one frame | 60.64% | 60.64% | **75.06%** | +14.42 pp | 0.63 |
+| **the combined recipe + the temporal convolution** | **63.34%** | 64.52% | 74.44% | +9.92 pp | 0.86 |
+
+| CPU, median ms, rounds 1 / 2 / 3 (each arm its own stage 2 and memory) | stage 2 | memory | whole detector |
+| --- | --- | --- | --- |
+| one frame | 11.98 / 13.78 / 12.38 | 5.80 / 6.94 / 5.93 | 18.83 / 21.95 / 19.44 |
+| temporal | 12.82 / 13.17 / 12.98 | 5.83 / 6.11 / 5.90 | 19.69 / 20.21 / 19.95 |
+
+**The convolution improves stage 2 and the memory takes it back.** The candidates gain 2.7-3.9 pp, enough to bring
+stage 2 level with the retrained DROW3 cutout (63.20%). But the memory's lift shrinks from +14.4 to +9.9 pp, and the
+whole detector ends 0.62 pp lower, inside DROW's spread. This is FROG's 2026-10-08 result again (stage 2 a tie, the
+whole detector -0.87 pp), now at the frame rate its reopen clause named. The memory already integrates a 2.5 s window
+over every raw frame, so stage 2 seeing the same window adds nothing the detector lacks. Streamed through its cache,
+the convolution is cheap -- about +0.6 ms of stage 2, inside this session's 1.8 ms noise -- so cost is not the reason
+to drop it. The lack of any end-to-end gain is.
+
+**For phase 3: stage 2 stays one frame per call.** The option stays in the code, off by default, as the measured
+negative of both datasets' screens.
+
 ## Stage 2's coarse temporal convolution restored as an option, its pose convention checked on real DROW, and its screen queued (2026-11-24)
 
 *keywords: item 125, temporal_lags, --temporal-span-s, --temporal-taps, align_sectors, relative_pose, TemporalCache, CalibrationNetwork.step, network_inputs, past_frames, relative_poses, mirror_past_poses, roll_past_poses, reproject_background, transplant_background, queue_temporal_drow.py, e76aa94, median 1.8 cm against 11 cm*
