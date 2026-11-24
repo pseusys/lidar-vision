@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Fewer slots are cheaper on the CPU: DROW's memory phase 5.9 -> 4.2 ms at K = 64 (2026-11-24)
+
+*keywords: item 151, tracking_baselines.py latency, --device cpu --threads 4, lat_drow_slots_k256 k64 k128, memory phase 5.94 4.89 4.23 ms, stage 2 noise floor 11.80-13.81 ms, drow_softmax_k5_enclose_slots64_stage3_s0, K = 64 ties on DROW accuracy, FROG and JRDB arms*
+
+**The sweep** (`memory/commands.md`'s matched protocol): one shared stage 2 (`drow_softmax_k5_enclose_s0`, val's
+choice), the three DROW memories that differ only in `--slots`, 2,000 consecutive DROW test scans, batch 1, 4 threads,
+three interleaved rounds, on an idle host.
+
+| median ms, rounds 1 / 2 / 3 | stage 2 | memory | whole detector |
+| --- | --- | --- | --- |
+| K = 256 (`drow_softmax_k5_enclose_stage3_s0`) | 13.81 / 12.26 / 11.80 | 7.05 / 5.94 / 5.81 | 22.62 / 19.66 / 19.01 |
+| K = 128 | 11.91 / 11.84 / 13.45 | 4.89 / 4.89 / 5.31 | 18.20 / 18.12 / 20.50 |
+| **K = 64** | 11.91 / 13.61 / 13.22 | **4.00 / 4.54 / 4.23** | 17.34 / 19.86 / 19.11 |
+
+**The memory phase is 29% cheaper at K = 64**: 4.23 against 5.94 ms (median of the three rounds), and K = 128 lands
+between them at 4.89 ms. Stage 2, which is identical work in every run, spread 11.80-13.81 ms this session, so the
+whole-detector column carries 2 ms of noise and the memory column is the reading. Against DROW's 79 ms scan period
+both fit easily. Against FROG's 25 ms period, 1.7 ms is about 8% of the whole detector. With item 77's finding that
+K = 64 costs DROW no accuracy (68.18% against 65.76%), the saving is real.
+
+**What decides it is the two denser datasets.** DROW frames hold 0.81 people on average, FROG's about 3.1 and JRDB's
+about 7.5. So K = 64 is queued on FROG's and JRDB's best memories (`queue_slots64.py`) before it can become the
+default.
+
 ## DROW's three stage-2 levers combined: stage 2 at 60.64%, the whole detector at 75.1% under either memory (2026-11-23)
 
 *keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0 60.64, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_stage3_s0 75.09, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, day folds 52.86 54.36, 1,824 donors, the levers add at stage 2, the memory's lift shrinks as stage 2 improves, in fold ties out of fold on DROW, Li2Former 76.4*
