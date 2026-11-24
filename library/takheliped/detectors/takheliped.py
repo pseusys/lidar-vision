@@ -33,6 +33,7 @@ INPUT_CHANNELS = {"beam": N_BEAM_FEATURES, "lfe": 1, "tunnel": N_BEAM_FEATURES, 
 LOCAL_WIDTH_M = 1.0                  # the local level's metric window: DR-SPAAM's 1.0 m cutout width
 LEGACY_VALIDITY_CHANNEL = 2          # index of the validity input that checkpoints before 2026-09-17 carried
 LAST_TEMPORAL_COMMIT = "e76aa94"     # the last commit with stage 2's coarse temporal convolution
+POSE_CHANNELS = 3                    # a past frame's pose in the current one, (forward, left, heading change)
 SLOT_STATISTICS = 8
 CANDIDATE_FEATURES = 5
 PROBABILITY_EPS = 1e-6
@@ -99,6 +100,35 @@ def lfe_features(ranges: Tensor, max_range_m: float = MAX_RANGE_M) -> Tensor:
     at `LFE_NEAR_M`, so a near obstacle reads 1 and empty space 0. Missing returns go through `sanitize_ranges` and read as empty
     space, whatever their encoding. Only the attribution arm F1 uses it."""
     return (1 - sanitize_ranges(ranges, max_range_m).clamp(min=LFE_NEAR_M) / max_range_m).unsqueeze(-2)
+
+
+def relative_pose(pose_from: Tensor, pose_to: Tensor) -> Tensor:
+    """Odometry pose `pose_from` `[B, 3]` seen from `pose_to`: `(forward, left, heading change)` of the earlier sensor in the
+    later one's frame, the three numbers stage 2's temporal convolution reads a past frame's place by."""
+    xf, yf, tf = pose_from.unbind(-1)
+    xt, yt, tt = pose_to.unbind(-1)
+    dx, dy = xf - xt, yf - yt
+    return stack([dx * cos(tt) + dy * sin(tt), -dx * sin(tt) + dy * cos(tt), _wrap(tf - tt)], dim=-1)
+
+
+def align_sectors(features: Tensor, rel_pose: Tensor, width: float) -> Tensor:
+    """A past frame's bottleneck features `[B, C, S]` turned onto the current frame's sectors, `-> [B, C + 3, S]`: rotated by
+    the heading change in `rel_pose` `[B, 3]` (a still object's bearing moves by it, in sectors of `width` radians), with
+    `rel_pose` itself appended as three constant channels. Sectors the turn brings in from outside the field of view read
+    zero. The rotation rounds to whole sectors, as e76aa94's did; the pose channels carry the rest."""
+    b, c, s = features.shape
+    source = arange(s, device=features.device)[None] - (rel_pose[:, 2] / width).round().long()[:, None]
+    inside = (source >= 0) & (source < s)
+    shifted = features.gather(2, source.clamp(0, s - 1)[:, None, :].expand(-1, c, -1)) * inside[:, None, :]
+    return cat([shifted, rel_pose[:, :, None].expand(-1, -1, s)], dim=1)
+
+
+@dataclass
+class TemporalCache:
+    """What a temporal stage 2 streaming one frame at a time keeps: recent frames' bottleneck features and odometry poses,
+    oldest first, as many as its longest lag reads."""
+    bottoms: List[Tensor]
+    poses: List[Tensor]
 
 
 def sensor_to_world(xy: Tensor, pose: Tensor) -> Tensor:
@@ -1131,8 +1161,11 @@ class CalibrationNetwork(nn.Module):
                  prior_channels: int = 0, dropout: float = 0.0, max_range_m: float = MAX_RANGE_M, input_features: str = "beam",
                  gather_width_m: float = 0.0, gather_samples: int = 9, vote_frame: str = "beam", block: str = "convnext",
                  aggregator: bool = True, head: str = "binary", class_norm: str = "softmax", classes: int = 1, local_level: bool = False,
-                 norm: str = "scan", field_m: float = 0.0):
+                 norm: str = "scan", field_m: float = 0.0, temporal_lags: Tuple[int, ...] = ()):
         super().__init__()
+        if temporal_lags and prior_channels:
+            raise ValueError("a temporal stage 2 cannot take the memory prior: the prior enters one frame's bottleneck, and the "
+                             "past frames' bottlenecks would need theirs")
         if field_m > 0 and (norm != "position" or block != "convnext" or aggregator):
             raise ValueError("a field in metres needs the per-beam norm, the ConvNeXt block and no whole-scan aggregator: "
                              "under the scan-wide norm or the aggregator every beam already reads the whole scan")
@@ -1182,6 +1215,16 @@ class CalibrationNetwork(nn.Module):
         with no_grad():
             self.aggregate.weight[:, pooled * c2:].zero_()   # the memory prior starts silent
         self.context = nn.Conv1d(c2, c2, 3, padding=1) if gates is None else RangeGatedConv1d(c2, 3, *gates["context"][0])
+        # The coarse temporal convolution restored from e76aa94, absent unless asked for, so every checkpoint on file loads and
+        # scores unchanged. It reads the bottleneck of the frames `temporal_lags` back, each turned onto the current sectors
+        # and carrying its pose (`align_sectors`), and adds to `context`; zeroed, it starts as the single-frame network.
+        self.temporal_lags = tuple(int(lag) for lag in temporal_lags)
+        self.sector_rad = float(angles[1] - angles[0]) * 8
+        if self.temporal_lags:
+            self.temporal = nn.Conv1d(len(self.temporal_lags) * (c2 + POSE_CHANNELS), c2, 3, padding=1)
+            with no_grad():
+                self.temporal.weight.zero_()
+                self.temporal.bias.zero_()
         self.bottleneck = _stage(c2, bottleneck_blocks, kernel_size, expansion, block, norm, gates and gates["bottleneck"])
         self.merge = nn.ModuleList([nn.Conv1d(2 * c2, c2, 1), nn.Conv1d(c2 + c1, c1, 1), nn.Conv1d(c1 + c0, c0, 1)])
         self.decoder = nn.ModuleList([_stage(c, 1, kernel_size, expansion, block, norm, gates and gates[f"decoder/{level}"])
@@ -1244,9 +1287,9 @@ class CalibrationNetwork(nn.Module):
         logits = out[:, 0] if self.head_kind == "binary" else out[:, :columns].transpose(1, 2)
         return logits, out[:, columns:].transpose(1, 2), x
 
-    def forward(self, ranges: Tensor, prior: Optional[Tensor] = None) -> Tuple[Tensor, Tensor, Tensor]:
-        """Person logits `[B, N]`, votes `[B, N, 2]` and decoder features `[B, C, N]` for scans `[B, N]`, with the memory prior
-        `[B, prior_channels, N/8]` when the network has prior channels."""
+    def _bottom(self, ranges: Tensor, prior: Optional[Tensor]) -> Tuple[List[Tensor], Tensor, Optional[List[Tensor]], int]:
+        """Stage 1 and the encoder for scans `[B, N]`: the skips, the bottleneck `[B, C, S]`, the range levels a metric field
+        gates by (`None` without one) and the beam count before padding."""
         x = lfe_features(ranges, self.max_range_m) if self.input_features == "lfe" else beam_features(
             ranges, self.angles, self.max_range_m, depth_m=TUNNEL_DEPTH_M if self.input_features == "tunnel" else None,
             scan_normalised=self.input_features == "scan-norm")
@@ -1255,16 +1298,54 @@ class CalibrationNetwork(nn.Module):
             lifted = self.gather(lifted, sanitize_ranges(ranges, self.max_range_m))
         # The beam axis is padded to the U-Net's divisor here, after the per-beam features, so stage 1 still reads
         # the real angles and the real neighbours; the padding is a property of the decoder's arithmetic and is
-        # cropped back off below, leaving nothing of it visible to any caller.
+        # cropped back off in `_finish`, leaving nothing of it visible to any caller.
         n = lifted.shape[-1]
+        levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n), 4) if self.field_m > 0 else None
+        skips, bottom = self._encode(pad_beams(lifted, n), prior, levels)
+        return skips, bottom, levels, n
+
+    def _context(self, bottom: Tensor, levels: Optional[List[Tensor]]) -> Tensor:
+        return self.context(bottom) if levels is None else self.context(bottom, levels[3])
+
+    def _temporal(self, past_bottoms: Tensor, past_poses: Tensor) -> Tensor:
+        """The temporal term `[B, C, S]` from past bottlenecks `[B, L, C, S]` at their poses in the current frame `[B, L, 3]`."""
+        return self.temporal(cat([align_sectors(past_bottoms[:, j], past_poses[:, j], self.sector_rad)
+                                  for j in range(len(self.temporal_lags))], dim=1))
+
+    def forward(self, ranges: Tensor, prior: Optional[Tensor] = None, past_ranges: Optional[Tensor] = None,
+                past_poses: Optional[Tensor] = None) -> Tuple[Tensor, Tensor, Tensor]:
+        """Person logits `[B, N]`, votes `[B, N, 2]` and decoder features `[B, C, N]` for scans `[B, N]`, with the memory prior
+        `[B, prior_channels, N/8]` when the network has prior channels. A temporal network also reads the scans its lags point
+        at, `past_ranges` `[B, L, N]`, and where each was taken from in the current frame, `past_poses` `[B, L, 3]`."""
+        skips, bottom, levels, n = self._bottom(ranges, prior)
+        context = self._context(bottom, levels)
+        if self.temporal_lags:
+            if past_ranges is None or past_poses is None:
+                raise ValueError(f"a temporal stage 2 (lags {self.temporal_lags}) reads past frames: pass past_ranges and past_poses")
+            b, lags = past_ranges.shape[:2]
+            _, past, _, _ = self._bottom(past_ranges.flatten(0, 1), None)
+            context = context + self._temporal(past.view(b, lags, *past.shape[1:]), past_poses)
+        return self._finish(ranges, context, skips, levels, n)
+
+    def step(self, ranges: Tensor, pose: Tensor, cache: Optional[TemporalCache]) -> Tuple[Tensor, Tensor, Tensor, TemporalCache]:
+        """A temporal network streamed one frame at a time: scans `[B, N]` at odometry `pose` `[B, 3]`, with the cache of the
+        frames before; the same outputs as `forward` given those frames, and the cache with this one added. A lag that
+        reaches before the first frame reads the first, as `forward`'s clips do at a recording's start."""
+        skips, bottom, levels, n = self._bottom(ranges, None)
+        keep = max(self.temporal_lags) + 1
+        previous = cache or TemporalCache([], [])
+        cache = TemporalCache((previous.bottoms + [bottom])[-keep:], (previous.poses + [pose])[-keep:])
+        last = len(cache.bottoms) - 1
+        taps = [max(last - lag, 0) for lag in self.temporal_lags]
+        past = stack([cache.bottoms[j] for j in taps], dim=1)
+        rel = stack([relative_pose(cache.poses[j], pose) for j in taps], dim=1)
+        context = self._context(bottom, levels) + self._temporal(past, rel)
+        return (*self._finish(ranges, context, skips, levels, n), cache)
+
+    def _finish(self, ranges: Tensor, context: Tensor, skips: List[Tensor], levels: Optional[List[Tensor]],
+                n: int) -> Tuple[Tensor, Tensor, Tensor]:
+        logit, votes, features = self._decode(context, skips, levels)
         left, _ = beam_pad(n)
-        if self.field_m > 0:
-            levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n), 4)
-            skips, bottom = self._encode(pad_beams(lifted, n), prior, levels)
-            logit, votes, features = self._decode(self.context(bottom, levels[3]), skips, levels)
-        else:
-            skips, bottom = self._encode(pad_beams(lifted, n), prior)
-            logit, votes, features = self._decode(self.context(bottom), skips)
         if left or features.shape[-1] != n:
             logit, votes, features = logit[:, left:left + n], votes[:, left:left + n], features[..., left:left + n]
         if self.local_level:

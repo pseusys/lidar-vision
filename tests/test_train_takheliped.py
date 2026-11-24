@@ -317,14 +317,15 @@ class TestAttributionArmShapes:
                                                        gather_width_m=0.0, gather_samples=9, vote_frame="beam", block="convnext", aggregator=False,
                                                        kernel_size=7, expansion=4, blocks=(2, 2, 2), bottleneck_blocks=2,
                                                        head="binary", class_norm="softmax", classes=1, local_level=False,
-                                                       norm="scan", field_m=0.0)
+                                                       norm="scan", field_m=0.0, temporal_lags=())
 
     def test_the_arms_flags_describe_their_network(self):
         shape = network_shape(self._stored(["--input-features", "lfe", "--channels", "8", "16", "32"]))
         assert shape == dict(max_range_m=MAX_RANGE_M, input_features="lfe", channels=(8, 16, 32),
                              gather_width_m=0.0, gather_samples=9, vote_frame="beam", block="convnext", aggregator=False,
                              kernel_size=7, expansion=4, blocks=(2, 2, 2), bottleneck_blocks=2,
-                             head="binary", class_norm="softmax", classes=1, local_level=False, norm="scan", field_m=0.0)
+                             head="binary", class_norm="softmax", classes=1, local_level=False, norm="scan", field_m=0.0,
+                             temporal_lags=())
 
     def test_the_local_level_describes_its_network(self):
         """Item 104's arm L adds a branch of weights, so it is a shape key, and a checkpoint written before it
