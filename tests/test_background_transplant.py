@@ -75,5 +75,5 @@ class TestTheFlag:
     def test_the_loop_transplants_only_under_the_flag_and_refuses_without_donors(self):
         source = inspect.getsource(train_takheliped.train_calibration)
         tree = ast.parse(source)
-        guarded = [n for n in ast.walk(tree) if isinstance(n, ast.If) and "args.transplant" in ast.unparse(n.test) and "transplant(" in ast.unparse(n)]
+        guarded = [n for n in ast.walk(tree) if isinstance(n, ast.If) and "args.transplant" in ast.unparse(n.test) and "transplant_background(" in ast.unparse(n)]
         assert guarded and "no training scan can lend" in source

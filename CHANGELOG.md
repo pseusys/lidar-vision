@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Stage 2's coarse temporal convolution restored as an option, its pose convention checked on real DROW, and its screen queued (2026-11-24)
+
+*keywords: item 125, temporal_lags, --temporal-span-s, --temporal-taps, align_sectors, relative_pose, TemporalCache, CalibrationNetwork.step, network_inputs, past_frames, relative_poses, mirror_past_poses, roll_past_poses, reproject_background, transplant_background, queue_temporal_drow.py, e76aa94, median 1.8 cm against 11 cm*
+
+**The owner's design (2026-11-24)**: on DROW's combined recipe (the transplant, beam roll and the densified bursts),
+five taps over 2.5 s, read end to end in fold against that recipe's 75.06%, DROW only.
+
+**What was built.**
+- `CalibrationNetwork(temporal_lags=...)` adds a zero-initialised convolution beside the bottleneck's `context`. It reads
+  past frames' bottlenecks, each turned onto the current sectors by its heading change, with its pose in the current
+  frame as three channels (`align_sectors`, `relative_pose`). With no lags it builds nothing, and the suite's
+  bit-identity tests still pass; a new temporal network starts as the single-frame one.
+- `forward` takes the past frames' scans and poses. `step` streams through a `TemporalCache` of bottlenecks for stage 3's
+  candidates and the CPU sweep, and reproduces the clip forward to 1e-5.
+- `step2 --temporal-span-s S --temporal-taps 5` sets the lags in seconds at each dataset's rate. 2.5 s is eight DROW
+  frames apart, the spacing that spanned 0.8 s on FROG.
+- Each training clip draws its augmentations once. The mirror reflects the past poses, the roll turns them with the
+  bearings, and the transplant's background (`transplant_background`, split out of `transplant` with the same draws)
+  is re-projected into every past frame (`reproject_background`), so a pasted wall stands still in the room.
+- The room, the context window and step 3b are refused with a temporal stage 2 rather than drawn per frame.
+
+**Checked on real data.** Each DROW test scan, re-projected into the frame 8 scans earlier through `relative_poses`,
+lands on what that frame recorded:
+
+| 1,528 DROW test frames where the robot moved > 0.3 m over 8 scans | median error | p90 |
+| --- | ---: | ---: |
+| **the true relative pose** | **0.018 m** | **0.040 m** |
+| no compensation | 0.110 m | 0.319 m |
+| left and heading change flipped | 0.070 m | 0.468 m |
+| forward flipped | 0.143 m | 0.448 m |
+
+The network's sector rotation uses the same sign as this re-projection, so it is checked by the same numbers.
+
+**Tests**: `tests/test_temporal_stage2.py` (23) and `tests/test_temporal_drow_queue.py` pin it. The suite's crop test,
+which stubs `_decode` with two arguments, caught a refactor that always passed `levels`; the old call shapes are
+restored. The full suite passes (2,432). One run had a transient access violation inside the cutout trainer's
+`train_epoch`, in a test this change does not touch; it passed alone and in the next full run.
+
 ## 64 slots cost no accuracy on any dataset: FROG 87.54%, JRDB 77.32%, DROW 68.18% -- the default for phase 3 (2026-11-24)
 
 *keywords: item 151, queue_slots64.py, frog_freeze_rec_oof_nofeat_slots64_stage3_s0 87.54, jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0 77.32, frog_freeze_rec_oof_nofeat_stage3_s0 87.37, jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0 77.57, --slots 64, memory phase 29% cheaper, the 2026-11-24 power cut resumed at epoch 13*

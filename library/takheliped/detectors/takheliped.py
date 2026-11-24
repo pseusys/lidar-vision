@@ -1143,7 +1143,8 @@ class CalibrationNetwork(nn.Module):
     (`context`); a DROW-style head giving every beam a person logit and a vote to the person's centre. The memory's prior, when the
     network has prior channels, enters at the bottleneck. `dropout` regularises the head's input only, so the decoder features
     stage 3 pools from stay deterministic; it holds no parameters. Neither the per-beam fine nor the bottleneck coarse temporal
-    convolution survived its ablation (`memory/rejected-ideas.md`). `input_features` "lfe" replaces the ten
+    convolution survived its ablation on FROG (`memory/rejected-ideas.md`); the coarse one is back as an option for DROW's
+    lower frame rate, `temporal_lags`, off by default (`forward`'s past frames, `step`'s cache). `input_features` "lfe" replaces the ten
     beam features with LFE's one input channel (`lfe_features`), for the attribution arm F1; "tunnel" keeps the ten and
     clips their depth deltas to DROW3's 1 m cutout depth.
     `gather_width_m` above zero inserts a `MetricGather` after the stem, so the first spatial layer reads a window of that many
@@ -1301,7 +1302,7 @@ class CalibrationNetwork(nn.Module):
         # cropped back off in `_finish`, leaving nothing of it visible to any caller.
         n = lifted.shape[-1]
         levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n), 4) if self.field_m > 0 else None
-        skips, bottom = self._encode(pad_beams(lifted, n), prior, levels)
+        skips, bottom = self._encode(pad_beams(lifted, n), prior) if levels is None else self._encode(pad_beams(lifted, n), prior, levels)
         return skips, bottom, levels, n
 
     def _context(self, bottom: Tensor, levels: Optional[List[Tensor]]) -> Tensor:
@@ -1344,7 +1345,7 @@ class CalibrationNetwork(nn.Module):
 
     def _finish(self, ranges: Tensor, context: Tensor, skips: List[Tensor], levels: Optional[List[Tensor]],
                 n: int) -> Tuple[Tensor, Tensor, Tensor]:
-        logit, votes, features = self._decode(context, skips, levels)
+        logit, votes, features = self._decode(context, skips) if levels is None else self._decode(context, skips, levels)
         left, _ = beam_pad(n)
         if left or features.shape[-1] != n:
             logit, votes, features = logit[:, left:left + n], votes[:, left:left + n], features[..., left:left + n]
