@@ -12,14 +12,15 @@
 - **JRDB**: the per-beam stage 2 with the synthetic room, two fold networks by index, the featureless out-of-fold memory
   at 64 slots with the 45-epoch floor. With `JRDB_DECODE` every seed is stamped with seed 0's merge radius.
 
-**Second partitions, one seed each**: FROG `balanced` and DROW `geometry-balanced` under the same recipes. DROW's
-densified bursts exist for `official` only, so its `geometry-balanced` run carries the transplant and the roll without
-them -- the one departure, stated.
+**Second partitions, one seed each**: FROG `balanced` and DROW `geometry-balanced` under the same recipes, densified
+bursts included (`geometry-balanced-densified`), and with the same readings as `official` (owner, 2026-11-25).
 
-**Readings, on every final memory**: the score calibration fitted on val (`calibrate_rescore.py --write`), FROG's
-phantoms per person-free frame (`empty_scene.py`), one scoring pass by the current code (person AP at 0.5 and 0.3 m,
-peak F1, EER, DROW's other classes), and last, alone on the host, the matched latency sweep on the CPU and then the GPU:
-every seed of every dataset, `ROUNDS` interleaved rounds, 2,000 consecutive test scans at batch 1.
+**Readings, on every final memory, both partitions alike**: the score calibration fitted on val (`calibrate_rescore.py
+--write`), FROG's phantoms per person-free frame (`empty_scene.py`; `official` on `transferred`'s person-free frames,
+`balanced` on its own test's), one scoring pass by the current code (person AP at 0.5 and 0.3 m, peak F1, EER,
+DROW's other classes), and last, alone on the host, the matched latency sweep on the CPU and then the GPU: every
+memory, `ROUNDS` interleaved rounds, 2,000 consecutive test scans at batch 1. The latency sweep reads test scans, which
+no DROW partition changes the sensor of, so it times DROW on `--dataset drow` alone.
 
     python queue_phase4.py --list
     python queue_phase4.py
@@ -141,7 +142,8 @@ def jrdb(seed: int) -> Tuple[List[Job], Job]:
 # ---- the second partitions, one seed each
 BALANCED_FROG = "frog_balanced_rec_oof_nofeat_slots64_stage3_s0"
 BALANCED_DROW = f"{DROW_NAME}_gb_day_oof_nofeat_slots64_stage3_s0"
-GB_LEVERS = ("--frog-mode", "geometry-balanced", "--enclose", "0", "--transplant", "0.5", "--roll-deg", "30")
+GB = ("--frog-mode", "geometry-balanced-densified")
+GB_LEVERS = ("--enclose", "0", "--transplant", "0.5", "--roll-deg", "30", *GB)
 
 
 def drow_geometry_balanced() -> Tuple[List[Job], Job]:
@@ -149,9 +151,9 @@ def drow_geometry_balanced() -> Tuple[List[Job], Job]:
     full, folds = CHECKPOINTS / f"{name}_s0", [CHECKPOINTS / f"{name}_day{k}_s0" for k in range(2)]
     jobs = [drow_stage2(name, *GB_LEVERS, seed=0),
             *(drow_stage2(f"{name}_day{k}", *GB_LEVERS, "--fold", str(k), "--folds", "2", "--fold-by", "day", seed=0) for k in range(2))]
-    jobs += [val_chosen(run, "--dataset", "drow", "--frog-mode", "geometry-balanced", needs=(run.name,)) for run in (full, *folds)]
+    jobs += [val_chosen(run, "--dataset", "drow", *GB, needs=(run.name,)) for run in (full, *folds)]
     memory = stage3(BALANCED_DROW, full / VAL_CHOSEN, [run / VAL_CHOSEN for run in folds], "--dataset", "drow", *DROW_FROZEN,
-                    "--frog-mode", "geometry-balanced", seed=0, needs=tuple(f"{run.name}_val_chosen" for run in (full, *folds)))
+                    *GB, seed=0, needs=tuple(f"{run.name}_val_chosen" for run in (full, *folds)))
     return jobs, memory
 
 
@@ -183,7 +185,12 @@ TRAINING += [*_balanced_frog_jobs, _balanced_frog, *_gb_jobs, _gb]
 
 FINALS = finals(MEMORIES)
 SECOND = [(_balanced_frog.name, CHECKPOINTS / "balanced_stage2_s0" / AVERAGED, ("--frog-mode", "balanced")),
-          (_gb.name, CHECKPOINTS / f"{DROW_NAME}_gb_s0" / VAL_CHOSEN, ("--dataset", "drow", "--frog-mode", "geometry-balanced"))]
+          (_gb.name, CHECKPOINTS / f"{DROW_NAME}_gb_s0" / VAL_CHOSEN, ("--dataset", "drow", *GB))]
+#: Every memory the readings cover, both partitions alike (owner, 2026-11-25).
+READ = [*FINALS, *SECOND]
+#: Where each FROG memory's phantoms are counted: `official`'s on `transferred`'s person-free frames, as the frozen
+#: release was; `balanced`'s on its own test's.
+PERSON_FREE = {(): (), ("--frog-mode", "balanced"): ("--frog-mode", "balanced", "--split", "test")}
 
 
 def memory_of(name: str) -> Path:
@@ -194,29 +201,33 @@ def needs_of(name: str) -> tuple:
     return (name,) if any(j.name == name for j in TRAINING) else ()
 
 
+def timing_flags(flags: Tuple[str, ...]) -> Tuple[str, ...]:
+    """The latency sweep's view of a dataset's flags: it reads test scans, and no DROW partition changes the sensor, so
+    DROW is timed on `--dataset drow` alone; its `--frog-mode` takes FROG's partitions only."""
+    return ("--dataset", "drow") if "drow" in flags else flags
+
+
 CALIBRATION = [Job(name=f"{name}_calibrated", outputs=(RESULTS / f"phase4_calibration_{name}.json",), needs=needs_of(name),
                    cli=("calibrate_rescore.py", "--memory", str(memory_of(name)), "--stage2", str(stage2),
                         "--out", str(RESULTS / f"phase4_calibration_{name}.json"), "--write"))
-               for name, stage2, _ in FINALS]
+               for name, stage2, _ in READ]
 PHANTOMS = [Job(name=f"{name}_phantoms", outputs=(RESULTS / f"phase4_phantoms_{name}.json",), needs=(f"{name}_calibrated",),
-                cli=("empty_scene.py", "--stage2", str(stage2), "--memory", str(memory_of(name)),
+                cli=("empty_scene.py", *PERSON_FREE[flags], "--stage2", str(stage2), "--memory", str(memory_of(name)),
                      "--out", str(RESULTS / f"phase4_phantoms_{name}.json")))
-            for name, stage2, flags in FINALS if not flags]
-SCORES = [Job(name=f"{name}_scored", outputs=(RESULTS / f"phase4_score_{name}.json",),
-              needs=(f"{name}_calibrated",) if (name, stage2, flags) in FINALS else needs_of(name),
+            for name, stage2, flags in READ if flags in PERSON_FREE]
+SCORES = [Job(name=f"{name}_scored", outputs=(RESULTS / f"phase4_score_{name}.json",), needs=(f"{name}_calibrated",),
               cli=("train_takheliped.py", "score", *flags, "--stage2", str(stage2), "--memory", str(memory_of(name)),
                    "--test-strides", "1", "5", "--out", str(RESULTS / f"phase4_score_{name}.json")))
-          for name, stage2, flags in [*FINALS, *SECOND]]
+          for name, stage2, flags in READ]
 #: Where each timing run writes: its own directory, since `latency` names the file after the device
-#: (`latency_cpu_t4.json`, `latency_gpu.json`). DROW's densified partition is a training partition, and the latency
-#: sweep reads test scans, which are `official`'s, so it takes `--dataset drow` alone.
+#: (`latency_cpu_t4.json`, `latency_gpu.json`).
 LATENCY_DIR = RESULTS / "phase4_latency"
 LATENCY_FILE = {"cpu": "latency_cpu_t4.json", "auto": "latency_gpu.json"}
 LATENCY = [Job(name=f"{name}_latency_{device}_r{r}", outputs=(LATENCY_DIR / f"{name}_{device}_r{r}" / LATENCY_FILE[device],),
-               cli=("tracking_baselines.py", "latency", *(f for f in flags if f not in DENSIFIED), "--stage2", str(stage2),
+               cli=("tracking_baselines.py", "latency", *timing_flags(flags), "--stage2", str(stage2),
                     "--memory", str(memory_of(name)), "--device", device, *(("--threads", "4") if device == "cpu" else ()),
                     "--frames", "2000", "--out", str(LATENCY_DIR / f"{name}_{device}_r{r}")))
-           for device in ("cpu", "auto") for r in range(1, ROUNDS + 1) for name, stage2, flags in FINALS]
+           for device in ("cpu", "auto") for r in range(1, ROUNDS + 1) for name, stage2, flags in READ]
 
 JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *LATENCY]
 

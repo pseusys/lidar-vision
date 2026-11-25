@@ -89,19 +89,32 @@ class TestTheSecondPartitions:
         a = parsed(job(q.BALANCED_FROG).cli)
         b = parsed(job(q.BALANCED_DROW).cli)
         assert (a["frog_mode"], a["seed"], a["slots"], a["candidate_features"]) == ("balanced", 0, 64, False)
-        assert (b["frog_mode"], b["seed"], b["slots"], b["candidate_features"]) == ("geometry-balanced", 0, 64, False)
+        assert (b["frog_mode"], b["seed"], b["slots"], b["candidate_features"]) == ("geometry-balanced-densified", 0, 64, False)
+
+    def test_drow_geometry_balanced_carries_the_official_recipe_densified_bursts_included(self):
+        for name in (f"{q.DROW_NAME}_gb_s0", f"{q.DROW_NAME}_gb_day0_s0", f"{q.DROW_NAME}_gb_day1_s0"):
+            mine, theirs = parsed(job(name).cli), parsed(next(j for j in combined.STAGE2 if j.name == name.replace("_gb", "")).cli)
+            assert {k for k in mine if k not in IGNORED and mine[k] != theirs[k]} == {"frog_mode"}
+            assert mine["frog_mode"] == "geometry-balanced-densified"
 
 
 class TestTheReadings:
+    MEMORIES = 3 + 5 + 5 + 2                       # every seed, and the two second partitions read alike
+
     def test_every_trained_memory_is_calibrated_on_val(self):
         calibrations = {j.name for j in q.JOBS if j.cli[0] == "calibrate_rescore.py"}
-        assert len(calibrations) == 3 + 5 + 5 and all("--split" not in job(n).cli for n in calibrations)
+        assert len(calibrations) == self.MEMORIES and all("--split" not in job(n).cli for n in calibrations)
 
-    def test_frog_counts_phantoms_on_every_seed(self):
-        assert len([j for j in q.JOBS if j.cli[0] == "empty_scene.py"]) == 3
+    def test_frog_counts_phantoms_on_every_memory_both_partitions(self):
+        counted = [j for j in q.JOBS if j.cli[0] == "empty_scene.py"]
+        assert len(counted) == 3 + 1 and sum("balanced" in j.cli for j in counted) == 1
 
-    def test_latency_is_timed_on_the_cpu_and_the_gpu_for_every_seed_last(self):
+    def test_every_memory_is_scored_once_after_its_calibration(self):
+        scored = [j for j in q.JOBS if j.cli[:2] == ("train_takheliped.py", "score")]
+        assert len(scored) == self.MEMORIES and all(j.needs == (f"{j.name[:-len('_scored')]}_calibrated",) for j in scored)
+
+    def test_latency_is_timed_on_the_cpu_and_the_gpu_for_every_memory_last(self):
         timed = [j for j in q.JOBS if j.cli[:2] == ("tracking_baselines.py", "latency")]
-        assert len(timed) == 2 * q.ROUNDS * 13
+        assert len(timed) == 2 * q.ROUNDS * self.MEMORIES
         assert {j.cli[j.cli.index("--device") + 1] for j in timed} == {"cpu", "auto"}
         assert q.JOBS[-len(timed):] == timed                              # nothing else runs beside them

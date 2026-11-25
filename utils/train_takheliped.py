@@ -290,11 +290,14 @@ def _frog_loader(split: str, missing_return_m: Optional[float], mode: str):
 
 #: DROW's partition built in the loader rather than read from disk: `official` with the training bursts densified.
 DENSIFIED = "official-densified"
+#: Each densified partition and the partition whose files it is: the training split's bursts densified, val and test
+#: the source's own. `geometry-balanced` carries the same recipe as `official` (owner, 2026-11-25).
+DENSIFIED_FROM = {DENSIFIED: "official", "geometry-balanced-densified": "geometry-balanced"}
 
 
 def source_partition(mode: str) -> str:
-    """The partition on disk that `mode` is built from -- itself, except for `DENSIFIED`, which is `official`'s files."""
-    return "official" if mode == DENSIFIED else mode
+    """The partition on disk that `mode` is built from -- itself, except for a densified one, which is its source's files."""
+    return DENSIFIED_FROM.get(mode, mode)
 
 
 def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
@@ -308,9 +311,10 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
 
     `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
     the unannotated scans between them (`utils/densify_bursts.py`); val and test are left as they are.
+    `geometry-balanced-densified` is the same for `geometry-balanced`.
     """
     ds = DROW_Dataset(split=split, verbose=False, mode=source_partition(mode))
-    if mode == DENSIFIED and split == "train":
+    if mode in DENSIFIED_FROM and split == "train":
         from densify_bursts import densify
         totals = densify(ds)
         print(f"train: DROW's bursts densified -- {totals['kept']} of {totals['intervals']} intervals matched, "
@@ -337,7 +341,7 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
                    loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25",
-                               DENSIFIED))
+                               *DENSIFIED_FROM))
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
