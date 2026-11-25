@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's inclusive memory: persons 72.60% against 75.48%, wheelchairs 82.75% and walkers 70.64% -- the person-only memory stays (2026-11-25)
+
+*keywords: item 158 closed, queue_freeze_checks.py, drow_softmax_k5_transplant_roll30_densified_merge-0.5-1-1.2-x0_day_oof_inclusive_slots64_long_stage3_s0 72.60, item 155 75.48, class_ap wheelchair 82.75 walker 70.64, DROW3 82.7 82.4 68.1, the memory lifts the other classes, person AP decides*
+
+**The run** (`queue_freeze_checks.py`, seed 0): DROW's full configuration (75.48%) with `--inclusive`, on the stage-2
+copies stamped with DROW's per-class merge radii (persons 0.5, wheelchairs 1.0, walkers 1.2 m). Every class's
+candidates enter the memory, each read with its class, and each is trained against labels of its own class. Same
+floor as the reference, so the flag is the only difference. Val's best came at epoch 45 of 53, 66.58% against the
+reference's 64.67%. DROW `official` test, every annotated frame, AP at 0.5 m.
+
+| DROW test, seed 0 | stage 2 alone | inclusive memory | person-only memory | DROW3, five frames with odometry (published) |
+| --- | ---: | ---: | ---: | ---: |
+| **person** | 60.64% | 72.60% | **75.48%** | 68.1% |
+| wheelchair | 77.53% | **82.75%** | -- | 82.7% |
+| walker | 47.46% | **70.64%** | -- | 82.4% |
+| person, AP at 0.3 m | 56.40% | 66.60% | 69.50% | -- |
+
+**Persons lose 2.88 pp, at the edge of DROW's 0.5-2.8 pp spread and on the wrong side, so the person-only memory
+stays**, as the agreed rule required on a tie. The person candidates are unchanged (60.64% both ways), so the loss is
+the memory's. Sharing it with wheelchairs costs the class every number here is compared on, which is what DROW3's
+authors reported of tuning for all classes at once.
+
+**The memory lifts the other classes far more than it costs persons**: wheelchairs +5.2 pp over their stage-2
+candidates, level with DROW3's five-frame figure, and walkers +23.2 pp. That finding stays citable from this run,
+one seed. `step3a --inclusive` stays in the code, off by default, as the plug-in for a deployment that needs every
+class.
+
 ## JRDB's 0.7 m merge radius end to end: 77.77% against 77.32%, a tie, and 4.7 pp worse at 0.3 m -- 0.5 m stays (2026-11-25)
 
 *keywords: item 156 closed, queue_freeze_checks.py, jrdb_field_k5_enclose_merge-0.7-x0_oof_nofeat_long_slots64_stage3_s0 77.77, jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0 77.32, AP at 0.3 m 67.86 against 72.57, the agreed tie rule*

@@ -318,7 +318,7 @@ DROW3 cutout retrained here at one frame (63.20%).
 | slot count -- **64 by default since 2026-11-25** | `--slots` | 64 | 64 | 64 | -- | 64 against 256: FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09% and 68.18 / 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
 | **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
 | chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
-| **inclusive memory** -- every class's candidates enter the memory, which reads each one's class beside score and place and rescores it against labels of its own class | `--inclusive` | n/a | *screening* | n/a | the dataset annotates several classes and the stage-2 head says them all | built 2026-11-25; one DROW seed decides it, on a tie the person-only memory stays. Person AP is still read on person candidates only, so another class can never be a person false positive |
+| **inclusive memory** -- every class's candidates enter the memory, which reads each one's class beside score and place and rescores it against labels of its own class | `--inclusive` | n/a | off | n/a | a deployment that needs every class, at a cost to persons | DROW, one seed: persons 72.60% against the person-only memory's 75.48% (-2.88 pp), but wheelchairs 77.53 -> 82.75% and walkers 47.46 -> 70.64% over their candidates. Person AP is read on person candidates only, so another class can never be a person false positive |
 
 > **64 slots and the freeze's "128 loses 0.74 pp"** (section 5.1) are different measurements. The freeze compared an
 > in-fold memory with features at one seed against three. The 64-slot rows compare the featureless out-of-fold memory
@@ -734,7 +734,7 @@ so they still run the commands they ran. A checkpoint loads as it was trained wh
 | `--fold` / `--folds` / `--fold-by` | 0 / 0 / `index` | 0-1 / 2 / FROG `recording`, DROW `day` | trains a fold network for out-of-fold candidates |
 | *step3a:* `--fold-stage2` | none | the two fold networks' checkpoints | out-of-fold candidates |
 | `--candidate-features` | off | off | the memory also reads stage 2's decoder features |
-| `--inclusive` | off | DROW: screening | every class's candidates, each one's class read beside score and place |
+| `--inclusive` | off | off (DROW's persons lose 2.88 pp) | every class's candidates, each one's class read beside score and place |
 | `--slots` | 64 | 64 | slot capacity |
 | `--min-epochs` / `--patience` / `--max-epochs` | 5 / 8 / 100 | DROW, JRDB `--min-epochs 45` | the training floor |
 | `--chunk-s` / `--recurrence` / `--dim` / `--heads` | 10 / `mingru` / 64 / 4 | -- | the adopted memory |
