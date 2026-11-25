@@ -1694,6 +1694,23 @@ def focal_loss(logit: torch.Tensor, target: torch.Tensor, mask: torch.Tensor) ->
 
 # ---------------------------------------------------------------- scoring
 
+def peak_f1(recs, precs) -> float:
+    """The best harmonic mean of precision and recall along a curve -- DROW's `_peakf1` (`plot_utils.py`), mirrored so
+    the scorer does not import matplotlib; `tests/test_peak_f1_eer.py` holds the two copies together."""
+    recs, precs = np.asarray(recs, np.float64), np.asarray(precs, np.float64)
+    return float(np.max(2 * precs * recs / np.clip(precs + recs, 1e-16, 2 + 1e-16))) if len(recs) else 0.0
+
+
+def equal_error_rate(recs, precs) -> float:
+    """Where precision and recall meet along a curve, averaged where they do not quite -- DROW's `_eer`, mirrored."""
+    recs, precs = np.asarray(recs, np.float64), np.asarray(precs, np.float64)
+    if not (precs != 0).any() or not (recs != 0).any():
+        return 0.0
+    p1, r1 = int(np.nonzero(precs != 0)[0][0]), int(np.nonzero(recs != 0)[0][0])
+    idx = int(np.argmin(np.abs(precs[p1:] - recs[r1:])))
+    return float((precs[p1 + idx] + recs[r1 + idx]) / 2)
+
+
 def score_detections(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M, fp_budget: Optional[float] = None) -> Dict[str, float]:
     """AP at `radius` over frames of (scores, xy, annotated people), plus precision, recall and false positives and negatives per frame
     at 0.3, read off the same precision-recall curve (`tracker_sweep.score_populated`). With `fp_budget`, also the model's own operating
@@ -1708,7 +1725,7 @@ def score_detections(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], ra
     n_gt, n = len(g_f), len(frames)
     if not sum(len(s) for s in d_s):    # nothing detected anywhere -- a rare class can do that -- is no precision-recall curve
         return dict(ap=0.0 if n_gt else float("nan"), precision=float("nan"), recall=0.0 if n_gt else float("nan"),
-                    fp_per_frame=0.0, fn_per_frame=n_gt / n, frames=n, people=n_gt)
+                    fp_per_frame=0.0, fn_per_frame=n_gt / n, frames=n, people=n_gt, peak_f1=0.0, eer=0.0)
     recs, precs, threshs = _prec_rec_2d(np.concatenate(d_s).astype(np.float32), np.concatenate(d_xy).astype(np.float32), np.concatenate(d_f),
                                          np.concatenate(g_xy).astype(np.float32), g_f, np.full(len(g_f), radius, np.float32))
     idx = np.nonzero(np.asarray(threshs) >= OPERATING_THRESHOLD)[0]
@@ -1716,7 +1733,7 @@ def score_detections(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], ra
     tp = float(recs[i]) * n_gt
     fp = tp * (1 - float(precs[i])) / float(precs[i]) if precs[i] > 0 else float("nan")
     result = dict(ap=_safe_auc(recs, precs), precision=float(precs[i]), recall=float(recs[i]), fp_per_frame=fp / n, fn_per_frame=(n_gt - tp) / n,
-                  frames=n, people=n_gt)
+                  frames=n, people=n_gt, peak_f1=peak_f1(recs, precs), eer=equal_error_rate(recs, precs))
     if fp_budget is not None:
         recs, precs = np.asarray(recs, np.float64), np.asarray(precs, np.float64)
         tps = recs * n_gt
@@ -3116,6 +3133,22 @@ def partition_note(stage2: dict, memory: dict, scored_on: str) -> dict:
     trained = [str(half.get("frog_mode") or "official") for half in (stage2, memory)]
     return dict(scored_on=scored_on, trained_on=trained,
                 cross_partition=any(mode != scored_on for mode in trained) or trained[0] != trained[1])
+
+
+def split_for_memory(name: str, limit: int, stage2: Path, device, memory_checkpoint: dict) -> Tuple[Split, DatasetSpec]:
+    """Split `name`'s candidates the way the stage-3 checkpoint was trained on them: its dataset and partition (stored in
+    the checkpoint), every class's candidates if it is inclusive, and no decoder features unless it read them; with the
+    dataset's spec. A reader that loaded the default instead would score a DROW or JRDB memory on FROG without a word."""
+    stored = memory_checkpoint.get("args", {})
+    spec = DATASETS[memory_checkpoint.get("dataset", stored.get("dataset", DEFAULT_DATASET))].decimated(
+        int(memory_checkpoint.get("beam_stride", stored.get("beam_stride", 1))))
+    mode = memory_checkpoint.get("frog_mode", stored.get("frog_mode", DEFAULT_MODE))
+    split = load_split(name, limit, stage2, device, mode, spec, is_inclusive(stored))
+    if not reads_candidate_features(stored):
+        split = without_features(split)
+    if is_inclusive(stored):
+        split = with_class_features(split, int(stored["memory_classes"]))
+    return split, spec
 
 
 def score_checkpoint(args) -> None:

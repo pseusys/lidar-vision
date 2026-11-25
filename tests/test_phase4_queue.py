@@ -1,0 +1,107 @@
+"""What `utils/queue_phase4.py` runs: the frozen recipe at its final seeds, each new seed its dataset's seed-0 run in
+everything but the seed (and the paths that follow from it), then the readings the owner asked for.
+
+The point of the tests is the comparison a mean over seeds rests on: a seed that differs from seed 0 in anything but
+its seed would put a second change inside the spread the seeds are meant to measure.
+"""
+import sys
+from pathlib import Path
+
+UTILS = Path(__file__).resolve().parents[1] / "utils"
+if str(UTILS) not in sys.path:
+    sys.path.insert(0, str(UTILS))
+
+import queue_combined_drow as combined  # noqa: E402
+import queue_drow_full_recipe as drow_reference  # noqa: E402
+import queue_out_of_fold as out_of_fold  # noqa: E402
+import queue_phase2 as phase2  # noqa: E402
+import queue_phase4 as q  # noqa: E402
+import queue_slots64 as slots64  # noqa: E402
+from train_takheliped import build_parser  # noqa: E402
+
+IGNORED = ("out_dir",)
+SEED_PATHS = {"seed", "stage2", "fold_stage2"}
+
+
+def parsed(cli):
+    assert cli[0] == "train_takheliped.py"
+    return vars(build_parser().parse_args(list(cli[1:])))
+
+
+def differences(arm, reference):
+    a, b = parsed(arm.cli), parsed(reference.cli)
+    return {k for k in a if k not in IGNORED and a[k] != b.get(k)}
+
+
+def job(name):
+    return next(j for j in q.JOBS if j.name == name)
+
+
+def stage3_jobs(prefix):
+    return [j for j in q.JOBS if j.name.startswith(prefix) and j.name.endswith(tuple(f"stage3_s{s}" for s in range(5)))]
+
+
+class TestTheSeeds:
+    def test_three_frog_five_drow_five_jrdb_with_seed_0_on_file(self):
+        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2, 3, 4)}
+
+    def test_every_frog_seed_is_seed_0s_memory_but_for_its_seed(self):
+        reference = next(j for j in slots64.JOBS if j.name.startswith("frog"))
+        for seed in q.SEEDS["frog"]:
+            arm = job(q.frog_stage3_name(seed))
+            assert differences(arm, reference) <= SEED_PATHS and parsed(arm.cli)["seed"] == seed
+
+    def test_every_drow_seed_is_the_full_configuration_without_the_floor(self):
+        for seed in q.SEEDS["drow"]:
+            arm = job(q.drow_stage3_name(seed))
+            assert differences(arm, drow_reference.JOBS[0]) <= SEED_PATHS | {"min_epochs", "inclusive"}
+            assert parsed(arm.cli)["min_epochs"] == 5.0                     # the floor is dropped on DROW (owner)
+            assert parsed(arm.cli)["inclusive"] is q.DROW_INCLUSIVE
+
+    def test_every_jrdb_seed_is_seed_0s_memory_with_the_floor(self):
+        for seed in q.SEEDS["jrdb"]:
+            arm = job(q.jrdb_stage3_name(seed))
+            assert differences(arm, slots64.JRDB) <= SEED_PATHS and parsed(arm.cli)["min_epochs"] == 45.0
+
+    def test_every_stage2_and_fold_network_of_a_seed_is_seed_0s_but_for_its_seed(self):
+        references = {f"{q.DROW_NAME}{part}_s0": j for part in ("", "_day0", "_day1") for j in combined.STAGE2 if j.name == f"{q.DROW_NAME}{part}_s0"}
+        references.update({j.name: j for j in phase2.JOBS if j.name.startswith("jrdb_field_k5_enclose") and j.cli[1] == "step2"})
+        references.update({j.name: j for j in out_of_fold.FROG_JOBS if j.cli[1:2] == ("step2",)})
+        compared = 0
+        for name0, reference in references.items():
+            for seed in range(1, 5):
+                mine = next((j for j in q.JOBS if j.name == name0[:-1] + str(seed)), None)
+                if mine is not None:
+                    assert differences(mine, reference) == {"seed"}, mine.name
+                    compared += 1
+        assert compared == 4 * 3 + 4 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
+
+
+class TestTheStampedDecode:
+    def test_seeds_are_stamped_with_seed_0s_settings_exactly_when_the_recipe_has_them(self):
+        stamps = [j for j in q.JOBS if j.cli[0] == "merge_radius_sweep.py"]
+        expected = len(q.SEEDS["jrdb"]) * bool(q.JRDB_DECODE) + len(q.SEEDS["drow"]) * bool(q.DROW_INCLUSIVE)
+        assert len(stamps) == expected and all("--apply" in j.cli for j in stamps)
+
+
+class TestTheSecondPartitions:
+    def test_frog_balanced_and_drow_geometry_balanced_at_one_seed(self):
+        a = parsed(job(q.BALANCED_FROG).cli)
+        b = parsed(job(q.BALANCED_DROW).cli)
+        assert (a["frog_mode"], a["seed"], a["slots"], a["candidate_features"]) == ("balanced", 0, 64, False)
+        assert (b["frog_mode"], b["seed"], b["slots"], b["candidate_features"]) == ("geometry-balanced", 0, 64, False)
+
+
+class TestTheReadings:
+    def test_every_trained_memory_is_calibrated_on_val(self):
+        calibrations = {j.name for j in q.JOBS if j.cli[0] == "calibrate_rescore.py"}
+        assert len(calibrations) == 3 + 5 + 5 and all("--split" not in job(n).cli for n in calibrations)
+
+    def test_frog_counts_phantoms_on_every_seed(self):
+        assert len([j for j in q.JOBS if j.cli[0] == "empty_scene.py"]) == 3
+
+    def test_latency_is_timed_on_the_cpu_and_the_gpu_for_every_seed_last(self):
+        timed = [j for j in q.JOBS if j.cli[:2] == ("tracking_baselines.py", "latency")]
+        assert len(timed) == 2 * q.ROUNDS * 13
+        assert {j.cli[j.cli.index("--device") + 1] for j in timed} == {"cpu", "auto"}
+        assert q.JOBS[-len(timed):] == timed                              # nothing else runs beside them

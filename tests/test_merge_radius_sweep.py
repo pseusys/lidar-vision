@@ -45,6 +45,28 @@ def pair_frame(rng, gap_m):
     return (scan, probs, votes), [np.array(people), np.zeros((0, 2))]
 
 
+class TestApply:
+    """`--apply`: stamp settings chosen on another seed's val without sweeping, so every seed of the frozen recipe decodes
+    alike -- the radius is part of the recipe once chosen, not re-chosen per seed."""
+
+    def test_it_stamps_every_named_checkpoint_and_reads_no_data(self, tmp_path):
+        import json
+        import torch
+        from merge_radius_sweep import main
+        from train_takheliped import decode_settings
+        paths = []
+        for run in ("full", "fold0", "fold1"):
+            (tmp_path / run).mkdir()
+            paths.append(tmp_path / run / "step2_calibration.best.pth")
+            torch.save(dict(model={}, args={"head": "binary"}), paths[-1])
+        out = tmp_path / "applied.json"
+        assert main(["--stage2", str(paths[0]), "--stamp", *map(str, paths[1:]), "--apply", "0.7", "--out", str(out)]) == 0
+        stamped = json.loads(out.read_text(encoding="utf-8"))["stamped"]
+        assert len(stamped) == 3
+        for path in stamped:
+            assert decode_settings(torch.load(path, weights_only=False)["args"]) == DecodeSettings((0.7,), 0.0)
+
+
 class TestSweep:
     def test_people_closer_than_the_default_radius_choose_a_smaller_one(self):
         rng = np.random.default_rng(0)

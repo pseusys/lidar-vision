@@ -20,6 +20,10 @@ networks alike, so out-of-fold candidates are decoded the same way -- and stage 
 
 DROW is scored on its `official` partition whatever the network trained on: densified labels are interpolated, and the
 choice has to rest on the annotations.
+
+Once chosen, the settings are part of the recipe: further seeds are stamped with them, not re-swept --
+
+    python merge_radius_sweep.py --stage2 <seed 1's stage 2> --stamp <its folds> --apply 0.5 1.0 1.2 --out <json>
 """
 import argparse
 import json
@@ -115,12 +119,23 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--batch", type=int, default=EVAL_BATCH)
     ap.add_argument("--stamp", type=Path, nargs="*", default=[],
                     help="further stage-2 checkpoints (the fold networks) to stamp with the chosen settings beside --stage2")
+    ap.add_argument("--apply", type=float, nargs="+", default=None, metavar="R",
+                    help="skip the sweep and stamp these radii (one, or one per class) -- settings chosen on seed 0's val, "
+                         "applied to another seed of the same recipe")
+    ap.add_argument("--apply-cross", type=float, default=0.0, help="with --apply: the radius across classes")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    if args.apply is not None:
+        settings = DecodeSettings(tuple(args.apply), args.apply_cross)
+        stamped = [] if settings.is_default else [str(stamp_decode(p, settings)) for p in [args.stage2, *args.stamp]]
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(dict(applied=settings.tag, stamped=stamped), indent=1), encoding="utf-8")
+        print(f"applied {settings.tag}: {len(stamped)} stamped", flush=True)
+        return 0
     device, _ = detect_device()
     spec = dataset_spec(args)
     angles = spec.angles()

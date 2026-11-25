@@ -25,6 +25,7 @@ dependencies = [
     "matplotlib~=3.7",
     "h5py~=3.7",
     "onnxruntime>=1.16",
+    "safetensors>=0.4",
     "certifi",
 ]
 dynamic = ["version"]

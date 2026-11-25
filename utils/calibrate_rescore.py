@@ -38,7 +38,7 @@ sys.path.insert(0, str(_HERE))
 
 from train_takheliped import (  # noqa: E402
     MATCH_RADIUS_M, OPERATING_THRESHOLD, PROBABILITY_EPS, detect_device, evaluate, evaluation_segments,
-    load_split, object_memory, score_detections,
+    object_memory, score_detections, split_for_memory,
 )
 
 #: LBFGS is used because the objective is convex in the pair it actually optimises (see `fit_calibration`), so this
@@ -280,14 +280,14 @@ def main() -> None:
         print(f"{args.memory.parent.name}: reusing {len(frames):,} cached frames from {args.frames}", flush=True)
     else:
         device, _ = detect_device()
-        split = load_split(args.split, args.limit_recordings, args.stage2, device)
         checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
+        split, spec = split_for_memory(args.split, args.limit_recordings, args.stage2, device, checkpoint)
         model = object_memory(checkpoint, split.data.features.shape[-1]).to(device)
-        print(f"{args.memory.parent.name}: calibrating on {args.split}, "
+        print(f"{args.memory.parent.name}: calibrating on {spec.name} {args.split}, "
               f"existing calibration {model.calibration}", flush=True)
         frames_out: Dict[str, list] = {}
         evaluate(model, split, device, args.stride, args.streams, evaluation_segments(split, 0, 0, 0),
-                 frames_out=frames_out, compute_metrics=False)
+                 frames_out=frames_out, compute_metrics=False, spec=spec)
         frames = frames_out["memory"]
         # A coasting report is not a rescored candidate: the transform cannot move its logit, so fitting on one and
         # then checking against a metric that counts it would compare two different sets. The frozen architecture has
