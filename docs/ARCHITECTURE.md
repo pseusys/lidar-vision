@@ -787,5 +787,13 @@ not contain its stage 2.** It names it in `args["stage2"]`, and the two are load
 
 **Candidate caches** live in `utils/.takheliped_cache/`, one pickle per stage-2 checkpoint, split and decode. The key
 carries the checkpoint's modification time, so a retrained stage 2 never reads a stale cache. They are derived data,
-rebuilt on demand, about 2.4 GB per DROW stage 2. A release ships the checkpoints alone, as
-`weights_archive/<release>/` with a `MANIFEST.md` (section 5.3).
+rebuilt on demand, about 2.4 GB per DROW stage 2.
+
+**A release** is no longer `.pth` files (owner, 2026-11-25), since loading a pickle runs code. `export_weights.py`
+writes each stage 2 + stage 3 pair as `<name>.stage2.safetensors`, `<name>.stage3.safetensors` and `<name>.json`. The
+JSON carries both checkpoints' stored `args`, so the shape keys, the stamped decode and the slot count, plus the
+memory's calibration, the dataset, the epochs, the source paths and each file's SHA-256. `load_pair(<name>.json)`
+rebuilds both networks with neither pickle nor a dataset. Fold networks are not exported; the recipe regenerates
+them. A release collects every seed of every dataset, marks the median-val seed of each as recommended, and goes
+into `weights_archive/<release>/` with a `MANIFEST.md`, as in section 5.3. It is not published until each dataset's
+licence is checked.

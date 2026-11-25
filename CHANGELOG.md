@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 4 prepared: the queue, the readings it needs, the release format, and DROW's densified bursts on `geometry-balanced` (2026-11-26)
+
+*keywords: item 134, utils/queue_phase4.py, utils/export_weights.py, safetensors 0.8.0, peak_f1, equal_error_rate, split_for_memory, calibrate_rescore reads the memory's dataset, merge_radius_sweep --apply, DENSIFIED_FROM, geometry-balanced-densified, 15747 of 17013 intervals, tests/test_phase4_queue.py, worktree phase4-prep merged*
+
+**Built in a worktree while the checks ran, tested in the gap after them, merged fast-forward.**
+- **`queue_phase4.py`** is the whole of phase 4 as the owner designed it:
+  - FROG seeds 1-2, DROW 1-4 without the floor, JRDB 1-4 with it. Each seed's stage 2, fold networks and memory are
+    its seed-0 run's in everything but the seed, checked flag for flag against the jobs that produced seed 0.
+  - FROG `balanced` and DROW `geometry-balanced` at one seed, under the same recipes.
+  - For all 15 memories: calibration on val, FROG's phantoms (both partitions), one scoring pass by the current code,
+    and last, alone, three interleaved latency rounds on the CPU and then the GPU.
+  - The two settings the last checks decided -- JRDB's radius and DROW's inclusive memory -- are constants, and both
+    checks fell back to the defaults the script already has.
+- **Peak F1 and EER** in `score_detections`, DROW's own definitions, mirrored rather than imported (the source module
+  pulls in matplotlib) and pinned equal to them by a test.
+- **A silent default fixed.** `calibrate_rescore.py` loaded FROG `official` whatever the memory was, so a DROW or JRDB
+  memory would have been calibrated on FROG frames without a word. `split_for_memory` now loads a split the way the
+  memory trained: its dataset, its partition, inclusive or not, features or not.
+- **`export_weights.py`**, the release format the owner approved: per pair, two `safetensors` files and a JSON config
+  carrying every stored argument, the stamped decode, the calibration and each file's SHA-256. `load_pair` rebuilds
+  both networks with no pickle and no dataset. `safetensors==0.8.0` is pinned.
+- **`merge_radius_sweep.py --apply`** stamps seed 0's chosen radii onto another seed without re-sweeping. Unused now
+  that both checks kept the defaults, but the path exists.
+- **`geometry-balanced-densified`** (owner: the second partition carries the same recipe). `DENSIFIED_FROM` maps each
+  densified partition to its source. Checked on the real files: `official-densified` reproduces its 15,348 of 16,775
+  intervals and 61,392 scans exactly, and `geometry-balanced-densified` densifies 15,747 of 17,013 and 62,988. Its day
+  folds hold 38,800 and 42,104 annotated scans.
+
+**Tests**: 40 new, all passing. Suite on `main` after the merge: 2,583 passed, the ROCm-flaky GPU test deselected and
+passing alone (18). Lint clean. In the worktree eight tests failed that check files under `checkpoints*/` and
+`library/takheliped/include/`, which a worktree does not have; on `main` they pass.
+
 ## DROW's inclusive memory: persons 72.60% against 75.48%, wheelchairs 82.75% and walkers 70.64% -- the person-only memory stays (2026-11-25)
 
 *keywords: item 158 closed, queue_freeze_checks.py, drow_softmax_k5_transplant_roll30_densified_merge-0.5-1-1.2-x0_day_oof_inclusive_slots64_long_stage3_s0 72.60, item 155 75.48, class_ap wheelchair 82.75 walker 70.64, DROW3 82.7 82.4 68.1, the memory lifts the other classes, person AP decides*
