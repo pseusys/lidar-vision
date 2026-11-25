@@ -250,10 +250,11 @@ class TestTheCutoutPathReadsThePartition:
         assert calls[0]["mode"] == "official"
 
     def test_the_flag_offers_every_dataset_s_partitions(self):
-        """Every partition the dataset classes read from disk. `official-densified` is not one: TAKHeLiPeD's trainer
-        builds it from `official` by interpolating labels into the training split (`utils/densify_bursts.py`)."""
+        """Every partition the dataset classes read from disk. The densified partitions are not: TAKHeLiPeD's trainer
+        builds each from its source by interpolating labels into the training split (`utils/densify_bursts.py`)."""
         import train
-        assert (set(DROW.partitions) | set(FROG.partitions)) - {"official-densified"} == set(train.PARTITIONS)
+        from train_takheliped import DENSIFIED_FROM
+        assert (set(DROW.partitions) | set(FROG.partitions)) - set(DENSIFIED_FROM) == set(train.PARTITIONS)
 
 
 class TestEachDatasetRefusesTheOther_sPartitions:

@@ -52,6 +52,7 @@ opencv-python==4.11.0.86
 scikit-learn==1.9.0
 matplotlib==3.11.1
 onnxruntime==1.28.0      # LFE-Peaks / LFE-PPN baselines and step-1 candidates
+safetensors==0.8.0       # the weight release format (utils/export_weights.py)
 optuna==4.8.0            # train.py --tune
 tqdm==4.70.0
 pytorch-lightning==2.6.5 # declared by the library
