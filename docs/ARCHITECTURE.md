@@ -342,9 +342,9 @@ where its training data was recorded? Every scan statistic tried as a cheaper te
 **There is no threshold.** Two datasets on one side and one on the other fix a direction, not a cut-off. A deployment
 that is partly in the training venue has no measured answer. **When in doubt, switching the parts on is the cheaper
 mistake**: where they are not needed they cost 0.5-1.8 pp (FROG), and where they are needed, leaving them off costs
-6-11 pp (DROW, JRDB). That asymmetry is the argument for making them the default. The argument for a drop-in is that
-the frozen FROG architecture stays the citable one. Phase 3 decides between a new default, with every FROG figure
-recomputed on it, and this drop-in.
+6-11 pp (DROW, JRDB). That asymmetry argued for making them the default. **Decided 2026-11-25 (owner): every plug-in
+stays off by default.** The default model is the simplest one, and each part is switched on explicitly for the
+datasets this table gives it.
 
 ---
 
@@ -674,8 +674,9 @@ inspection against the stitched panorama, queued.
 
 The stage-3 plug-ins were also run on FROG's frozen seed-0 stage 2. The featureless out-of-fold memory reads
 **87.37%**, and at 64 slots **87.54%**, against the frozen seed's 86.11% and the three-seed 86.29%: 1.1-1.4 pp,
-outside FROG's 0.17 pp spread. Adopting them changes the frozen FROG recipe, so it is phase 3's decision, the same
-as the per-beam norm's. FROG's stage 2 is unchanged by every proposal here.
+outside FROG's 0.17 pp spread. **Adopted on FROG 2026-11-25 (owner).** This changes the frozen FROG recipe's stage 3,
+so the multi-seed runs re-measure every FROG figure the memory touches. FROG's stage 2 is unchanged by every proposal
+here.
 
 ---
 
