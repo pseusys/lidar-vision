@@ -273,9 +273,15 @@ necessary -- which is what a write-up should say about it.
 **Status 2026-11-14: the frame-rate half of that clause is met on DROW, and the diagnosis since then argues the
 other way.** DROW runs at 12.7 Hz, so the same five taps eight frames apart span **2.52 s** rather than 0.8 s,
 which lands where 63-71% of DROW people have moved a body width; DROW people are 8-10 pp more mobile than FROG's
-at every horizon; and the object memory there is confined to isolated 7.5 s annotation bursts, since the ~24 s gap
-between them exceeds the slots' 10 s fade, so no gradient crosses one and the memory's cold start -- the one place
-it cannot help -- is a far larger share of DROW's supervised frames than of FROG's. Against that, DROW's stage-2
+at every horizon; and the convolution puts motion inside stage 2, where the memory can only rescore
+candidates it is handed -- and on DROW the candidates are the binding term. **One argument made for it on
+2026-11-14 and withdrawn the same day**: that the memory is cold at each annotation burst, which it is not. Stage
+3's test pass runs whole recordings with zero warm-up frames, stepping the memory over every raw frame from frame
+0, and stage 2 emits candidates on unannotated frames too, so the memory is warm at essentially every scored frame
+and a 1.6-2.5 s convolution window sits strictly inside what it already integrates -- which is the reason this
+entry gives for rejecting it in the first place, holding *more* cleanly on DROW than on FROG. The 24 s gap stops
+gradients crossing it, a limit on learning long-horizon behaviour, not a cold start at inference. Against that,
+DROW's stage-2
 deficit was traced to *generalisation* rather than to capacity or to missing temporal context: train / test 2.16
 against the cutout's 1.05, from a whole-scan normalisation and a field reaching training-scene context. This
 convolution adds 20.6% more parameters and more odometry-aligned views of the same training rooms, which pushes
