@@ -292,6 +292,7 @@ detector sd 0.17 pp; JRDB's stage 2 3.0 pp.
 | metric receptive field (range-gated kernels) | `--field-m 1.0` | off | off | off | not found | +4.23 pp on a weaker DROW stage 2, nothing on the adopted one (-2.06 / +0.47 pp); FROG -2.7 pp; JRDB ties; +3.0 ms CPU |
 | coarse temporal convolution over past frames | `--temporal-span-s 2.5` | off | off | off | not found | DROW stage 2 +2.70 pp, whole detector -0.62 pp (74.44 against 75.06%): the memory takes back what it adds |
 | whole-scan aggregator | `--aggregator` | off | off | off | -- | a tie on FROG, and 16,384 parameters saved |
+| **merge radius per class** -- stage 2's decode suppression, chosen on val and stamped into a copy of the stage-2 checkpoint | `merge_radius_sweep.py` | 0.5 m | person 0.5, wheelchair **1.0**, walker **1.2 m**; nothing across classes | val chose 0.7 m; *end to end queued* | val chooses per dataset and class; the default wins ties | DROW test: wheelchair 68.72 -> 77.53%, walker 41.26 -> 47.46%, persons unchanged; suppressing across classes costs DROW's persons 1.7-4.9 pp on val; JRDB's test ties at stage 2 (70.95 / 71.11%); FROG's val keeps 0.5 m |
 
 **Stage 2, training only.** These cost training time and nothing at inference.
 
@@ -317,6 +318,7 @@ DROW3 cutout retrained here at one frame (63.20%).
 | slot count -- **64 by default since 2026-11-25** | `--slots` | 64 | 64 | 64 | -- | 64 against 256: FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09% and 68.18 / 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
 | **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
 | chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
+| **inclusive memory** -- every class's candidates enter the memory, which reads each one's class beside score and place and rescores it against labels of its own class | `--inclusive` | n/a | *screening* | n/a | the dataset annotates several classes and the stage-2 head says them all | built 2026-11-25; one DROW seed decides it, on a tie the person-only memory stays. Person AP is still read on person candidates only, so another class can never be a person false positive |
 
 > **64 slots and the freeze's "128 loses 0.74 pp"** (section 5.1) are different measurements. The freeze compared an
 > in-fold memory with features at one seed against three. The 64-slot rows compare the featureless out-of-fold memory
@@ -593,7 +595,8 @@ Everything else is section 5.1's value. The FROG -> DROW zero-shot and fine-tune
 | training partition | **`official-densified`** | `official` | plug-in |
 | geometry | **transplant 0.5** (1,824 donors on the densified partition) | none | plug-in |
 | beam roll | **30 deg** | none | plug-in |
-| beam target, decoder, aggregator | 0.3 m Gaussian, `nms-mean` at 0.5 m, off | the same | inherited |
+| beam target, decoder, aggregator | 0.3 m Gaussian, `nms-mean`, off | the same | inherited |
+| merge radius | person **0.5**, wheelchair **1.0**, walker **1.2 m**, nothing across classes | 0.5 m | chosen on val (`merge_radius_sweep.py`); person candidates unchanged |
 | stage-2 weights | **val chooses** -- the val-best checkpoint on every combined run | the recipe's average | DROW peaks at epochs 5.5-10.5, past every recipe window |
 | stage-3 candidates | **featureless, out of fold**, two folds by calendar day | in fold, with features | plug-in; DROW ties either way |
 | slots / training floor | **64 / 45 epochs** | 256 / 5 | plug-ins; val is one recording (71% of its people) |
@@ -700,6 +703,11 @@ for flag.
 `calibrate_rescore.py` fits the post-hoc temperature and bias of section 5.4 on val and writes them into the stage-3
 checkpoint. `tracking_baselines.py latency --device cpu --threads 4` is the one CPU protocol.
 
+`merge_radius_sweep.py --stage2 <ckpt> --stamp <fold ckpts>` chooses stage 2's decode on val: a merge radius per class,
+then a radius across classes. Where val moves off the default (0.5 m, nothing across classes), it writes copies of the
+full and fold networks that decode that way, `step2_calibration.<source>.merge-<radii>-x<cross>.pth`. Stage 3 is then
+trained on those copies. Every reader of candidates decodes a stamped copy its own way, under its own cache key.
+
 ### 7.2 Defaults and the flags that matter
 
 **Defaults are the simplest model**: the frozen FROG stage 2 and the adopted memory (64 slots, no decoder features),
@@ -726,6 +734,7 @@ so they still run the commands they ran. A checkpoint loads as it was trained wh
 | `--fold` / `--folds` / `--fold-by` | 0 / 0 / `index` | 0-1 / 2 / FROG `recording`, DROW `day` | trains a fold network for out-of-fold candidates |
 | *step3a:* `--fold-stage2` | none | the two fold networks' checkpoints | out-of-fold candidates |
 | `--candidate-features` | off | off | the memory also reads stage 2's decoder features |
+| `--inclusive` | off | DROW: screening | every class's candidates, each one's class read beside score and place |
 | `--slots` | 64 | 64 | slot capacity |
 | `--min-epochs` / `--patience` / `--max-epochs` | 5 / 8 / 100 | DROW, JRDB `--min-epochs 45` | the training floor |
 | `--chunk-s` / `--recurrence` / `--dim` / `--heads` | 10 / `mingru` / 64 / 4 | -- | the adopted memory |
@@ -754,8 +763,12 @@ rebuilds the network it was trained as with no flags passed:
   `norm`, `field_m`, `temporal_lags`
 - head: `vote_frame`, `head`, `class_norm`, `classes`
 
+- decode, not shape: `merge_radii_m`, `cross_class_m`, present once stamped (`decode_settings`)
+
 A key missing from an older checkpoint falls back to the constructor's default. `object_memory(checkpoint, ...)` does
-the same for stage 3: the slot count, the rescoring arms, the frame and the calibration. **A stage-3 checkpoint does
+the same for stage 3: the slot count, the rescoring arms, the frame and the calibration. It also reads whether the
+memory reads decoder features (`candidate_features`, or the older `no_candidate_features`), and whether it is
+inclusive (`inclusive`, `memory_classes`). **A stage-3 checkpoint does
 not contain its stage 2.** It names it in `args["stage2"]`, and the two are loaded as a pair.
 
 | file, in the run directory | written by | what it is |
@@ -765,6 +778,7 @@ not contain its stage 2.** It names it in `args["stage2"]`, and the two are load
 | `step2_calibration.last.pth` | `step2 --select last` | the last weights, DR-SPAAM's protocol |
 | `step2_calibration.averaged.pth`, `averaging.json` | `average_checkpoints.py` | the recipe's average and its val ranking |
 | `step2_calibration.val_chosen.pth`, `averaging.val_chosen.json` | `average_checkpoints.py --val-chosen` | val's pick, which may be the unaveraged best |
+| `step2_calibration.<source>.merge-<radii>-x<cross>.pth` | `merge_radius_sweep.py` | the same weights, with the decode val chose stored as `merge_radii_m` and `cross_class_m` in its `args` |
 | `step3a_object_memory.best.pth` | `step3a` | the val-best memory, the one scored and shipped |
 | `step3a_object_memory.<chunk>s.best.pth` | `step3a` | the best within one chunk-length stage |
 | `step2_results.json`, `step3a_results.json` | each mode | the training history and the test scores |

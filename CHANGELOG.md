@@ -38,6 +38,76 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The merge radius chosen on val: persons stay at 0.5 m on DROW and FROG, JRDB's val moves to 0.7 m and its test ties; DROW's wheelchairs merge at 1.0 m (2026-11-25)
+
+*keywords: item 156, utils/merge_radius_sweep.py, joint_decode, DecodeSettings, decode_settings, stamp_decode, score_classes, merge-0.5-1-1.2-x0, merge-0.7-x0, results/merge_radius_drow.json, results/merge_radius_jrdb.json, results/merge_radius_frog.json, cross-class suppression costs person AP, per-class AP against DROW3, score_detections no detections*
+
+**What was built** (owner, 2026-11-25: measure the merge radius before freezing, per class on a multi-class head).
+`joint_decode` decodes every class with `nms-mean` at its own radius, then lets a detection remove weaker ones of
+other classes within a cross-class radius. At 0.5 m with no cross-class radius its person rows are `decode_frame`'s
+bit for bit. The settings travel in the stage-2 checkpoint's `args`: `merge_radius_sweep.py` writes a stamped copy
+where val moves, and stage 3, `score` and the latency sweep decode that copy its way, under its own cache key.
+`score_classes` scores each class against its own labels, as DROW's papers do. `score_detections` used to crash on a
+class with labels and no detection at all; it now scores it 0.
+
+**The sweep** (seed 0, each dataset's adopted stage 2). It ran once over val's annotated frames (FROG every 5th), with
+radii 0.3-0.8 m, and 0.3-1.2 m for DROW once its wheelchairs peaked at 0.8. Each class was chosen on its own val AP
+with nothing suppressed across classes, then the cross-class radius on person AP. The default wins ties. Test was read
+once.
+
+| stage 2, seed 0 | class | val AP at 0.5 m -> chosen | chosen | test AP, 0.5 m -> chosen |
+| --- | --- | ---: | ---: | ---: |
+| DROW | person | 48.52% (the best) | **0.5 m** | 60.64% -> 60.64% |
+| DROW | wheelchair | 64.05 -> 70.64% | **1.0 m** | 68.72 -> **77.53%** |
+| DROW | walker | 18.08 -> 20.25% | **1.2 m**, the grid's edge on 219 val walkers | 41.26 -> **47.46%** |
+| JRDB | person | 65.03 -> 66.88% | **0.7 m** | 71.11 -> 70.95%: recall 92.7 -> 90.1%, FP 13.9 -> 10.9 a frame |
+| FROG | person | 77.38% (the best) | **0.5 m** | 82.78%, unchanged |
+
+**The default decode reproduces the recorded stage-2 test AP** to the decimal: DROW 60.64% and JRDB 71.11%. That is
+the real-data check of the new path.
+
+**Suppressing across classes costs DROW's persons**, val 48.52% -> 46.86% at 0.3 m and 43.60% at 0.5 m, so it stays
+off. A person pushing a wheelchair stands inside it. DROW3 tied the same choice the other way: it decoded across
+classes and found separate per-class decoding about 1% better.
+
+**Against DROW3's published per-class AUC at one frame** (82.1 / 71.0 / 59.4% for wheelchair, walker, person;
+arXiv 1804.02463, Table II), our stage 2 alone reads 77.53 / 47.46 / 60.64%. Persons are level; walkers trail by 24 pp
+and wheelchairs by 5.
+
+**What follows.**
+- **DROW's person candidates are unchanged**, so its person-only memory needs no retrain. The stamped copies
+  (`step2_calibration.val_chosen.merge-0.5-1-1.2-x0.pth`, full and both day folds) feed the inclusive screen.
+- **FROG** is unchanged; nothing is stamped.
+- **JRDB's val moved and its test tied at stage 2.** Under the agreed method its stage 3 is retrained once on the
+  stamped copies (`merge-0.7-x0`, full and both folds) against 77.32%. That run is queued.
+
+## The inclusive memory built: every class's candidates, each read with its class, person AP still on persons (2026-11-25)
+
+*keywords: item 158, step3a --inclusive, is_inclusive, memory_classes, with_class_features, decode_classes, SequenceCandidates cls other_xy other_cls, __post_init__, candidate_cache_path inclusive -classes, evaluate class_ap, tests/test_inclusive_memory.py, DROW and DROW3 decode all classes, DR-SPAAM and Li2Former person-only*
+
+**Why** (owner, approved 2026-11-25). DROW's own authors treated the classes alike at stage 2: one softmax, one
+decode, every class scored at 0.5 m (DROW 2016, DROW3 2018). DR-SPAAM and Li2Former train persons only; Li2Former's
+released head is one logit. Stage 2 here already has DROW's softmax head. The question is whether the memory should
+treat the classes alike too.
+
+**What `step3a --inclusive` does.**
+- Candidates of every class enter the memory: `decode_classes`, the joint decode's best 64 by score.
+- Each candidate's class is one-hot in the memory's existing feature input (`with_class_features`), beside score and
+  place, so the memory's architecture is unchanged. Slot matching stays class-blind.
+- A candidate is a training target only for a label of its own class.
+- Person AP, which selects the checkpoint and leads every report, is read on person candidates alone. `evaluate` now
+  filters by class, so a wheelchair can never be a person false positive. Each other class's AP is reported beside it
+  as `class_ap`.
+- It refuses `--candidate-features` and a binary stage 2.
+
+`SequenceCandidates` gains `cls`, `other_xy` and `other_cls`. A `__post_init__` fills them as "all persons, no other
+labels", so every cache and test built before reads exactly as it did. All-class candidates are cached apart
+(`-classes` in the key). Densified DROW frames interpolate all three classes (`densify_bursts.py`), so the targets
+there are consistent.
+
+**Tests**: `tests/test_inclusive_memory.py` (11). Suite: 2,542 passed with the ROCm-flaky GPU test deselected, and
+that file passes alone (18). Lint clean.
+
 ## Stage 3's defaults are the adopted memory: 64 slots and no decoder features; every older queue pins the old ones (2026-11-25)
 
 *keywords: item 157, --candidate-features, --no-candidate-features, reads_candidate_features, object_memory feature_dim, step3a set_defaults slots 64, run_queue.OLD_STAGE3_DEFAULTS, tests/test_stage3_defaults.py, test_balanced_queue, test_jrdb_cutout_training access violation*
@@ -57,9 +127,10 @@ line still wins, which is how the out-of-fold and 64-slot arms keep theirs.
 
 **Tests**: `tests/test_stage3_defaults.py` covers the parser, the five ways a checkpoint can record the features, a
 featureless memory ignoring features handed to it, and every one of the 57 queue scripts naming both settings. Eleven
-existing tests follow the renamed flag. The suite passes, 2,506 tests with `test_jrdb_cutout_training`'s GPU test
-deselected, and that file passes alone (18). It crashed the full suite twice with a ROCm access violation in
-`train.py`, which this change does not touch (`memory/gotchas.md`).
+existing tests follow the renamed flag. The suite passes, 2,506 tests, and `test_jrdb_cutout_training` passes alone
+(18). Its GPU test crashed two earlier full runs with a ROCm access violation in `train.py`, which this change does not
+touch (`memory/gotchas.md`). The passing run was meant to deselect it, but the node id missed its class, so it ran and
+passed.
 
 ## DROW's whole proposed configuration once: 75.48%, a tie with 75.09% -- 64 slots become DROW's, and the training floor changed nothing there (2026-11-25)
 

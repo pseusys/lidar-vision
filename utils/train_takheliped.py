@@ -165,6 +165,21 @@ class SequenceCandidates:
     gt_covered: np.ndarray
     features: np.ndarray
     free_range: np.ndarray
+    #: Each candidate's class `[T, P]`, `DatasetSpec.classes` order, the person 0 -- every candidate is a person unless the
+    #: memory is inclusive (`step3a --inclusive`), so a recording or cache built before classes existed reads as all persons.
+    cls: Optional[np.ndarray] = None
+    #: The annotated objects of every class but the person `[T, G2, 2]` and their classes `[T, G2]`, -1 where padded: what
+    #: an inclusive memory's other classes are scored against. `gt_xy` stays the people, which every other path reads.
+    other_xy: Optional[np.ndarray] = None
+    other_cls: Optional[np.ndarray] = None
+
+    def __post_init__(self):
+        if self.cls is None:
+            self.cls = np.zeros(self.score.shape, np.int8)
+        if self.other_xy is None:
+            self.other_xy = np.zeros((len(self.score), 1, 2), np.float32)
+        if self.other_cls is None:
+            self.other_cls = np.full((len(self.score), 1), -1, np.int8)
 
 
 SECTOR_BEAMS = BEAM_DIVISOR     # stage 2's bottleneck sits three halvings below the beam grid, so a sector is 8 beams
@@ -396,19 +411,25 @@ def laser_angles(device, spec: DatasetSpec = FROG) -> torch.Tensor:
 def build_candidates(ds, candidates_of, top_p: int, radius: float, recordings: int = 0,
                      spec: DatasetSpec = FROG) -> List[SequenceCandidates]:
     """Candidates for every recording of `ds`: `candidates_of(s)` gives recording `s`'s per-frame candidates `(score, x, y)` `[K, 3]`
-    with the detector's features `[K, C]`; the `top_p` best per frame are kept, with annotations attached."""
+    with the detector's features `[K, C]`, and for an inclusive memory each candidate's class `[K]` as a third element; the
+    `top_p` best per frame are kept, with annotations attached. A candidate is a target for a label of its own class only."""
+    def xy_of(polar) -> np.ndarray:
+        return np.array([project_cartesian_from_polar(r, phi) for r, phi in spec.real_people(polar)], dtype=np.float64).reshape(-1, 2)
+
     out = []
     for s in range(min(recordings, len(ds.scans)) if recordings else len(ds.scans)):
         scans = spec.thin(np.asarray(ds.scans[s], np.float32))
         n = len(scans)
         annotated = np.zeros(n, dtype=bool)
         people = [np.empty((0, 2))] * n
+        others: List[Tuple[np.ndarray, ...]] = [tuple(np.empty((0, 2)) for _ in spec.other_detections)] * n
         for d in range(len(ds.det_id[s])):
             i = int(ds.idet2iscan[s][d])
             annotated[i] = True
-            people[i] = np.array([project_cartesian_from_polar(r, phi) for r, phi in spec.real_people(ds.det_wp[s][d])],
-                                 dtype=np.float64).reshape(-1, 2)
+            people[i] = xy_of(ds.det_wp[s][d])
+            others[i] = tuple(xy_of(getattr(ds, name)[s][d]) for name in spec.other_detections)
         g = max(1, max(len(p) for p in people))
+        g2 = max(1, max(sum(len(o) for o in frame) for frame in others))
         frames = candidates_of(s)
         seq = SequenceCandidates(
             xy=np.zeros((n, top_p, 2), np.float32), score=np.zeros((n, top_p), np.float32), valid=np.zeros((n, top_p), bool),
@@ -416,15 +437,24 @@ def build_candidates(ds, candidates_of, top_p: int, radius: float, recordings: i
             annotated=annotated, gt_xy=np.zeros((n, g, 2), np.float32), gt_valid=np.zeros((n, g), bool), gt_covered=np.zeros((n, g), bool),
             features=np.zeros((n, top_p, frames[0][1].shape[1] if frames else 0), np.float16),
             free_range=free_range_profile(torch.from_numpy(scans), spec.sectors, spec.max_range_m).numpy().astype(np.float16),
+            cls=np.zeros((n, top_p), np.int8), other_xy=np.zeros((n, g2, 2), np.float32), other_cls=np.full((n, g2), -1, np.int8),
         )
-        for i, (c, f) in enumerate(frames):
+        for i, (c, f, *k) in enumerate(frames):
+            k = np.asarray(k[0] if k else np.zeros(len(c)), np.int8)
             order = np.argsort(-c[:, 0], kind="stable")[:top_p]
-            c, f = c[order], f[order]
+            c, f, k = c[order], f[order], k[order]
             seq.xy[i, :len(c)], seq.score[i, :len(c)], seq.valid[i, :len(c)], seq.features[i, :len(c)] = c[:, 1:], c[:, 0], True, f
+            seq.cls[i, :len(c)] = k
             m = len(people[i])
             seq.gt_xy[i, :m], seq.gt_valid[i, :m] = people[i], True
+            labelled = [(cc, xy) for cc, objects in enumerate(others[i], start=1) for xy in objects]
+            if labelled:
+                seq.other_cls[i, :len(labelled)] = [cc for cc, _ in labelled]
+                seq.other_xy[i, :len(labelled)] = [xy for _, xy in labelled]
             if annotated[i]:
-                seq.target[i], seq.gt_covered[i, :m] = candidate_targets(seq.xy[i], seq.valid[i], people[i], radius)
+                seq.target[i], seq.gt_covered[i, :m] = candidate_targets(seq.xy[i], seq.valid[i] & (seq.cls[i] == 0), people[i], radius)
+                for cc, objects in enumerate(others[i], start=1):
+                    seq.target[i] |= candidate_targets(seq.xy[i], seq.valid[i] & (seq.cls[i] == cc), objects, radius)[0]
         out.append(seq)
     return out
 
@@ -446,9 +476,15 @@ def without_odometry(split: Split) -> Split:
 
 
 def without_features(split: Split) -> Split:
-    """`split` with no decoder features on its candidates (`step3a --no-candidate-features`): the memory then reads each
+    """`split` with no decoder features on its candidates (the default memory since 2026-11-25): the memory then reads each
     candidate's score and place alone, so it is not tied to the stage 2 whose features it trained on."""
     return replace(split, data=replace(split.data, features=split.data.features[..., :0]))
+
+
+def with_class_features(split: Split, classes: int) -> Split:
+    """`split` with each candidate's class as its only feature, one-hot over `classes` (`step3a --inclusive`): what the
+    inclusive memory reads beside score and place."""
+    return replace(split, data=replace(split.data, features=np.eye(classes, dtype=np.float16)[split.data.cls.astype(np.int64)]))
 
 
 def frame_periods(time: np.ndarray, offsets: np.ndarray, lengths: np.ndarray, frames: int) -> np.ndarray:
@@ -474,13 +510,14 @@ def mean_frame_period(time: np.ndarray, offsets: np.ndarray, lengths: np.ndarray
 
 def pack(seqs: Sequence[SequenceCandidates], spec: DatasetSpec = FROG) -> Split:
     g = max(s.gt_xy.shape[1] for s in seqs)
+    g2 = max(s.other_xy.shape[1] for s in seqs)
     widened = []
     for s in seqs:
-        pad = g - s.gt_xy.shape[1]
-        widened.append(SequenceCandidates(
-            s.xy, s.score, s.valid, s.target, s.pose, s.time, s.annotated,
-            np.pad(s.gt_xy, ((0, 0), (0, pad), (0, 0))), np.pad(s.gt_valid, ((0, 0), (0, pad))), np.pad(s.gt_covered, ((0, 0), (0, pad))), s.features,
-            s.free_range,
+        pad, pad2 = g - s.gt_xy.shape[1], g2 - s.other_xy.shape[1]
+        widened.append(replace(
+            s, gt_xy=np.pad(s.gt_xy, ((0, 0), (0, pad), (0, 0))), gt_valid=np.pad(s.gt_valid, ((0, 0), (0, pad))),
+            gt_covered=np.pad(s.gt_covered, ((0, 0), (0, pad))), other_xy=np.pad(s.other_xy, ((0, 0), (0, pad2), (0, 0))),
+            other_cls=np.pad(s.other_cls, ((0, 0), (0, pad2)), constant_values=-1),
         ))
     data = SequenceCandidates(**{f.name: np.concatenate([getattr(s, f.name) for s in widened]) for f in fields(SequenceCandidates)})
     lengths = np.array([len(s.time) for s in seqs])
@@ -1046,6 +1083,18 @@ def decode_candidates(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, vo
     return candidates, candidate_pooling_weights(candidates[:, 1:], vote_xy, prob, VOTE_DECODING["vote_collect_radius"])
 
 
+def decode_classes(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes: np.ndarray, top_p: int, max_range_m: float,
+                   settings: DecodeSettings) -> Tuple[np.ndarray, np.ndarray]:
+    """An inclusive memory's candidates: the best `top_p` of every class, `joint_decode`'s rows `(class, score, x, y)` `[K, 4]`,
+    with each one's pooling weights over the beams `[K, N]`; beams at the range limit cast no votes, as in `decode_candidates`."""
+    clean = anchor_ranges(scan, max_range_m)
+    probs = np.where(clean[:, None] < max_range_m, probs, 0.0)
+    rows = joint_decode(clean, angles, probs, votes, settings)[:top_p]
+    r, phi = _win2global(clean, angles, votes[:, 0], votes[:, 1])
+    vote_xy = np.stack([r * -np.sin(phi), r * np.cos(phi)], axis=1)
+    return rows, candidate_pooling_weights(rows[:, 2:], vote_xy, probs.sum(axis=1), VOTE_DECODING["vote_collect_radius"])
+
+
 def network_shape(args: Dict[str, str]) -> Dict[str, object]:
     """The `CalibrationNetwork` arguments a stage-2 run's `args` (stored as strings) fix, because they change what the input means
     or which weights exist: the range limit, the input (`--input-features`), the widths (`--channels`), the metric gather
@@ -1134,6 +1183,12 @@ def reads_candidate_features(args: Dict[str, str]) -> bool:
     return args.get("no_candidate_features") != "True"
 
 
+def is_inclusive(args: Dict[str, str]) -> bool:
+    """Whether a stage-3 checkpoint's memory is inclusive (`step3a --inclusive`): it read every class's candidates, each
+    one's class one-hot as its features (`with_class_features`), `memory_classes` wide."""
+    return args.get("inclusive") == "True"
+
+
 def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = None, **overrides) -> ObjectMemory:
     """A stage-3 checkpoint's memory, shaped the way it was trained.
 
@@ -1179,7 +1234,8 @@ def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = 
     fitted = checkpoint.get("calibration")
     if fitted is not None:
         shape["calibration"] = (float(fitted["temperature"]), float(fitted["bias"]))
-    memory = ObjectMemory(rules, feature_dim=feature_dim if reads_candidate_features(args) else 0, **{**shape, **overrides})
+    width = int(args["memory_classes"]) if is_inclusive(args) else feature_dim if reads_candidate_features(args) else 0
+    memory = ObjectMemory(rules, feature_dim=width, **{**shape, **overrides})
     state = checkpoint["model"]
     if memory.rescore is None:                           # the no-rescore arm drops the head, so its trained weights have nowhere to go
         state = {k: v for k, v in state.items() if not k.startswith("rescore")}
@@ -1546,11 +1602,12 @@ def anchor_ranges(scans: np.ndarray, max_range_m: float) -> np.ndarray:
 
 @torch.no_grad()
 def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device, poses: Optional[np.ndarray] = None,
-                       settings: DecodeSettings = DecodeSettings()) -> List[Tuple[np.ndarray, np.ndarray]]:
+                       settings: DecodeSettings = DecodeSettings(), inclusive: bool = False) -> List[Tuple[np.ndarray, ...]]:
     """One recording `[T, N]` through the calibration network a frame at a time, each frame's candidates `(score, x, y)` decoded by
     `decode_frame`, each with the decoder features pooled from the beams whose votes land near it. A temporal network streams
     through its cache (`CalibrationNetwork.step`) and needs the recording's odometry `poses` `[T, 3]`. Non-default decode
-    `settings`, which a stage-2 checkpoint carries once stamped, decode every class jointly and keep the person rows."""
+    `settings`, which a stage-2 checkpoint carries once stamped, decode every class jointly and keep the person rows;
+    `inclusive` keeps every class's, each frame then also giving its candidates' classes."""
     if net.temporal_lags and poses is None:
         raise ValueError(f"a temporal stage 2 (lags {net.temporal_lags}) needs the recording's poses to make its candidates")
     net.eval()
@@ -1563,7 +1620,11 @@ def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device, poses
         else:
             logit, votes, features = net(ranges)
         offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
-        probs = None if settings.is_default else class_probabilities(net.head_kind, net.class_norm, logit)[0].cpu().numpy()
+        probs = None if settings.is_default and not inclusive else class_probabilities(net.head_kind, net.class_norm, logit)[0].cpu().numpy()
+        if inclusive:
+            rows, weights = decode_classes(np.asarray(scan), angles, probs, offsets, TOP_P, net.max_range_m, settings)
+            out.append((rows[:, 1:], weights @ features[0].T.cpu().numpy(), rows[:, 0].astype(np.int8)))
+            continue
         candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P,
                                                 net.max_range_m, probs=probs, settings=settings)
         out.append((candidates, weights @ features[0].T.cpu().numpy()))
@@ -1591,7 +1652,7 @@ def gather(split: Split, seq: np.ndarray, frame: np.ndarray, device) -> Dict[str
     arrays = dict(xy=d.xy[flat], score=d.score[flat], valid=d.valid[flat], target=d.target[flat], pose=d.pose[flat],
                   annotated=d.annotated[flat], gt_xy=d.gt_xy[flat], gt_valid=d.gt_valid[flat], gt_covered=d.gt_covered[flat],
                   features=d.features[flat].astype(np.float32), free_range=d.free_range[flat].astype(np.float32),
-                  dt=dt.astype(np.float32))
+                  dt=dt.astype(np.float32), cls=d.cls[flat].astype(np.int64), other_xy=d.other_xy[flat], other_cls=d.other_cls[flat].astype(np.int64))
     return {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in arrays.items()}
 
 
@@ -1801,6 +1862,10 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
     raw, memory, index, rescored, slot_age = [], [], [], [], []
     shift_person, shift_other = [], []
     coast_reports, coast_hits = 0, 0
+    # An inclusive split carries every class's candidates: person metrics read the person's alone, and each other class is
+    # scored against its own labels beside them. A split of person candidates -- every split before -- takes neither branch.
+    others = range(1, len(spec.classes)) if bool((split.data.cls > 0).any()) else range(0)
+    class_raw, class_memory = {c: [] for c in others}, {c: [] for c in others}
     segments = sorted(segments, key=lambda seg: -seg[2])
     for group in [segments[i:i + streams] for i in range(0, len(segments), streams)]:
         length = max(seg[2] for seg in group)
@@ -1843,24 +1908,31 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                 shift = (out.candidate_logit - torch.logit(batch["score"][:, i].clamp(PROBABILITY_EPS, 1.0 - PROBABILITY_EPS)))[rows].cpu().numpy()
                 target = batch["target"][rows, i].cpu().numpy()
                 gt = [batch["gt_xy"][r, i][batch["gt_valid"][r, i]].cpu().numpy() for r in rows]
+                cls = batch["cls"][rows, i].cpu().numpy()
+                other_xy, other_cls = batch["other_xy"][rows, i].cpu().numpy(), batch["other_cls"][rows, i].cpu().numpy()
                 for j in range(len(rows)):
+                    person = valid[j] & (cls[j] == 0)
                     report = coasting[j] & (slot_p[j] >= MIN_REPORTED_SCORE)
                     index.append(int(split.offsets[recording[rows[j], 0]] + frame[rows[j], t]))
-                    raw.append((score[j][valid[j]], xy[j][valid[j]], gt[j]))
+                    raw.append((score[j][person], xy[j][person], gt[j]))
                     # Where the rescored candidates end and the coasting reports begin in the frame built below: the one
                     # number that separates "the memory scored this wrong" from "the memory invented it".
-                    rescored.append(int(valid[j].sum()))
+                    rescored.append(int(person.sum()))
                     # Each reported candidate's backing slot age, scattered from the slot that matched it: the quantity a
                     # creation or confirmation rule acts on. NaN where no slot matched the candidate.
                     backing = np.full(len(valid[j]), np.nan)
                     taken = matched_slot[j]
                     backing[match_index[j][taken]] = age_s[j][taken]
-                    slot_age.append(backing[valid[j]])
-                    memory.append((np.concatenate([cand_p[j][valid[j]], slot_p[j][report]]), np.concatenate([refined[j][valid[j]], slot_xy[j][report]]), gt[j]))
-                    shift_person.append(shift[j][valid[j] & target[j]]), shift_other.append(shift[j][valid[j] & ~target[j]])
+                    slot_age.append(backing[person])
+                    memory.append((np.concatenate([cand_p[j][person], slot_p[j][report]]), np.concatenate([refined[j][person], slot_xy[j][report]]), gt[j]))
+                    shift_person.append(shift[j][person & target[j]]), shift_other.append(shift[j][person & ~target[j]])
+                    for c in others:
+                        mine, labels = valid[j] & (cls[j] == c), other_xy[j][other_cls[j] == c]
+                        class_raw[c].append((score[j][mine], xy[j][mine], labels))
+                        class_memory[c].append((cand_p[j][mine], refined[j][mine], labels))
                     confident = coasting[j] & (slot_p[j] >= OPERATING_THRESHOLD)
                     coast_reports += int(confident.sum())
-                    coast_hits += coasting_hits(slot_xy[j][confident], xy[j][valid[j] & (cand_p[j] >= OPERATING_THRESHOLD)], gt[j], MATCH_RADIUS_M)
+                    coast_hits += coasting_hits(slot_xy[j][confident], xy[j][person & (cand_p[j] >= OPERATING_THRESHOLD)], gt[j], MATCH_RADIUS_M)
     model.train()
     if frames_out is not None:
         frames_out.update(candidates=raw, memory=memory, index=index, rescored=rescored, slot_age=slot_age)
@@ -1875,6 +1947,9 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                coast_per_frame=coast_reports / max(len(memory), 1), coast_precision=coast_hits / coast_reports if coast_reports else float("nan"))
     for radius in extra_radii:
         base[f"ap_{radius:g}m"], new[f"ap_{radius:g}m"] = score_detections(raw, radius=radius)["ap"], score_detections(memory, radius=radius)["ap"]
+    if others:
+        base["class_ap"] = {spec.classes[c]: score_detections(class_raw[c])["ap"] for c in others}
+        new["class_ap"] = {spec.classes[c]: score_detections(class_memory[c])["ap"] for c in others}
     return dict(candidates=base, memory=new)
 
 
@@ -1891,13 +1966,15 @@ def partition_tag(spec: DatasetSpec, mode: str) -> str:
 
 
 def candidate_cache_path(name: str, limit: int, stage2: Optional[Path], mode: str = DEFAULT_MODE,
-                         spec: DatasetSpec = FROG) -> Path:
+                         spec: DatasetSpec = FROG, inclusive: bool = False) -> Path:
     """Where split `name`'s candidates are cached: LFE-Peaks' when `stage2` is None, otherwise those of the checkpoint at `stage2`,
     keyed by its run directory, file name and write time, and by the decoder, so a new checkpoint or decoder never reads stale ones.
 
     `transferred`'s test split is `official`'s person-free complement under the same split name, so the partition is part of the
-    key; so is the sector count, which is what carries the dataset's beam grid into the name."""
+    key; so is the sector count, which is what carries the dataset's beam grid into the name. An inclusive memory's
+    candidates, every class's, are cached apart from the person's."""
     source = "lfe-peaks" if stage2 is None else f"network-{stage2.parent.name}-{stage2.stem}-{int(stage2.stat().st_mtime)}-nms-mean"
+    source += "-classes" if inclusive else ""
     return CACHE_DIR / (f"{source}_{partition_tag(spec, mode)}_{name}_f{CANDIDATE_FLOOR}_p{TOP_P}_s{spec.sectors}"
                         f"{f'_first{limit}' if limit else ''}.pkl")
 
@@ -1930,7 +2007,7 @@ def read_candidate_cache(path: Path) -> List["SequenceCandidates"]:
 
 
 def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], device, mode: str,
-                            spec: DatasetSpec) -> List[SequenceCandidates]:
+                            spec: DatasetSpec, inclusive: bool = False) -> List[SequenceCandidates]:
     """`spec`'s `name` split decoded into per-recording candidates: LFE-Peaks' when `stage2` is None, otherwise the trained
     calibration network's at `stage2`, with its decoder features.
 
@@ -1957,28 +2034,30 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
 
         def candidates_of(s):
             return network_candidates(net, spec.thin(np.asarray(ds.scans[s], np.float32)), device,
-                                      poses=np.asarray(ds.odoms[s]["xya"], np.float32) if net.temporal_lags else None, settings=settings)
+                                      poses=np.asarray(ds.odoms[s]["xya"], np.float32) if net.temporal_lags else None, settings=settings,
+                                      inclusive=inclusive)
     return build_candidates(ds, candidates_of, TOP_P, MATCH_RADIUS_M, recordings=limit, spec=spec)
 
 
 def load_sequences(name: str, limit: int, stage2: Optional[Path], device, mode: str = DEFAULT_MODE,
-                   spec: DatasetSpec = FROG) -> List[SequenceCandidates]:
-    """Cached candidates of every recording of `spec`'s `name` split, one `SequenceCandidates` per recording."""
+                   spec: DatasetSpec = FROG, inclusive: bool = False) -> List[SequenceCandidates]:
+    """Cached candidates of every recording of `spec`'s `name` split, one `SequenceCandidates` per recording: the person's, or
+    with `inclusive` every class's."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    path = candidate_cache_path(name, limit, stage2, mode, spec)
+    path = candidate_cache_path(name, limit, stage2, mode, spec, inclusive)
     if path.exists():
         return read_candidate_cache(path)
     t0 = time.time()
-    seqs = decode_split_candidates(name, limit, stage2, device, mode, spec)
+    seqs = decode_split_candidates(name, limit, stage2, device, mode, spec, inclusive)
     write_candidate_cache(path, seqs)
     print(f"built {path.name}: {len(seqs)} recordings, {sum(len(s.time) for s in seqs)} frames, {time.time() - t0:.0f} s", flush=True)
     return seqs
 
 
 def load_split(name: str, limit: int, stage2: Optional[Path], device, mode: str = DEFAULT_MODE,
-               spec: DatasetSpec = FROG) -> Split:
+               spec: DatasetSpec = FROG, inclusive: bool = False) -> Split:
     """Cached candidates of every recording of `spec`'s `name` split, packed into one `Split`."""
-    return pack(load_sequences(name, limit, stage2, device, mode, spec), spec)
+    return pack(load_sequences(name, limit, stage2, device, mode, spec, inclusive), spec)
 
 
 def out_of_fold_sequences(per_network: Sequence[Callable[[], Sequence]], assign: Optional[Callable[[Sequence], np.ndarray]] = None,
@@ -2028,12 +2107,19 @@ def train_memory(args) -> None:
     if args.fold_stage2 and args.candidate_features and args.stage2 not in args.fold_stage2:
         raise SystemExit("--stage2 must be one of --fold-stage2: with --candidate-features the memory reads stage 2's decoder "
                          "features, and it has only learned those of the fold networks (the featureless default lifts this)")
+    if args.inclusive and args.candidate_features:
+        raise SystemExit("--inclusive reads each candidate's class where --candidate-features would read decoder features: pick one")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
     spec = dataset_spec(args)
+    if args.inclusive:
+        head = torch.load(args.stage2, map_location="cpu", weights_only=False).get("args", {}).get("head")
+        if head != "multiclass":
+            raise SystemExit(f"--inclusive needs a stage 2 that says every class; {args.stage2.name} has a {head} head")
+        args.memory_classes = len(spec.classes)
     print(parameter_table(spec), flush=True)
-    splits = {name: load_split(name, args.limit_recordings, args.stage2, device, args.frog_mode, spec)
+    splits = {name: load_split(name, args.limit_recordings, args.stage2, device, args.frog_mode, spec, args.inclusive)
               for name in ("train", "val") if not (name == "train" and args.fold_stage2)}
     if args.fold_stage2:
         stored = [torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2]
@@ -2042,7 +2128,7 @@ def train_memory(args) -> None:
             raise SystemExit(problem)
         by, hold_out = fold_reading(stored)
         days = training_days(spec, args.frog_mode) if by == "day" else None
-        seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec)
+        seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec, args.inclusive)
                                       for p in args.fold_stage2],
                                      assign=lambda seqs: fold_assignment([s.time for s in seqs], [int(s.annotated.sum()) for s in seqs],
                                                                          len(stored), by, days), hold_out=hold_out)
@@ -2052,6 +2138,9 @@ def train_memory(args) -> None:
     if not args.candidate_features:
         splits = {name: without_features(split) for name, split in splits.items()}
         print("candidates without stage 2's decoder features: the memory reads each one's score and place alone", flush=True)
+    if args.inclusive:
+        splits = {name: with_class_features(split, args.memory_classes) for name, split in splits.items()}
+        print(f"inclusive: every class's candidates, each one's class read beside its score and place ({', '.join(spec.classes)})", flush=True)
     for name, split in splits.items():
         print(f"{name}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, {int(split.data.annotated.sum())} annotated", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -2209,9 +2298,11 @@ def train_memory(args) -> None:
         if best.saved:
             model.load_state_dict(torch.load(best.path, map_location=device)["model"])     # the next stage resumes from the run's best
     del splits["train"], splits["val"]                  # the test candidates are only needed now, and three splits at once exhaust a 16 GB host
-    splits["test"] = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec)
+    splits["test"] = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec, args.inclusive)
     if not args.candidate_features:
         splits["test"] = without_features(splits["test"])
+    if args.inclusive:
+        splits["test"] = with_class_features(splits["test"], args.memory_classes)
     print(f"test: {len(splits['test'].lengths)} recordings, {splits['test'].lengths.sum()} frames, "
           f"{int(splits['test'].data.annotated.sum())} annotated", flush=True)
     results = dict(history=history, test={}, memory_ms_per_frame=memory_ms_per_frame(model, splits["test"], device))
@@ -3060,15 +3151,19 @@ def score_checkpoint(args) -> None:
         print("  Deliberate here, and the reason this mode exists -- but never quote it beside a", flush=True)
         print("  same-partition number without saying so (AGENTS.md rule 3).", flush=True)
 
-    split = load_split(args.split, args.limit_recordings, args.stage2, device, args.frog_mode, spec)
+    stored = memory_checkpoint.get("args", {})
+    split = load_split(args.split, args.limit_recordings, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
     if args.no_odometry:
         split = without_odometry(split)
         print("  poses zeroed (--no-odometry): the memory is scored as if the robot never moved", flush=True)
     print(f"{args.split}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, "
           f"{int(split.data.annotated.sum())} annotated", flush=True)
-    if not reads_candidate_features(memory_checkpoint.get("args", {})):
+    if not reads_candidate_features(stored):
         split = without_features(split)
         print("  candidates without decoder features, as this memory was trained", flush=True)
+    if is_inclusive(stored):
+        split = with_class_features(split, int(stored["memory_classes"]))
+        print("  every class's candidates, each one's class read beside its score and place, as this memory was trained", flush=True)
     model = object_memory(memory_checkpoint, split.data.features.shape[-1]).to(device)
     results = dict(partitions=note, odometry=not args.no_odometry, test={})
     for stride in args.test_strides:
@@ -3325,6 +3420,11 @@ def build_parser() -> argparse.ArgumentParser:
                                        help="stage 2 checkpoints trained with --fold 0..N-1 --folds N, in fold order: each training "
                                             "recording's candidates come from one that never saw it; --stage2, which scores val and "
                                             "test, must be one of them, because the memory reads the network's decoder features")
+    sub.choices["step3a"].add_argument("--inclusive", action=argparse.BooleanOptionalAction, default=False,
+                                       help="every class's candidates enter the memory, which reads each one's class beside its "
+                                            "score and place and rescores it against labels of its own class; person AP is still "
+                                            "read on person candidates, and each other class's AP beside it. Needs a multi-class "
+                                            "stage 2 and the featureless memory; off by default, a plug-in for multi-class datasets")
     sub.choices["step3a"].add_argument("--candidate-features", action=argparse.BooleanOptionalAction, default=False,
                                        help="the memory also reads stage 2's decoder features, pooled over each candidate's "
                                             "voters. Off by default since 2026-11-25: the featureless memory, adopted on all "
