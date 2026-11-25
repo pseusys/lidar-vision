@@ -13,8 +13,12 @@ single knee-height 2-D LiDAR.
 > 63 minutes and 19.39 ms on one two minutes past a 7-hour GPU job. The cold run is the one
 > quoted, because its noise floor is four times tighter.
 >
-> **This freezes the architecture on FROG, not on every dataset.** Section 6 is still unwritten, and the parameters
-> here are fitted to FROG by design.
+> **This freezes the architecture on FROG, not on every dataset.** The parameters here are fitted to FROG by design.
+>
+> **DROW and JRDB: PROPOSED 2026-11-25, not frozen.** Section 6 gives each its own configuration, built from the FROG
+> architecture by switching on the plug-in parts of [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on).
+> Every number there is **one seed**. The choices are decided with the owner before the multi-seed runs and frozen by
+> them: DROW **75.09%** wp-AUC, JRDB **77.57%**, each about 20-22 ms a frame on the CPU.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -270,6 +274,78 @@ value for FROG, not a property of the method.
 | recurrence | `--recurrence` | `mingru` adopted; `selective` reads real elapsed time and is untested where the rate varies |
 | frame | `--room-frame` | needs odometry; `--no-room-frame` where there is none |
 
+### 4.1 Plug-in parts, and when each is on
+
+**Every part below is off by default**, so a command without any of these flags trains the frozen FROG architecture.
+Each one is switched on where a measured property of the data calls for it, and is otherwise left off. The table is
+the decision in one place. The evidence is seed 0 against seed 0 unless a row says otherwise, so a difference inside a
+dataset's seed spread is a tie. The spreads: DROW's stage 2 2.2-3.5 pp, its whole detector 0.5-2.8 pp; FROG's whole
+detector sd 0.17 pp; JRDB's stage 2 3.0 pp.
+
+**Stage 2, the network itself.** These change the weights or the inference.
+
+| part | flag | FROG | DROW | JRDB | on when | evidence |
+| --- | --- | :---: | :---: | :---: | --- | --- |
+| **per-beam normalisation** -- ConvNeXt's own LayerNorm in each block, in place of `GroupNorm(1, C)` over the whole scan | `--norm position` | off | **on** | **on** | the test set is recorded in places the training set never saw (below) | stage 2: DROW +11.1 pp (five seeds), JRDB +5.7 pp, FROG -1.5 pp; whole detector: DROW +10.95 pp, JRDB +5.62, FROG -0.65 pp on matched averaging; +1.0 ms CPU |
+| **depthwise kernel 5** | `--kernel-size 5` | 7 | **5** | **5** | with the per-beam norm, whose receptive field is the kernels' own | +3.8 pp on DROW under the per-beam norm; smaller kernels add nothing more |
+| **softmax head over the dataset's classes** | `--head multiclass --class-norm softmax` | n/a | **on** | n/a | the dataset annotates person-like classes (DROW's wheelchairs and walkers) | DROW stage 2 +2.7 pp (five seeds); whole detector +7.58 pp (seeds 0-1) |
+| metric receptive field (range-gated kernels) | `--field-m 1.0` | off | off | off | not found | +4.23 pp on a weaker DROW stage 2, nothing on the adopted one (-2.06 / +0.47 pp); FROG -2.7 pp; JRDB ties; +3.0 ms CPU |
+| coarse temporal convolution over past frames | `--temporal-span-s 2.5` | off | off | off | not found | DROW stage 2 +2.70 pp, whole detector -0.62 pp (74.44 against 75.06%): the memory takes back what it adds |
+| whole-scan aggregator | `--aggregator` | off | off | off | -- | a tie on FROG, and 16,384 parameters saved |
+
+**Stage 2, training only.** These cost training time and nothing at inference.
+
+| part | flag | FROG | DROW | JRDB | on when | evidence |
+| --- | --- | :---: | :---: | :---: | --- | --- |
+| **synthetic room** -- each beam reads the nearer of its return and a random wall, behind every label | `--enclose 0.5` | off | (replaced) | **on** | test places unseen in training, as for the per-beam norm | stage 2: DROW 40.28 -> 48.05%, JRDB 65.47 -> 71.11%, FROG -0.52 pp; the corridor shape ties on DROW and is 2.5 pp under the room on JRDB |
+| **background transplant** -- a real empty training scan laid over the scan by `min`, pushed behind every label | `--enclose 0 --transplant 0.5` | off | **on** | impossible | as the room, *and* the training set holds annotated scans with nobody in them, which are the donors | DROW stage 2 55.38% against the room's 51.95%; whole detector 73.66% against 65.76%. JRDB has no empty annotated training scan |
+| **beam roll** -- half the training scans yawed by up to 30 deg, the labels with them | `--roll-deg 30` | off | **on** | off | the scan is a sector, not a full circle | stage 2: DROW +3.13 pp, FROG +0.90 pp, JRDB -0.96 pp (a tie); whole detector: DROW 69.94% against 65.76%, FROG ties. On a sector each beam index keeps a fixed place against the scan's edges, which a roll breaks; a full circle has no edges |
+| **densified bursts** -- the scans between two annotated ones labelled by interpolation | `--frog-mode official-densified` | n/a | **on** | n/a | the annotation is sparse and in bursts (DROW: every 5th scan) | DROW stage 2 55.61%, whole detector 67.53% against 65.76%; stage 2 trains 2.5x slower |
+| beam mirror | `--mirror` (default on) | on | on | on | any uniform beam grid | on since 2026-10-06 |
+| label radii | `--label-radius` | 0.6 | 0.35 / 0.6 / 0.4 | 0.4 | the dataset's own published radii | the default reads them from the dataset |
+| weight averaging | `average_checkpoints.py` | the recipe's windows | val chooses (`--val-chosen`) | the val-best checkpoint | val chooses wherever a run peaks later than FROG's epoch 1.25-2.75 | the recipe's windows cost DROW's per-beam stage 2 7.9 pp; val chooses the unaveraged checkpoint on all three combined DROW runs; on JRDB the choice changes nothing |
+
+The three DROW levers stack at stage 2, +8.69 pp combined against +10.22 summed. They reach 60.64%, 2.6 pp under the
+DROW3 cutout retrained here at one frame (63.20%).
+
+**Stage 3, the memory.**
+
+| part | flag | FROG | DROW | JRDB | on when | evidence |
+| --- | --- | :---: | :---: | :---: | --- | --- |
+| **out-of-fold candidates** -- each training recording's candidates from a stage 2 that never saw it | `--fold-stage2 <fold 0> <fold 1>` | **on**, by recording | **on**, by day | **on**, by index | stage 2 fits its training recordings much harder than its test ones | FROG 87.37% against the frozen seed's 86.11%; JRDB 77.57% against 72.87% in fold; DROW ties (75.09 / 75.06%) |
+| **featureless memory** -- each candidate's score and place only, no decoder features | `--no-candidate-features` | **on** | **on** | **on** | with out-of-fold candidates, so the full stage 2 serves at test | a fold network's decoder features are not the full network's, so a memory that reads them must be tested on a fold network; without them it reads the full one. No measurable CPU change: the features enter one linear layer |
+| **64 slots** | `--slots 64` (default 256) | **64** | **64** | **64** | always | FROG 87.54 against 87.37%, JRDB 77.32 against 77.57%, DROW 68.18 against 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
+| **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
+| chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
+
+> **64 slots and the freeze's "128 loses 0.74 pp"** (section 5.1) are different measurements. The freeze compared an
+> in-fold memory with features at one seed against three. The 64-slot rows compare the featureless out-of-fold memory
+> with itself, and they tie on all three datasets.
+
+#### The condition: test places unseen in training
+
+**When to switch on the per-beam norm, and with it the synthetic room or the transplant.** The deployment's places
+should not be in the training recordings. DROW's test runs and JRDB's test sequences were recorded in places that no
+training recording covers, and both gain. FROG trains and tests in one museum, and there the same
+parts cost 0.5-1.8 pp.
+
+**It is a property of the deployment, not a statistic of the scans.** A user decides it by asking: will the robot run
+where its training data was recorded? Every scan statistic tried as a cheaper test failed to separate the datasets:
+
+| candidate property | test that ruled it out |
+| --- | --- |
+| a train / test shift in scan geometry (median return) | on DROW `geometry-balanced` the shift is FROG's (10.1% of test under train's 10th percentile, against 8.7-10.6%), and the per-beam norm still gains 6.7 pp |
+| sparse supervision | FROG trained on DROW's annotation pattern: the per-beam norm -2.80 pp |
+| angular resolution | FROG at DROW's 0.5 deg: -1.48 pp |
+| look-alikes, or sparse crowding | JRDB has neither (7.5 seen people a frame, one class) and gains 5.7 pp |
+
+**There is no threshold.** Two datasets on one side and one on the other fix a direction, not a cut-off. A deployment
+that is partly in the training venue has no measured answer. **When in doubt, switching the parts on is the cheaper
+mistake**: where they are not needed they cost 0.5-1.8 pp (FROG), and where they are needed, leaving them off costs
+6-11 pp (DROW, JRDB). That asymmetry is the argument for making them the default. The argument for a drop-in is that
+the frozen FROG architecture stays the citable one. Phase 3 decides between a new default, with every FROG figure
+recomputed on it, and this drop-in.
+
 ---
 
 ## 5. Proposed FROG parameters
@@ -499,7 +575,201 @@ candidates worth moving first are the ones composition could plausibly touch: th
 the memory's `fade_time_s`, since a fifth of the frames now carry no person to spread a Gaussian over and no person
 for a slot to wait for.
 
-### 6.2 DROW, FROG→DROW zero-shot, JRDB
+### 6.2 DROW — proposed 2026-11-25, one seed
 
-Not yet written. `TODO.md` steps 1–3 cover them. Each gets its own parameter table and its own notes here, beside
-section 5's rather than replacing it.
+**DROW is the FROG architecture with five plug-ins on**: the per-beam norm, kernel 5, the softmax head, and three
+training-only levers (transplant, beam roll, densified bursts). The out-of-fold featureless memory is on as well.
+Everything else is section 5.1's value. The FROG -> DROW zero-shot and fine-tuned regimes are parked by the owner
+(2026-11-06): the DROW column is native training only.
+
+| parameter | DROW | FROG (5.1) | basis |
+| --- | --- | --- | --- |
+| beams / field of view | 450 / 225 deg, 0.5 deg apart | 720 / 180 deg | dataset |
+| rate / annotation | 12.7 Hz; every 5th scan, in 7.5 s bursts 24 s apart | 40 Hz, every scan | dataset |
+| `max_range_m` | **29.99 m** -- a missing return reads 29.96-29.99 m | 10 m | dataset: 7.3% of DROW's labels are past 10 m |
+| label radii | **0.35 / 0.6 / 0.4 m** -- person, wheelchair, walker | 0.6 m | DROW's own; a 0.6 m person disk reaches into another class on 12-18% of its beams |
+| block normalisation / kernel | **per beam / 5** | scan-wide / 7 | plug-ins (4.1) |
+| head | **softmax over three classes** | binary | plug-in: as many wheelchairs as people on test |
+| training partition | **`official-densified`** | `official` | plug-in |
+| geometry | **transplant 0.5** (1,824 donors on the densified partition) | none | plug-in |
+| beam roll | **30 deg** | none | plug-in |
+| beam target, decoder, aggregator | 0.3 m Gaussian, `nms-mean` at 0.5 m, off | the same | inherited |
+| stage-2 weights | **val chooses** -- the val-best checkpoint on every combined run | the recipe's average | DROW peaks at epochs 5.5-10.5, past every recipe window |
+| stage-3 candidates | **featureless, out of fold**, two folds by calendar day | in fold, with features | plug-in; DROW ties either way |
+| slots / training floor | **64 / 45 epochs** | 256 / 5 | plug-ins; val is one recording (71% of its people) |
+| the rest of stage 3 | minGRU, `dim 64`, 4 heads, 10 s chunks, room frame, `sigma_m` 0.6, `gate_m` 0.6, 10 s fade, no exchange / learned match / coasting | the same | inherited; 35 s chunks tie |
+
+**Results, DROW `official` test, every annotated frame, wp-AUC at 0.5 m, seed 0:**
+
+| configuration | stage 2 alone | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| the frozen FROG architecture with DROW's values (seeds 0-1) | 29.84% | 43.82% | +13.98 pp |
+| per-beam norm, kernel 5, softmax head, synthetic room | 51.95% | 65.76% | +13.82 pp |
+| the same with the transplant in place of the room | 55.38% | 73.66% | +18.28 pp |
+| **proposed: transplant + roll + densified, featureless out of fold** | **60.64%** | **75.09%** | +14.45 pp |
+| the same, in fold | 60.64% | 75.06% | +14.42 pp |
+| the proposal at 64 slots with the 45-epoch floor | 60.64% | *running, 2026-11-25* | -- |
+
+| DROW references, same frames and scorer | wp-AUC | CPU ms/frame |
+| --- | ---: | ---: |
+| **TAKHeLiPeD, proposed** | **75.09%** | **about 20**, against a 79 ms scan period |
+| DROW3 at one frame, retrained here on DR-SPAAM's recipe | 63.20% | not timed at one frame |
+| DROW3, its published weights | 66.48% | 320.93 |
+| DR-SPAAM, its published weights, streaming | 69.08% | 1,195.88 |
+| *published:* DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- |
+
+The cutout detectors are timed on FROG's 720 beams, so they pay for more cutouts than DROW's 450 would cost; timing
+them on DROW's own scans is queued. At 64 slots the memory phase falls from 5.94 to 4.23 ms.
+
+**What was tried on DROW and not adopted**, each with its reason: the metric field (adds nothing on the adopted
+stage 2), the corridor-shaped room (ties the room; the transplant replaced both), the coarse temporal convolution
+(the memory takes back its stage-2 gain), 35 s chunks (a tie at 4.8x the time), and the in-fold memory (ties out of
+fold here, and out of fold is the one recipe that serves all three datasets).
+
+**What is still open**: before the levers, the per-beam stage 2 reached half the cutout's AP or less past 3 m, and
+nothing tried moved that. It has not been re-measured part by part on the combined stage 2.
+
+### 6.3 JRDB — proposed 2026-11-25, one seed
+
+**JRDB is the FROG architecture with the per-beam norm, kernel 5 and the synthetic room on**, under the same
+out-of-fold featureless memory. JRDB has one class, so the softmax head does not apply. It has no annotated empty
+training scan, so the transplant has no donors. Its scans are full circles, so beam roll ties.
+
+| parameter | JRDB | FROG (5.1) | basis |
+| --- | --- | --- | --- |
+| beams / field of view | **1,091 / 360 deg** -- two lasers merged by DR-SPAAM's code | 720 / 180 deg | dataset |
+| rate / annotation | 15.0 Hz, every scan | 40 Hz, every scan | dataset |
+| `max_range_m` | **25 m** | 10 m | dataset |
+| label radius | **0.4 m**, person only | 0.6 m | DR-SPAAM's JRDB radius |
+| split | DR-SPAAM's test (a held-out part of the 2019 train split, the only one with 2D laser); val is three held-out training recordings | -- | DR-SPAAM chose its checkpoint on test; this one does not |
+| scoring | DR-SPAAM's visibility rule | -- | ignoring the unseen labels lifts AP 0.93 pp |
+| block normalisation / kernel | **per beam / 5** | scan-wide / 7 | plug-ins (4.1) |
+| geometry | **synthetic room 0.5** | none | plug-in; the corridor is 2.5 pp under it |
+| stage-2 weights | the val-best checkpoint | the recipe's average | val's averaging choice changes nothing on JRDB |
+| DR-SPAAM's training targets (`--ignore-unseen-m`) | off | -- | they cost about ten points |
+| stage-3 candidates | **featureless, out of fold**, two folds by index | in fold, with features | plug-in: +4.70 pp over in fold |
+| slots / training floor | **64 / 45 epochs** | 256 / 5 | plug-ins; val is three recordings |
+| the rest of stage 3 | as section 5.1 | -- | inherited |
+
+**Results, JRDB test as DR-SPAAM reads it, every labelled frame, wp-AUC at 0.5 m, seed 0:**
+
+| configuration | stage 2 alone | whole detector | the memory's lift |
+| --- | ---: | ---: | ---: |
+| the frozen FROG architecture with JRDB's values | 59.78% | 59.34% | -0.37 pp (stopped at epoch 1; seeds 1-2 add +8 to +12 once trained) |
+| per-beam norm, kernel 5 | 65.47% | 64.96% | -0.48 pp |
+| + synthetic room, in fold, the 45-epoch floor | 71.11% | 72.87% | +1.86 pp |
+| **proposed: + featureless out of fold** | **71.11%** | **77.57%** | +6.56 pp |
+| the same at 64 slots | 71.11% | 77.32% | +6.31 pp |
+
+The whole detector runs in about 22 ms a frame on the CPU (256 slots, JRDB's own scans), against a 67 ms scan period.
+**Against published JRDB figures**, DR-SPAAM 84.9%, DROW3 82.9% and Li2Former 81.4%, it sits 4-7 pp under, but those
+are README figures with split and class unverified. The like-for-like reference is DROW3's cutout retrained here on
+these files, as on DROW. It was queued on 2026-11-25 behind DROW's last run and takes about a day.
+
+**The open question JRDB adds**: its false positives a frame are the highest of the three datasets, and 64 slots
+roughly halve them. Are they furniture, people JRDB left unlabelled, or the robot's surroundings? That is an
+inspection against the stitched panorama, queued.
+
+### 6.4 FROG under the same stage-3 changes
+
+The stage-3 plug-ins were also run on FROG's frozen seed-0 stage 2. The featureless out-of-fold memory reads
+**87.37%**, and at 64 slots **87.54%**, against the frozen seed's 86.11% and the three-seed 86.29%: 1.1-1.4 pp,
+outside FROG's 0.17 pp spread. Adopting them changes the frozen FROG recipe, so it is phase 3's decision, the same
+as the per-beam norm's. FROG's stage 2 is unchanged by every proposal here.
+
+---
+
+## 7. Training: the script, its defaults, and the files it writes
+
+**One script trains both stages**: `utils/train_takheliped.py`, run from `utils/`. `train.py` and `evaluate.py` are
+the cutout detectors' and do not train or score TAKHeLiPeD. Each run writes into its own `--out-dir`. By convention
+that is `checkpoints_three_horizon/<name>_s<seed>/`, and the `utils/queue_*.py` scripts spell out every recipe flag
+for flag.
+
+### 7.1 The modes
+
+| mode | what it does | needs |
+| --- | --- | --- |
+| `step2` | stages 1-2: single annotated frames, DROW's head loss, the checkpoint chosen on val AP, every annotated test frame scored | the dataset |
+| `average_checkpoints.py <run>` | stage 2's weight averaging over the run's periodic checkpoints; `--val-chosen` lets val pick among the val-best checkpoint, the recipe's windows and windows centred on the run's peak | `step2 --checkpoint-every 0.25` |
+| `step3a --stage2 <ckpt>` | stage 3: the candidates decoded once and cached, the recordings played as parallel streams in chunks, chosen on val AP over warmed-up windows, the whole detector scored on test | a stage-2 checkpoint |
+| `score --stage2 <ckpt> --memory <ckpt>` | scores a finished pair on another split, stride, partition or range | both checkpoints |
+| `step1`, `step3b`, `step4` | research modes: the memory on LFE-Peaks candidates, a prior fed back into stage 2, a slot-count replay | -- |
+
+`calibrate_rescore.py` fits the post-hoc temperature and bias of section 5.4 on val and writes them into the stage-3
+checkpoint. `tracking_baselines.py latency --device cpu --threads 4` is the one CPU protocol.
+
+### 7.2 Defaults and the flags that matter
+
+**Defaults are the frozen FROG architecture**, so FROG needs almost no flags and every other dataset states its own.
+Two defaults are FROG's and must be overridden elsewhere. The first is `--max-range-m 10`, which shapes the network,
+so stage 3 reads it from the stage-2 checkpoint and refuses the flag. The second is `--slots 256`, which the
+proposals change to 64.
+
+| flag | default | used | meaning |
+| --- | --- | --- | --- |
+| `--dataset` | `frog` | `drow`, `jrdb` | the recording source; stored in every checkpoint |
+| `--frog-mode` | `official` | DROW `official-densified` | the partition (FROG `official` / `transferred` / `balanced`, DROW `official` / `geometry-balanced` / `geometry-shifted` / `official-densified`); `evaluate` refuses to mix two |
+| `--seed` | 0 | 0-4 | -- |
+| `--resume` | off | always in a queue | continue from `<mode>_resume.pth`, written after every evaluation |
+| *step2:* `--max-range-m` | 10 | DROW 29.99, JRDB 25 | the model's range; a missing or out-of-range return reads as this value |
+| `--label-radius` | the dataset's | -- | one radius, or one per class |
+| `--label-sigma-m` | 0.3 | -- | the soft Gaussian beam target |
+| `--norm` / `--kernel-size` | `scan` / 7 | DROW, JRDB: `position` / 5 | plug-ins |
+| `--head` / `--class-norm` | `binary` / `softmax` | DROW `multiclass` | plug-in |
+| `--enclose` / `--enclose-shape` / `--transplant` / `--roll-deg` | 0 / `room` / 0 / 0 | JRDB `--enclose 0.5`; DROW `--transplant 0.5 --roll-deg 30` | training-only plug-ins |
+| `--field-m`, `--temporal-span-s`, `--aggregator` | off | off | screened and not adopted |
+| `--checkpoint-every` | 0 | 0.25 | periodic checkpoints, which averaging needs |
+| `--max-epochs` / `--patience` / `--min-epochs` | 20 / 12 evaluations / 2 | -- | evaluations every 0.25 epochs |
+| `--fold` / `--folds` / `--fold-by` | 0 / 0 / `index` | 0-1 / 2 / FROG `recording`, DROW `day` | trains a fold network for out-of-fold candidates |
+| *step3a:* `--fold-stage2` | none | the two fold networks' checkpoints | out-of-fold candidates |
+| `--no-candidate-features` | off | on | the featureless memory |
+| `--slots` | 256 | 64 | slot capacity |
+| `--min-epochs` / `--patience` / `--max-epochs` | 5 / 8 / 100 | DROW, JRDB `--min-epochs 45` | the training floor |
+| `--chunk-s` / `--recurrence` / `--dim` / `--heads` | 10 / `mingru` / 64 / 4 | -- | the adopted memory |
+| `--exchange` / `--learned-match` / `--coast` | off | the queues pass `--no-...` explicitly | rejected bookkeeping arms |
+| `--room-frame` | on | -- | `--no-room-frame` where there is no odometry |
+
+### 7.3 The weight files
+
+**A checkpoint is a `torch.save`d dict**, loadable with `weights_only=False`. It stores **its own command line**, so it
+rebuilds the network it was trained as with no flags passed:
+
+| key | content |
+| --- | --- |
+| `model` | the `state_dict` |
+| `args` | every flag of the producing run, **as strings** (`{flag: str(value)}`), plus `classes`, the head's class count |
+| `dataset`, `frog_mode`, `beam_stride` | where it was trained, so a scorer refuses the wrong data |
+| `epoch`, `val` | when it was saved and its val metrics |
+| `chunk_s` | stage 3 only: the chunk-length stage it was saved in |
+| `calibration` | stage 3 only, optional: `{temperature, bias}` from `calibrate_rescore.py`; absent means the identity |
+
+`network_shape(args)` reads back the stage-2 keys that change which weights exist or what the input means:
+
+- range: `max_range_m`
+- input: `input_features`, `gather_width_m`, `gather_samples`
+- network: `channels`, `block`, `aggregator`, `kernel_size`, `expansion`, `blocks`, `bottleneck_blocks`, `local_level`,
+  `norm`, `field_m`, `temporal_lags`
+- head: `vote_frame`, `head`, `class_norm`, `classes`
+
+A key missing from an older checkpoint falls back to the constructor's default. `object_memory(checkpoint, ...)` does
+the same for stage 3: the slot count, the rescoring arms, the frame and the calibration. **A stage-3 checkpoint does
+not contain its stage 2.** It names it in `args["stage2"]`, and the two are loaded as a pair.
+
+| file, in the run directory | written by | what it is |
+| --- | --- | --- |
+| `step2_calibration.best.pth` | `step2` | the val-best stage 2 |
+| `step2_calibration.epoch<E>.pth` | `step2 --checkpoint-every` | periodic checkpoints, kept whatever they score |
+| `step2_calibration.last.pth` | `step2 --select last` | the last weights, DR-SPAAM's protocol |
+| `step2_calibration.averaged.pth`, `averaging.json` | `average_checkpoints.py` | the recipe's average and its val ranking |
+| `step2_calibration.val_chosen.pth`, `averaging.val_chosen.json` | `average_checkpoints.py --val-chosen` | val's pick, which may be the unaveraged best |
+| `step3a_object_memory.best.pth` | `step3a` | the val-best memory, the one scored and shipped |
+| `step3a_object_memory.<chunk>s.best.pth` | `step3a` | the best within one chunk-length stage |
+| `step2_results.json`, `step3a_results.json` | each mode | the training history and the test scores |
+| `step2_resume.pth`, `step3a_resume.pth` | each mode | the whole training state, for `--resume` |
+| `step3a_nan.pth` | `step3a` | the chunk and weights at a non-finite step, for diagnosis |
+
+**Candidate caches** live in `utils/.takheliped_cache/`, one pickle per stage-2 checkpoint, split and decode. The key
+carries the checkpoint's modification time, so a retrained stage 2 never reads a stale cache. They are derived data,
+rebuilt on demand, about 2.4 GB per DROW stage 2. A release ships the checkpoints alone, as
+`weights_archive/<release>/` with a `MANIFEST.md` (section 5.3).

@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Before phase 3: DROW's and JRDB's proposals written into the architecture page, the plug-in parts and their conditions, the training script's files; DROW's full configuration and JRDB's cutout queued (2026-11-25)
+
+*keywords: item 116 written, item 155, item 134 JRDB 5 seeds, A63.3 (b) restarted, items 76 77 deleted, docs/ARCHITECTURE.md 4.1 6.2 6.3 6.4 7, plug-in parts, test places unseen in training, queue_drow_full_recipe.py, queue_jrdb_cutout.py, utils/.takheliped_cache 93 -> 13 GB*
+
+**The architecture page now covers all three datasets** (`docs/ARCHITECTURE.md`, owner's request). Section 4.1 lists
+every part that can be switched on or off, with its flag, its setting on FROG, DROW and JRDB, the condition that turns
+it on and the one-seed evidence. Sections 6.2-6.4 give DROW's and JRDB's proposals in section 5's form, with FROG under
+the same stage-3 changes. Section 7 covers the training script's modes, defaults and weight files.
+
+**The conditions page is section 4.1** (the A2 write-up). The per-beam norm and the synthetic room or transplant are
+for a test set recorded in places the training set never saw: DROW and JRDB gain 6-11 pp, FROG, one venue, loses
+0.5-1.8. It is a property of the deployment, not of the scans. Every scan statistic tried in its place was ruled out:
+the geometry shift, supervision density, angular resolution, look-alikes and crowding. Three datasets give no
+threshold.
+
+**The register swept for anything still open that could change the design**: nothing. The two parked DROW rows, chunk
+length and slot capacity, had both reported on 2026-11-21 (35 s ties 10 s; 64 slots tie). They were still listed as
+parked and are deleted.
+
+**Queued** (task `lidar_overnight`): DROW's whole proposed configuration once, the combined out-of-fold arm at 64 slots
+with the 45-epoch floor. Then DROW3's cutout on JRDB from scratch, as JRDB's like-for-like reference; its four-epoch
+run of 2026-11-14 left no resume file. Phase 4 now gives JRDB five seeds, since a seed costs about half an hour.
+
+**Disk**: `utils/.takheliped_cache/` had grown to 93 GB against the owner's 100 GB budget for this project. 115 caches
+of superseded stage 2s were deleted (86.6 GB); the 44 kept serve item 155, FROG's three frozen seeds and its fold
+networks, and every JRDB run. The page file had shrunk to fit the full disk (commit 26.5 -> 20.8 GB), which is a
+memory risk as well as a disk one.
+
 ## Time inside stage 2 does not help DROW either: better candidates, a smaller memory lift, 74.44% against 75.06% (2026-11-24)
 
 *keywords: item 125, queue_temporal_drow.py, drow_softmax_k5_transplant_roll30_densified_temporal2p5_s0 63.34, drow_softmax_k5_transplant_roll30_densified_temporal2p5_stage3_s0 74.44, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, --temporal-span-s 2.5, lags 8 16 24 32, the memory already integrates the window, lat_drow_temporal, stage 2 12.98 against 12.38 ms, the FROG verdict holds at DROW's frame rate*
