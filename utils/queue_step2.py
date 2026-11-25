@@ -26,7 +26,7 @@ component apart, and anything quoting them together has to say so.
     python queue_step2.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 ADOPTED = "a59_c1_recipe_dropout01_s{seed}"
 FROZEN = ("--no-exchange", "--no-learned-match", "--no-coast")     # the frozen memory, spelled out
@@ -38,7 +38,7 @@ def seed(n: int) -> Job:
     out = CHECKPOINTS / f"a65_frozen_s{n}"
     stage2 = CHECKPOINTS / ADOPTED.format(seed=n) / "step2_calibration.averaged.pth"
     return Job(name=f"frozen_s{n}", outputs=(out / "step3a_results.json",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(stage2), *FROZEN,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(stage2), *FROZEN,
                     "--chunk-s", "1", "10", "--seed", str(n), "--out-dir", str(out), "--resume"))
 
 

@@ -1034,6 +1034,15 @@ def calibration_network(checkpoint: dict, angles: np.ndarray, **overrides) -> Ca
     return net
 
 
+def reads_candidate_features(args: Dict[str, str]) -> bool:
+    """Whether a stage-3 checkpoint's memory reads stage 2's decoder features, from its stored `args`. Since 2026-11-25
+    `--candidate-features` says so, off by default; before, `--no-candidate-features` said the opposite, off by default,
+    so a checkpoint carrying neither key predates both flags and was trained with the features."""
+    if "candidate_features" in args:
+        return literal_eval(args["candidate_features"])
+    return args.get("no_candidate_features") != "True"
+
+
 def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = None, **overrides) -> ObjectMemory:
     """A stage-3 checkpoint's memory, shaped the way it was trained.
 
@@ -1041,6 +1050,8 @@ def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = 
     exist, so they are read from the checkpoint's `args` (stored as strings); a checkpoint written before a flag existed falls back
     to the constructor's own default. `capacity` replays the memory at another slot count while keeping every other rule the
     checkpoint was trained with; `overrides` go straight to the constructor and win over what the checkpoint recorded.
+    `feature_dim` is the width the caller's candidates carry; a memory trained without them is built at width 0 whatever
+    it is offered, and then ignores any features handed to it.
     """
     args = checkpoint.get("args", {})
     parameters = signature(ObjectMemory).parameters
@@ -1077,7 +1088,7 @@ def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = 
     fitted = checkpoint.get("calibration")
     if fitted is not None:
         shape["calibration"] = (float(fitted["temperature"]), float(fitted["bias"]))
-    memory = ObjectMemory(rules, feature_dim=feature_dim, **{**shape, **overrides})
+    memory = ObjectMemory(rules, feature_dim=feature_dim if reads_candidate_features(args) else 0, **{**shape, **overrides})
     state = checkpoint["model"]
     if memory.rescore is None:                           # the no-rescore arm drops the head, so its trained weights have nowhere to go
         state = {k: v for k, v in state.items() if not k.startswith("rescore")}
@@ -1913,9 +1924,9 @@ def fold_reading(stored: Sequence[Dict[str, str]]) -> Tuple[str, bool]:
 
 
 def train_memory(args) -> None:
-    if args.fold_stage2 and not args.no_candidate_features and args.stage2 not in args.fold_stage2:
-        raise SystemExit("--stage2 must be one of --fold-stage2: the memory reads stage 2's decoder features, and it has "
-                         "only learned those of the fold networks (--no-candidate-features lifts this)")
+    if args.fold_stage2 and args.candidate_features and args.stage2 not in args.fold_stage2:
+        raise SystemExit("--stage2 must be one of --fold-stage2: with --candidate-features the memory reads stage 2's decoder "
+                         "features, and it has only learned those of the fold networks (the featureless default lifts this)")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
@@ -1937,7 +1948,7 @@ def train_memory(args) -> None:
         splits = {"train": pack(seqs, spec), **splits}
         print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
               f"never saw it (folds by {by}{', each held out' if hold_out else ''}); val and test from {args.stage2.parent.name}", flush=True)
-    if args.no_candidate_features:
+    if not args.candidate_features:
         splits = {name: without_features(split) for name, split in splits.items()}
         print("candidates without stage 2's decoder features: the memory reads each one's score and place alone", flush=True)
     for name, split in splits.items():
@@ -2098,7 +2109,7 @@ def train_memory(args) -> None:
             model.load_state_dict(torch.load(best.path, map_location=device)["model"])     # the next stage resumes from the run's best
     del splits["train"], splits["val"]                  # the test candidates are only needed now, and three splits at once exhaust a 16 GB host
     splits["test"] = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec)
-    if args.no_candidate_features:
+    if not args.candidate_features:
         splits["test"] = without_features(splits["test"])
     print(f"test: {len(splits['test'].lengths)} recordings, {splits['test'].lengths.sum()} frames, "
           f"{int(splits['test'].data.annotated.sum())} annotated", flush=True)
@@ -2954,7 +2965,7 @@ def score_checkpoint(args) -> None:
         print("  poses zeroed (--no-odometry): the memory is scored as if the robot never moved", flush=True)
     print(f"{args.split}: {len(split.lengths)} recordings, {split.lengths.sum()} frames, "
           f"{int(split.data.annotated.sum())} annotated", flush=True)
-    if memory_checkpoint.get("args", {}).get("no_candidate_features") == "True":
+    if not reads_candidate_features(memory_checkpoint.get("args", {})):
         split = without_features(split)
         print("  candidates without decoder features, as this memory was trained", flush=True)
     model = object_memory(memory_checkpoint, split.data.features.shape[-1]).to(device)
@@ -3213,9 +3224,14 @@ def build_parser() -> argparse.ArgumentParser:
                                        help="stage 2 checkpoints trained with --fold 0..N-1 --folds N, in fold order: each training "
                                             "recording's candidates come from one that never saw it; --stage2, which scores val and "
                                             "test, must be one of them, because the memory reads the network's decoder features")
-    sub.choices["step3a"].add_argument("--no-candidate-features", action="store_true",
-                                       help="the memory reads each candidate's score and place alone, without stage 2's decoder "
-                                            "features, so any stage 2 can serve at test")
+    sub.choices["step3a"].add_argument("--candidate-features", action=argparse.BooleanOptionalAction, default=False,
+                                       help="the memory also reads stage 2's decoder features, pooled over each candidate's "
+                                            "voters. Off by default since 2026-11-25: the featureless memory, adopted on all "
+                                            "three datasets, reads each candidate's score and place alone, so any stage 2 can "
+                                            "serve at test; --no-candidate-features names that default")
+    # The adopted memory's slot count (owner, 2026-11-25): 64 tied 256 on all three datasets at a third of the memory
+    # phase's CPU. `step1` and `step3b` are research modes and keep the 256 their numbers were measured at.
+    sub.choices["step3a"].set_defaults(slots=64)
     step3b = sub.choices["step3b"]
     step3b.set_defaults(lr=1e-4)
     step3b.add_argument("--stage2", type=Path, required=True, help="trained stage 1-2 checkpoint")

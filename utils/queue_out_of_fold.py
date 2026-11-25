@@ -30,7 +30,7 @@ from queue_phase1 import ARMS, STAGE2
 from queue_phase2 import ENCLOSED, FOLD_RUNS
 from queue_position_norm_k5 import FROZEN as DROW_FROZEN
 from queue_position_norm_k5 import VAL_CHOSEN, val_chosen
-from run_queue import CHECKPOINTS, Job, REPO, main
+from run_queue import CHECKPOINTS, Job, REPO, OLD_STAGE3_DEFAULTS, main
 
 SEED = 0
 RESULTS = REPO / "results"
@@ -45,7 +45,7 @@ def jrdb_stage3(name: str, stage2, *flags: str, needs: tuple = ()) -> Job:
     """Stage 3 at JRDB's baseline recipe, as `jrdb_stage3_s0` was."""
     out = CHECKPOINTS / name
     return Job(name=name, outputs=(out / "step3a_results.json",), needs=needs,
-               cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(stage2), *flags, *FROZEN,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *JRDB, "--stage2", str(stage2), *flags, *FROZEN,
                     "--chunk-s", "10", "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
@@ -89,7 +89,7 @@ DROW_JOBS = [
     *(val_chosen(run, "--dataset", "drow", needs=(run.name,)) for run in DROW_FOLDS),
     Job(name=DROW_STAGE3, outputs=(CHECKPOINTS / DROW_STAGE3 / "step3a_results.json",),
         needs=tuple(f"{run.name}_val_chosen" for run in DROW_FOLDS),
-        cli=("train_takheliped.py", "step3a", "--dataset", "drow", "--stage2", str(DROW_FOLDS[0] / VAL_CHOSEN),
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--dataset", "drow", "--stage2", str(DROW_FOLDS[0] / VAL_CHOSEN),
              "--fold-stage2", *(str(run / VAL_CHOSEN) for run in DROW_FOLDS), *DROW_FROZEN, "--seed", str(SEED),
              "--out-dir", str(CHECKPOINTS / DROW_STAGE3), "--resume")),
     score(f"oof_drow_day1_test_s{SEED}", DROW_FOLDS[1] / VAL_CHOSEN, DROW_STAGE3, "--dataset", "drow"),
@@ -106,7 +106,7 @@ FROG_JOBS = [
     *(Job(name=f"{run.name}_avg", outputs=(run / AVERAGED,), needs=(run.name,), cli=("average_checkpoints.py", str(run)))
       for run in FROG_FOLDS),
     Job(name=FROG_STAGE3, outputs=(CHECKPOINTS / FROG_STAGE3 / "step3a_results.json",), needs=tuple(f"{run.name}_avg" for run in FROG_FOLDS),
-        cli=("train_takheliped.py", "step3a", "--stage2", str(FROG_FOLDS[0] / AVERAGED), "--fold-stage2",
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(FROG_FOLDS[0] / AVERAGED), "--fold-stage2",
              *(str(run / AVERAGED) for run in FROG_FOLDS), *ADOPTED, "--seed", str(SEED), "--out-dir", str(CHECKPOINTS / FROG_STAGE3), "--resume")),
     score(f"oof_frog_rec1_test_s{SEED}", FROG_FOLDS[1] / AVERAGED, FROG_STAGE3, strides=("1", "5")),
 ]

@@ -48,7 +48,7 @@ class TestJrdbInFoldHeldLong:
         assert stage2_of(arm) == stage2_of(reference)
 
     def test_it_keeps_the_candidate_features(self):
-        assert not parsed(job("jrdb_field_k5_enclose_long_stage3_s0").cli)["no_candidate_features"]
+        assert parsed(job("jrdb_field_k5_enclose_long_stage3_s0").cli)["candidate_features"]
 
 
 class TestDrowWholeDetector:

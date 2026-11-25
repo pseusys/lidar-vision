@@ -313,8 +313,8 @@ DROW3 cutout retrained here at one frame (63.20%).
 | part | flag | FROG | DROW | JRDB | on when | evidence |
 | --- | --- | :---: | :---: | :---: | --- | --- |
 | **out-of-fold candidates** -- each training recording's candidates from a stage 2 that never saw it | `--fold-stage2 <fold 0> <fold 1>` | **on**, by recording | **on**, by day | **on**, by index | stage 2 fits its training recordings much harder than its test ones | FROG 87.37% against the frozen seed's 86.11%; JRDB 77.57% against 72.87% in fold; DROW ties (75.09 / 75.06%) |
-| **featureless memory** -- each candidate's score and place only, no decoder features | `--no-candidate-features` | **on** | **on** | **on** | with out-of-fold candidates, so the full stage 2 serves at test | a fold network's decoder features are not the full network's, so a memory that reads them must be tested on a fold network; without them it reads the full one. No measurable CPU change: the features enter one linear layer |
-| **64 slots** | `--slots 64` (default 256) | **64** | **64** | **64** | always | FROG 87.54 against 87.37%, JRDB 77.32 against 77.57%, DROW 68.18 against 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
+| stage 2's decoder features in the memory's input -- **the default since 2026-11-25 is without them**: each candidate's score and place only | `--candidate-features` | off | off | off | not found | a fold network's decoder features are not the full network's, so a memory that reads them must be tested on a fold network; without them it reads the full one, which is what out-of-fold candidates need. No measurable CPU change: the features enter one linear layer |
+| slot count -- **64 by default since 2026-11-25** | `--slots` | 64 | 64 | 64 | -- | 64 against 256: FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09% and 68.18 / 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
 | **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
 | chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
 
@@ -702,10 +702,11 @@ checkpoint. `tracking_baselines.py latency --device cpu --threads 4` is the one 
 
 ### 7.2 Defaults and the flags that matter
 
-**Defaults are the frozen FROG architecture**, so FROG needs almost no flags and every other dataset states its own.
-Two defaults are FROG's and must be overridden elsewhere. The first is `--max-range-m 10`, which shapes the network,
-so stage 3 reads it from the stage-2 checkpoint and refuses the flag. The second is `--slots 256`, which the
-proposals change to 64.
+**Defaults are the simplest model**: the frozen FROG stage 2 and the adopted memory (64 slots, no decoder features),
+with every plug-in of section 4.1 off. One default is FROG's and must be overridden elsewhere: `--max-range-m 10`,
+which shapes the network, so stage 3 reads it from the stage-2 checkpoint and refuses the flag. Queue scripts written
+before 2026-11-25 pin the old stage-3 defaults (`run_queue.OLD_STAGE3_DEFAULTS`, `--slots 256 --candidate-features`)
+so they still run the commands they ran. A checkpoint loads as it was trained whichever flag it stored.
 
 | flag | default | used | meaning |
 | --- | --- | --- | --- |
@@ -724,8 +725,8 @@ proposals change to 64.
 | `--max-epochs` / `--patience` / `--min-epochs` | 20 / 12 evaluations / 2 | -- | evaluations every 0.25 epochs |
 | `--fold` / `--folds` / `--fold-by` | 0 / 0 / `index` | 0-1 / 2 / FROG `recording`, DROW `day` | trains a fold network for out-of-fold candidates |
 | *step3a:* `--fold-stage2` | none | the two fold networks' checkpoints | out-of-fold candidates |
-| `--no-candidate-features` | off | on | the featureless memory |
-| `--slots` | 256 | 64 | slot capacity |
+| `--candidate-features` | off | off | the memory also reads stage 2's decoder features |
+| `--slots` | 64 | 64 | slot capacity |
 | `--min-epochs` / `--patience` / `--max-epochs` | 5 / 8 / 100 | DROW, JRDB `--min-epochs 45` | the training floor |
 | `--chunk-s` / `--recurrence` / `--dim` / `--heads` | 10 / `mingru` / 64 / 4 | -- | the adopted memory |
 | `--exchange` / `--learned-match` / `--coast` | off | the queues pass `--no-...` explicitly | rejected bookkeeping arms |

@@ -130,7 +130,7 @@ class TestTheFlags:
 
     def test_step3a_refuses_a_test_network_it_never_trained_on_before_loading_anything(self, tmp_path):
         args = build_parser().parse_args(["step3a", "--stage2", "full.pth", "--fold-stage2", "a.pth", "b.pth",
-                                          "--out-dir", str(tmp_path)])
+                                          "--candidate-features", "--out-dir", str(tmp_path)])
         with pytest.raises(SystemExit, match="--fold-stage2"):
             train_memory(args)
 
@@ -138,8 +138,8 @@ class TestTheFlags:
         args = build_parser().parse_args(["step2"])
         assert args.fold_by == "index" and args.hold_out is False
 
-    def test_step3a_reads_the_decoder_features_unless_asked(self):
-        assert build_parser().parse_args(["step3a", "--stage2", "a.pth"]).no_candidate_features is False
+    def test_step3a_reads_the_decoder_features_only_when_asked(self):
+        assert build_parser().parse_args(["step3a", "--stage2", "a.pth"]).candidate_features is False
 
 
 class TestFoldGroups:
@@ -263,6 +263,6 @@ class TestWithoutFeatures:
     @pytest.mark.parametrize("fn", ["train_memory", "score_checkpoint"])
     def test_every_path_that_builds_the_memory_strips_them_under_the_flag(self, fn):
         tree = ast.parse(inspect.getsource(getattr(train_takheliped, fn)))
-        guarded = [n for n in ast.walk(tree) if isinstance(n, (ast.If, ast.IfExp, ast.DictComp)) and "no_candidate_features" in ast.unparse(n)
+        guarded = [n for n in ast.walk(tree) if isinstance(n, (ast.If, ast.IfExp, ast.DictComp)) and "candidate_features" in ast.unparse(n)
                    and "without_features" in ast.unparse(n)]
-        assert guarded, f"{fn} does not strip the features under no_candidate_features"
+        assert guarded, f"{fn} does not strip the features of a featureless memory"

@@ -58,7 +58,7 @@ class TestTheWholeDetector:
 
     def test_the_featureless_out_of_fold_memory_on_the_full_combined_stage_2(self):
         arm = job(q.OUT_OF_FOLD)
-        assert differences(arm, self.REFERENCE()) == {"no_candidate_features": True, "frog_mode": "official-densified"}
+        assert differences(arm, self.REFERENCE()) == {"candidate_features": False, "frog_mode": "official-densified"}
         p = parsed(arm.cli)
         assert (p["stage2"].parent.name, p["stage2"].name) == (q.COMBINED.name, k5.VAL_CHOSEN)
         assert [f.parent.name for f in p["fold_stage2"]] == [run.name for run in q.FOLDS]

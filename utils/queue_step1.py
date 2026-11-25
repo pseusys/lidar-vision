@@ -34,7 +34,7 @@ one flag it is named for, so the only difference from the model being proposed i
     python queue_step1.py --steps item15_stage2 item15_stage3
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 ADOPTED = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
 GATHER = CHECKPOINTS / "a64_item15_gather_s0"
@@ -46,7 +46,7 @@ def arm(name: str, *flags: str, stage2=ADOPTED, needs=()) -> Job:
     """One step-3a run: E13's settings, seed 0, and the single flag under test."""
     out = CHECKPOINTS / f"a64_{name}_s0"
     return Job(name=name, outputs=(out / "step3a_results.json",), needs=needs,
-               cli=("train_takheliped.py", "step3a", "--stage2", str(stage2), *E13, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(stage2), *E13, *flags,
                     "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(out), "--resume"))
 
 

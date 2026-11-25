@@ -47,7 +47,7 @@ Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` sh
 """
 
 from run_tables import RANK_ONLY_NAME
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: FROG at its native 0.25 deg: the stage 2 the frozen headline seed was trained on, and that seed's memory.
 FULL_STAGE2 = CHECKPOINTS / "a71_soft_label_s0"
@@ -107,7 +107,7 @@ JOBS = [
     # The long arm. No `--max-range-m`: it is `step2`'s flag alone and `network_shape` restores it from the
     # stage-2 checkpoint, so passing it here stopped a chain three times in nine seconds on 2026-11-05.
     Job(name="drow_chunk35", outputs=(DROW_CHUNK35 / "step3a_results.json",), needs=("rerank_balanced",),
-        cli=("train_takheliped.py", "step3a", *DROW, "--stage2", str(DROW_STAGE2 / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *DROW, "--stage2", str(DROW_STAGE2 / AVERAGED), *FROZEN,
              "--chunk-s", "35", "--seed", "0", "--out-dir", str(DROW_CHUNK35), "--resume")),
 ]
 

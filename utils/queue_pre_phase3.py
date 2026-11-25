@@ -33,7 +33,7 @@ from queue_phase1 import ARMS, STAGE2
 from queue_phase2 import ENCLOSED, FOLD_RUNS, PER_BEAM_K5
 from queue_position_norm_k5 import FROZEN as DROW_FROZEN
 from queue_position_norm_k5 import VAL_CHOSEN, val_chosen
-from run_queue import CHECKPOINTS, Job, REPO, main
+from run_queue import CHECKPOINTS, Job, REPO, OLD_STAGE3_DEFAULTS, main
 
 SEED = 0
 DROW_REFERENCE = CHECKPOINTS / f"drow_softmax_k5_enclose_s{SEED}"
@@ -58,7 +58,7 @@ def drow_stage3(name: str, stage2, *flags: str, needs: tuple = ()) -> Job:
     placed after the recipe: `--chunk-s` takes a list and the last one given wins, and the recipe gives 10."""
     out = CHECKPOINTS / name
     return Job(name=name, outputs=(out / "step3a_results.json",), needs=needs,
-               cli=("train_takheliped.py", "step3a", "--dataset", "drow", "--stage2", str(stage2), *DROW_FROZEN, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--dataset", "drow", "--stage2", str(stage2), *DROW_FROZEN, *flags,
                     "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
@@ -96,7 +96,7 @@ DROW_OOF = [
 # ---- the featureless out-of-fold memory on FROG
 FROG_OOF = [Job(name=f"frog_freeze_rec_oof_nofeat_stage3_s{SEED}",
                 outputs=(CHECKPOINTS / f"frog_freeze_rec_oof_nofeat_stage3_s{SEED}" / "step3a_results.json",),
-                cli=("train_takheliped.py", "step3a", "--stage2", str(FROG_REFERENCE / AVERAGED), "--fold-stage2",
+                cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(FROG_REFERENCE / AVERAGED), "--fold-stage2",
                      *(str(run / AVERAGED) for run in FROG_FOLDS), *NO_FEATURES, *ADOPTED, "--seed", str(SEED),
                      "--out-dir", str(CHECKPOINTS / f"frog_freeze_rec_oof_nofeat_stage3_s{SEED}"), "--resume"))]
 
@@ -107,7 +107,7 @@ def jrdb_baseline(seed: int) -> list:
     return [Job(name=stage2.name, outputs=(stage2 / "step2_results.json",),
                 cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *RECIPE, "--seed", str(seed), "--out-dir", str(stage2), "--resume")),
             Job(name=stage3.name, outputs=(stage3 / "step3a_results.json",), needs=(stage2.name,),
-                cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(stage2 / BEST), *FROZEN,
+                cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *JRDB, "--stage2", str(stage2 / BEST), *FROZEN,
                      "--chunk-s", "10", "--seed", str(seed), "--out-dir", str(stage3), "--resume"))]
 
 

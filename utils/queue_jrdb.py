@@ -26,7 +26,7 @@ The periodic checkpoints are kept, so an average can still be taken afterwards w
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 STAGE2 = CHECKPOINTS / "jrdb_stage2_s0"
 STAGE3 = CHECKPOINTS / "jrdb_stage3_s0"
@@ -49,7 +49,7 @@ JOBS = [
     Job(name="stage2", outputs=(STAGE2 / "step2_results.json",),
         cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *RECIPE, "--seed", "0", "--out-dir", str(STAGE2), "--resume")),
     Job(name="stage3", outputs=(STAGE3 / "step3a_results.json",), needs=("stage2",),
-        cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(STAGE2 / BEST), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *JRDB, "--stage2", str(STAGE2 / BEST), *FROZEN,
              "--chunk-s", "10", "--seed", "0", "--out-dir", str(STAGE3), "--resume")),
 ]
 

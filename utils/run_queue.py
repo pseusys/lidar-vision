@@ -38,6 +38,10 @@ UTILS = REPO / "utils"
 CHECKPOINTS = REPO / "checkpoints_three_horizon"
 PROGRESS = CHECKPOINTS / "progress.txt"
 QUEUE_LOGS = CHECKPOINTS / "queue_logs"
+#: Stage 3's defaults before 2026-11-25, when the adopted memory became the default (64 slots, no decoder features).
+#: Every queue written before then places this right after `step3a`, so it still runs the command it ran; a flag the
+#: queue gives later on the line still wins, since argparse keeps the last value.
+OLD_STAGE3_DEFAULTS = ("--slots", "256", "--candidate-features")
 
 
 @dataclass(frozen=True)

@@ -34,7 +34,7 @@ plus the one flag it is named for, so the only difference from the model being p
     python queue_step1_arms.py --steps d3_fixed_decay
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 STAGE2 = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
 E13 = ("--no-exchange", "--no-learned-match")
@@ -45,7 +45,7 @@ def arm(name: str, *flags: str) -> Job:
     """One step-3a run: E13's settings, the adopted stage 2, seed 0, and the single flag under test."""
     out = CHECKPOINTS / f"a64_{name}_s0"
     return Job(name=name, outputs=(out / "step3a_results.json",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *E13, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *E13, *flags,
                     "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(out), "--resume"))
 
 

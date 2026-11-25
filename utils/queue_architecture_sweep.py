@@ -30,7 +30,7 @@ parameter the global-state ablation made load-bearing -- has never been varied a
     python queue_architecture_sweep.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 RESULTS = REPO / "results"
 STAGE2 = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
@@ -65,7 +65,7 @@ def stage3(name: str, *flags: str) -> Job:
     """
     out = CHECKPOINTS / f"a69_{name}_s0"
     return Job(name=name, outputs=(out / "step3a_results.json",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *ADOPTED, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *ADOPTED, *flags,
                     "--seed", "0", "--out-dir", str(out), "--resume"))
 
 
@@ -87,7 +87,7 @@ def simplified(name: str, *flags: str) -> Job:
     """
     out = CHECKPOINTS / f"a70_{name}_s0"
     return Job(name=f"simple_{name}", outputs=(out / "step3a_results.json",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(SIMPLE_STAGE2), *SIMPLE, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(SIMPLE_STAGE2), *SIMPLE, *flags,
                     "--seed", "0", "--out-dir", str(out), "--resume"))
 
 

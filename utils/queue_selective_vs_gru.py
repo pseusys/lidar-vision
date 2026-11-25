@@ -26,7 +26,7 @@ the CPU, that is the result; if the GRU matches on AP and costs more, that is al
     python queue_selective_vs_gru.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 RESULTS = REPO / "results"
 STAGE2 = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
@@ -39,7 +39,7 @@ def arm(name: str) -> list:
     out = CHECKPOINTS / f"a66_{name}_s0"
     return [
         Job(name=name, outputs=(out / "step3a_results.json",),
-            cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *FROZEN, "--recurrence", name,
+            cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *FROZEN, "--recurrence", name,
                  "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(out), "--resume")),
         Job(name=f"{name}_cpu", outputs=(out / "latency_cpu_t4.json",), needs=(name,),
             cli=("tracking_baselines.py", "latency", "--device", "cpu", "--threads", "4", "--frames", "2000",

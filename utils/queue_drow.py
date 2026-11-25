@@ -41,7 +41,7 @@ queued separately; and the FROG->DROW transfer, which needs the decimated FROG c
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: DROW's own directories, kept apart from every FROG run so no averaging or replay can mix datasets. The
 #: names carry the dataset for the same reason the checkpoints now store it.
@@ -91,7 +91,7 @@ JOBS = [
     # supervised frames on FROG and about 25 on DROW, which annotates every 5th scan. Pricing a longer chunk
     # is its own arm, after this reports.
     Job(name="stage3", outputs=(STAGE3 / "step3a_results.json",), needs=("stage2_avg",),
-        cli=("train_takheliped.py", "step3a", *DROW, "--stage2", str(STAGE2 / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *DROW, "--stage2", str(STAGE2 / AVERAGED), *FROZEN,
              "--chunk-s", "10", "--seed", "0", "--out-dir", str(STAGE3), "--resume")),
 ]
 

@@ -30,7 +30,7 @@ which are stage 3 off a stage 2 the first job may replace; and the two transfer 
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: The finished DROW cell, which job one scores a second time and job two is an arm off.
 DROW_STAGE2 = CHECKPOINTS / "drow_stage2_s0"
@@ -84,7 +84,7 @@ JOBS = [
     Job(name="frog_half_avg", outputs=(FROG_HALF_STAGE2 / AVERAGED,), needs=("frog_half_stage2",),
         cli=("average_checkpoints.py", str(FROG_HALF_STAGE2), *HALF)),
     Job(name="frog_half_stage3", outputs=(FROG_HALF_STAGE3 / "step3a_results.json",), needs=("frog_half_avg",),
-        cli=("train_takheliped.py", "step3a", *HALF, "--stage2", str(FROG_HALF_STAGE2 / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *HALF, "--stage2", str(FROG_HALF_STAGE2 / AVERAGED), *FROZEN,
              "--chunk-s", "10", "--seed", "0", "--out-dir", str(FROG_HALF_STAGE3), "--resume")),
 ]
 

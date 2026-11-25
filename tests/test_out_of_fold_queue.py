@@ -43,7 +43,7 @@ def fold_stage2(arm):
 class TestFeatureless:
     def test_the_out_of_fold_memory_is_jrdb_s_baseline_stage_3_without_features_on_both_folds(self):
         arm = job("jrdb_field_k5_enclose_oof_nofeat_stage3_s0")
-        assert differences(arm, job("jrdb_field_k5_enclose_stage3_s0", phase2.JOBS)) == {"no_candidate_features": True}
+        assert differences(arm, job("jrdb_field_k5_enclose_stage3_s0", phase2.JOBS)) == {"candidate_features": False}
         assert fold_stage2(arm) == [(run.name, jrdb.BEST) for run in phase2.FOLD_RUNS]
 
     def test_it_is_tested_on_the_full_stage_2(self):
@@ -52,7 +52,7 @@ class TestFeatureless:
 
     def test_its_control_is_the_same_memory_on_in_fold_candidates(self):
         control = job("jrdb_field_k5_enclose_nofeat_stage3_s0")
-        assert differences(control, job("jrdb_field_k5_enclose_stage3_s0", phase2.JOBS)) == {"no_candidate_features": True}
+        assert differences(control, job("jrdb_field_k5_enclose_stage3_s0", phase2.JOBS)) == {"candidate_features": False}
         assert parsed(control.cli)["fold_stage2"] is None
 
 

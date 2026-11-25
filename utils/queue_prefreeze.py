@@ -40,7 +40,7 @@ wrong `gru_cpu` row was produced, 23.87 ms against a true 20.57. Run it by hand 
     python queue_prefreeze.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 RESULTS = REPO / "results"
 AVERAGED = "step2_calibration.averaged.pth"
@@ -65,7 +65,7 @@ def stage3(name: str, *flags: str) -> Job:
     """
     out = CHECKPOINTS / f"a71_{name}_s0"
     return Job(name=name, outputs=(out / "step3a_results.json",), needs=("soft_label_probe",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(BASE_STAGE2 / AVERAGED), *ADOPTED, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(BASE_STAGE2 / AVERAGED), *ADOPTED, *flags,
                     "--seed", "0", "--out-dir", str(out), "--resume"))
 
 

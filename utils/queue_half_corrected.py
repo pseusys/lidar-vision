@@ -30,7 +30,7 @@ writes to its own directory for the same reason.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: The 0.5 deg stage 2, whose periodic checkpoints are re-averaged on the correct window.
 HALF_STAGE2 = CHECKPOINTS / "frog_half_stage2_s0"
@@ -54,7 +54,7 @@ JOBS = [
     Job(name="half_avg", outputs=(HALF_STAGE2 / AVERAGED,),
         cli=("average_checkpoints.py", str(HALF_STAGE2), *HALF)),
     Job(name="half_stage3_fixed", outputs=(HALF_STAGE3_FIXED / "step3a_results.json",), needs=("half_avg",),
-        cli=("train_takheliped.py", "step3a", *HALF, "--stage2", str(HALF_STAGE2 / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *HALF, "--stage2", str(HALF_STAGE2 / AVERAGED), *FROZEN,
              "--chunk-s", "10", "--seed", "0", "--out-dir", str(HALF_STAGE3_FIXED), "--resume")),
 ]
 

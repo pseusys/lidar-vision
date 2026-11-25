@@ -87,8 +87,8 @@ class TestNoGridIsHardcodedWhereAFlagHasToReachIt:
         assert "0.025" not in LATENCY and "spec.rate_hz" in LATENCY
 
     def test_a_memory_trained_without_features_is_timed_without_them(self):
-        """`step3a --no-candidate-features` builds the memory at feature width 0; given stage 2's it would not load."""
-        assert "no_candidate_features" in LATENCY
+        """A featureless memory (the default since 2026-11-25) is built at feature width 0; given stage 2's it would not load."""
+        assert "reads_candidate_features" in LATENCY
 
     def test_the_baseline_tables_are_left_alone_because_frog_is_what_they_compare_against(self):
         """`run_arms` and `run_report` score published LFE detectors against ours on FROG. A dataset flag there

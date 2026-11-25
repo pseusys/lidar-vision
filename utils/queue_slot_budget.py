@@ -36,7 +36,7 @@ the replay understates capacity in the way its own docstring warns about.
     python queue_slot_budget.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 AVERAGED = "step2_calibration.averaged.pth"
 #: `a71_dim64_s0`'s own stage 2 -- hard labels -- so capacity is the only thing that differs from the control.
@@ -60,12 +60,12 @@ JOBS = [
     # one-variable control for `slots128` below, and the difference from 86.12% is **what the defect cost** -- the
     # only measurement of that, since re-running the whole sweep is not affordable.
     Job(name="fixed256", outputs=(CONTROL / "step3a_results.json",),
-        cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *ADOPTED, "--slots", "256",
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *ADOPTED, "--slots", "256",
              "--seed", "0", "--out-dir", str(CONTROL), "--resume")),
 
     # The slot-budget arm proper: the same thing at 128 slots. One variable against the arm above.
     Job(name="slots128", outputs=(OUT / "step3a_results.json",), needs=("fixed256",),
-        cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *ADOPTED, "--slots", "128",
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *ADOPTED, "--slots", "128",
              "--seed", "0", "--out-dir", str(OUT), "--resume")),
 ]
 

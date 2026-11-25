@@ -18,7 +18,7 @@ from queue_freeze import ADOPTED, AVERAGED
 from queue_out_of_fold import FULL, jrdb_stage3
 from queue_position_norm_k5 import VAL_CHOSEN, val_chosen
 from queue_pre_phase3 import CHECKPOINTS, GATE, LONG, SEED, drow_stage3
-from run_queue import Job, main
+from run_queue import Job, OLD_STAGE3_DEFAULTS, main
 
 JRDB_LONG = [jrdb_stage3(f"jrdb_field_k5_enclose_long_stage3_s{SEED}", FULL, *LONG)]
 
@@ -32,7 +32,7 @@ FROG_AVERAGE = Job(name=f"{FROG_ROLL.name}_avg", outputs=(FROG_ROLL / AVERAGED,)
 DROW_STAGE3 = [drow_stage3(f"{run}_stage3_s{SEED}", CHECKPOINTS / f"{run}_s{SEED}" / VAL_CHOSEN, needs=(f"{run}_s{SEED}_val_chosen",))
                for run in DROW_RUNS]
 FROG_JOB = Job(name=FROG_STAGE3.name, outputs=(FROG_STAGE3 / "step3a_results.json",), needs=(FROG_AVERAGE.name,),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(FROG_ROLL / AVERAGED), *ADOPTED, "--seed", str(SEED),
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(FROG_ROLL / AVERAGED), *ADOPTED, "--seed", str(SEED),
                     "--out-dir", str(FROG_STAGE3), "--resume"))
 
 JOBS = [*JRDB_LONG, *DROW_AVERAGES, FROG_AVERAGE, *DROW_STAGE3, FROG_JOB]

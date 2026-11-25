@@ -27,7 +27,7 @@ Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` sh
 from pathlib import Path
 
 from run_tables import DROW_STAGE3_RUNS, DROW_STAGE3_SOURCES, FREEZE_RUNS, FREEZE_SEEDS, HEAD_SEEDS, NORM_SEEDS, VAL_CHOSEN_NAME as VAL_CHOSEN
-from run_queue import CHECKPOINTS, Job, REPO, main
+from run_queue import CHECKPOINTS, Job, REPO, OLD_STAGE3_DEFAULTS, main
 
 NEW = ("--norm", "position", "--kernel-size", "5")
 STAGE2 = ("--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3", *NEW)
@@ -73,7 +73,7 @@ for s, (stage2, stage3) in enumerate(zip(FROG_STAGE2, FREEZE_RUNS["per_beam_norm
     FROG_JOBS.append(Job(name=f"frog_field_k5_s{s}_avg", outputs=(stage2 / AVERAGED,), needs=("frog_field_k5_s2",),
                          cli=("average_checkpoints.py", str(stage2))))
     FROG_JOBS.append(Job(name=stage3.name, outputs=(stage3 / "step3a_results.json",), needs=(f"frog_field_k5_s{s}_avg",),
-                         cli=("train_takheliped.py", "step3a", "--stage2", str(stage2 / AVERAGED), *FROZEN, "--seed", str(s),
+                         cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(stage2 / AVERAGED), *FROZEN, "--seed", str(s),
                               "--out-dir", str(stage3), "--resume")))
 FREEZE = Job(name="freeze_reading", outputs=(RESULTS / "frog_freeze_k5.json",),
              needs=tuple(r.name for r in FREEZE_RUNS["per_beam_norm_k5"]),
@@ -109,7 +109,7 @@ def stage3(name: str, stage2: Path, seed: int, *flags: str) -> Job:
     """Stage 3 at the frozen recipe on a stage 2's `--val-chosen` checkpoint."""
     out = CHECKPOINTS / name
     return Job(name=name, outputs=(out / "step3a_results.json",), needs=(f"{stage2.name}_val_chosen",),
-               cli=("train_takheliped.py", "step3a", *flags, "--stage2", str(stage2 / VAL_CHOSEN), *FROZEN, "--seed", str(seed),
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *flags, "--stage2", str(stage2 / VAL_CHOSEN), *FROZEN, "--seed", str(seed),
                     "--out-dir", str(out), "--resume"))
 
 

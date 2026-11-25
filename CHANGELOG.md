@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Stage 3's defaults are the adopted memory: 64 slots and no decoder features; every older queue pins the old ones (2026-11-25)
+
+*keywords: item 157, --candidate-features, --no-candidate-features, reads_candidate_features, object_memory feature_dim, step3a set_defaults slots 64, run_queue.OLD_STAGE3_DEFAULTS, tests/test_stage3_defaults.py, test_balanced_queue, test_jrdb_cutout_training access violation*
+
+**What changed** (owner, 2026-11-25: the default model is the simplest one). `train_takheliped.py step3a` now defaults
+to `--slots 64` and to the featureless memory. `--candidate-features` restores the decoder features, and
+`--no-candidate-features` still parses as the default. `step1` and `step3b` keep their 256 slots: they are research
+modes, and their numbers were measured there. `--fold-stage2` stays explicit, since it needs the fold networks.
+
+**Nothing measured moves.** `reads_candidate_features` reads either flag from a checkpoint's stored `args`, and a
+checkpoint that carries neither predates both and was trained with the features. `object_memory` now builds a
+featureless checkpoint at feature width 0 whatever width its caller offers. Before, `calibrate_rescore.py`,
+`empty_scene.py` and nine other readers passed the split's width and could not have loaded one. A checkpoint without a
+slot count keeps 256. The 25 queue scripts that build `step3a` commands carry `run_queue.OLD_STAGE3_DEFAULTS`
+(`--slots 256 --candidate-features`) right after `step3a`, so each still runs the command it ran. A later flag on the
+line still wins, which is how the out-of-fold and 64-slot arms keep theirs.
+
+**Tests**: `tests/test_stage3_defaults.py` covers the parser, the five ways a checkpoint can record the features, a
+featureless memory ignoring features handed to it, and every one of the 57 queue scripts naming both settings. Eleven
+existing tests follow the renamed flag. The suite passes, 2,506 tests with `test_jrdb_cutout_training`'s GPU test
+deselected, and that file passes alone (18). It crashed the full suite twice with a ROCm access violation in
+`train.py`, which this change does not touch (`memory/gotchas.md`).
+
 ## DROW's whole proposed configuration once: 75.48%, a tie with 75.09% -- 64 slots become DROW's, and the training floor changed nothing there (2026-11-25)
 
 *keywords: item 155, queue_drow_full_recipe.py, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_slots64_long_stage3_s0 75.48, 75.09, --slots 64, --min-epochs 45, val best at epoch 8 of 45, the owner's tie rule, JRDB cutout paused for items 156-158*

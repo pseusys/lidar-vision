@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "utils"))
 
 import queue_balanced as chain  # noqa: E402
+from run_queue import OLD_STAGE3_DEFAULTS  # noqa: E402
 
 
 def flag(job, name: str) -> str:
@@ -100,9 +101,13 @@ class TestTheOneDepartureFromTheAdoptedRecipe:
         assert cli[at + 1:at + 3] == ["1", "10"], "changing this re-bases every balanced number on this page"
 
     def test_everything_else_about_stage_3_is_the_frozen_architecture(self):
-        """No `--dim`, `--heads`, `--recurrence` or `--slots` override: the adopted values are the defaults, and
-        both trained arms' checkpoints record them identically."""
-        cli = " ".join(str(c) for c in next(j for j in chain.JOBS if j.name == "stage3").cli)
+        """No `--dim`, `--heads`, `--recurrence` or slot-count override: the adopted values were the defaults, and both
+        trained arms' checkpoints record them identically. The 256 slots it ran at are spelled out since the default moved
+        to 64 (2026-11-25), and only by the pin every older queue carries."""
+        tokens = [str(c) for c in next(j for j in chain.JOBS if j.name == "stage3").cli]
+        at = tokens.index("step3a") + 1
+        assert tuple(tokens[at:at + len(OLD_STAGE3_DEFAULTS)]) == OLD_STAGE3_DEFAULTS
+        cli = " ".join(tokens[:at] + tokens[at + len(OLD_STAGE3_DEFAULTS):])
 
         for tuned in ("--dim", "--heads", "--recurrence", "--slots", "--cell-m", "--fixed-decay-s"):
             assert tuned not in cli, f"{tuned} would make this arm something other than the adopted architecture"

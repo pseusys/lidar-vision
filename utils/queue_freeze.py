@@ -53,7 +53,7 @@ Launch, when the owner says so, per `memory/long-running-tasks.md` -- Task Sched
 
 import os
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 AVERAGED = "step2_calibration.averaged.pth"
 SEEDS = (0, 1, 2)
@@ -94,7 +94,7 @@ def stage3(seed: int) -> Job:
     stage2_dir = CHECKPOINTS / STAGE2_DIRS[seed]
     out = CHECKPOINTS / f"a71_freeze_s{seed}"
     return Job(name=f"freeze_s{seed}", outputs=(out / "step3a_results.json",), needs=(f"stage2_s{seed}_avg",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(stage2_dir / AVERAGED), *ADOPTED,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(stage2_dir / AVERAGED), *ADOPTED,
                     "--seed", str(seed), "--out-dir", str(out), "--resume"))
 
 

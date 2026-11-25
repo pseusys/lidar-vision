@@ -15,7 +15,7 @@ The control is the adopted model itself -- `a60_e13_static_s0`, already trained 
     python queue_coast_ablation.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 STAGE2 = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
 OUT = CHECKPOINTS / "a64_no_coast_s0"
@@ -23,7 +23,7 @@ GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovi
 
 JOBS = [
     Job(name="no_coast", outputs=(OUT / "step3a_results.json",),
-        cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), "--no-exchange", "--no-learned-match",
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), "--no-exchange", "--no-learned-match",
              "--no-coast", "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(OUT), "--resume")),
 ]
 

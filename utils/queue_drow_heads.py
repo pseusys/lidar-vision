@@ -56,7 +56,7 @@ a measurement of which of the four levers carries any of the deficit.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: The frozen FROG seed-0 chain, re-scored as the regression arm. Its own `step3a_results.json` holds the two
 #: numbers this must reproduce, which is why the arm reads these exact files rather than a newer seed.
@@ -127,7 +127,7 @@ JOBS = [
     # The 7 h job and the one that answers the question: the whole detector on DROW with a head that can say
     # what it found. Against `drow_stage3_s0`'s 46.01% whole detector and 23.45% candidates, one variable apart.
     Job(name="heads_stage3", outputs=(HEADS_STAGE3 / "step3a_results.json",), needs=("heads_avg",),
-        cli=("train_takheliped.py", "step3a", *DROW, "--stage2", str(HEADS_SOFTMAX / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *DROW, "--stage2", str(HEADS_SOFTMAX / AVERAGED), *FROZEN,
              "--chunk-s", "10", "--seed", "0", "--out-dir", str(HEADS_STAGE3), "--resume")),
 ]
 

@@ -872,7 +872,7 @@ def run_latency(args) -> None:
     import torch
     from takheliped.detectors.takheliped import free_range_profile
     from train_takheliped import (TOP_P, beam_frame_votes, calibration_network, dataset_spec,
-                                  decode_candidates, detect_device, laser_angles, object_memory)
+                                  decode_candidates, detect_device, laser_angles, object_memory, reads_candidate_features)
 
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -882,9 +882,9 @@ def run_latency(args) -> None:
     angles = spec.angles()
     net = calibration_network(torch.load(args.stage2, map_location="cpu", weights_only=False), angles).to(device).eval()
     checkpoint = torch.load(args.memory, map_location="cpu", weights_only=False)
-    # A memory trained with `step3a --no-candidate-features` reads score and place alone: it is built at feature width
-    # 0 and handed none, as `score` hands it none.
-    featureless = checkpoint.get("args", {}).get("no_candidate_features") == "True"
+    # A memory trained without candidate features (the default since 2026-11-25) reads score and place alone: it is
+    # built at feature width 0 and handed none, as `score` hands it none.
+    featureless = not reads_candidate_features(checkpoint.get("args", {}))
     ds = spec.load("test", None, args.frog_mode)
     s = int(np.argmax([len(x) for x in ds.scans]))
     scans = spec.thin(np.asarray(ds.scans[s][:args.frames + 1], np.float32))

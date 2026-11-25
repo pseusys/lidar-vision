@@ -69,13 +69,13 @@ class TestJrdbOutOfFoldFinished:
 
     def test_the_featureless_two_fold_memory_held_to_45_epochs(self):
         arm = job("jrdb_field_k5_enclose_oof_nofeat_long_stage3_s0")
-        assert differences(arm, self.REFERENCE()) == {"no_candidate_features": True, "min_epochs": 45.0}
+        assert differences(arm, self.REFERENCE()) == {"candidate_features": False, "min_epochs": 45.0}
         assert [p.parent.name for p in parsed(arm.cli)["fold_stage2"]] == [run.name for run in phase2.FOLD_RUNS]
         assert path(arm, "stage2") == ("jrdb_field_k5_enclose_s0", jrdb.BEST)
 
     def test_four_hold_out_folds_with_the_featureless_memory_on_the_full_stage_2(self):
         arm = job("jrdb_field_k5_enclose_holdout_nofeat_stage3_s0")
-        assert differences(arm, self.REFERENCE()) == {"no_candidate_features": True, "min_epochs": 45.0}
+        assert differences(arm, self.REFERENCE()) == {"candidate_features": False, "min_epochs": 45.0}
         assert [p.parent.name for p in parsed(arm.cli)["fold_stage2"]] == [run.name for run in oof.HOLD_OUT]
         assert path(arm, "stage2") == ("jrdb_field_k5_enclose_s0", jrdb.BEST)
 
@@ -85,7 +85,7 @@ class TestDrowOutOfFold:
 
     def test_the_featureless_memory_on_the_day_folds_tested_on_the_full_stage_2(self):
         arm = job("drow_softmax_k5_enclose_day_oof_nofeat_stage3_s0")
-        assert differences(arm, self.REFERENCE()) == {"no_candidate_features": True}
+        assert differences(arm, self.REFERENCE()) == {"candidate_features": False}
         assert [p.parent.name for p in parsed(arm.cli)["fold_stage2"]] == [run.name for run in oof.DROW_FOLDS]
         assert path(arm, "stage2") == ("drow_softmax_k5_enclose_s0", k5.VAL_CHOSEN)
 
@@ -105,7 +105,7 @@ class TestDrowOutOfFold:
 class TestFrogOutOfFold:
     def test_the_featureless_memory_on_the_recording_folds_tested_on_the_full_frozen_stage_2(self):
         arm = job("frog_freeze_rec_oof_nofeat_stage3_s0")
-        assert differences(arm, freeze.stage3(0)) == {"no_candidate_features": True}
+        assert differences(arm, freeze.stage3(0)) == {"candidate_features": False}
         assert [p.parent.name for p in parsed(arm.cli)["fold_stage2"]] == [run.name for run in oof.FROG_FOLDS]
         assert path(arm, "stage2") == ("a71_soft_label_s0", oof.AVERAGED)
 

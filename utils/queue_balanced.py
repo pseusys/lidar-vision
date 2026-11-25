@@ -37,7 +37,7 @@ at roughly a GPU-day for the pair; the published-baseline job is minutes and run
 lands before anything expensive starts.
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 #: `balanced`'s own directory per stage, kept apart from every `official` run so no averaging or replay can
 #: mix partitions. The names carry the partition for the same reason the checkpoints now store `frog_mode`.
@@ -77,7 +77,7 @@ JOBS = [
     # The adopted choice won on a *tie* -- the curriculum matches it on accuracy and costs ~24% more time --
     # so the figures stand; a fresh study on this partition should use `--chunk-s 10`.
     Job(name="stage3", outputs=(STAGE3 / "step3a_results.json",), needs=("stage2_avg",),
-        cli=("train_takheliped.py", "step3a", "--frog-mode", "balanced",
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--frog-mode", "balanced",
              "--stage2", str(STAGE2 / AVERAGED), *FROZEN,
              "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(STAGE3), "--resume")),
 ]

@@ -32,7 +32,7 @@ as much, because it converts the contribution from an assumption into a measurem
     python queue_object_binding.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 AVERAGED = "step2_calibration.averaged.pth"
 #: The adopted stage 2: aggregator-free, soft Gaussian beam target.
@@ -46,7 +46,7 @@ GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovi
 def arm(name: str, *flags: str) -> Job:
     out = CHECKPOINTS / f"a73_{name}_s0"
     return Job(name=name, outputs=(out / "step3a_results.json",),
-               cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *ADOPTED, *flags,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *ADOPTED, *flags,
                     "--seed", "0", "--out-dir", str(out), "--resume"))
 
 

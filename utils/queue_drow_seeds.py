@@ -43,7 +43,7 @@ which wants a design rather than a flag.
 Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` shows.
 """
 
-from run_queue import CHECKPOINTS, Job, REPO, main
+from run_queue import CHECKPOINTS, Job, REPO, OLD_STAGE3_DEFAULTS, main
 
 #: One directory per arm, each naming the one thing it changes. The confounded 32.10% run stays where it is:
 #: it is the measurement the fix is read against.
@@ -98,7 +98,7 @@ JOBS = [
     # The whole detector, capped. Against `drow_stage3_s0`'s 46.01% / 23.45% and the memory's +22.56 pp, and
     # against `drow_heads_stage3_s0`'s 38.70% / 20.73% -- the same head, the other normalisation.
     Job(name="sigmoid_stage3", outputs=(SIGMOID_STAGE3 / "step3a_results.json",), needs=("sigmoid_avg",),
-        cli=("train_takheliped.py", "step3a", *DROW, "--stage2", str(SIGMOID_S0 / AVERAGED), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *DROW, "--stage2", str(SIGMOID_S0 / AVERAGED), *FROZEN,
              *EPOCH_CAP, "--chunk-s", "10", "--seed", "0", "--out-dir", str(SIGMOID_STAGE3), "--resume")),
 ]
 

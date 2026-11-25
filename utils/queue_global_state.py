@@ -24,7 +24,7 @@ the report has to say which it was.
     python queue_global_state.py --list
 """
 
-from run_queue import CHECKPOINTS, REPO, Job, main
+from run_queue import CHECKPOINTS, REPO, Job, OLD_STAGE3_DEFAULTS, main
 
 STAGE2 = CHECKPOINTS / "a59_c1_recipe_dropout01_s0" / "step2_calibration.averaged.pth"
 OUT = CHECKPOINTS / "a68_global_mingru_s0"
@@ -33,7 +33,7 @@ GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovi
 
 JOBS = [
     Job(name="global_mingru", outputs=(OUT / "step3a_results.json",),
-        cli=("train_takheliped.py", "step3a", "--stage2", str(STAGE2), *FROZEN,
+        cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, "--stage2", str(STAGE2), *FROZEN,
              "--global-state", "--recurrence", "mingru",
              "--chunk-s", "1", "10", "--seed", "0", "--out-dir", str(OUT), "--resume")),
     # Its CPU row under the shared protocol. Cheap, and the arm's whole selling point beside simplicity is that it drops

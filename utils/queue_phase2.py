@@ -20,7 +20,7 @@ Launch detached through the Task Scheduler, as `memory/long-running-tasks.md` sh
 """
 
 from queue_jrdb import BEST, FROZEN, JRDB, LIMIT, RECIPE
-from run_queue import CHECKPOINTS, Job, REPO, main
+from run_queue import CHECKPOINTS, Job, REPO, OLD_STAGE3_DEFAULTS, main
 
 PER_BEAM_K5 = ("--norm", "position", "--kernel-size", "5")
 SEED = 0
@@ -38,7 +38,7 @@ def stage3(name: str) -> Job:
     """Stage 3 at the baseline's recipe on a stage 2's val-best checkpoint, as `jrdb_stage3_s0` was."""
     source, out = CHECKPOINTS / f"{name}_s{SEED}", CHECKPOINTS / f"{name}_stage3_s{SEED}"
     return Job(name=out.name, outputs=(out / "step3a_results.json",), needs=(source.name,),
-               cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(source / BEST), *FROZEN,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *JRDB, "--stage2", str(source / BEST), *FROZEN,
                     "--chunk-s", "10", "--seed", str(SEED), "--out-dir", str(out), "--resume"))
 
 
@@ -54,7 +54,7 @@ def out_of_fold_stage3() -> Job:
     it trained on."""
     folds = [run / BEST for run in FOLD_RUNS]
     return Job(name=OUT_OF_FOLD.name, outputs=(OUT_OF_FOLD / "step3a_results.json",), needs=tuple(run.name for run in FOLD_RUNS),
-               cli=("train_takheliped.py", "step3a", *JRDB, "--stage2", str(folds[0]), "--fold-stage2", *map(str, folds), *FROZEN,
+               cli=("train_takheliped.py", "step3a", *OLD_STAGE3_DEFAULTS, *JRDB, "--stage2", str(folds[0]), "--fold-stage2", *map(str, folds), *FROZEN,
                     "--chunk-s", "10", "--seed", str(SEED), "--out-dir", str(OUT_OF_FOLD), "--resume"))
 
 
