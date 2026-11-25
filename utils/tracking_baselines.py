@@ -871,8 +871,9 @@ def run_latency(args) -> None:
     """
     import torch
     from takheliped.detectors.takheliped import free_range_profile
-    from train_takheliped import (TOP_P, beam_frame_votes, calibration_network, dataset_spec,
-                                  decode_candidates, detect_device, laser_angles, object_memory, reads_candidate_features)
+    from train_takheliped import (TOP_P, beam_frame_votes, calibration_network, class_probabilities, dataset_spec,
+                                  decode_candidates, decode_settings, detect_device, laser_angles, object_memory,
+                                  reads_candidate_features)
 
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -880,7 +881,9 @@ def run_latency(args) -> None:
     synchronise = str(device).startswith("cuda")
     spec = dataset_spec(args)
     angles = spec.angles()
-    net = calibration_network(torch.load(args.stage2, map_location="cpu", weights_only=False), angles).to(device).eval()
+    stage2 = torch.load(args.stage2, map_location="cpu", weights_only=False)
+    net = calibration_network(stage2, angles).to(device).eval()
+    settings = decode_settings(stage2.get("args", {}))     # a stamped stage 2 decodes every class at its own radius, and is timed so
     checkpoint = torch.load(args.memory, map_location="cpu", weights_only=False)
     # A memory trained without candidate features (the default since 2026-11-25) reads score and place alone: it is
     # built at feature width 0 and handed none, as `score` hands it none.
@@ -909,7 +912,9 @@ def run_latency(args) -> None:
                 logit, votes, features = net(ranges)
             t1 = tick()
             offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
-            candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P, net.max_range_m)
+            probs = None if settings.is_default else class_probabilities(net.head_kind, net.class_norm, logit)[0].cpu().numpy()
+            candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P,
+                                                    net.max_range_m, probs=probs, settings=settings)
             pooled = weights @ features[0].T.cpu().numpy()
             if featureless:
                 pooled = pooled[:, :0]

@@ -915,6 +915,91 @@ def decode_frame(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: 
     return nms_decode(scan, angles, prob, votes, NMS_DIST_M, average=True)
 
 
+@dataclass(frozen=True)
+class DecodeSettings:
+    """Stage 2's decode: a merge radius per class, in `DatasetSpec.classes` order with the person first (one value serves
+    every class, none is `NMS_DIST_M`), and the radius within which a detection suppresses weaker ones of **other**
+    classes, 0 for none. The default is the decoder every number on file was produced with.
+
+    DROW's own detectors kept one detection per place across classes (DROW 2016, DROW3 2018); a person pushing a
+    wheelchair stands 0.5-0.8 m from it, so whether that helps is measured, not assumed (`merge_radius_sweep.py`)."""
+    radii_m: Tuple[float, ...] = ()
+    cross_class_m: float = 0.0
+
+    def radius(self, c: int) -> float:
+        if not self.radii_m:
+            return NMS_DIST_M
+        return self.radii_m[c] if len(self.radii_m) > 1 else self.radii_m[0]
+
+    @property
+    def is_default(self) -> bool:
+        return all(r == NMS_DIST_M for r in self.radii_m) and self.cross_class_m == 0.0
+
+    @property
+    def tag(self) -> str:
+        radii = "-".join(f"{r:g}" for r in self.radii_m) or f"{NMS_DIST_M:g}"
+        return f"merge-{radii}-x{self.cross_class_m:g}"
+
+
+def decode_settings(args: Dict[str, str]) -> DecodeSettings:
+    """A stage-2 checkpoint's decode, from its stored `args` (strings); a checkpoint stamped by none decodes as always."""
+    radii = args.get("merge_radii_m")
+    return DecodeSettings(() if radii in (None, "None") else tuple(float(r) for r in literal_eval(radii)),
+                          float(args.get("cross_class_m", 0.0)))
+
+
+def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
+    """A copy of the stage-2 checkpoint at `source` that decodes with `settings`, beside it, and its path.
+
+    The decode travels with the checkpoint rather than with a flag, because every reader of candidates -- stage 3, `score`,
+    the calibration, the latency sweep -- reaches them through a stage-2 checkpoint, whose name and write time also key the
+    candidate cache. Weights and every other key are the source's."""
+    checkpoint = torch.load(source, map_location="cpu", weights_only=False)
+    checkpoint["args"] = {**checkpoint.get("args", {}), "merge_radii_m": str(list(settings.radii_m)),
+                          "cross_class_m": str(settings.cross_class_m)}
+    target = source.with_name(f"{source.stem}.{settings.tag}.pth")
+    torch.save(checkpoint, target)
+    return target
+
+
+def joint_decode(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes: np.ndarray, settings: DecodeSettings) -> np.ndarray:
+    """Every class's detections `(class, score, x, y)` `[K, 4]`, strongest first, from per-beam class probabilities `[N, C]`.
+
+    Each class is decoded alone by `nms-mean` at its own radius -- so at the default settings the person rows are
+    `decode_frame`'s exactly -- and then, strongest first, a detection removes every weaker one of another class within
+    `settings.cross_class_m`."""
+    rows = [np.column_stack([np.full(len(d), c, np.float64), d]).reshape(-1, 4)
+            for c in range(probs.shape[1]) for d in [nms_decode(scan, angles, probs[:, c], votes, settings.radius(c), average=True)]]
+    rows = np.concatenate(rows) if rows else np.zeros((0, 4))
+    rows = rows[np.argsort(-rows[:, 1], kind="stable")]
+    if settings.cross_class_m <= 0 or probs.shape[1] < 2:
+        return rows
+    keep = np.ones(len(rows), dtype=bool)
+    for i in range(len(rows)):
+        if keep[i]:
+            weaker = np.arange(len(rows)) > i
+            near = np.linalg.norm(rows[:, 2:] - rows[i, 2:], axis=1) < settings.cross_class_m
+            keep[weaker & near & (rows[:, 0] != rows[i, 0])] = False
+    return rows[keep]
+
+
+def class_probabilities(head: str, class_norm: str, logits: torch.Tensor) -> torch.Tensor:
+    """Per-beam probabilities of each class the head says `[..., N, C]`, person first: the binary head's one column, a
+    `sigmoid` head's own columns, or a `softmax` head's with the background column dropped. Column 0 is the probability
+    every person decoder reads, `sigmoid(person_logit)`."""
+    if head == "binary" or logits.dim() == 2:
+        return torch.sigmoid(logits)[..., None]
+    return torch.softmax(logits, dim=-1)[..., 1:] if class_norm == "softmax" else torch.sigmoid(logits)
+
+
+def score_classes(frames: Sequence[np.ndarray], labels: Sequence[Sequence[np.ndarray]]) -> Dict[int, Dict[str, float]]:
+    """`score_detections` per class: detections `(class, score, x, y)` per frame against that frame's labels, one `[M, 2]`
+    array per class in `DatasetSpec.classes` order. A detection is matched to labels of its own class only, as DROW scores."""
+    classes = len(labels[0]) if len(labels) else 0
+    return {c: score_detections([(f[f[:, 0] == c][:, 1], f[f[:, 0] == c][:, 2:], lab[c]) for f, lab in zip(frames, labels, strict=True)])
+            for c in range(classes)}
+
+
 CANDIDATE_MERGE_M = 0.30        # below the 0.5 m match radius, so collapsing a coincident pair cannot swallow a second person
 
 
@@ -944,11 +1029,17 @@ def union_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: 
     return np.asarray(kept).reshape(-1, 3)
 
 
-def decode_candidates(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, top_p: int, max_range_m: float) -> Tuple[np.ndarray, np.ndarray]:
+def decode_candidates(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, top_p: int, max_range_m: float,
+                      probs: Optional[np.ndarray] = None, settings: DecodeSettings = DecodeSettings()) -> Tuple[np.ndarray, np.ndarray]:
     """One frame's best `top_p` candidates `(score, x, y)` `[K, 3]` from raw ranges `[N]`, per-beam probabilities and votes `[N, 2]`,
-    through `decode_frame`, with each candidate's pooling weights over the beams `[K, N]`; beams at the range limit cast no votes."""
+    through `decode_frame`, with each candidate's pooling weights over the beams `[K, N]`; beams at the range limit cast no votes.
+    With every class's probabilities `probs` `[N, C]` and non-default `settings`, the candidates are `joint_decode`'s person rows."""
     clean, prob = voting_beams(scan, prob, max_range_m)
-    candidates = decode_frame(clean, angles, prob, votes)
+    if settings.is_default or probs is None:
+        candidates = decode_frame(clean, angles, prob, votes)
+    else:
+        rows = joint_decode(clean, angles, np.where(clean[:, None] < max_range_m, probs, 0.0), votes, settings)
+        candidates = rows[rows[:, 0] == 0][:, 1:]
     candidates = candidates[np.argsort(-candidates[:, 0], kind="stable")[:top_p]]
     r, phi = _win2global(clean, angles, votes[:, 0], votes[:, 1])
     vote_xy = np.stack([r * -np.sin(phi), r * np.cos(phi)], axis=1)
@@ -1454,11 +1545,12 @@ def anchor_ranges(scans: np.ndarray, max_range_m: float) -> np.ndarray:
 
 
 @torch.no_grad()
-def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device,
-                       poses: Optional[np.ndarray] = None) -> List[Tuple[np.ndarray, np.ndarray]]:
+def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device, poses: Optional[np.ndarray] = None,
+                       settings: DecodeSettings = DecodeSettings()) -> List[Tuple[np.ndarray, np.ndarray]]:
     """One recording `[T, N]` through the calibration network a frame at a time, each frame's candidates `(score, x, y)` decoded by
     `decode_frame`, each with the decoder features pooled from the beams whose votes land near it. A temporal network streams
-    through its cache (`CalibrationNetwork.step`) and needs the recording's odometry `poses` `[T, 3]`."""
+    through its cache (`CalibrationNetwork.step`) and needs the recording's odometry `poses` `[T, 3]`. Non-default decode
+    `settings`, which a stage-2 checkpoint carries once stamped, decode every class jointly and keep the person rows."""
     if net.temporal_lags and poses is None:
         raise ValueError(f"a temporal stage 2 (lags {net.temporal_lags}) needs the recording's poses to make its candidates")
     net.eval()
@@ -1471,7 +1563,9 @@ def network_candidates(net: CalibrationNetwork, scans: np.ndarray, device,
         else:
             logit, votes, features = net(ranges)
         offsets = beam_frame_votes(votes[0].cpu().numpy(), angles, net.vote_frame)
-        candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P, net.max_range_m)
+        probs = None if settings.is_default else class_probabilities(net.head_kind, net.class_norm, logit)[0].cpu().numpy()
+        candidates, weights = decode_candidates(np.asarray(scan), angles, torch.sigmoid(net.person_logit(logit))[0].cpu().numpy(), offsets, TOP_P,
+                                                net.max_range_m, probs=probs, settings=settings)
         out.append((candidates, weights @ features[0].T.cpu().numpy()))
     return out
 
@@ -1550,11 +1644,14 @@ def score_detections(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], ra
     for f, (scores, xy, gt) in enumerate(frames):
         d_s.append(scores), d_xy.append(xy), d_f.append(np.full(len(scores), f)), g_xy.append(gt), g_f.append(np.full(len(gt), f))
     g_f = np.concatenate(g_f)
+    n_gt, n = len(g_f), len(frames)
+    if not sum(len(s) for s in d_s):    # nothing detected anywhere -- a rare class can do that -- is no precision-recall curve
+        return dict(ap=0.0 if n_gt else float("nan"), precision=float("nan"), recall=0.0 if n_gt else float("nan"),
+                    fp_per_frame=0.0, fn_per_frame=n_gt / n, frames=n, people=n_gt)
     recs, precs, threshs = _prec_rec_2d(np.concatenate(d_s).astype(np.float32), np.concatenate(d_xy).astype(np.float32), np.concatenate(d_f),
                                          np.concatenate(g_xy).astype(np.float32), g_f, np.full(len(g_f), radius, np.float32))
     idx = np.nonzero(np.asarray(threshs) >= OPERATING_THRESHOLD)[0]
     i = int(idx[-1]) if len(idx) else 0
-    n_gt, n = len(g_f), len(frames)
     tp = float(recs[i]) * n_gt
     fp = tp * (1 - float(precs[i])) / float(precs[i]) if precs[i] > 0 else float("nan")
     result = dict(ap=_safe_auc(recs, precs), precision=float(precs[i]), recall=float(recs[i]), fp_per_frame=fp / n, fn_per_frame=(n_gt - tp) / n,
@@ -1852,11 +1949,15 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
             return [(c := np.asarray(detector.detect(scan, angles), dtype=np.float64).reshape(-1, 3), np.zeros((len(c), 0)))
                     for scan in spec.thin(np.asarray(ds.scans[s], np.float32))]
     else:
-        net = calibration_network(torch.load(stage2, map_location="cpu"), angles).to(device)
+        checkpoint = torch.load(stage2, map_location="cpu")
+        net = calibration_network(checkpoint, angles).to(device)
+        settings = decode_settings(checkpoint.get("args", {}))
+        if not settings.is_default:
+            print(f"decoding {stage2.name} as stamped: {settings.tag}", flush=True)
 
         def candidates_of(s):
             return network_candidates(net, spec.thin(np.asarray(ds.scans[s], np.float32)), device,
-                                      poses=np.asarray(ds.odoms[s]["xya"], np.float32) if net.temporal_lags else None)
+                                      poses=np.asarray(ds.odoms[s]["xya"], np.float32) if net.temporal_lags else None, settings=settings)
     return build_candidates(ds, candidates_of, TOP_P, MATCH_RADIUS_M, recordings=limit, spec=spec)
 
 
