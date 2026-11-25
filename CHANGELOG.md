@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's 0.7 m merge radius end to end: 77.77% against 77.32%, a tie, and 4.7 pp worse at 0.3 m -- 0.5 m stays (2026-11-25)
+
+*keywords: item 156 closed, queue_freeze_checks.py, jrdb_field_k5_enclose_merge-0.7-x0_oof_nofeat_long_slots64_stage3_s0 77.77, jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0 77.32, AP at 0.3 m 67.86 against 72.57, the agreed tie rule*
+
+**The run** (`queue_freeze_checks.py`, seed 0): JRDB's 64-slot memory (77.32%) on copies of its stage 2 and fold
+networks stamped with the 0.7 m merge radius its val chose. Featureless out of fold, 45-epoch floor. Val's best came at
+epoch 51 of 59. JRDB test as DR-SPAAM reads it, every labelled frame.
+
+| JRDB test, seed 0 | candidates | whole detector | AP at 0.3 m | precision / recall at 0.3 | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.5 m (the reference) | 71.01% | **77.32%** | **72.57%** | 43.0 / 87.8% | 8.74 |
+| 0.7 m | 70.95% | **77.77%** | 67.86% | 29.7 / 91.7% | 16.38 |
+
+**A tie at 0.5 m (+0.45 pp, inside JRDB's 3 pp spread), so under the agreed rule 0.5 m stays.** The stricter radius
+says the same thing louder: merging over 0.7 m places detections 4.7 pp worse at 0.3 m, and at the 0.3 threshold it
+reports nearly twice the false positives for 3.9 pp of recall. The merge-radius measurement is closed: the decoder
+stays at 0.5 m for persons on all three datasets. DROW's other classes merge at 1.0 and 1.2 m, which only the
+inclusive memory reads.
+
 ## The merge radius chosen on val: persons stay at 0.5 m on DROW and FROG, JRDB's val moves to 0.7 m and its test ties; DROW's wheelchairs merge at 1.0 m (2026-11-25)
 
 *keywords: item 156, utils/merge_radius_sweep.py, joint_decode, DecodeSettings, decode_settings, stamp_decode, score_classes, merge-0.5-1-1.2-x0, merge-0.7-x0, results/merge_radius_drow.json, results/merge_radius_jrdb.json, results/merge_radius_frog.json, cross-class suppression costs person AP, per-class AP against DROW3, score_detections no detections*
