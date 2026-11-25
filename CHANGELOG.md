@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's whole proposed configuration once: 75.48%, a tie with 75.09% -- 64 slots become DROW's, and the training floor changed nothing there (2026-11-25)
+
+*keywords: item 155, queue_drow_full_recipe.py, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_slots64_long_stage3_s0 75.48, 75.09, --slots 64, --min-epochs 45, val best at epoch 8 of 45, the owner's tie rule, JRDB cutout paused for items 156-158*
+
+**The run** (`queue_drow_full_recipe.py`, seed 0): the combined stage 2's featureless out-of-fold arm (75.09%) with the
+two choices made since, `--slots 64` and `--min-epochs 45`, and nothing else changed. DROW `official` test, every
+annotated frame.
+
+| DROW test, whole detector, seed 0 | AP | AP at 0.3 m | recall | FP / frame | val best, epoch |
+| --- | ---: | ---: | ---: | ---: | --- |
+| combined, featureless out of fold, 256 slots, no floor | 75.09% | -- | 83.8% | 1.13 | 9 |
+| **the same at 64 slots with the 45-epoch floor** | **75.48%** | 69.50% | 82.5% | 1.00 | **8 of 45** |
+
+Candidates read 60.64%, as before, so the memory's lift is +14.84 pp. Every 5th annotated frame gives 74.65%.
+
+**A tie (+0.39 pp, inside DROW's 0.5-2.8 pp spread), so under the owner's rule this recipe is DROW's**: 64 slots, at a
+third fewer false positives for 1.3 pp of recall, as on the other two datasets. It stands as the multi-seed runs'
+DROW seed 0 unless the merge radius or the inclusive memory changes DROW's stage 3.
+
+**The floor changed nothing on DROW.** Val's best stayed at epoch 8 through all 45 epochs: training loss fell from 0.67
+to 0.50 while val moved between 59.6 and 64.5%. The scored weights are therefore the ones the run would have stopped on
+without the floor, after 5.6 h of training instead of about 2. On JRDB the best came at epoch 40, which is the case
+the floor exists for. DROW's val is one recording and peaks early.
+
+**The JRDB cutout reference** started behind this run at 08:16 and was stopped four minutes in, before its first epoch
+ended. The freeze path goes first (owner, 2026-11-25); it restarts from scratch with `schtasks /run /tn lidar_jrdb_cutout`.
+
 ## Before phase 3: DROW's and JRDB's proposals written into the architecture page, the plug-in parts and their conditions, the training script's files; DROW's full configuration and JRDB's cutout queued (2026-11-25)
 
 *keywords: item 116 written, item 155, item 134 JRDB 5 seeds, A63.3 (b) restarted, items 76 77 deleted, docs/ARCHITECTURE.md 4.1 6.2 6.3 6.4 7, plug-in parts, test places unseen in training, queue_drow_full_recipe.py, queue_jrdb_cutout.py, utils/.takheliped_cache 93 -> 13 GB*

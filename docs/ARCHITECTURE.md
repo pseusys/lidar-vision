@@ -18,7 +18,7 @@ single knee-height 2-D LiDAR.
 > **DROW and JRDB: PROPOSED 2026-11-25, not frozen.** Section 6 gives each its own configuration, built from the FROG
 > architecture by switching on the plug-in parts of [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on).
 > Every number there is **one seed**. The choices are decided with the owner before the multi-seed runs and frozen by
-> them: DROW **75.09%** wp-AUC, JRDB **77.57%**, each about 20-22 ms a frame on the CPU.
+> them: DROW **75.48%** wp-AUC, JRDB **77.32%**, both at 64 slots, each about 20-22 ms a frame on the CPU.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -606,13 +606,13 @@ Everything else is section 5.1's value. The FROG -> DROW zero-shot and fine-tune
 | the frozen FROG architecture with DROW's values (seeds 0-1) | 29.84% | 43.82% | +13.98 pp |
 | per-beam norm, kernel 5, softmax head, synthetic room | 51.95% | 65.76% | +13.82 pp |
 | the same with the transplant in place of the room | 55.38% | 73.66% | +18.28 pp |
-| **proposed: transplant + roll + densified, featureless out of fold** | **60.64%** | **75.09%** | +14.45 pp |
+| transplant + roll + densified, featureless out of fold, 256 slots | 60.64% | 75.09% | +14.45 pp |
 | the same, in fold | 60.64% | 75.06% | +14.42 pp |
-| the proposal at 64 slots with the 45-epoch floor | 60.64% | *running, 2026-11-25* | -- |
+| **the proposal at 64 slots with the 45-epoch floor** -- adopted, a tie | 60.64% | **75.48%** | +14.84 pp |
 
 | DROW references, same frames and scorer | wp-AUC | CPU ms/frame |
 | --- | ---: | ---: |
-| **TAKHeLiPeD, proposed** | **75.09%** | **about 20**, against a 79 ms scan period |
+| **TAKHeLiPeD, proposed** | **75.48%** | **about 20**, against a 79 ms scan period |
 | DROW3 at one frame, retrained here on DR-SPAAM's recipe | 63.20% | not timed at one frame |
 | DROW3, its published weights | 66.48% | 320.93 |
 | DR-SPAAM, its published weights, streaming | 69.08% | 1,195.88 |
@@ -658,8 +658,8 @@ training scan, so the transplant has no donors. Its scans are full circles, so b
 | the frozen FROG architecture with JRDB's values | 59.78% | 59.34% | -0.37 pp (stopped at epoch 1; seeds 1-2 add +8 to +12 once trained) |
 | per-beam norm, kernel 5 | 65.47% | 64.96% | -0.48 pp |
 | + synthetic room, in fold, the 45-epoch floor | 71.11% | 72.87% | +1.86 pp |
-| **proposed: + featureless out of fold** | **71.11%** | **77.57%** | +6.56 pp |
-| the same at 64 slots | 71.11% | 77.32% | +6.31 pp |
+| + featureless out of fold, 256 slots | 71.11% | 77.57% | +6.56 pp |
+| **proposed: the same at 64 slots** -- adopted, a tie | **71.11%** | **77.32%** | +6.31 pp |
 
 The whole detector runs in about 22 ms a frame on the CPU (256 slots, JRDB's own scans), against a 67 ms scan period.
 **Against published JRDB figures**, DR-SPAAM 84.9%, DROW3 82.9% and Li2Former 81.4%, it sits 4-7 pp under, but those
