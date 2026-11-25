@@ -289,6 +289,16 @@ the same way, and its FROG effect end to end was -0.86 pp against DROW's 2-3 pp 
 behind DROW label densification rather than reopened**, and if it runs it runs on the per-beam norm at kernel 5
 and end to end, never at stage 2 alone.
 
+**Run on DROW 2026-11-24, and rejected there too** (`CHANGELOG.md`). It was restored as an option
+(`CalibrationNetwork(temporal_lags=...)`, `step2 --temporal-span-s`, off by default) and screened on DROW's
+combined stage 2 (the transplant, beam roll and the densified bursts) at 2.5 s, in fold. Stage 2 rose from 60.64%
+to 63.34%, but the memory's lift fell from +14.4 to +9.9 pp, and the whole detector read 74.44% against 75.06%
+without time. That is FROG's pattern, at the frame rate this entry's reopen clause named. The memory already
+integrates the window the convolution reads, so the withdrawn cold-memory argument was right to be withdrawn.
+Cost was not the reason: streamed through its cache, the convolution adds ~0.6 ms of stage 2 on the CPU.
+**Reopen only for a detector without a memory**, where stage 2's candidates are the output and the +2.7 pp
+would count.
+
 ## A second, wider depth-centring channel in stage 2
 
 *keywords: A59, F3, median_windows_deg, --median-windows-deg, MEDIAN_WINDOW_DEG, range minus median, blind spot, 33 deg*
