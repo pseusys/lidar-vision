@@ -87,6 +87,11 @@ after that phase's existing items.**
   it is where training was never published (Li2Former) or no number exists (LFE on DROW); it is investigated only
   where the authors published documented training scripts, since there a mismatch can mean a bug in how this
   repository reads the dataset (LFE on FROG).
+- **Phase 5 is designed with the owner after phase 4** (owner, 2026-11-25): what each third-party run measures and how
+  is settled then, not before. The network limit no longer applies (LFE's TensorFlow install may proceed), and the
+  heavy candidate caches may be deleted once phase 4 is done.
+- **Phase 4 is designed with the owner first** (owner, 2026-11-25): the seed counts, what is reported and how, and which
+  weights are published.
 - **Everything before phase 3 runs now** (owner, 2026-11-19): every experiment that can still shape the final design, its parameters or its optional parts, and every number the article needs **except the final multi-seed numbers** of phase 4 -- so phase 5's one-seed third-party items run alongside phases 1-2, not after phase 4.
 
 | phase | id | what | GPU | agent | state |
