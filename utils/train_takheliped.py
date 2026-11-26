@@ -1024,6 +1024,20 @@ def joint_decode(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes:
     return rows[keep]
 
 
+def agnostic_decode(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes: np.ndarray) -> np.ndarray:
+    """DROW's "any object" detections `(score, x, y)` (DROW 2016, DROW3 2018): each beam's summed class probability --
+    the chance it is any annotated object -- decoded by `nms-mean` at the default radius."""
+    return nms_decode(scan, angles, probs.sum(axis=1), votes, NMS_DIST_M, average=True)
+
+
+def score_agnostic(frames: Sequence[np.ndarray], labels: Sequence[Sequence[np.ndarray]]) -> Dict[str, float]:
+    """`score_detections` of "any object" detections `(score, x, y)` per frame against every label of every class: DROW's
+    agnostic AP. It is reported beside person AP and never in its place -- the one column swap this project made once
+    inflated DROW by 15-20 pp (`AGENTS.md` rule 2b)."""
+    return score_detections([(f[:, 0], f[:, 1:], np.concatenate([np.asarray(x, np.float64).reshape(-1, 2) for x in lab]))
+                             for f, lab in zip(frames, labels, strict=True)])
+
+
 def class_probabilities(head: str, class_norm: str, logits: torch.Tensor) -> torch.Tensor:
     """Per-beam probabilities of each class the head says `[..., N, C]`, person first: the binary head's one column, a
     `sigmoid` head's own columns, or a `softmax` head's with the background column dropped. Column 0 is the probability

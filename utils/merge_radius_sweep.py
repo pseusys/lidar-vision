@@ -21,9 +21,14 @@ networks alike, so out-of-fold candidates are decoded the same way -- and stage 
 DROW is scored on its `official` partition whatever the network trained on: densified labels are interpolated, and the
 choice has to rest on the annotations.
 
-Once chosen, the settings are part of the recipe: further seeds are stamped with them, not re-swept --
+Once chosen, the settings are part of the recipe: further seeds are stamped with them, not re-swept, and read at them --
 
     python merge_radius_sweep.py --stage2 <seed 1's stage 2> --stamp <its folds> --apply 0.5 1.0 1.2 --out <json>
+    python merge_radius_sweep.py --stage2 <seed 1's stage 2> --dataset drow --score-at 0.5 1.0 1.2 --out <json>
+
+`--score-at` reads test alone: every class's metrics, and DROW's "any object" ones -- each beam's summed class
+probability decoded at 0.5 m and scored against every label, as DROW's own papers report their agnostic curve. It
+sits beside person AP, never in its place.
 """
 import argparse
 import json
@@ -41,9 +46,9 @@ sys.path.insert(0, str(_HERE))
 
 from takheliped.utils.drow_utils import project_cartesian_from_polar  # noqa: E402
 from train_takheliped import (DATASETS, DEFAULT_DATASET, EVAL_BATCH, NMS_DIST_M, PARTITIONS, DecodeSettings,  # noqa: E402
-                              FrameSplit, beam_frame_votes, calibration_network, class_probabilities, dataset_spec,
-                              detect_device, joint_decode, load_frames, network_inputs, score_classes, stamp_decode,
-                              voting_beams)
+                              FrameSplit, agnostic_decode, beam_frame_votes, calibration_network, class_probabilities,
+                              dataset_spec, detect_device, joint_decode, load_frames, network_inputs, score_agnostic,
+                              score_classes, stamp_decode, voting_beams)
 
 RADII = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8)
 CROSS = (0.0, 0.3, 0.5)
@@ -77,6 +82,13 @@ def sweep(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angle
     chosen = tuple(choose_best(per_radius[c], NMS_DIST_M) for c in range(classes))
     per_cross = {x: scored(DecodeSettings(chosen, x))[0]["ap"] for x in cross} if classes > 1 else {}
     return DecodeSettings(chosen, choose_best(per_cross, 0.0) if per_cross else 0.0), per_radius, per_cross
+
+
+def score_at(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angles: np.ndarray,
+             settings: DecodeSettings) -> Tuple[Dict[int, Dict[str, float]], Dict[str, float]]:
+    """Each class's metrics at fixed `settings`, and DROW's "any object" metrics, on decoded frames and their labels."""
+    per = score_classes([joint_decode(scan, angles, probs, votes, settings) for scan, probs, votes in frames], labels)
+    return per, score_agnostic([agnostic_decode(scan, angles, probs, votes) for scan, probs, votes in frames], labels)
 
 
 def object_labels(split: FrameSplit, a: int) -> List[np.ndarray]:
@@ -122,7 +134,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--apply", type=float, nargs="+", default=None, metavar="R",
                     help="skip the sweep and stamp these radii (one, or one per class) -- settings chosen on seed 0's val, "
                          "applied to another seed of the same recipe")
-    ap.add_argument("--apply-cross", type=float, default=0.0, help="with --apply: the radius across classes")
+    ap.add_argument("--apply-cross", type=float, default=0.0, help="with --apply or --score-at: the radius across classes")
+    ap.add_argument("--score-at", type=float, nargs="+", default=None, metavar="R",
+                    help="skip the sweep and read test alone at these radii: every class's metrics and DROW's 'any object' "
+                         "ones, nothing stamped -- the per-class numbers of a seed whose radii seed 0's val already chose")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
@@ -151,6 +166,19 @@ def main(argv=None) -> int:
         labels = [object_labels(split, a)[:len(names)] for a in positions]
         print(f"{name}: {len(frames)} annotated frames, every {stride}", flush=True)
         return frames, labels
+
+    if args.score_at is not None:
+        settings = DecodeSettings(tuple(args.score_at), args.apply_cross)
+        frames, labels = inputs_of("test", args.test_stride)
+        per, agnostic = score_at(frames, labels, angles, settings)
+        results.update(settings=settings.tag, test=per_class(per, names), any_object={k: float(v) for k, v in agnostic.items()})
+        for name in names:
+            print(f"test {name}: AP {results['test'][name]['ap']:.2%}", flush=True)
+        print(f"test any object: AP {agnostic['ap']:.2%} -- beside person AP, never in its place", flush=True)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(results, indent=1), encoding="utf-8")
+        print(f"wrote {args.out}", flush=True)
+        return 0
 
     frames, labels = inputs_of("val", args.val_stride)
     chosen, per_radius, per_cross = sweep(frames, labels, angles, args.radii, args.cross)

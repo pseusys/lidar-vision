@@ -229,7 +229,15 @@ LATENCY = [Job(name=f"{name}_latency_{device}_r{r}", outputs=(LATENCY_DIR / f"{n
                     "--frames", "2000", "--out", str(LATENCY_DIR / f"{name}_{device}_r{r}")))
            for device in ("cpu", "auto") for r in range(1, ROUNDS + 1) for name, stage2, flags in READ]
 
-JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *LATENCY]
+#: DROW's per-class and "any object" readings of every stage 2, DROW3's way (owner, 2026-11-26), at the radii seed 0's
+#: val chose. Stage 2 alone: the frozen memory is person-only, so these are the numbers a per-class table can hold.
+DROW_STAGE2S = [(f"{DROW_NAME}_s{s}", "official") for s in (0, *SEEDS["drow"])] + [(f"{DROW_NAME}_gb_s0", "geometry-balanced")]
+CLASSES = [Job(name=f"{run}_classes", outputs=(RESULTS / f"phase4_classes_{run}.json",), needs=needs_of(f"{run}_val_chosen"),
+               cli=("merge_radius_sweep.py", "--stage2", str(CHECKPOINTS / run / VAL_CHOSEN), "--dataset", "drow", "--frog-mode", mode,
+                    "--score-at", *DROW_DECODE, "--out", str(RESULTS / f"phase4_classes_{run}.json")))
+           for run, mode in DROW_STAGE2S]
+
+JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *CLASSES, *LATENCY]
 
 
 if __name__ == "__main__":
