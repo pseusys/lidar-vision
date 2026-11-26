@@ -29,7 +29,6 @@ The split is the one their released pretrained model was trained on (its `train_
 on a test it never saw.
 """
 
-import math
 from pathlib import Path
 from typing import Dict, List, Tuple, Union
 
