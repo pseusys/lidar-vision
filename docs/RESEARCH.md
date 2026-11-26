@@ -1104,17 +1104,35 @@ Found on the way, through the papers above and the searches for them:
   to end.
 - **Arreghini et al.**, "Sixth-Sense: self-supervised learning of spatial awareness of humans from a planar LiDAR",
   ARSO 2026. The same group's prior work. Its dataset, extended in the 2026 paper, is on Zenodo
-  (DOI 10.5281/zenodo.14936069): a 360 deg planar LiDAR with labels from an RGB-D body tracker. A possible further
-  dataset.
+  (DOI 10.5281/zenodo.14936069).
+  - **What it is**: two planar 2D lasers on a TIAGo robot, a front Sick TiM561 at 95 mm and a rear YDLIDAR TG15 at
+    329 mm, fused into one 360-ray scan at 1 deg; labels are per-ray presence, distance and orientation, made by an
+    RGB-D body tracker. The RGB-D camera is the only 3D sensor, and it is used for labels, so no slicing is needed.
+  - **Recorded, not used** (owner, 2026-11-26). Its lasers sit at ankle and shin height, not knee height, and its
+    labels are self-supervised rather than annotated.
 - **Jia, Hermans and Leibe**, "2D vs. 3D LiDAR-based person detection on mobile robots", IROS 2022, arXiv 2106.11239
   (saved, not yet read through). DR-SPAAM against CenterPoint on JRDB. Overall 3D wins, but on the persons the 2D
   laser actually sees they are about equal, and 2D is faster. That bears directly on what JRDB's 2D labels can be
   expected to score.
 - **Aguirre and García-Silvente**, "Using a deep learning model on images to obtain a 2D laser people detector for a
   mobile robot", IJCIS vol. 12, 2019. Image-to-laser label transfer before Jia et al.
-- **Gandalf** (TU Ilmenau, `TUI-NICR/gandalf_detector`, GPL-3.0): the code of Weinrich et al.'s walking-aid features,
-  three classes (person, wheelchair, walker). It publishes no evaluation numbers, and the group's dataset page now
-  returns 404.
+- **Gandalf** (TU Ilmenau, `TUI-NICR/gandalf_detector`, GPL-3.0; repository read 2026-11-26): the code of Weinrich
+  et al.'s walking-aid features. It publishes no evaluation numbers, and the group's dataset page now returns 404.
+  - **Input**: one `sensor_msgs/LaserScan` on the topic `laser`. Any resolution and field of view pass through
+    unresampled. No odometry or TF is needed. Two lasers have to be merged into one scan first.
+  - **Segmentation**: in metres and beams: jump distance 0.1 m, maximum range 10 m, at least 3 beams a segment. The
+    beam count's meaning in metres changes with angular resolution.
+  - **Classifier**: AdaBoost over decision trees on the "generic distance-invariant" segment features. Two shipped
+    models: person against background (the default), and a three-stage tree for person, walker and wheelchair.
+  - **Training**: the training sensor, height and data are undocumented. Retraining is "not supported until yet" and
+    no trainer ships.
+  - **Output**: a `geometry_msgs/PoseArray` of positions, **with no class and no score**. The class shows only as a
+    marker colour, and with no score it gives one precision-recall point, F1, not AP, as `AlgorithmicDetector` does
+    here.
+  - **Build**: ROS1 catkin, tested on Hydro and Indigo only, C++0x, OpenCV 2-era `ml`, so it would need porting to
+    this project's Noetic image.
+  - **Limits it states**: one person can give two detections, one per leg, and static objects are false positives
+    without a tracker.
 
 Behind paywalls (IEEE; the owner can fetch them as with Li2Former): Taipalus and Ahtiainen, DOI
 10.1109/ROBIO.2011.6181529; Weinrich et al., DOI 10.1109/ROMAN.2014.6926346; Bouazizi et al., DOI
