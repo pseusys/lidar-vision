@@ -20,7 +20,7 @@ Do not use bare `python3` or `make venv` — see `gotchas.md`.
 ## Install and build
 
 ```bash
-pip install ./library                                       # library + downloads (DROW, FROG, bundled DROW/DR-SPAAM/LFE weights)
+pip install ./library                                       # library + downloads (DROW, FROG, bundled DROW/DR-SPAAM/LFE weights, Li2Former's and Sixth-Sense's pinned code, Sixth-Sense's 3.5 GB of recordings)
 .venv/Scripts/python.exe -I utils/unpack_jrdb.py            # JRDB, downloaded by hand: the five 2019 train archives from ~/Downloads (--source) into include/JRDB-data/train_dataset/; rerun resumes
 .venv/Scripts/python.exe -I utils/extract_jrdb.py           # then the bags into DROW's format, include/JRDB-data/{train,val,test}/, ~3 min; skips what exists (--force rewrites)
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
@@ -449,6 +449,14 @@ python queue_jrdb_cutout.py --list
 # way, with the unseen labels ignored, and with every label; each side is merged into results/jrdb_visibility.json.
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --stage2 <run>/step2_calibration.best.pth --memory <run>/step3a_object_memory.best.pth
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --cutout checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
+
+# Sixth-Sense (memory/data-model.md): trained and tested on the head camera's 64-ray crop of the fused scan
+# (--dataset sixth-sense), and scored again over the OptiTrack full circle (--dataset sixth-sense-circle, score only).
+# queue_sixth_sense.py runs JRDB's recipe on it and both readings.
+python queue_sixth_sense.py --list
+python train_takheliped.py score --dataset sixth-sense-circle --stage2 <best> --memory <step3a best> --test-strides 1 5
+# Their released model, run as released, scored by their own scorer and by this project's AP on both views:
+python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
 
 # FROG read at DROW's 0.5 deg spacing: every second beam, 360 of them, 45 sectors. Unlike the range limit
 # this one **is** every stage's flag, because `dataset_spec` reads it from the command line rather than
