@@ -42,8 +42,8 @@ def stage3_jobs(prefix):
 
 
 class TestTheSeeds:
-    def test_three_frog_five_drow_five_jrdb_with_seed_0_on_file(self):
-        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2, 3, 4)}
+    def test_three_frog_five_drow_three_jrdb_with_seed_0_on_file(self):
+        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2)}
 
     def test_every_frog_seed_is_seed_0s_memory_but_for_its_seed(self):
         reference = next(j for j in slots64.JOBS if j.name.startswith("frog"))
@@ -74,12 +74,12 @@ class TestTheSeeds:
                 if mine is not None:
                     assert differences(mine, reference) == {"seed"}, mine.name
                     compared += 1
-        assert compared == 4 * 3 + 4 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
+        assert compared == 4 * 3 + 2 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
 
 
 class TestTheStampedDecode:
     def test_seeds_are_stamped_with_seed_0s_settings_exactly_when_the_recipe_has_them(self):
-        stamps = [j for j in q.JOBS if j.cli[0] == "merge_radius_sweep.py"]
+        stamps = [j for j in q.JOBS if j.cli[0] == "merge_radius_sweep.py" and "--apply" in j.cli]
         expected = len(q.SEEDS["jrdb"]) * bool(q.JRDB_DECODE) + len(q.SEEDS["drow"]) * bool(q.DROW_INCLUSIVE)
         assert len(stamps) == expected and all("--apply" in j.cli for j in stamps)
 
@@ -99,7 +99,7 @@ class TestTheSecondPartitions:
 
 
 class TestTheReadings:
-    MEMORIES = 3 + 5 + 5 + 2                       # every seed, and the two second partitions read alike
+    MEMORIES = 3 + 5 + 3 + 2                      # every seed, and the two second partitions read alike
 
     def test_every_trained_memory_is_calibrated_on_val(self):
         calibrations = {j.name for j in q.JOBS if j.cli[0] == "calibrate_rescore.py"}
@@ -112,6 +112,13 @@ class TestTheReadings:
     def test_every_memory_is_scored_once_after_its_calibration(self):
         scored = [j for j in q.JOBS if j.cli[:2] == ("train_takheliped.py", "score")]
         assert len(scored) == self.MEMORIES and all(j.needs == (f"{j.name[:-len('_scored')]}_calibrated",) for j in scored)
+
+    def test_every_drow_stage2_is_read_per_class_and_as_any_object_at_seed_0s_radii(self):
+        read = [j for j in q.JOBS if j.cli[0] == "merge_radius_sweep.py" and "--score-at" in j.cli]
+        assert len(read) == 1 + len(q.SEEDS["drow"]) + 1                   # seed 0, the new seeds, geometry-balanced
+        for j in read:
+            at = j.cli.index("--score-at")
+            assert tuple(j.cli[at + 1:at + 1 + len(q.DROW_DECODE)]) == q.DROW_DECODE and "--stamp" not in j.cli
 
     def test_latency_is_timed_on_the_cpu_and_the_gpu_for_every_memory_last(self):
         timed = [j for j in q.JOBS if j.cli[:2] == ("tracking_baselines.py", "latency")]

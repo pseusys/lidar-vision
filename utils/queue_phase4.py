@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Phase 4: the frozen architecture at its final seeds, then every reading the owner asked for (designed 2026-11-25).
 
-**Seeds**: FROG 3, DROW 5, JRDB 5. Seed 0 of each is the run already on file, so this trains FROG seeds 1-2, DROW
-1-4 and JRDB 1-4, each its dataset's seed-0 run in everything but the seed:
+**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26). Seed 0 of each is the run already on file, so this trains FROG
+seeds 1-2, DROW 1-4 and JRDB 1-2, each its dataset's seed-0 run in everything but the seed:
 
 - **FROG**: the frozen stage 2 (its three seeds exist), two fold networks by recording, the featureless out-of-fold
   memory at 64 slots.
@@ -44,7 +44,7 @@ JRDB_DECODE: Tuple[str, ...] = ()
 DROW_INCLUSIVE = False
 DROW_DECODE = ("0.5", "1.0", "1.2")         # DROW's per-class radii, chosen on seed 0's val; the inclusive memory reads them
 
-SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2, 3, 4)}
+SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2)}
 ROUNDS = 3
 AVERAGED = "step2_calibration.averaged.pth"
 SLOTS = ("--slots", "64")
@@ -229,7 +229,15 @@ LATENCY = [Job(name=f"{name}_latency_{device}_r{r}", outputs=(LATENCY_DIR / f"{n
                     "--frames", "2000", "--out", str(LATENCY_DIR / f"{name}_{device}_r{r}")))
            for device in ("cpu", "auto") for r in range(1, ROUNDS + 1) for name, stage2, flags in READ]
 
-JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *LATENCY]
+#: DROW's per-class and "any object" readings of every stage 2, DROW3's way (owner, 2026-11-26), at the radii seed 0's
+#: val chose. Stage 2 alone: the frozen memory is person-only, so these are the numbers a per-class table can hold.
+DROW_STAGE2S = [(f"{DROW_NAME}_s{s}", "official") for s in (0, *SEEDS["drow"])] + [(f"{DROW_NAME}_gb_s0", "geometry-balanced")]
+CLASSES = [Job(name=f"{run}_classes", outputs=(RESULTS / f"phase4_classes_{run}.json",), needs=needs_of(f"{run}_val_chosen"),
+               cli=("merge_radius_sweep.py", "--stage2", str(CHECKPOINTS / run / VAL_CHOSEN), "--dataset", "drow", "--frog-mode", mode,
+                    "--score-at", *DROW_DECODE, "--out", str(RESULTS / f"phase4_classes_{run}.json")))
+           for run, mode in DROW_STAGE2S]
+
+JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *CLASSES, *LATENCY]
 
 
 if __name__ == "__main__":
