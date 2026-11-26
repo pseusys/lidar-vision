@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The owner's three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
+
+*keywords: item 164 proposed, Taipalus ROBIO 2011 0.56 m URG-04LX, Weinrich RO-MAN 2014 GDIF HOME REHA SPINELLO, Bouazizi IoT J 2022, Mozos IJSR 2010, Sixth-Sense sixth_sense_lhpe MIT pretrained, OptiTrack lab, references/ nine PDFs*
+
+**The three IEEE papers the owner fetched are read** and in `docs/RESEARCH.md` section 7.5, saved in the gitignored
+`references/`.
+- **Taipalus and Ahtiainen (ROBIO 2011)**: a Hokuyo at 0.56 m, hand-set leg heuristics and an existence probability
+  that grows with how far a candidate has moved; 81.5-87.5% true positives on one walking subject. It names
+  stationary people as LiDAR-only detection's real drawback, the failure stage 3's memory learns to handle.
+- **Weinrich et al. (RO-MAN 2014)**: features extracted over a fixed metric window rather than a beam count, prior art
+  for a metric receptive field. It measured that a higher scan plane merges legs: separated legs fall from 59% of
+  persons at 23 cm to 35% at 40 cm, so they trained one classifier per sensor height. Walking aids classified right
+  for 86% of detections against 57% with Arras et al.'s features; 2.5 ms on one core.
+- **Bouazizi et al. (IoT J 2022)**: a static floor-level LiDAR for activity and fall detection, context only.
+
+**Sixth-Sense, reopened at the owner's request, has no third-party numbers.**
+- **Public**: Zenodo holds one 3.5 GB version from 2025-02-27, eleven HDF5 recordings in three places. The `lab`
+  recordings carry OptiTrack positions over the full circle, which the released code uses as test labels.
+- **Not public**: the 2026 paper's larger collection and test split, though it cites the same DOI.
+- **The code is MIT and ships a pretrained model**, so a two-way comparison is possible: their model on this
+  project's metric, and this project's detections through their scorer.
+- **Their published figures are their own models only**: 71% precision and 80% recall at one operating point (ARSO);
+  48.5% AP for their fully convolutional baseline and 51.3-54.8% for ST-Block on the unreleased split (2026).
+- **Their AP differs from this project's**: a fixed 28-threshold grid, ground truth counted per positive ray, and false
+  negatives dropped on frames where nothing matches.
+
+Proposed as item 164 with the cost; the owner decides whether and when.
+
 ## The literature behind our citations: JRDB's comparison figures have a paper now, and a 2026 full-scan temporal model sits 20 pp under us on FROG (2026-11-26)
 
 *keywords: item 79, items 160 161 162 proposed, Jia et al. ICRA 2021 Table II 82.9 84.9, Arreghini et al. arXiv 2607.21309 FROG 66.4 3.36 ms CPU, Sixth-Sense Zenodo 10.5281/zenodo.14936069, Jia IROS 2022 arXiv 2106.11239, Gandalf GPL-3.0, references/ six PDFs, AFM, circular padding, JRDB knee-height slice*

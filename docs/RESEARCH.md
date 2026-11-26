@@ -1063,12 +1063,43 @@ Read in Li2Former's reference list. None is a baseline this project measures; ea
 paper's related work, with the point it would support.
 
 - **Taipalus and Ahtiainen**, "Human detection and tracking with knee-high mobile 2D LIDAR", IEEE ROBIO 2011,
-  pp. 1672-1677. The earliest knee-height 2D-LiDAR person detection on a mobile robot found here. It is the sensor
-  placement TAKHeLiPeD's name commits to, so it belongs at the head of the related work.
+  pp. 1672-1677 (read 2026-11-26). The earliest knee-height 2D-LiDAR person detection on a mobile robot found here.
+  It is the sensor placement TAKHeLiPeD's name commits to, so it belongs at the head of the related work.
+  - **Setup**: a Hokuyo URG-04LX at 0.56 m, 240 deg, 682 points, 4.094 m maximum range, 10 Hz, on a differential-drive
+    robot in an office.
+  - **Method**: hand-set leg heuristics on Euclidean clusters (cross-section, circumference, straightness), legs
+    paired within 0.5 m, and a per-candidate "human existence probability" updated each scan. The probability rises
+    when the candidate has moved more than 1, 3 and 10 m, so motion is part of the evidence.
+  - **Results**: four one-subject runs differing only in clothing, true-positive rate 81.5-87.5%, mean position error
+    2.7-3.6 cm. No AP, no second detector.
+  - **What it supports here**: its stated "real drawback of LIDAR-only detection" is that stationary people look like
+    the background, and its fix is an aggressive decay of belief on stationary candidates. That is the failure stage
+    3's object memory addresses by learning rather than by a hand-set decay.
+  - Its annotated data was published at `jemma.hut.fi/LIDAR`, a Helsinki University of Technology host that no longer
+    exists under that name; not recovered.
 - **Weinrich, Wengefeld, Schroeter and Gross**, "People detection and distinction of their walking aids in 2D laser
-  range data based on generic distance-invariant features", IEEE RO-MAN 2014, pp. 767-773. Classifying walking aids
-  in 2D laser data before DROW. It is the prior work for this project's per-class DROW reading and the inclusive
-  memory.
+  range data based on generic distance-invariant features", IEEE RO-MAN 2014, pp. 767-773 (read 2026-11-26).
+  Classifying walking aids in 2D laser data before DROW. It is the prior work for this project's per-class DROW reading
+  and the inclusive memory.
+  - **Features**: from each segment's first beam, a baseline of fixed metric width (1.0 m) and depth (3.0 m),
+    cut into 15 strips of about 6.7 cm; each strip's average, minimum and maximum beam distance to the baseline is a
+    feature. The extraction area is set in metres, not beams, so a person reads the same at any range. That is prior
+    art for a metric rather than angular receptive field, the question behind this project's per-beam normalisation
+    and kernel-size plug-ins.
+  - **Data**: SPINELLO (Spinello and Siegwart, ICRA 2008, public, beam-labelled, a static laser), and their own HOME
+    (laser at 23 cm) and REHA (40 cm, with 5,093 wheelchair and 4,219 walker labels). Both are SICK S300 at 0.5 deg,
+    270 deg.
+  - **Sensor height changes the data**: clearly separated legs fall from 59% of persons at 23 cm to 35% at 40 cm, and
+    merged legs rise from 24% to 37%, because a higher plane cuts the legs nearer the hip. They therefore train one
+    classifier per dataset. This is the measured reason a detector trained at one height should not be assumed to
+    transfer to another.
+  - **Results**, as the best F1 over the AdaBoost threshold at a 0.7 m match: HOME, persons 0.97 against 0.90 for
+    Arras et al.'s features; REHA, persons with and without aids 0.99 against 0.86, and the walking aid correct for 86%
+    of detections against 57%. Feature extraction takes 2.5 ms on one 2.8 GHz core.
+  - The code is Gandalf, below.
+- **Mozos, Kurazume and Hasegawa**, "Multi-part people detection using 2D range data", International Journal of
+  Social Robotics vol. 2 no. 1, 2010, pp. 31-40. Lasers at three heights (legs, upper body, head), each with Arras et
+  al.'s boosted features. Cited by both papers above, as the multi-height alternative to one knee-height plane.
 - **Jia, Steinweg, Hermans and Leibe**, "Self-supervised person detection in 2D range data using a calibrated camera",
   IEEE ICRA 2021, pp. 13301-13307, arXiv 2012.08890 (read 2026-11-26). It is **the source of the JRDB figures this
   project quoted from a README**: Table II, "3D annotation" supervision, DROW3 82.9% and DR-SPAAM 84.9% at 0.5 m
@@ -1086,8 +1117,10 @@ paper's related work, with the point it would support.
   IEEE/CVF CVPR 2022, pp. 7256-7266. The mechanism behind Li2Former's batched-spatial encoder, and why its
   reproduction at batch 1 is not Li2Former's regime (section 3.3.2).
 - **Bouazizi, Ye and Ohtsuki**, "2-D LiDAR-based approach for activity identification and fall detection", IEEE IoT
-  Journal vol. 9 no. 13, 2022; and **Wang, Chang, Yang and Xu**, "LiDAR-based dense pedestrian detection and
-  tracking", Applied Sciences vol. 12 no. 4, 2022. Further 2D-LiDAR human-perception work, context only.
+  Journal vol. 9 no. 13, 2022 (first two pages read 2026-11-26): a static 2D LiDAR a few centimetres above the floor,
+  in a room, classifying activities and falls with LSTM and CNN models for elderly monitoring. A different task and a
+  static sensor, so context only. **Wang, Chang, Yang and Xu**, "LiDAR-based dense pedestrian detection and
+  tracking", Applied Sciences vol. 12 no. 4, 2022: further 2D-LiDAR human-perception work, context only.
 
 Found on the way, through the papers above and the searches for them:
 
@@ -1108,8 +1141,27 @@ Found on the way, through the papers above and the searches for them:
   - **What it is**: two planar 2D lasers on a TIAGo robot, a front Sick TiM561 at 95 mm and a rear YDLIDAR TG15 at
     329 mm, fused into one 360-ray scan at 1 deg; labels are per-ray presence, distance and orientation, made by an
     RGB-D body tracker. The RGB-D camera is the only 3D sensor, and it is used for labels, so no slicing is needed.
-  - **Recorded, not used** (owner, 2026-11-26). Its lasers sit at ankle and shin height, not knee height, and its
-    labels are self-supervised rather than annotated.
+  - **What is public** (checked 2026-11-26): Zenodo holds one version, 2025-02-27, 3.5 GB, eleven HDF5 recordings:
+    `corridor` (7), `break_area` (2) and `lab` (2). The `lab` recordings also carry OptiTrack motion-capture positions,
+    which the released code uses as the test labels, over the full 360 deg. The 2026 paper's larger collection
+    (14 days, an added Office environment, an 8k-sample OptiTrack test) cites the same DOI but is not a released
+    version.
+  - **Code** (`idsia-robotics/sixth_sense_lhpe`, MIT): training, testing and a **pretrained model**, so their detector
+    can be scored on this project's metric and this project's on theirs.
+  - **Comparison numbers**: only the authors' own. The ARSO paper reports one operating point on the `lab` recordings,
+    71% precision and 80% recall. The 2026 paper's Table I, on its unreleased test split and as a mean of three
+    seeds, gives AP 48.5% for the Sixth-Sense fully convolutional baseline and 51.3-54.8% for the ST-Block variants.
+    No DROW3, DR-SPAAM, LFE or Li2Former figure exists on it.
+  - **Their AP is not this project's AP**, though both match at 0.5 m with one-to-one assignment:
+    - it is integrated over a fixed grid of 28 thresholds;
+    - each ground-truth person is a set of rays (the person's ray dilated by one either side) and every positive ray
+      enters the matching as its own target;
+    - a frame in which nothing matches adds its false positives and drops its false negatives.
+    Whether the stored labels are one ray or three per person has to be checked on the data before their numbers can
+    be read.
+  - **Recorded, not used** (owner, 2026-11-26), then reopened the same day: the owner asked to add it as a dataset if
+    other detectors' numbers exist. They do not; the decision is pending. Its lasers sit at ankle and shin height, not
+    knee height, and its training labels are self-supervised rather than annotated.
 - **Jia, Hermans and Leibe**, "2D vs. 3D LiDAR-based person detection on mobile robots", IROS 2022, arXiv 2106.11239
   (saved, not yet read through). DR-SPAAM against CenterPoint on JRDB. Overall 3D wins, but on the persons the 2D
   laser actually sees they are about equal, and 2D is faster. That bears directly on what JRDB's 2D labels can be
@@ -1134,10 +1186,10 @@ Found on the way, through the papers above and the searches for them:
   - **Limits it states**: one person can give two detections, one per leg, and static objects are false positives
     without a tracker.
 
-Behind paywalls (IEEE; the owner can fetch them as with Li2Former): Taipalus and Ahtiainen, DOI
-10.1109/ROBIO.2011.6181529; Weinrich et al., DOI 10.1109/ROMAN.2014.6926346; Bouazizi et al., DOI
-10.1109/JIOT.2021.3127186; and Chen et al., LoPF, IEEE TIM vol. 71, 2022. Saved locally in `references/`: Li2Former,
-Jia 2021, Jia 2022, JRDB (arXiv 1910.11792), BatchFormer (arXiv 2203.01522) and Arreghini et al. 2026.
+Still behind a paywall: Chen et al., LoPF, IEEE TIM vol. 71, 2022. Saved locally in `references/` (gitignored):
+Li2Former, Jia 2021, Jia 2022, JRDB (arXiv 1910.11792), BatchFormer (arXiv 2203.01522), Arreghini et al. 2026, and,
+fetched by the owner, Taipalus and Ahtiainen (DOI 10.1109/ROBIO.2011.6181529), Weinrich et al.
+(DOI 10.1109/ROMAN.2014.6926346) and Bouazizi et al. (DOI 10.1109/JIOT.2021.3127186).
 
 ---
 
