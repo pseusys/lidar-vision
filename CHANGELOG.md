@@ -116,6 +116,13 @@ rule (3 s old, 0.5 m moved, 0.9 sure) yields **2 people** over the whole JRDB te
 person that long, as the identity replay shows, so on JRDB the second arm is the first. DROW, FROG and Sixth-Sense
 are running.
 
+**DROW, as they land.** The frozen detector through the live path reads 77.02% whole and 61.21% at stage 2.
+- **Stage 2 adapting on static structure collapses it: 34.73% whole, 25.51% stage 2** (-42.3 and -35.7 pp).
+- DROW's test recordings are played whole, so the run took 46,867 steps against JRDB's 3,400.
+- With negatives alone, and no positive ever (track positives 0), the head learns to call everything background. Over
+  14 times more steps, the 6 pp loss JRDB showed becomes a collapse: the one-sided self-label failure that test-time
+  adaptation is known for.
+
 ## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
 
 *keywords: items 165 166, identity_replay.py, frame_identities, motmetrics, time on target, SortTracker reported_ids, place_adaptation.py, StaticMap, track_positives, queue_identity.py, queue_adaptation.py*
