@@ -1026,6 +1026,25 @@ def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
     return target
 
 
+def stamp_circular(source: Path) -> Path:
+    """A copy of the stage-2 checkpoint at `source` read round a full circle (`CalibrationNetwork(circular=True)`), beside
+    it as `<stem>.circular.pth`, and its path: the same weights with the wrap on, for a network trained without a seam --
+    Sixth-Sense's camera crop -- scored on a full circle. It travels with the checkpoint, as `stamp_decode`'s merge radius
+    does, so every reader sees it and the candidate cache keys it apart."""
+    checkpoint = torch.load(source, map_location="cpu", weights_only=False)
+    checkpoint["args"] = {**checkpoint.get("args", {}), "circular": "True"}
+    target = source.with_name(f"{source.stem}.circular.pth")
+    torch.save(checkpoint, target)
+    return target
+
+
+def refuse_open_circle(checkpoint: dict, spec: "DatasetSpec") -> None:
+    """Stop before anything loads when a circular stage 2 would read a scan that is not a full circle: its wrap would
+    join the two ends of a sector, which are not neighbours."""
+    if network_shape(checkpoint.get("args", {}))["circular"] and spec.fov_deg < 359.0:
+        raise SystemExit(f"this stage 2 reads a full circle (circular); {spec.name}'s scan covers {spec.fov_deg:g} deg")
+
+
 def joint_decode(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes: np.ndarray, settings: DecodeSettings) -> np.ndarray:
     """Every class's detections `(class, score, x, y)` `[K, 4]`, strongest first, from per-beam class probabilities `[N, C]`.
 
@@ -2099,6 +2118,9 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
     concatenates every field across recordings and therefore needs a second full copy of the candidates -- 1.7 GB on DROW's
     train split. Holding the dataset across that peak costs 0.8 GB for nothing, and `load_split` used to.
     """
+    checkpoint = None if stage2 is None else torch.load(stage2, map_location="cpu")
+    if checkpoint is not None:
+        refuse_open_circle(checkpoint, spec)
     # LFE-Peaks keeps the loader's legacy clamp it was always run with; the network reads raw scans and sanitises them itself
     ds = spec.load(name, LFE_MISSING_RETURN_M if stage2 is None else None, mode)
     angles = spec.angles()
@@ -2109,7 +2131,6 @@ def decode_split_candidates(name: str, limit: int, stage2: Optional[Path], devic
             return [(c := np.asarray(detector.detect(scan, angles), dtype=np.float64).reshape(-1, 3), np.zeros((len(c), 0)))
                     for scan in spec.thin(np.asarray(ds.scans[s], np.float32))]
     else:
-        checkpoint = torch.load(stage2, map_location="cpu")
         net = calibration_network(checkpoint, angles).to(device)
         settings = decode_settings(checkpoint.get("args", {}))
         if not settings.is_default:
@@ -3326,6 +3347,7 @@ def score_stage2(args, checkpoint: dict, device) -> None:
     """Stage 2 alone on `args.split`, through `calibration_frames` and `score_detections` -- the pass `train_calibration`
     scores its own test split with, so a train or val AP here is comparable with the test AP that run reported."""
     spec = dataset_spec(args)
+    refuse_open_circle(checkpoint, spec)
     print(parameter_table(spec), flush=True)
     net = calibration_network(checkpoint, spec.angles()).to(device)
     split = first_recordings(load_frames(args.split, args.frog_mode, spec), args.limit_recordings)

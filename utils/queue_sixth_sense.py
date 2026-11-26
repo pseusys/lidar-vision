@@ -44,25 +44,32 @@ CALIBRATION = Job(name=f"{MEMORY_NAME}_calibrated", outputs=(RESULTS / f"sixth_s
                        "--out", str(RESULTS / f"sixth_sense_calibration_{MEMORY_NAME}.json"), "--write"))
 
 
-def score(view: str, flags: tuple, memory: bool) -> Job:
+#: The crop-trained stage 2 read round the full circle (`stamp_circular`): circular padding is adopted for full-circle
+#: scans (owner, 2026-11-26), and the crop it trained on has no seam, so the wrap is switched on at scoring alone.
+WRAPPED = FULL / "step2_calibration.best.circular.pth"
+STAMP = Job(name=f"{FULL.name}_circular", outputs=(WRAPPED,), needs=(FULL.name,), cli=("stamp_circular.py", str(FULL / BEST)))
+
+
+def score(view: str, flags: tuple, memory: bool, stage2=FULL / BEST, needs: tuple = (CALIBRATION.name,)) -> Job:
     """The test scored on one view, by the whole detector or by stage 2 alone."""
     what = "whole" if memory else "stage2"
     out = RESULTS / f"sixth_sense_score_{view}_{what}.json"
-    return Job(name=f"sixth_sense_score_{view}_{what}", outputs=(out,), needs=(CALIBRATION.name,),
-               cli=("train_takheliped.py", "score", *flags, "--stage2", str(FULL / BEST),
+    return Job(name=f"sixth_sense_score_{view}_{what}", outputs=(out,), needs=needs,
+               cli=("train_takheliped.py", "score", *flags, "--stage2", str(stage2),
                     *(("--memory", str(memory_of(MEMORY_NAME))) if memory else ()),
                     "--test-strides", "1", "5", "--out", str(out)))
 
 
-SCORES = [score(view, flags, memory) for view, flags in (("crop", CROP), ("circle", CIRCLE)) for memory in (True, False)]
+SCORES = [score(view, flags, memory) for view, flags in (("crop", CROP), ("circle", CIRCLE)) for memory in (True, False)] + \
+         [score("circle_wrapped", CIRCLE, memory, WRAPPED, (CALIBRATION.name, STAMP.name)) for memory in (True, False)]
 
 LATENCY = [Job(name=f"sixth_sense_latency_{view}_cpu", outputs=(RESULTS / f"sixth_sense_latency_{view}" / "latency_cpu_t4.json",),
-               needs=(CALIBRATION.name,),
-               cli=("tracking_baselines.py", "latency", *flags, "--stage2", str(FULL / BEST), "--memory", str(memory_of(MEMORY_NAME)),
+               needs=(CALIBRATION.name, STAMP.name),
+               cli=("tracking_baselines.py", "latency", *flags, "--stage2", str(stage2), "--memory", str(memory_of(MEMORY_NAME)),
                     "--device", "cpu", "--threads", "4", "--frames", "2000", "--out", str(RESULTS / f"sixth_sense_latency_{view}")))
-           for view, flags in (("crop", CROP), ("circle", CIRCLE))]
+           for view, flags, stage2 in (("crop", CROP, FULL / BEST), ("circle", CIRCLE, WRAPPED))]
 
-JOBS = [*STAGE2, MEMORY, CALIBRATION, *SCORES, *LATENCY]
+JOBS = [*STAGE2, MEMORY, CALIBRATION, STAMP, *SCORES, *LATENCY]
 
 
 if __name__ == "__main__":

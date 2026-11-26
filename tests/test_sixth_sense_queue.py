@@ -47,9 +47,16 @@ class TestTheRecipeIsJrdbs:
 
 class TestTheReadings:
     def test_the_test_is_scored_on_the_crop_and_the_circle_whole_and_by_stage_2_alone(self):
-        seen = {(parsed(j.cli)["dataset"], "--memory" in j.cli) for j in q.SCORES}
-        assert seen == {("sixth-sense", True), ("sixth-sense", False), ("sixth-sense-circle", True), ("sixth-sense-circle", False)}
-        assert all(j.needs == (q.CALIBRATION.name,) for j in q.SCORES)
+        seen = {(parsed(j.cli)["dataset"], "--memory" in j.cli, parsed(j.cli)["stage2"].name) for j in q.SCORES}
+        best, wrapped = "step2_calibration.best.pth", "step2_calibration.best.circular.pth"
+        assert seen == {("sixth-sense", True, best), ("sixth-sense", False, best), ("sixth-sense-circle", True, best),
+                        ("sixth-sense-circle", False, best), ("sixth-sense-circle", True, wrapped), ("sixth-sense-circle", False, wrapped)}
+        assert all(q.CALIBRATION.name in j.needs for j in q.SCORES)
+
+    def test_the_circle_is_also_read_with_the_wrap_on_from_a_stamped_copy(self):
+        assert q.STAMP.cli == ("stamp_circular.py", str(q.FULL / "step2_calibration.best.pth")) and q.STAMP.outputs == (q.WRAPPED,)
+        wrapped = [j for j in q.SCORES if str(q.WRAPPED) in j.cli]
+        assert len(wrapped) == 2 and all(q.STAMP.name in j.needs and "sixth-sense-circle" in j.cli for j in wrapped)
 
     def test_latency_runs_last_on_the_cpu_for_each_view(self):
         assert q.JOBS[-len(q.LATENCY):] == q.LATENCY
