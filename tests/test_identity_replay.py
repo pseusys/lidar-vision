@@ -22,7 +22,7 @@ sys.path.insert(0, str(UTILS.parent / "library"))
 from takheliped.detectors.takheliped import ObjectMemory, SlotRules  # noqa: E402
 from takheliped.utils.tracking import SortTracker  # noqa: E402
 from train_takheliped import MAX_RANGE_M, SequenceCandidates, evaluate, evaluation_segments, frame_identities, pack  # noqa: E402
-from identity_replay import identity_metrics, peak_f1_threshold  # noqa: E402
+from identity_replay import identity_metrics, peak_f1_threshold, switch_kinds  # noqa: E402
 
 
 class TestTheBookkeeping:
@@ -113,6 +113,31 @@ class TestTheMetrics:
         one = [_frame([("a", 0.0, 2.0)], [("p", 0.0, 2.0)]) for _ in range(5)]
         m = identity_metrics([one, one], threshold=0.5)
         assert m["id_switches"] == 0 and m["idf1"] == pytest.approx(1.0) and m["people"] == 2
+
+
+class TestWhySwitchesHappen:
+    """Each identity switch sorted by cause, which decides the cure: churn (a fresh identity picks the person up after
+    the old one dropped them -- after a gap in which they went unmatched, or while in view) needs a memory of retired
+    slots; a swap (the new identity was just on someone else, or the old one moved to someone else) needs appearance;
+    an unbacked detection (no slot behind it) is the memory's own spawn rule."""
+
+    def test_a_fresh_identity_after_a_gap_is_churn_after_the_gap(self):
+        frames = [_frame([("a", 0.0, 2.0)], [("p", 0.0, 2.0)]) for _ in range(5)] + [_frame([], [("p", 0.0, 2.0)]) for _ in range(2)] + \
+                 [_frame([("b", 0.0, 2.0)], [("p", 0.0, 2.0)]) for _ in range(3)]
+        assert switch_kinds([frames], threshold=0.5) == dict(churn_after_gap=1, churn_in_view=0, swap=0, unbacked=0)
+
+    def test_a_fresh_identity_with_no_gap_is_churn_in_view(self):
+        frames = [_frame([("a" if t < 5 else "b", 0.0, 2.0)], [("p", 0.0, 2.0)]) for t in range(10)]
+        assert switch_kinds([frames], threshold=0.5) == dict(churn_after_gap=0, churn_in_view=1, swap=0, unbacked=0)
+
+    def test_two_people_trading_identities_are_two_swaps(self):
+        frames = [_frame([("a", 0.0, 2.0), ("b", 3.0, 2.0)] if t < 5 else [("b", 0.0, 2.0), ("a", 3.0, 2.0)],
+                         [("p", 0.0, 2.0), ("q", 3.0, 2.0)]) for t in range(10)]
+        assert switch_kinds([frames], threshold=0.5) == dict(churn_after_gap=0, churn_in_view=0, swap=2, unbacked=0)
+
+    def test_a_detection_no_slot_backs_is_unbacked(self):
+        frames = [_frame([("s:0:1" if t < 5 else f"s:free:{t}:0", 0.0, 2.0)], [("p", 0.0, 2.0)]) for t in range(6)]
+        assert switch_kinds([frames], threshold=0.5) == dict(churn_after_gap=0, churn_in_view=0, swap=0, unbacked=1)
 
 
 class TestTheOperatingPoint:

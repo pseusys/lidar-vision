@@ -50,22 +50,63 @@ def peak_f1_threshold(frames: Sequence[Tuple[np.ndarray, np.ndarray, np.ndarray]
     return float(np.asarray(threshs)[int(np.argmax(f1))])
 
 
+def _accumulate(frames: Sequence[tuple], threshold: float, radius: float):
+    """One recording's `motmetrics` accumulator, and each integer hypothesis id's own name. Integer ids, one numbering
+    per recording, because `motmetrics` stores ids in float columns under this pandas."""
+    import motmetrics as mm
+    acc, people, hypotheses = mm.MOTAccumulator(auto_id=True), {}, {}
+    for scores, xy, hyp, gt_xy, gt_ids in frames:
+        keep = np.asarray(scores) >= threshold
+        hxy = np.asarray(xy, np.float64).reshape(-1, 2)[keep]
+        distance = mm.distances.norm2squared_matrix(np.asarray(gt_xy, np.float64).reshape(-1, 2), hxy, max_d2=radius ** 2)
+        acc.update([people.setdefault(g, len(people)) for g in gt_ids],
+                   [hypotheses.setdefault(h, len(hypotheses)) for h, k in zip(hyp, keep) if k], distance)
+    return acc, {number: name for name, number in hypotheses.items()}
+
+
+#: How far back a swap looks: an identity that held someone else within this many frames was taken from them.
+SWAP_FRAMES = 10
+
+
+def switch_kinds(sequences: Sequence[Sequence[tuple]], threshold: float, radius: float = MATCH_RADIUS_M) -> Dict[str, int]:
+    """Every identity switch sorted by cause. **Unbacked**: either identity is a detection no slot backs. **Swap**: the
+    new identity held someone else within `SWAP_FRAMES` frames, or the old one holds someone else now. **Churn**: a
+    fresh identity picks the person up -- after a gap in which they went unmatched, or while in view."""
+    kinds = dict(churn_after_gap=0, churn_in_view=0, swap=0, unbacked=0)
+    for frames in sequences:
+        acc, names = _accumulate(frames, threshold, radius)
+        events = acc.mot_events.reset_index()
+        events = events[events["Type"].isin(["MATCH", "SWITCH", "MISS"])]
+        matched = events[events["Type"] != "MISS"]
+        holder = {(int(f), h): o for f, h, o in zip(matched["FrameId"], matched["HId"], matched["OId"])}
+        last_hyp, last_frame = {}, {}
+        for f, o, h, kind in zip(events["FrameId"], events["OId"], events["HId"], events["Type"]):
+            f = int(f)
+            if kind == "MISS":
+                continue
+            if kind == "SWITCH":
+                old = last_hyp.get(o)
+                if ":free:" in names[h] or (old is not None and ":free:" in names[old]):
+                    kinds["unbacked"] += 1
+                elif any(holder.get((g, h), o) != o for g in range(f - SWAP_FRAMES, f)) or holder.get((f, old), o) != o:
+                    kinds["swap"] += 1
+                elif last_frame.get(o, f - 1) < f - 1:
+                    kinds["churn_after_gap"] += 1
+                else:
+                    kinds["churn_in_view"] += 1
+            last_hyp[o], last_frame[o] = h, f
+    return kinds
+
+
 def identity_metrics(sequences: Sequence[Sequence[tuple]], threshold: float, radius: float = MATCH_RADIUS_M) -> Dict[str, float]:
     """Who is who over recordings, each a time-ordered list of frames (scores, xy, hypothesis ids, people xy, people ids):
     the hypotheses at or above `threshold` matched to the people within `radius`. `motmetrics`' IDF1, ID switches and
-    the rest, and LoPF's time on target, averaged over the people and over their frames."""
+    the rest, LoPF's time on target, averaged over the people and over their frames, and why the switches happen
+    (`switch_kinds`)."""
     import motmetrics as mm
     accumulators, on_target, present = [], [], []
     for frames in sequences:
-        acc = mm.MOTAccumulator(auto_id=True)
-        # Integer ids, one numbering per recording: `motmetrics` stores ids in float columns under this pandas.
-        people, hypotheses = {}, {}
-        for scores, xy, hyp, gt_xy, gt_ids in frames:
-            keep = np.asarray(scores) >= threshold
-            hxy = np.asarray(xy, np.float64).reshape(-1, 2)[keep]
-            distance = mm.distances.norm2squared_matrix(np.asarray(gt_xy, np.float64).reshape(-1, 2), hxy, max_d2=radius ** 2)
-            acc.update([people.setdefault(g, len(people)) for g in gt_ids],
-                       [hypotheses.setdefault(h, len(hypotheses)) for h, k in zip(hyp, keep) if k], distance)
+        acc, _ = _accumulate(frames, threshold, radius)
         accumulators.append(acc)
         events = acc.mot_events
         states = events[events["Type"].isin(["MATCH", "SWITCH", "MISS"])]
@@ -83,7 +124,8 @@ def identity_metrics(sequences: Sequence[Sequence[tuple]], threshold: float, rad
                 mota=float(summary["mota"]), motp_m=float(np.sqrt(summary["motp"])) if np.isfinite(summary["motp"]) else float("nan"),
                 mostly_tracked=int(summary["mostly_tracked"]), people=int(summary["num_unique_objects"]), frames=int(summary["num_frames"]),
                 time_on_target=float(shares.mean()) if len(shares) else float("nan"),
-                time_on_target_frames=float(np.sum(on_target) / max(np.sum(present), 1)), threshold=float(threshold))
+                time_on_target_frames=float(np.sum(on_target) / max(np.sum(present), 1)), threshold=float(threshold),
+                switches=switch_kinds(sequences, threshold, radius))
 
 
 def jrdb_identities(split: str, spec) -> Dict[int, Tuple[np.ndarray, List[str]]]:
@@ -138,13 +180,15 @@ def main() -> None:
     parser.add_argument("--memory", type=Path, required=True)
     parser.add_argument("--streams", type=int, default=32)
     parser.add_argument("--radius", type=float, default=MATCH_RADIUS_M)
+    parser.add_argument("--thresholds", type=float, nargs=2, metavar=("MEMORY", "SORT"), default=None,
+                        help="the operating points an earlier run read off val; given, val is not replayed, which halves the memory")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
     device, _ = detect_device()
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
     readings = {}
-    for name in ("val", "test"):
+    for name in (("test",) if args.thresholds else ("val", "test")):
         split, spec = split_for_memory(name, 0, args.stage2, device, checkpoint)
         model = object_memory(checkpoint, split.data.features.shape[-1]).to(device)
         frames, ids = {}, []
@@ -153,8 +197,9 @@ def main() -> None:
         sort_ids, sort_index = [], []
         sort_frames = replay_sort(split, SORT_MIN_HITS, args.radius, identities_out=sort_ids, index_out=sort_index)
         readings[name] = dict(split=split, spec=spec, frames=frames, ids=ids, sort=(sort_frames, sort_ids, sort_index))
-    val, test = readings["val"], readings["test"]
-    thresholds = dict(memory=peak_f1_threshold(val["frames"]["memory"]), sort=peak_f1_threshold(val["sort"][0]))
+    test = readings["test"]
+    thresholds = dict(zip(("memory", "sort"), args.thresholds)) if args.thresholds else \
+        dict(memory=peak_f1_threshold(readings["val"]["frames"]["memory"]), sort=peak_f1_threshold(readings["val"]["sort"][0]))
     labels = jrdb_identities("test", test["spec"])
     memory = attach(test["frames"]["memory"], test["ids"], test["frames"]["index"], labels, test["split"])
     sort = attach(test["sort"][0], test["sort"][1], test["sort"][2], labels, test["split"])
@@ -168,7 +213,8 @@ def main() -> None:
     for what in ("whole_detector", "sort"):
         m = result[what]
         print(f"{what:15s} IDF1 {m['idf1']:.2%}  ID switches {m['id_switches']}  time on target {m['time_on_target']:.2%} "
-              f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  people {m['people']}  at {m['threshold']:.3f}", flush=True)
+              f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  people {m['people']}  at {m['threshold']:.3f}  "
+              f"switches: {m['switches']}", flush=True)
     print(f"wrote {args.out}", flush=True)
 
 
