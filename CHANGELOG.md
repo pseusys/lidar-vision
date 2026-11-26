@@ -133,7 +133,16 @@ are running.
 | both, static | 30.81% | 25.51% | 46,874 | -- |
 
 The memory's rescoring head collapses as far as stage 2's. On DROW, as on JRDB, the track rule found no person, so
-each tracks arm repeats its static arm.
+each tracks arm repeats its static arm. The last DROW arm, both adapting on static structure plus tracks, reads 30.81%,
+its static twin's figure.
+
+**FROG, the control, before the owner paused the chain at 21:30:**
+- frozen detector: 86.60% whole, 81.02% stage 2;
+- stage 2 adapting on static structure: **80.24% whole, 72.59% stage 2** (-6.36 and -8.43 pp) over 30,846 steps.
+
+FROG loses too. Its test places were seen in training, and it was expected to show no gain. 13 arms remain (FROG 5,
+Sixth-Sense 7, and FROG's interrupted stage 2 + tracks). The chain resumes from them on the owner's word: the queue
+skips what is done.
 
 ## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
 
