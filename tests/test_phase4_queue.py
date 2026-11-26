@@ -42,8 +42,8 @@ def stage3_jobs(prefix):
 
 
 class TestTheSeeds:
-    def test_three_frog_five_drow_five_jrdb_with_seed_0_on_file(self):
-        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2, 3, 4)}
+    def test_three_frog_five_drow_three_jrdb_with_seed_0_on_file(self):
+        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2)}
 
     def test_every_frog_seed_is_seed_0s_memory_but_for_its_seed(self):
         reference = next(j for j in slots64.JOBS if j.name.startswith("frog"))
@@ -74,7 +74,7 @@ class TestTheSeeds:
                 if mine is not None:
                     assert differences(mine, reference) == {"seed"}, mine.name
                     compared += 1
-        assert compared == 4 * 3 + 4 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
+        assert compared == 4 * 3 + 2 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
 
 
 class TestTheStampedDecode:
@@ -99,7 +99,7 @@ class TestTheSecondPartitions:
 
 
 class TestTheReadings:
-    MEMORIES = 3 + 5 + 5 + 2                       # every seed, and the two second partitions read alike
+    MEMORIES = 3 + 5 + 3 + 2                      # every seed, and the two second partitions read alike
 
     def test_every_trained_memory_is_calibrated_on_val(self):
         calibrations = {j.name for j in q.JOBS if j.cli[0] == "calibrate_rescore.py"}
