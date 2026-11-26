@@ -123,6 +123,18 @@ are running.
   14 times more steps, the 6 pp loss JRDB showed becomes a collapse: the one-sided self-label failure that test-time
   adaptation is known for.
 
+| DROW arm | whole detector | stage 2 | steps | track people |
+| --- | ---: | ---: | ---: | ---: |
+| none (frozen) | 77.02% | 61.21% | 0 | -- |
+| stage 2, static | 34.73% | 25.51% | 46,867 | -- |
+| stage 2, static + tracks | 34.74% | 25.51% | 46,867 | 0 |
+| memory, static | 29.22% | 61.21% | 34,894 | -- |
+| memory, static + tracks | 29.22% | 61.21% | 34,894 | 0 |
+| both, static | 30.81% | 25.51% | 46,874 | -- |
+
+The memory's rescoring head collapses as far as stage 2's. On DROW, as on JRDB, the track rule found no person, so
+each tracks arm repeats its static arm.
+
 ## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
 
 *keywords: items 165 166, identity_replay.py, frame_identities, motmetrics, time on target, SortTracker reported_ids, place_adaptation.py, StaticMap, track_positives, queue_identity.py, queue_adaptation.py*
