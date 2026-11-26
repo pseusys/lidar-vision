@@ -60,8 +60,10 @@ class TestTheCircleIsRead:
 
     @pytest.mark.parametrize("circular", [True, False])
     def test_the_first_beam_reads_the_last_only_on_a_circle(self, circular):
-        net = _net(circular)
-        x = _scans(batch=1).requires_grad_(True)
+        """On 512 beams, wider than the U-Net's receptive field (about 170 beams at kernel 5), so on a line the two
+        ends are out of each other's reach and only the wrap can join them."""
+        net = _net(circular, beams=512)
+        x = _scans(batch=1, beams=512).requires_grad_(True)
         logit, _, _ = net(x)
         logit[0, 0].backward()
         reached = bool(x.grad[0, -1].abs() > 0)
