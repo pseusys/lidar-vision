@@ -212,6 +212,45 @@ class TestTheDataset:
         assert all(len(p) == 0 for p in ds.det_wc[0]) and all(len(p) == 0 for p in ds.det_wa[0])
 
 
+def _frame_split(beams, angles, frames, seed):
+    """`frames` annotated scans on `angles`, each with one person a few rays wide at 3 m."""
+    from train_takheliped import FrameSplit
+    rng = np.random.default_rng(seed)
+    scans = rng.uniform(6.0, 9.0, (frames, beams)).astype(np.float32)
+    polar, xy = [], []
+    for f in range(frames):
+        bearing = float(rng.uniform(angles[4], angles[-5]))
+        scans[f, np.abs(angles - bearing) < math.radians(2.5)] = 3.0
+        polar.append(np.array([[3.0, bearing]]))
+        xy.append(np.array([[3.0 * math.cos(bearing), 3.0 * math.sin(bearing)]]))
+    return FrameSplit(scans, np.zeros((frames, 3), np.float32), np.zeros(frames, int), np.arange(frames), polar, xy,
+                      [()] * frames, time=np.arange(frames) / 10.0)
+
+
+class TestAStep2RunOnTheCropScoredOnTheCircle:
+    def test_the_crop_trained_weights_score_the_full_circle(self, monkeypatch, tmp_path):
+        import json
+
+        import train_takheliped
+        from train_takheliped import build_parser
+        crop = {name: _frame_split(64, crop_angles(), 8, seed) for seed, name in enumerate(("train", "val", "test"))}
+        circle = _frame_split(360, RAY_ANGLES, 8, 7)
+        monkeypatch.setattr(train_takheliped, "load_frames",
+                            lambda name, mode, spec: circle if spec.name == "sixth-sense-circle" else crop[name])
+        monkeypatch.setattr(train_takheliped, "detect_device", lambda: ("cpu", False))
+        run = tmp_path / "run"
+        train_takheliped.train_calibration(build_parser().parse_args([
+            "step2", "--dataset", "sixth-sense", "--max-range-m", "10", "--channels", "8", "16", "32", "--norm", "position",
+            "--no-aggregator", "--kernel-size", "5", "--enclose", "0.5", "--batch", "4", "--max-epochs", "1", "--min-epochs", "0",
+            "--eval-every", "0.5", "--val-frames", "4", "--eval-batch", "4", "--out-dir", str(run)]))
+        out = tmp_path / "circle.json"
+        train_takheliped.score_checkpoint(build_parser().parse_args([
+            "score", "--dataset", "sixth-sense-circle", "--stage2", str(run / "step2_calibration.best.pth"),
+            "--test-strides", "1", "--out", str(out)]))
+        scored = json.loads(out.read_text(encoding="utf-8"))
+        assert scored["dataset"] == "sixth-sense-circle" and 0.0 <= scored["strides"]["stride_1"]["ap"] <= 1.0
+
+
 class TestTheTrainerReadsIt:
     def test_both_views_are_datasets_with_their_own_grid(self):
         from train_takheliped import DATASETS, build_parser
