@@ -635,11 +635,42 @@ def soft_class_target(labels: torch.Tensor, soft_labels: torch.Tensor, columns: 
     return rows / rows.sum(-1, keepdim=True).clamp(min=1e-12)
 
 
+class AdaptiveFocus:
+    """Li2Former's adaptive focusing mechanism, the paper's adaptive version (Yang et al., IEEE TIM 2024, Eq. 9-10):
+    each positive beam's vote loss `l` weighted by `alpha * exp(ln(delta) * (l - L*)^2 / sigma^2)`, where `L*` is a
+    moving average of each batch's mean loss -- this batch's included -- and `sigma` the batch's standard deviation.
+    Beams near the run's history weigh most; trivial and hopeless ones least.
+
+    `alpha` 1.5 and `delta` 0.33 are their Table V. The paper gives no rate for the moving average, so `beta` 0.9 is
+    this project's, a stated departure. The released code's fixed-centre form is a different mechanism (owner's
+    choice of the paper's, 2026-11-26). The weight is a pure reweighting: computed from detached losses, it scales each
+    beam's gradient and adds none of its own. The state is the history, which a resumed run restores."""
+
+    def __init__(self, alpha: float = 1.5, delta: float = 0.33, beta: float = 0.9):
+        self.alpha, self.delta, self.beta = alpha, delta, beta
+        self.history = None
+
+    def weights(self, losses: torch.Tensor) -> torch.Tensor:
+        losses = losses.detach()
+        mean = float(losses.mean())
+        self.history = mean if self.history is None else self.beta * self.history + (1 - self.beta) * mean
+        sigma = float(losses.std(unbiased=False)) if losses.numel() > 1 else 0.0
+        if sigma == 0.0:
+            return torch.full_like(losses, self.alpha)
+        return self.alpha * torch.exp(math.log(self.delta) * (losses - self.history) ** 2 / sigma ** 2)
+
+    def state(self) -> dict:
+        return dict(history=self.history)
+
+    def load_state(self, state: dict) -> None:
+        self.history = state["history"]
+
+
 def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
                  labels: torch.Tensor, vote_targets: torch.Tensor,
                  vote_weight: float = 0.02, soft_labels: torch.Tensor = None,
                  ignore: torch.Tensor = None, class_norm: str = "softmax", person: int = 1,
-                 class_balance: bool = True, vote_loss: str = "mse"):
+                 class_balance: bool = True, vote_loss: str = "mse", focus: AdaptiveFocus = None):
     """
     logits       : (N, C)  raw class logits; C=4 for multi-class, C=1 for binary
     votes        : (N, 2)  predicted vote offsets
@@ -649,6 +680,8 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
                    plain BCE, which weights every beam alike
     vote_loss    : "mse" over the positive beams' offsets, or DR-SPAAM's "euclidean", the mean distance between
                    predicted and target offset
+    focus        : Li2Former's adaptive focusing (`AdaptiveFocus`), weighting each positive beam's MSE by how far it
+                   sits from the run's history; None, the default, leaves the term the plain MSE bit for bit
     ignore       : (N,)    bool, beams that leave the classification term entirely -- neither positive nor
                            negative. The standard handling for a class present in the scene and absent from
                            the labels, and on DROW that is most of what is annotated: 56.4% of its test
@@ -744,7 +777,12 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
     if not pos_mask.any():
         l_vote = logits.new_tensor(0.0)
     elif vote_loss == "euclidean":
+        if focus is not None:
+            raise ValueError("adaptive focusing weights the MSE vote term; it is not defined here on the euclidean one")
         l_vote = torch.linalg.vector_norm(votes[pos_mask] - vote_targets[pos_mask], dim=-1).mean()
+    elif focus is not None:
+        per_beam = ((votes[pos_mask] - vote_targets[pos_mask]) ** 2).mean(-1)
+        l_vote = (focus.weights(per_beam) * per_beam).mean()
     else:
         l_vote = F.mse_loss(votes[pos_mask], vote_targets[pos_mask])
 

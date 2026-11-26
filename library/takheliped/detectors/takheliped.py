@@ -69,28 +69,33 @@ def scan_scale(ranges: Tensor, max_range_m: float = MAX_RANGE_M) -> Tensor:
 
 
 def beam_features(ranges: Tensor, angles: Tensor, max_range_m: float = MAX_RANGE_M, median_window_deg: float = MEDIAN_WINDOW_DEG,
-                  depth_m: Optional[float] = None, scan_normalised: bool = False) -> Tensor:
+                  depth_m: Optional[float] = None, scan_normalised: bool = False, circular: bool = False) -> Tensor:
     """Per-beam input channels `[..., N] -> [..., 10, N]`: range, range minus local median, and each neighbour's endpoint
     (along, across) in the beam's own frame relative to the beam's endpoint. Ranges pass through `sanitize_ranges` first.
     `depth_m` clips every depth delta -- range minus median and each along offset -- to +-depth_m, the depth axis of a
     cutout's window; the range and the across offsets are left as they are. `scan_normalised` reads the range channel
-    as a ratio to the scan's median return range (`scan_scale`), the other nine staying metric."""
+    as a ratio to the scan's median return range (`scan_scale`), the other nine staying metric.
+    `circular` reads a full-circle scan's first and last beams as neighbours, for the median and the neighbour
+    endpoints alike, instead of repeating each end beam; off, the arithmetic is the one every checkpoint read."""
     clip = (lambda delta: delta) if depth_m is None else (lambda delta: delta.clamp(-depth_m, depth_m))
     n = ranges.shape[-1]
     step = float(angles[1] - angles[0])
     r = sanitize_ranges(ranges, max_range_m)
+    edge = "circular" if circular else "replicate"
 
     flat = r.reshape(-1, 1, n)
     window = max(1, round(radians(median_window_deg) / step)) | 1
-    median = pad(flat, (window // 2, window // 2), mode="replicate").unfold(-1, window, 1).median(dim=-1).values.reshape(r.shape)
+    median = pad(flat, (window // 2, window // 2), mode=edge).unfold(-1, window, 1).median(dim=-1).values.reshape(r.shape)
 
     reach = max(abs(o) for o in NEIGHBOUR_OFFSETS)
-    r_pad = pad(flat, (reach, reach), mode="replicate").reshape(*r.shape[:-1], n + 2 * reach)
-    a_pad = pad(angles.view(1, 1, n), (reach, reach), mode="replicate").view(n + 2 * reach)
+    r_pad = pad(flat, (reach, reach), mode=edge).reshape(*r.shape[:-1], n + 2 * reach)
+    a_pad = pad(angles.view(1, 1, n), (reach, reach), mode=edge).view(n + 2 * reach)
     channels = [r / scan_scale(r, max_range_m).unsqueeze(-1) if scan_normalised else r, clip(r - median)]
     for offset in NEIGHBOUR_OFFSETS:
         neighbour = r_pad[..., reach + offset:reach + offset + n]
         dphi = a_pad[reach + offset:reach + offset + n] - angles
+        # Across the seam the bearings differ by a whole turn less a step; wrapped, they are a step apart again.
+        dphi = _wrap(dphi) if circular else dphi
         channels += [clip(neighbour * cos(dphi) - r), neighbour * sin(dphi)]
     return stack(channels, dim=-2)
 
@@ -1099,7 +1104,7 @@ def beam_pad(n: int) -> Tuple[int, int]:
     return extra // 2, extra - extra // 2
 
 
-def pad_beams_to(x: Tensor, width: int) -> Tensor:
+def pad_beams_to(x: Tensor, width: int, circular: bool = False) -> Tensor:
     """`x`, whose last axis is a beam grid, widened to `width` by repeating its end beams, centred.
 
     **Returns `x` itself when it is already that wide**, which is the guarantee that keeps every FROG number: on
@@ -1107,18 +1112,21 @@ def pad_beams_to(x: Tensor, width: int) -> Tensor:
     always reached it.
 
     Replicate rather than zero: a zero range is a surface at the sensor's own origin, which is person-shaped, while
-    repeating the end beam is exactly what every convolution in the network already does at its boundary.
+    repeating the end beam is what a scan's edge offers. `circular`, for a full-circle scan, takes each end's pad
+    from the other end instead, so the padded axis still runs on round the circle; the few beams it repeats are
+    where the circle closes over itself, since a beam count the halvings do not divide cannot be a seamless circle.
     """
     extra = width - x.shape[-1]
     if extra <= 0:
         return x
     left = extra // 2
-    return pad(x.reshape(-1, 1, x.shape[-1]), (left, extra - left), mode="replicate").reshape(*x.shape[:-1], width)
+    return pad(x.reshape(-1, 1, x.shape[-1]), (left, extra - left), mode="circular" if circular else "replicate") \
+        .reshape(*x.shape[:-1], width)
 
 
-def pad_beams(x: Tensor, n: int) -> Tensor:
+def pad_beams(x: Tensor, n: int, circular: bool = False) -> Tensor:
     """`x`, whose last axis is `n` beams, widened to the count the U-Net's three halvings divide."""
-    return pad_beams_to(x, padded_beam_count(n))
+    return pad_beams_to(x, padded_beam_count(n), circular)
 
 
 def sector_index(bearing: Tensor, angles: Tensor, sectors: int) -> Tensor:
@@ -1155,6 +1163,10 @@ class CalibrationNetwork(nn.Module):
     Item 104's two DROW arms, both off by default: `input_features` "scan-norm" reads the range channel as a ratio to the
     scan's median return range (`scan_scale`); `local_level` adds a cutout-like branch that sets each beam's logit, the
     U-Net's being added with its mean over the scan removed (`local_logit`, `forward`).
+    `circular`, off by default, reads a full-circle scan as a circle rather than a line: stage 1's neighbours, the pad
+    to the halvings' divisor and every padded convolution wrap from one end of the beam axis to the other.
+    `two_streams` is BatchFormer's training-only stream (`BatchAttention`): the decoder and head run once more on a
+    bottleneck attended across the batch, and nothing of it is in the network.
     """
 
     def __init__(self, angles: Tensor, channels: Tuple[int, int, int] = (32, 64, 128), blocks: Tuple[int, int, int] = (2, 2, 2),
@@ -1162,8 +1174,11 @@ class CalibrationNetwork(nn.Module):
                  prior_channels: int = 0, dropout: float = 0.0, max_range_m: float = MAX_RANGE_M, input_features: str = "beam",
                  gather_width_m: float = 0.0, gather_samples: int = 9, vote_frame: str = "beam", block: str = "convnext",
                  aggregator: bool = True, head: str = "binary", class_norm: str = "softmax", classes: int = 1, local_level: bool = False,
-                 norm: str = "scan", field_m: float = 0.0, temporal_lags: Tuple[int, ...] = ()):
+                 norm: str = "scan", field_m: float = 0.0, temporal_lags: Tuple[int, ...] = (), circular: bool = False):
         super().__init__()
+        if circular and (gather_width_m > 0 or local_level):
+            raise ValueError("a circular stage 2 cannot take the metric gather or the local level: both read a window "
+                             "that stops at the scan's ends")
         if temporal_lags and prior_channels:
             raise ValueError("a temporal stage 2 cannot take the memory prior: the prior enters one frame's bottleneck, and the "
                              "past frames' bottlenecks would need theirs")
@@ -1249,6 +1264,14 @@ class CalibrationNetwork(nn.Module):
             self.local_window = nn.Conv2d(c0, c0, (1, gather_samples), groups=c0)
             self.local_mix = nn.Sequential(nn.GELU(), nn.Conv1d(c0, c0, 1), nn.GELU())
             self.local_head = nn.Conv1d(c0, self.class_columns, 1)
+        # A full-circle scan read as a circle (`step2 --circular`): stage 1's neighbours, the pad to the halvings'
+        # divisor and every padded convolution wrap round from one end of the beam axis to the other. The weights
+        # are the line's; only the arithmetic at the seam changes, and off it is exactly the line's.
+        self.circular = circular
+        if circular:
+            for module in self.modules():
+                if isinstance(module, nn.Conv1d) and module.padding[0] > 0:
+                    module.padding_mode = "circular"
 
     @property
     def person_column(self) -> int:
@@ -1293,7 +1316,7 @@ class CalibrationNetwork(nn.Module):
         gates by (`None` without one) and the beam count before padding."""
         x = lfe_features(ranges, self.max_range_m) if self.input_features == "lfe" else beam_features(
             ranges, self.angles, self.max_range_m, depth_m=TUNNEL_DEPTH_M if self.input_features == "tunnel" else None,
-            scan_normalised=self.input_features == "scan-norm")
+            scan_normalised=self.input_features == "scan-norm", circular=self.circular)
         lifted = self.stem(x)
         if self.gather is not None:
             lifted = self.gather(lifted, sanitize_ranges(ranges, self.max_range_m))
@@ -1301,8 +1324,9 @@ class CalibrationNetwork(nn.Module):
         # the real angles and the real neighbours; the padding is a property of the decoder's arithmetic and is
         # cropped back off in `_finish`, leaving nothing of it visible to any caller.
         n = lifted.shape[-1]
-        levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n), 4) if self.field_m > 0 else None
-        skips, bottom = self._encode(pad_beams(lifted, n), prior) if levels is None else self._encode(pad_beams(lifted, n), prior, levels)
+        levels = level_ranges(pad_beams(sanitize_ranges(ranges, self.max_range_m), n, self.circular), 4) if self.field_m > 0 else None
+        lifted = pad_beams(lifted, n, self.circular)
+        skips, bottom = self._encode(lifted, prior) if levels is None else self._encode(lifted, prior, levels)
         return skips, bottom, levels, n
 
     def _context(self, bottom: Tensor, levels: Optional[List[Tensor]]) -> Tensor:
@@ -1327,6 +1351,16 @@ class CalibrationNetwork(nn.Module):
             _, past, _, _ = self._bottom(past_ranges.flatten(0, 1), None)
             context = context + self._temporal(past.view(b, lags, *past.shape[1:]), past_poses)
         return self._finish(ranges, context, skips, levels, n)
+
+    def two_streams(self, ranges: Tensor, mix: nn.Module) -> Tuple[Tuple[Tensor, Tensor, Tensor], Tuple[Tensor, Tensor, Tensor]]:
+        """`forward`'s outputs for scans `[B, N]`, and the same outputs again from the bottleneck passed through `mix`
+        (`BatchAttention`), the encoder run once and the decoder and head twice. Training only: the second stream is
+        how the shared weights learn from the batch, and inference reads the first alone. Single-frame networks only."""
+        if self.temporal_lags or self.prior_channels:
+            raise ValueError("the batch stream is for a single-frame stage 2 with no memory prior")
+        skips, bottom, levels, n = self._bottom(ranges, None)
+        context = self._context(bottom, levels)
+        return self._finish(ranges, context, skips, levels, n), self._finish(ranges, mix(context), skips, levels, n)
 
     def step(self, ranges: Tensor, pose: Tensor, cache: Optional[TemporalCache]) -> Tuple[Tensor, Tensor, Tensor, TemporalCache]:
         """A temporal network streamed one frame at a time: scans `[B, N]` at odometry `pose` `[B, 3]`, with the cache of the
@@ -1362,6 +1396,25 @@ class CalibrationNetwork(nn.Module):
         x = self.local_mix(x + self.local_window(gather_beams(x, offsets))[..., 0])
         out = self.local_head(x)
         return out[:, 0] if self.head_kind == "binary" else out.transpose(1, 2)
+
+
+class BatchAttention(nn.Module):
+    """BatchFormer's layer (Hou, Yu and Tao, CVPR 2022) at stage 2's bottleneck: one Transformer encoder layer over every
+    sector of every scan in a training batch, as one sequence, so each sector attends to the batch's other scans as well
+    as its own. Their released configuration: four heads, a feed-forward as wide as the model, dropout 0.5, post-norm;
+    no position encoding. Li2Former's batched-spatial encoder is the same stream over a batch's cutouts.
+
+    It lives beside the network rather than in it (`CalibrationNetwork.two_streams`): training runs the decoder on the
+    plain and the attended bottleneck with the loss on both, and inference has no such layer, so a checkpoint and its
+    CPU cost are the plain network's."""
+
+    def __init__(self, channels: int, heads: int = 4, dropout: float = 0.5):
+        super().__init__()
+        self.layer = nn.TransformerEncoderLayer(channels, heads, channels, dropout, batch_first=True)
+
+    def forward(self, x: Tensor) -> Tensor:
+        b, c, s = x.shape
+        return self.layer(x.transpose(1, 2).reshape(1, b * s, c)).reshape(b, s, c).transpose(1, 2)
 
 
 def fold_legacy_calibration(state: dict) -> dict:

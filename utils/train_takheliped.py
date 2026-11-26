@@ -50,14 +50,14 @@ from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
 from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
 from takheliped.detectors import LFEPeaksDetector
 from takheliped.detectors.takheliped import (
-    ASSOCIATIONS, BEAM_DIVISOR, BLOCKS, CLASS_NORMS, HEADS, MAX_RANGE_M, RECURRENCES, VOTE_FRAMES, CalibrationNetwork, MemoryOutput, ObjectMemory, SlotRules, Slots, free_range_profile, load_calibration_weights, render_prior, sanitize_ranges,
+    ASSOCIATIONS, BEAM_DIVISOR, BLOCKS, CLASS_NORMS, HEADS, MAX_RANGE_M, RECURRENCES, VOTE_FRAMES, BatchAttention, CalibrationNetwork, MemoryOutput, ObjectMemory, SlotRules, Slots, free_range_profile, load_calibration_weights, render_prior, sanitize_ranges,
     sector_count, world_to_sensor,
 )
 from takheliped.utils.tracking import SortTracker, odom_xya_delta_to_tracker_frame
 from takheliped.utils.drow_utils import (_prec_rec_2d, _win2global, frame_period_s,
                                          laser_angles as drow_laser_angles, project_cartesian_from_polar,
                                          swap_vote_frame, votes_to_detections)
-from train import _safe_auc, beam_heatmap, compute_loss, detect_device, make_targets
+from train import AdaptiveFocus, _safe_auc, beam_heatmap, compute_loss, detect_device, make_targets
 
 VOTE_DECODING = dict(blur_sigma=2.0, blur_win=11, bin_size=0.1, vote_collect_radius=0.5, min_thresh=1e-3)
 MATCH_RADIUS_M = 0.5
@@ -1137,7 +1137,9 @@ def network_shape(args: Dict[str, str]) -> Dict[str, object]:
             "field_m": parameters["field_m"].default if args.get("field_m") in unset else float(args["field_m"]),
             # The temporal convolution's lags add weights and decide which frames a pass reads, so a shape key.
             "temporal_lags": parameters["temporal_lags"].default if args.get("temporal_lags") in unset
-            else tuple(literal_eval(args["temporal_lags"]))}
+            else tuple(literal_eval(args["temporal_lags"])),
+            # The same weights read round a circle rather than along a line, so a shape key like `norm`.
+            "circular": parameters["circular"].default if args.get("circular") in unset else literal_eval(args["circular"])}
 
 
 def stage2_training(args: Dict[str, str]) -> Dict[str, object]:
@@ -2524,10 +2526,16 @@ def select_test_weights(net: CalibrationNetwork, best: BestCheckpoint, select: s
 
 
 def train_calibration(args) -> None:
+    spec = dataset_spec(args)
+    # Refused before anything loads: a scan that is not a full circle has no seam to wrap, and the batch stream runs
+    # the single-frame decoder twice, which a temporal stage 2's clips do not fit.
+    if args.circular and spec.fov_deg < 359.0:
+        raise SystemExit(f"--circular reads a full-circle scan as a circle; {spec.name}'s covers {spec.fov_deg:g} deg")
+    if args.batch_attention and args.temporal_span_s:
+        raise SystemExit("--batch-attention with --temporal-span-s: the batch stream is built for a single-frame stage 2")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
-    spec = dataset_spec(args)
     print(parameter_table(spec, args.max_range_m), flush=True)
     splits = {name: load_frames(name, args.frog_mode, spec) for name in SPLITS}
     if args.folds:
@@ -2566,6 +2574,14 @@ def train_calibration(args) -> None:
         load_calibration_weights(net, torch.load(args.init, map_location=device)["model"])
         print(f"starting from {args.init}", flush=True)
     print(f"stages 1-2 parameters: {sum(p.numel() for p in net.parameters()):,}", flush=True)
+    # BatchFormer's stream, training only: optimised with the network, saved in the resume file, never in a checkpoint.
+    mix = BatchAttention(net.context.out_channels).to(device) if args.batch_attention else None
+    trained = list(net.parameters()) + ([] if mix is None else list(mix.parameters()))
+    # Li2Former's adaptive focusing on the vote term, the paper's version; its moving average is carried and resumed.
+    focus = AdaptiveFocus() if args.afm else None
+    if mix is not None:
+        print(f"--batch-attention: {sum(p.numel() for p in mix.parameters()):,} parameters in training only, "
+              "the decoder and head run on the plain and the batch-attended bottleneck", flush=True)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     best = BestCheckpoint(args.out_dir / "step2_calibration.best.pth")
     periodic = PeriodicCheckpoint(args.out_dir, "step2_calibration", args.checkpoint_every)
@@ -2583,7 +2599,7 @@ def train_calibration(args) -> None:
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
     val_positions = np.unique(np.linspace(0, len(val_split.annotated) - 1, min(args.val_frames, len(val_split.annotated))).astype(int))
-    optimizer = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    optimizer = torch.optim.AdamW(trained, lr=args.lr, weight_decay=args.weight_decay)
     if args.schedule == "plateau":
         schedule = plateau_schedule(optimizer, args.lr_factor, args.lr_patience, args.min_lr)
     elif args.schedule == "exponential":
@@ -2594,6 +2610,10 @@ def train_calibration(args) -> None:
     start, step, history, losses, done = time.time(), 0, [], [], False
     done_hours = 0.0
     if resumed:
+        if mix is not None:
+            mix.load_state_dict(resumed["batch_attention"])
+        if focus is not None:
+            focus.load_state(resumed["afm"])
         net.load_state_dict(resumed["model"])
         optimizer.load_state_dict(resumed["optimizer"])
         schedule.load_state_dict(resumed["schedule"])
@@ -2675,7 +2695,10 @@ def train_calibration(args) -> None:
             unseen = None
             if args.ignore_unseen_m:
                 unseen, by_class = [o[-1] for o in by_class], [o[:-1] for o in by_class]
-            if past is None:
+            mixed = None
+            if past is None and mix is not None:
+                (logit, votes, _), mixed = net.two_streams(ranges, mix)
+            elif past is None:
                 logit, votes, _ = net(ranges)
             else:
                 logit, votes, _ = net(ranges, past_ranges=torch.from_numpy(np.stack(past).astype(np.float32)).to(device),
@@ -2706,14 +2729,20 @@ def train_calibration(args) -> None:
                 ring = torch.from_numpy(np.stack([ignore_near_labels(anchor_ranges(s, net.max_range_m), angles, g, u, args.ignore_unseen_m, t[0] > 0)
                                                   for s, g, u, t in zip(scans, people, unseen, targets, strict=True)])).to(device)
                 ignore = ring if ignore is None else ignore | ring
+            if mixed is not None:
+                # BatchFormer's way: the attended stream's outputs beside the plain ones, against the same targets twice.
+                logit, votes = torch.cat([logit, mixed[0]]), torch.cat([votes, mixed[1]])
+                labels, vote_targets = torch.cat([labels, labels]), torch.cat([vote_targets, vote_targets])
+                soft = None if soft is None else torch.cat([soft, soft])
+                ignore = None if ignore is None else torch.cat([ignore, ignore])
             loss, _, _ = compute_loss(logit.reshape(-1, net.class_columns), votes.reshape(-1, 2), labels.reshape(-1),
                                       vote_targets.reshape(-1, 2),
                                       soft_labels=None if soft is None else soft.reshape(-1),
                                       ignore=None if ignore is None else ignore.reshape(-1),
-                                      class_norm=net.class_norm)
+                                      class_norm=net.class_norm, focus=focus)
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(net.parameters(), GRAD_CLIP)
+            torch.nn.utils.clip_grad_norm_(trained, GRAD_CLIP)
             optimizer.step()
             if args.schedule != "plateau":
                 schedule.step()
@@ -2738,7 +2767,8 @@ def train_calibration(args) -> None:
             history.append(row)
             save_resume(resume_path, frog_mode=args.frog_mode, model=net.state_dict(), optimizer=optimizer.state_dict(), schedule=schedule.state_dict(),
                         stopper=stopper.state(), best=best.state(), periodic=periodic.state(), history=history, hours=hours,
-                        step=step, rng=rng_snapshot(rng), args=stored_args)
+                        step=step, rng=rng_snapshot(rng), args=stored_args, batch_attention=None if mix is None else mix.state_dict(),
+                        afm=None if focus is None else focus.state())
             print(f"  epoch {epoch:6.2f}  loss {row['loss']:.4f}  val AP {row['val_ap']:.2%}  FP {row['val_fp']:.3f} FN {row['val_fn']:.3f}  lr {row['lr']:.1e}  "
                   f"train {train_s:.0f} s  eval {row['eval_s']:.0f} s  {hours:.2f} h  GPU {row['gpu_gb']:.1f} GB{'  best' if improved else ''}", flush=True)
             losses, t_block = [], time.time()
@@ -3661,6 +3691,18 @@ def build_parser() -> argparse.ArgumentParser:
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
     step2.add_argument("--roll-deg", type=float, default=0.0, help="beam roll: yaw half the training scans by up to this many "
                        "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
+    step2.add_argument("--circular", action="store_true", help="read a full-circle scan (JRDB's) as a circle: stage 1's "
+                       "neighbours, the pad to the U-Net's divisor and every padded convolution wrap from the last beam to "
+                       "the first, so a person at the seam behind the robot is not cut in two; refused on a scan that is "
+                       "not a full circle. Travels with the checkpoint; off is the line every checkpoint on file read")
+    step2.add_argument("--batch-attention", action="store_true", help="BatchFormer's training-only stream (Hou et al., "
+                       "CVPR 2022), as in Li2Former's batched-spatial encoder: one Transformer encoder layer across every "
+                       "bottleneck sector of every scan in the batch, the decoder and head run on the plain and the attended "
+                       "bottleneck with the loss on both. Not in the checkpoint, so inference and its cost are unchanged")
+    step2.add_argument("--afm", action="store_true", help="Li2Former's adaptive focusing mechanism on the vote term, "
+                       "the paper's version (Yang et al., IEEE TIM 2024, Eq. 9-10): each positive beam's MSE weighted by "
+                       "1.5 * 0.33^((l - L*)^2 / sigma^2), L* a moving average (rate 0.9, ours: the paper gives none) of "
+                       "each batch's mean and sigma the batch's spread, so beams near the run's history weigh most")
     step2.add_argument("--temporal-span-s", type=float, default=0.0,
                        help="the coarse temporal convolution restored from e76aa94: the bottleneck also reads past frames spread "
                             "over this many seconds, each turned onto the current sectors by odometry; 0 is off, one frame")
