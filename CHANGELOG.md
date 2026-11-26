@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW3's cutout retrained on JRDB: 71.71%, 5.6 pp under TAKHeLiPeD's whole detector and level with its stage 2 (2026-11-26)
+
+*keywords: item A63.3 (b), drow_t1_drspaam_jrdb, cutout_jrdb, 71.71, 77.32, 71.11, Jia et al. ICRA 2021 82.9, queue_jrdb_cutout.py*
+
+**The like-for-like reference for JRDB's row has reported.** DROW3 `T=1`, the DR-SPAAM cutout, trained here on
+DR-SPAAM's JRDB recipe:
+- Adam with amsgrad at 1e-3, no weight decay, exponential decay from epoch 10 to 1e-6, 40 epochs, batch 8;
+- person only, a 0.4 m vote radius, a Euclidean vote loss;
+- the last weights, as DR-SPAAM's protocol takes them;
+- trained on this project's 14 training recordings.
+
+The run resumed from its epoch-1 state after the pause for the freeze path and trained 39 epochs without a fault
+(`checkpoints_jrdb/drow_t1_drspaam_jrdb.pth`).
+
+**Scored by `evaluate.py` on the same ground truth as TAKHeLiPeD.** That is DR-SPAAM's 10 test recordings, every
+labelled frame, against the labels the laser sees: 52,049 labels over 6,915 frames, the 7.53 per frame `step2` reports.
+The match is at 0.5 m.
+
+| detector, JRDB test | person AP at 0.5 m | against the cutout |
+| --- | ---: | ---: |
+| DROW3 cutout `T=1`, retrained here | **71.71%** | -- |
+| TAKHeLiPeD, stage 2 alone (seed 0) | 71.11% | -0.60 pp, inside JRDB's 3.0 pp stage-2 spread |
+| TAKHeLiPeD, whole detector (seed 0) | **77.32%** | **+5.61 pp** |
+| DROW3, published (Jia et al. 2021, Table II) | 82.9% | +11.2 pp |
+
+**Reading.** On JRDB, stage 2 alone is level with the cutout, and the memory puts the whole detector 5.6 pp ahead.
+On DROW the order is the same, with stage 2 under the cutout (60.64% against 63.20%) and the whole detector above it.
+
+The published DROW3 figure stands 11.2 pp above this retrain, as DROW's published 71.7% stands 8.5 pp above its
+retrain here. The known differences on JRDB:
+- three fewer training recordings (14 against 17), since three are held out as val;
+- this project's loader.
+
+The gap is not explained further here. CPU timing of the cutout on JRDB's scans is the phase-5 timing item.
+
+The same queue still runs the cutout's visibility sort (`jrdb_visibility.py`) and its train-split scoring.
+
 ## The owner's three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
 
 *keywords: item 164 proposed, Taipalus ROBIO 2011 0.56 m URG-04LX, Weinrich RO-MAN 2014 GDIF HOME REHA SPINELLO, Bouazizi IoT J 2022, Mozos IJSR 2010, Sixth-Sense sixth_sense_lhpe MIT pretrained, OptiTrack lab, references/ nine PDFs*
