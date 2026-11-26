@@ -92,12 +92,17 @@ class StaticMap:
         return np.array([self._static(self.cells.get(k), t, robot) for k in self._keys(world)], bool)
 
 
-def track_positives(alive: torch.Tensor, age_s: torch.Tensor, position: torch.Tensor, origin: torch.Tensor, slot_logit: torch.Tensor,
-                    slot_xy: torch.Tensor) -> np.ndarray:
-    """The memory's long, confident tracks that moved, as people `[P, 2]` in the detection frame (stream 0)."""
+def track_positives(alive: torch.Tensor, age_s: torch.Tensor, position: torch.Tensor, origin: torch.Tensor, matched: torch.Tensor,
+                    match_index: torch.Tensor, candidate_logit: torch.Tensor, cand_xy: torch.Tensor) -> np.ndarray:
+    """The memory's long, confident tracks that moved, as people `[P, 2]` in the detection frame (stream 0): each is the
+    candidate a slot matched this frame, where the slot is `TRACK_MIN_AGE_S` old, has moved `TRACK_MIN_MOVE_M` from
+    where it started, and the memory scores the candidate at `TRACK_MIN_PROBABILITY` or more. The confidence is the
+    rescored candidate's: a memory trained without its coasting head holds the slot's own logit at a constant."""
     moved = torch.linalg.vector_norm(position[0] - origin[0], dim=-1) >= TRACK_MIN_MOVE_M
-    keep = alive[0] & (age_s[0] >= TRACK_MIN_AGE_S) & (torch.sigmoid(slot_logit[0]) >= TRACK_MIN_PROBABILITY) & moved
-    return slot_xy[0][keep].detach().cpu().numpy().astype(np.float64).reshape(-1, 2)
+    keep = alive[0] & matched[0] & (age_s[0] >= TRACK_MIN_AGE_S) & moved
+    index = match_index[0][keep]
+    sure = torch.sigmoid(candidate_logit[0][index]) >= TRACK_MIN_PROBABILITY
+    return cand_xy[0][index[sure]].detach().cpu().numpy().astype(np.float64).reshape(-1, 2)
 
 
 def _polar(xy: np.ndarray) -> np.ndarray:
@@ -158,7 +163,7 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
     periods = frame_periods(split.time, offsets, lengths, period_frames)
     people_at = {int(f): i for i, f in enumerate(split.annotated)}
     frames_memory, frames_candidates = [], []
-    steps, moved, counts = 0, 0.0, dict(static_beams=0, person_beams=0, labelled_candidates=0)
+    steps, moved, counts = 0, 0.0, dict(static_beams=0, person_beams=0, labelled_candidates=0, track_people=0)
     for offset, length in zip(offsets, lengths):
         stage2, mem = copy.deepcopy(net).to(device).eval(), copy.deepcopy(memory).to(device).eval()
         for p in (*stage2.parameters(), *mem.parameters()):
@@ -192,8 +197,10 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
             world = _world(np.stack([scan * np.cos(angles), scan * np.sin(angles)], 1), pose)
             static_beams = np.zeros(len(scan), bool)
             static_beams[returns] = smap.observe(world[returns], t, pose[:2])
-            people = track_positives(state.slots.alive, state.slots.age_s, state.slots.position, state.slots.origin, state.slot_logit,
-                                     joint.memory.slot_xy) if labels == "static+tracks" else np.zeros((0, 2))
+            slots, events = joint.memory.slots, joint.memory.events
+            people = track_positives(slots.alive, slots.age_s, slots.position, slots.origin, events.matched, events.match_index,
+                                     joint.memory.candidate_logit, joint.cand_xy) if labels == "static+tracks" else np.zeros((0, 2))
+            counts["track_people"] += len(people)
             loss = torch.zeros((), device=device)
             if adapt in ("stage2", "both"):
                 beams, votes, ignore = beam_labels(scan, angles, static_beams, people, radius=labelling["vote_collect_radius"],
@@ -255,6 +262,7 @@ def main() -> None:
     out = dict(dataset=spec.name, partition=mode, split=args.split, memory_checkpoint=str(args.memory), stage2=str(stage2_path),
                adapt=args.adapt, labels=args.labels, lr=args.lr, warmup_s=args.warmup_s, steps=result["steps"], head_moved=result["head_moved"],
                static_beams=result["static_beams"], person_beams=result["person_beams"], labelled_candidates=result["labelled_candidates"],
+               track_people=result["track_people"],
                hours=(time.time() - started) / 3600,
                test={k: {m: float(v) for m, v in r.items() if np.isscalar(v)} for k, r in scored.items()})
     args.out.parent.mkdir(parents=True, exist_ok=True)

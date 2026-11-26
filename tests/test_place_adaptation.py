@@ -56,15 +56,26 @@ class TestTheStaticMap:
 
 
 class TestTheTrackPositives:
-    def test_an_old_confident_slot_that_moved_is_a_person_and_the_others_are_not(self):
-        alive = torch.tensor([[True, True, True, True]])
-        age = torch.tensor([[5.0, 1.0, 5.0, 5.0]])
-        position = torch.tensor([[[3.0, 0.0], [3.0, 0.0], [3.0, 0.0], [3.0, 0.0]]])
-        origin = torch.tensor([[[1.0, 0.0], [1.0, 0.0], [3.0, 0.0], [1.0, 0.0]]])
-        logit = torch.tensor([[4.0, 4.0, 4.0, -4.0]])
-        xy = torch.tensor([[[0.0, 2.0], [1.0, 2.0], [2.0, 2.0], [3.0, 2.0]]])
-        people = track_positives(alive, age, position, origin, logit, xy)
-        np.testing.assert_allclose(people, [[0.0, 2.0]])
+    """A person is a candidate the memory scores at 0.9 or more, matched this frame by a slot alive 3 s or longer that has
+    moved 0.5 m from where it started. The confidence is the rescored candidate's, never the slot's coasting logit, which
+    a memory trained without its coasting head (`--no-coast`, the frozen recipe) holds at a constant -10."""
+
+    def test_an_old_confident_slot_that_moved_backs_a_person_and_the_others_do_not(self):
+        alive = torch.tensor([[True, True, True, True, True]])
+        age = torch.tensor([[5.0, 1.0, 5.0, 5.0, 5.0]])
+        position = torch.full((1, 5, 2), 3.0)
+        origin = torch.tensor([[[1.0, 0.0], [1.0, 0.0], [3.0, 3.0], [1.0, 0.0], [1.0, 0.0]]])
+        matched = torch.tensor([[True, True, True, True, False]])
+        match_index = torch.tensor([[0, 1, 2, 3, -1]])
+        candidate_logit = torch.tensor([[4.0, 4.0, 4.0, -4.0]])
+        cand_xy = torch.tensor([[[0.0, 2.0], [1.0, 2.0], [2.0, 2.0], [3.0, 2.0]]])
+        people = track_positives(alive, age, position, origin, matched, match_index, candidate_logit, cand_xy)
+        np.testing.assert_allclose(people, [[0.0, 2.0]])          # young, unmoved and unsure slots back no one
+
+    def test_a_silent_coasting_head_does_not_silence_the_tracks(self):
+        people = track_positives(torch.tensor([[True]]), torch.tensor([[9.0]]), torch.tensor([[[3.0, 0.0]]]), torch.tensor([[[0.0, 0.0]]]),
+                                 torch.tensor([[True]]), torch.tensor([[0]]), torch.tensor([[3.0]]), torch.tensor([[[0.0, 2.0]]]))
+        assert len(people) == 1
 
 
 class TestTheLabels:
