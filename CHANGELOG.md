@@ -69,6 +69,30 @@ unmatched or with no gap at all. Only 8.5% are two people trading identities. By
 therefore a gallery of recently lost identities, keyed by place and time, not an appearance embedding. It works on the
 identities the memory's slots carry, not on their detections, so it changes no AP and no phase-4 recipe.
 
+**The gallery, built and read** (`relink`, `Gallery`; 23 tests; `results/identity_jrdb_s0_gallery.json`):
+- a reported identity that goes unreported is lost;
+- a fresh identity reported within reach of it inherits it, reach being the radius plus 1.5 m/s for the time since it
+  was lost, and the lost identity being kept for `keep_s`;
+- `handover` also lets a younger identity already in view take one over;
+- 18 galleries were tried on val's identities by IDF1, and the chosen one was read once on test.
+
+| JRDB test, seed 0 | gallery (chosen on val) | IDF1 | ID switches | time on target (per person / per frame) | MOTA |
+| --- | --- | ---: | ---: | --- | ---: |
+| TAKHeLiPeD | none | 46.46% | 850 | 21.4% / 23.5% | 41.7% |
+| TAKHeLiPeD | 1.0 m, kept 1 s, no hand-over | **50.13%** | **483** | **28.4% / 34.3%** | 42.2% |
+| SORT | none | 35.60% | 789 | 14.7% / 12.9% | 33.4% |
+| SORT | 0.3 m, kept 3 s, no hand-over | 51.71% | 359 | 26.2% / 30.2% | 34.2% |
+
+**For the memory**:
+- switches fall by 43% and the time on target rises 7 pp per person (11 pp per frame), with every detection
+  unchanged;
+- the remaining switches split into 146 churn after a gap, 130 churn in view and **207 swaps**, up from 72: some
+  inheritances go to the wrong person. Swaps are now 43% of switches, still under churn's 57%.
+
+**SORT gains more, +16.1 pp IDF1**: its reference `max_age` of one frame makes nearly all of its switches churn.
+With the gallery it edges the memory on IDF1 (51.71 against 50.13%), and stays under it on time on target and MOTA.
+One seed, one dataset.
+
 **Online place adaptation, JRDB test, seed 0** (`results/adaptation/`). The frozen detector, through the same live
 path after a 10 s warm-up, reads 78.27% whole and 71.90% at stage 2, against 77.32 and 71.11% by the stored protocol.
 

@@ -155,7 +155,12 @@ a **learned embedding**: a small head on stage 2's decoder features at each dete
 identities. **Diagnosed 2026-11-26** (`CHANGELOG.md`): of 850 switches, 411 are churn after a gap, 367 churn in
 view, 72 swaps, 0 unbacked. 91% is churn, so the cure is the gallery. It relinks a slot (re)filled near a recently lost
 identity, with radius and time tuned on JRDB's val identities. It changes no detection, so it does not hold phase 4;
-the embedding is not built unless the gallery leaves swaps as the larger share; Sixth-Sense's (a) follows its detector | -- | (a) done, (b) ~2 days | (b) agreed |
+the embedding is not built unless the gallery leaves swaps as the larger share. **Gallery read on JRDB 2026-11-26**
+(`CHANGELOG.md`): **IDF1 46.46 -> 50.13%, ID switches 850 -> 483, time on target 21.4 -> 28.4%**, with detections
+unchanged. The gallery was chosen on val (1.0 m, kept 1 s). Swaps rise from 72 to 207, wrong inheritances, which
+are now 43% of the switches, under churn's 57%; by the rule above, no embedding. An embedding would be the way to
+choose *which* lost identity a newcomer inherits. **Awaiting the owner**: adopt the gallery as the identity layer
+(recommended), and whether to try the embedding as its arbiter. Sixth-Sense's identities follow its detector; Sixth-Sense's (a) follows its detector | -- | (a) done, (b) ~2 days | (b) agreed |
 
 #### 1. The dataset chain -- A63, and the live front
 
