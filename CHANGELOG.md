@@ -38,6 +38,48 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
+
+*keywords: items 165 166, identity_jrdb_s0.json, IDF1 46.5, time on target 21.4, adapt_jrdb, static label precision 10.2, track positives coasting logit, --no-coast*
+
+**Identity over time, JRDB test, seed 0** (`results/identity_jrdb_s0.json`). Each tracker is read at its own val
+peak-F1 threshold and matched at 0.5 m. 254 labelled people over 6,915 frames.
+
+| | detection AP | IDF1 | ID switches | MOTA | time on target (per person / per frame) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| TAKHeLiPeD, whole detector | 77.32% | **46.5%** | 850 | 41.7% | **21.4% / 23.5%** |
+| SORT on its stage 2 | 69.69% | 35.6% | 789 | 33.4% | 14.7% / 12.9% |
+
+The replay's detection AP is the frozen 77.32%, so it scores the same detector.
+- **The memory keeps identity better than SORT**: +10.9 pp IDF1, +6.7 pp time on target.
+- **In absolute terms it keeps a person poorly.** Taken as the target at first sight, a person stays with the identity
+  that found them for about a fifth of their frames, with 3.3 switches per person.
+- That is the measurement item 166 (b), an identity cue, was conditional on. Whether to build it is the owner's call,
+  before freezing.
+
+**Online place adaptation, JRDB test, seed 0** (`results/adaptation/`). The frozen detector, through the same live
+path after a 10 s warm-up, reads 78.27% whole and 71.90% at stage 2, against 77.32 and 71.11% by the stored protocol.
+
+| adapting | labels | whole detector | stage 2 | difference (whole) |
+| --- | --- | ---: | ---: | ---: |
+| none (frozen) | -- | 78.27% | 71.90% | -- |
+| stage 2 | static structure | 72.41% | 64.24% | -5.86 pp |
+| memory | static structure | 69.41% | 71.90% | -8.86 pp |
+| both | static structure | 65.85% | 64.24% | -12.42 pp |
+| stage 2 | static structure + tracks | 72.39% | 64.18% | -5.88 pp |
+
+**Why it hurts.** The static map marks **10.2% of labelled people's beams as background** on JRDB. Those beams are
+3.9% of all its negatives, but the only ones that teach anything, since walls were already scored low. JRDB's poster
+sessions, cafes and meetings are full of people who stand still while the robot moves, and parallax cannot tell
+them from a wall.
+
+**The first "+ tracks" arms had no positives: an agent bug, found and fixed.** Track confidence was read from the
+slot's coasting logit, which the frozen recipe (`--no-coast`) holds at -10. It now reads the memory's rescored
+score of the candidate the slot matched (commit 8e84bcb), and the invalid outputs were deleted. Even fixed, the
+rule (3 s old, 0.5 m moved, 0.9 sure) yields **2 people** over the whole JRDB test. Slots rarely hold one moving
+person that long, as the identity replay shows, so on JRDB the second arm is the first. DROW, FROG and Sixth-Sense
+are running.
+
 ## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
 
 *keywords: items 165 166, identity_replay.py, frame_identities, motmetrics, time on target, SortTracker reported_ids, place_adaptation.py, StaticMap, track_positives, queue_identity.py, queue_adaptation.py*
@@ -87,7 +129,15 @@ the headline. The bars are DROW's stage-2 spread of 2.2-3.5 pp and JRDB's of 3.0
 | batch attention | JRDB | 70.64% | 71.11% | -0.48 pp | 64.49% against 65.10% | tie; 15.2 false positives a frame against 13.9 |
 | circular padding | JRDB | 71.81% | 71.11% | +0.70 pp | 64.96% against 65.10% | tie; at 0.3, recall 90.8% against 92.7%, 14.2 false positives a frame against 13.9 |
 
-**Batch attention ties on both datasets** (-1.09 and -0.48 pp), so it does not go end to end and stays off.
+| adaptive focusing | DROW | 60.41% | 60.64% | -0.23 pp | 47.74% against 47.73% | tie; recall 77.3% against 80.7% |
+| adaptive focusing | JRDB | 68.44% | 71.11% | -2.67 pp | 67.24% against 65.10% | tie, inside the 3.0 pp spread but on the wrong side, while val rose 2.1 pp |
+
+**None of the three clears its spread on any dataset**, so none goes end to end and all three stay off:
+- batch attention: -1.09 pp on DROW, -0.48 pp on JRDB;
+- circular padding: +0.70 pp on JRDB;
+- adaptive focusing: -0.23 pp on DROW, -2.67 pp on JRDB.
+
+Phase 4's stage-2 recipes are unchanged by the screens.
 
 ## Three stage-2 plug-ins built for the pre-phase-4 screens, and both chains' gates failed on a shape-key test (2026-11-26)
 
