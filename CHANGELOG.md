@@ -73,7 +73,17 @@ retrain here. The known differences on JRDB:
 
 The gap is not explained further here. CPU timing of the cutout on JRDB's scans is the phase-5 timing item.
 
-The same queue still runs the cutout's visibility sort (`jrdb_visibility.py`) and its train-split scoring.
+**The visibility sort** (`jrdb_visibility.py`, `results/jrdb_visibility.json`) re-scores the cutout by its own pass
+(71.71% again):
+- AP at 0.5 m 71.71% against the labels the laser sees, 73.87% with the unseen labels ignored rather than charged, and
+  33.62% against every label within 25 m;
+- AP at 0.3 m 67.62% / 69.08% / 29.90%;
+- at a 0.3 score threshold, 6.01 true and 5.32 false positives a frame: 0.90 on a glimpsed label, 0.03 on an empty
+  one, 0.88 beside a person, 3.51 on no one.
+
+The TAKHeLiPeD rows in that file are the script's default checkpoints, the superseded 2026-11-14 recipe (59.78% at
+stage 2), not the adopted one. The adopted recipe has not been through the sort; phase 4's readings give its 0.3 m AP.
+The train-split scoring is still running.
 
 ## The owner's three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
 

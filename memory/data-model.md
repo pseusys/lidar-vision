@@ -351,6 +351,68 @@ Worked out 2026-11-10 from JRDB's two PDFs (*File Structure and Label Format*, *
 - The file-structure PDF says `labels_3d` boxes take the upper Velodyne's orientation; the scans say otherwise (above).
 - **Test-split labels were released 2025-09-14** (JRDB homepage), but without test rosbags they do not help a 2D-laser detector.
 
+## Sixth-Sense (`SixthSense_Dataset`)
+
+Arreghini et al., IDSIA, ARSO 2026. Public on Zenodo (DOI 10.5281/zenodo.14936069, one version, 2025-02-27, 3.5 GB,
+MD5 `66ff73856eb7abe23eb3ad8c64307ba5`), unpacked into `library/takheliped/include/SixthSense-data/<environment>/<recording>.h5`:
+seven `corridor`, two `break_area` and two `lab` recordings, 57,000 rows at 10 Hz.
+Designed with the owner on 2026-11-26 (`TODO.md`): their fused scan as input, training on the head camera's crop
+only, the test read twice.
+
+### The files
+
+- **The input is their fused scan**: a TIAGo's front laser (Sick TiM561, 95 mm, 190 deg) and rear laser (YDLIDAR TG15,
+  329 mm, 255 deg) binned into 360 rays at 1 deg about the base, nearest return per bin, 10 m where empty.
+  `scan_virtual_history` holds 50 per row, **index 0 the row's own scan** and each older one moved into the current
+  pose. Index 0 equals the fused scan rebuilt from the row's raw lasers to 0.000 m; index -1 is 4.9 s old. Their
+  model reads indices 0-29 and its skip connection takes channel 0.
+- **The raw lasers are there too**: `scan_raw` (572 beams over 190 deg) and `scan_raw_back` (1,416 over 255 deg), with
+  their mounting transforms. They make the rebuild above possible.
+- **Labels are per ray**, as presence and distance, each person's own ray dilated by one either side, so a person is
+  three rays. `ray_people` decodes them, splitting merged runs where the distance changes.
+  - `humans_*_sensor`: from an Azure Kinect body tracker, **inside the head camera's 65 deg only** (`camera_fov_mask`).
+    The head pans at random over about 90 deg.
+  - `humans_*_optitrack`, `lab` only: from motion capture, for up to three marked people, over the full circle.
+    On the test recording 19,861 people decode from 20,776 marker-frames (96%); the rest are markers close enough to
+    merge.
+  - The raw OptiTrack poses (`optitrack__person_marker_1..3`, `optitrack__base_footprint_optitrack`) are there too.
+- **Six recordings hold fewer label rows than raw rows**, by 1-66. The gap is **one constant offset per recording**,
+  and two independent checks find the same one:
+  - each row's camera-mask centre against the camera's transform: 0.25-0.42 deg at the offset, 0.9-20 deg off it;
+  - the fused scan rebuilt from the raw lasers against index 0: 0.000 m at the offset.
+
+  The offsets are 0 for `break_area` 17:17 (its four extra raw rows at the end), 27 for `break_area` 17:35, 51 for
+  `corridor` 12-13 10:35, 65 for 12-13 10:53, 17 for 12-17 09:56, 1 for 12-19, and 0 for the rest. `label_offset`
+  finds them at load time and refuses a recording no offset fits within 1 deg.
+- **Odometry is `tf_base_link_wrt_odom` read one raw frame on** (`ODOMETRY_LAG`). On the test recording, against
+  OptiTrack's own pose of the robot, its one-second motion errs by a median 9 mm and 0.25 deg. The `odom` topic is
+  static on 19% of frames and errs by 0.17 m at the 90th percentile.
+- **There are no timestamps**; rows are 10 Hz, the rear laser's rate, which they synchronise to.
+
+### What the loader does
+
+- **`crop` view, every split**: the 64 rays around each row's camera-mask centre, wrapping round the seam, in a frame
+  whose x axis lies between the two middle rays (`crop_angles`: -31.5 to +31.5 deg). Labels are kept inside it and
+  turned into it. The pose's yaw turns by the crop's bearing, so stage 3's room frame follows the head.
+- **`circle` view, test only**: all 360 rays against OptiTrack, the scope of the authors' figures. Train and val
+  are refused: outside the camera nothing is labelled.
+- **The split is their released pretrained model's** (its `train_config.yaml`):
+  - train: the seven `corridor` recordings, `break_area` 17:17 and `lab` 01-28;
+  - val: `break_area` 17:35;
+  - test: `lab` 01-29, 8,335 rows.
+- **Measured per frame**:
+
+  | split | view | labelled people | rows with none |
+  | --- | --- | ---: | ---: |
+  | train | crop | 0.77 | 47.6% |
+  | val | crop | 0.68 | 40.6% |
+  | test | crop (OptiTrack) | 0.35 | 71.3% |
+  | test | circle (OptiTrack) | 2.38 | 0% |
+
+  The test's labels lie within 7.6 m; a few training labels reach 11.4 m, beyond the model's 10 m.
+- `train_takheliped.py` names the views `sixth-sense` (64 beams, 64 deg) and `sixth-sense-circle` (360 beams, a full
+  circle); the second is for `score` only.
+
 ## `LiveDataset` (ROS deployment only)
 
 No file format — a `collections.deque(maxlen=time_frame)` sliding window fed by `push_measure()` from live ROS topics.
