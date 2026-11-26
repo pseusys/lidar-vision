@@ -665,8 +665,10 @@ training scan, so the transplant has no donors. Its scans are full circles, so b
 | **proposed: the same at 64 slots** -- adopted, a tie | **71.11%** | **77.32%** | +6.31 pp |
 
 The whole detector runs in about 22 ms a frame on the CPU (256 slots, JRDB's own scans), against a 67 ms scan period.
-**Against published JRDB figures**, DR-SPAAM 84.9% and DROW3 82.9%, it sits 5-8 pp under, but those are README figures
-with split and class unverified. **Li2Former's 81.4% is not comparable at all.** Its paper (Section IV-A1) synthesises
+**Against published JRDB figures**, DR-SPAAM 84.9% and DROW3 82.9%, it sits 5-8 pp under. Those two are no longer
+README figures: they are Jia et al., ICRA 2021, Table II. They read the same input as this run (the two 2D lasers
+merged to 1,091 points), the same 10 test sequences and the same visibility rule, but train on 17 sequences where this
+run trains on 14. **Li2Former's 81.4% is not comparable at all.** Its paper (Section IV-A1) synthesises
 JRDB's 2D input from a 10 cm knee-height slice of the 3D point cloud and ignores labels under four points; this run
 reads JRDB's 2D lasers. The like-for-like reference is DROW3's cutout retrained here on these files, as on DROW,
 running since 2026-11-26.

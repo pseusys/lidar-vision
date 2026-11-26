@@ -1070,8 +1070,14 @@ paper's related work, with the point it would support.
   in 2D laser data before DROW. It is the prior work for this project's per-class DROW reading and the inclusive
   memory.
 - **Jia, Steinweg, Hermans and Leibe**, "Self-supervised person detection in 2D range data using a calibrated camera",
-  IEEE ICRA 2021, pp. 13301-13307, arXiv 2012.08890. The source of the DROW and JRDB baseline rows Li2Former quotes,
-  with and without pseudo labels. The first place to check this project's README-sourced JRDB cells.
+  IEEE ICRA 2021, pp. 13301-13307, arXiv 2012.08890 (read 2026-11-26). It is **the source of the JRDB figures this
+  project quoted from a README**: Table II, "3D annotation" supervision, DROW3 82.9% and DR-SPAAM 84.9% at 0.5 m
+  (76.2 / 78.5% at 0.3 m).
+  - Its protocol is this project's: JRDB's two 2D lasers merged to 1,091 points, the 27 training sequences split 17
+    for training and 10 for testing, labels kept with at least 5 points within 0.5 m.
+  - Its DROW3 recipe is the one `queue_jrdb_cutout.py` follows: Adam at 1e-3, 40 epochs, batch 8, exponential decay
+    from epoch 10 to 1e-6.
+  - It trains on pseudo labels made from an RGB person detector, and reaches 77.3% (DROW3) and 75.5% (DR-SPAAM).
 - **Martín-Martín et al.**, "JRDB: A dataset and benchmark of egocentric robot visual perception of humans in built
   environments", IEEE TPAMI vol. 45 no. 6, 2023, pp. 6748-6765. The dataset's journal citation.
 - **Chen, Liu, Wu, Wang and Song**, "LoPF: An online LiDAR-only person-following framework", IEEE TIM vol. 71, 2022.
@@ -1082,6 +1088,38 @@ paper's related work, with the point it would support.
 - **Bouazizi, Ye and Ohtsuki**, "2-D LiDAR-based approach for activity identification and fall detection", IEEE IoT
   Journal vol. 9 no. 13, 2022; and **Wang, Chang, Yang and Xu**, "LiDAR-based dense pedestrian detection and
   tracking", Applied Sciences vol. 12 no. 4, 2022. Further 2D-LiDAR human-perception work, context only.
+
+Found on the way, through the papers above and the searches for them:
+
+- **Arreghini, Nava, Carlotti, Paolillo and Giusti** (IDSIA), "Factorized spatio-temporal convolutions for human
+  pose estimation from planar lidar", arXiv 2607.21309, July 2026, read 2026-11-26. **The closest design to this
+  project's yet**:
+  - a full-scan network (no cutout), about 40k parameters, with circular 1D convolutions over a 360 deg scan;
+  - causal temporal convolutions over 3 s of scans, motion-compensated into the current pose by odometry;
+  - trained on their own data, a front laser at 95 mm and a rear one at 329 mm;
+  - FROG at 0.5 m (Table II): 66.4% in 3.36 ms on a robot's CPU, where TAKHeLiPeD reads 86.3-87.5% in about 19 ms.
+
+  Its two ideas this project has not used are circular convolutions on a full circle (proposed for JRDB) and a
+  motion-compensated history fed to stage 2, which this project's coarse temporal convolution tried and rejected end
+  to end.
+- **Arreghini et al.**, "Sixth-Sense: self-supervised learning of spatial awareness of humans from a planar LiDAR",
+  ARSO 2026. The same group's prior work. Its dataset, extended in the 2026 paper, is on Zenodo
+  (DOI 10.5281/zenodo.14936069): a 360 deg planar LiDAR with labels from an RGB-D body tracker. A possible further
+  dataset.
+- **Jia, Hermans and Leibe**, "2D vs. 3D LiDAR-based person detection on mobile robots", IROS 2022, arXiv 2106.11239
+  (saved, not yet read through). DR-SPAAM against CenterPoint on JRDB. Overall 3D wins, but on the persons the 2D
+  laser actually sees they are about equal, and 2D is faster. That bears directly on what JRDB's 2D labels can be
+  expected to score.
+- **Aguirre and García-Silvente**, "Using a deep learning model on images to obtain a 2D laser people detector for a
+  mobile robot", IJCIS vol. 12, 2019. Image-to-laser label transfer before Jia et al.
+- **Gandalf** (TU Ilmenau, `TUI-NICR/gandalf_detector`, GPL-3.0): the code of Weinrich et al.'s walking-aid features,
+  three classes (person, wheelchair, walker). It publishes no evaluation numbers, and the group's dataset page now
+  returns 404.
+
+Behind paywalls (IEEE; the owner can fetch them as with Li2Former): Taipalus and Ahtiainen, DOI
+10.1109/ROBIO.2011.6181529; Weinrich et al., DOI 10.1109/ROMAN.2014.6926346; Bouazizi et al., DOI
+10.1109/JIOT.2021.3127186; and Chen et al., LoPF, IEEE TIM vol. 71, 2022. Saved locally in `references/`: Li2Former,
+Jia 2021, Jia 2022, JRDB (arXiv 1910.11792), BatchFormer (arXiv 2203.01522) and Arreghini et al. 2026.
 
 ---
 

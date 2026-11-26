@@ -38,6 +38,32 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The literature behind our citations: JRDB's comparison figures have a paper now, and a 2026 full-scan temporal model sits 20 pp under us on FROG (2026-11-26)
+
+*keywords: item 79, items 160 161 162 proposed, Jia et al. ICRA 2021 Table II 82.9 84.9, Arreghini et al. arXiv 2607.21309 FROG 66.4 3.36 ms CPU, Sixth-Sense Zenodo 10.5281/zenodo.14936069, Jia IROS 2022 arXiv 2106.11239, Gandalf GPL-3.0, references/ six PDFs, AFM, circular padding, JRDB knee-height slice*
+
+**At the owner's request**, the papers Li2Former cites were looked for, saved where open, and read where they could
+help. Six PDFs are in the gitignored `references/`. Four papers are IEEE-paywalled and listed with their DOIs in
+`docs/RESEARCH.md` section 7.5, among them the two the owner ranked first: Taipalus and Ahtiainen (ROBIO 2011) and
+Weinrich et al. (RO-MAN 2014).
+
+**JRDB's comparison figures now have a paper.** DROW3's 82.9% and DR-SPAAM's 84.9% were quoted from a README. They
+are Jia et al., ICRA 2021, Table II, under the same protocol as this project's JRDB: the 2D lasers merged to 1,091
+points, the same 10 test sequences and the same visibility rule, trained on 17 sequences against this project's 14.
+`queue_jrdb_cutout.py`'s DROW3 recipe matches theirs to the epoch.
+
+**A 2026 competitor on FROG.** Arreghini et al. (IDSIA, arXiv 2607.21309) is a full-scan network of about 40k
+parameters, with circular spatial and causal temporal convolutions over 3 s of motion-compensated scans. It reads
+**66.4%** on FROG in **3.36 ms** on a robot's CPU (Table II, checked against the PDF), where TAKHeLiPeD reads
+86.3-87.5% in about 19 ms on four threads: 20 pp more accurate, about six times slower. It is in
+`memory/performance-log.md`'s FROG column.
+
+**Three proposals, none agreed yet:**
+- item 161, Li2Former's adaptive focusing on stage 2's vote loss, screened before phase 4 if the owner wants it, since
+  adopting it later would rerun DROW's and JRDB's seeds;
+- item 162, circular padding on JRDB's full-circle scan;
+- item 160, the owner's idea of a JRDB partition sliced from the 3D cloud, as Li2Former reads it.
+
 ## Li2Former checked against its paper: the DROW figures stand, its JRDB figure is a different input, and the training recipe was published after all (2026-11-26)
 
 *keywords: item 79, item 159 proposed, references/Yang2024_Li2Former_TIM.pdf, Table I, Li2Former-A 76.4 72.5 peak-F1 72.0 EER 71.8, JRDB 10 cm knee-height slice of the 3D cloud, labels under 4 points ignored, Adam batch 16 40 epochs 1e-4 to 1e-6, BatchFormer batch 1, val 55.3, Taipalus 2011, Weinrich 2014, Jia 2021 pseudo labels*
