@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense's released model scored: 63.98% by this project's AP on the full circle, 10.32% by its own released scorer (2026-11-26)
+
+*keywords: item 164, sixth_sense_baseline.py, results/sixth_sense_baseline.json, detection_and_pose_metrics, recall cap, 63.98, 44.94, 10.32*
+
+`utils/sixth_sense_baseline.py` ran their pretrained FCN on the test recording (`lab` 01-29, 8,335 rows), on the CPU.
+The code and weights are theirs at commit 9212d5e, run as released.
+
+| their released model | AP | peak F1 | EER | at 0.3: P / R |
+| --- | ---: | ---: | ---: | --- |
+| this project's AP at 0.5 m, full circle (19,861 OptiTrack people) | **63.98%** | 69.5 | 67.2 | 42.5% / 88.6% |
+| this project's AP at 0.5 m, camera crop (2,902 people) | **44.94%** | 55.4 | 51.6 | 34.5% / 76.2% |
+| their scorer as released, their protocol (OptiTrack per-ray labels) | 10.32% | -- | -- | -- |
+
+**Their released scorer cannot reproduce their own figures on their released labels.** Its recall stops at 31%, even
+at its lowest threshold. The labels mark each person on three rays, and the scorer matches every positive ray as its
+own target (`__pres_dist_to_vec`). Their peak suppression leaves one detection per person, so at most one ray in
+three can match and recall is capped near a third. This is the defect read from the code earlier the same day,
+confirmed. It is reported, not fixed: their published 48.5% (and the ARSO paper's 71% precision at 80% recall) must
+come from labels or a scorer that differ from the release. **This project's AP on the decoded people is the
+comparison that holds**; their own scorer's figures are not set beside it.
+
+The crop reads lower than the circle for their model, which sees the full circle and 30 scans and is cut to the crop
+afterwards. Both views count a person whose label lies just inside the crop and whose detection lies just outside as
+a miss, and the crop holds fewer people (0.35 a frame) for its false positives to weigh against. TAKHeLiPeD is scored
+on the same two views by `queue_sixth_sense.py`, which also times it on the CPU. Their model's CPU time is still to
+be measured on an idle host.
+
 ## Sixth-Sense built as a fourth dataset, and two traps in its files found before training (2026-11-26)
 
 *keywords: item 164, SixthSense_Dataset, sixth-sense, sixth-sense-circle, crop_window, label_offset, ODOMETRY_LAG, ray_people, queue_sixth_sense.py, sixth_sense_baseline.py, scan_virtual_history index 0, munkres*

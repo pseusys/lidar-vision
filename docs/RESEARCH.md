@@ -1163,8 +1163,10 @@ Found on the way, through the papers above and the searches for them:
     - each ground-truth person is a set of rays (the person's ray dilated by one either side) and every positive ray
       enters the matching as its own target;
     - a frame in which nothing matches adds its false positives and drops its false negatives.
-    Whether the stored labels are one ray or three per person has to be checked on the data before their numbers can
-    be read.
+    **Checked on the data (2026-11-26): the released labels mark each person on three rays**, so their released scorer
+    caps recall near a third. Run on their own released model it reads 10.32% AP with recall stopping at 31%, where
+    this project's AP on the decoded people reads 63.98% (`CHANGELOG.md`). Their published figures therefore cannot
+    be reproduced from the release, and are not set beside this project's.
   - **Recorded, not used** (owner, 2026-11-26), then reopened the same day and **added as a fourth dataset before
     phase 4** (owner): trained on the head camera's 64-ray crop, the one place its training labels exist, and tested
     on the crop and on OptiTrack's full circle, on the split of their released model (`memory/data-model.md`). Its
