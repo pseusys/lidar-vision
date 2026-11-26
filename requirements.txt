@@ -54,6 +54,8 @@ matplotlib==3.11.1
 onnxruntime==1.28.0      # LFE-Peaks / LFE-PPN baselines and step-1 candidates
 safetensors==0.8.0       # the weight release format (utils/export_weights.py)
 munkres==1.1.4           # Sixth-Sense's own scorer, run as released (utils/sixth_sense_baseline.py)
+motmetrics==1.4.0        # identity over time: IDF1 and ID switches (CLEAR MOT), utils/identity_replay.py
+pandas==2.2.3            # motmetrics' own; pinned because pandas 3 pulls numpy 2, which the library cannot take
 optuna==4.8.0            # train.py --tune
 tqdm==4.70.0
 pytorch-lightning==2.6.5 # declared by the library

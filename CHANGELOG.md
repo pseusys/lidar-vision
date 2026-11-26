@@ -38,6 +38,18 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The pre-phase-4 stage-2 screens, one seed each, as they land (2026-11-26)
+
+*keywords: items 161 162 163, queue_stage2_screens.py, batch_attention, circular, afm, 60.64, 71.11*
+
+Each arm is its dataset's adopted stage 2 plus one flag. The figure is `step2_results.json`'s `test.ap`, person AP at
+0.5 m on every test label. That file's last `"ap"` is the 10 m restricted column, which a first reading mistook for
+the headline. The bars are DROW's stage-2 spread of 2.2-3.5 pp and JRDB's of 3.0 pp.
+
+| arm | dataset | test AP | reference | difference | best val (epoch) | reading |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| batch attention | DROW | 59.55% | 60.64% | -1.09 pp | 47.84% (10.75) against 47.73% (9.00) | tie; recall 82.3% against 80.7%, 1.88 false positives a frame against 1.54 |
+
 ## Three stage-2 plug-ins built for the pre-phase-4 screens, and both chains' gates failed on a shape-key test (2026-11-26)
 
 *keywords: items 161 162 163, --afm, AdaptiveFocus, --circular, padding_mode circular, --batch-attention, BatchAttention, two_streams, queue_stage2_screens.py, SCREENS_GATE, network_shape exact keys*
