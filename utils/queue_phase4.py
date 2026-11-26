@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Phase 4: the frozen architecture at its final seeds, then every reading the owner asked for (designed 2026-11-25).
 
-**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26). Seed 0 of each is the run already on file, so this trains FROG
-seeds 1-2, DROW 1-4 and JRDB 1-2, each its dataset's seed-0 run in everything but the seed:
+**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26). Seed 0 of FROG and DROW is the run already on file, so this
+trains FROG seeds 1-2 and DROW 1-4, each its dataset's seed-0 run in everything but the seed. JRDB's recipe gained
+circular padding (owner, 2026-11-26), so all three of its seeds are trained, seed 0's stage 2 being the circular
+screen's own run:
 
 - **FROG**: the frozen stage 2 (its three seeds exist), two fold networks by recording, the featureless out-of-fold
   memory at 64 slots.
 - **DROW**: the combined stage 2 (transplant, beam roll, densified bursts), two fold networks by day, val choosing each
   one's weights, the featureless out-of-fold memory at 64 slots, **without** the 45-epoch floor, which changed nothing on
   DROW (owner, 2026-11-25). With `DROW_INCLUSIVE` every seed is stamped with seed 0's per-class radii and trained inclusive.
-- **JRDB**: the per-beam stage 2 with the synthetic room, two fold networks by index, the featureless out-of-fold memory
-  at 64 slots with the 45-epoch floor. With `JRDB_DECODE` every seed is stamped with seed 0's merge radius.
+- **JRDB**: the per-beam stage 2 with the synthetic room and circular padding, two fold networks by index, the featureless
+  out-of-fold memory at 64 slots with the 45-epoch floor. With `JRDB_DECODE` every seed is stamped with seed 0's merge radius.
 
 **Second partitions, one seed each**: FROG `balanced` and DROW `geometry-balanced` under the same recipes, densified
 bursts included (`geometry-balanced-densified`), and with the same readings as `official` (owner, 2026-11-25).
@@ -44,7 +46,10 @@ JRDB_DECODE: Tuple[str, ...] = ()
 DROW_INCLUSIVE = False
 DROW_DECODE = ("0.5", "1.0", "1.2")         # DROW's per-class radii, chosen on seed 0's val; the inclusive memory reads them
 
-SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2)}
+SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (0, 1, 2)}
+#: Full-circle scans read as a circle: adopted for JRDB, the one full circle trained on (owner, 2026-11-26).
+JRDB_CIRCULAR = ("--circular",)
+JRDB_NAME = "jrdb_field_k5_enclose_circular"
 ROUNDS = 3
 AVERAGED = "step2_calibration.averaged.pth"
 SLOTS = ("--slots", "64")
@@ -121,19 +126,19 @@ def drow(seed: int) -> Tuple[List[Job], Job]:
 # ---- JRDB: each seed trains its stage 2 and two fold networks, val-best weights
 def jrdb_stage3_name(seed: int) -> str:
     merge = f"_{_tag(JRDB_DECODE)}" if JRDB_DECODE else ""
-    return f"jrdb_field_k5_enclose{merge}_oof_nofeat_long_slots64_stage3_s{seed}"
+    return f"{JRDB_NAME}{merge}_oof_nofeat_long_slots64_stage3_s{seed}"
 
 
 def jrdb(seed: int) -> Tuple[List[Job], Job]:
-    full, folds = CHECKPOINTS / f"jrdb_field_k5_enclose_s{seed}", [CHECKPOINTS / f"jrdb_field_k5_enclose_fold{k}_s{seed}" for k in range(2)]
+    full, folds = CHECKPOINTS / f"{JRDB_NAME}_s{seed}", [CHECKPOINTS / f"{JRDB_NAME}_fold{k}_s{seed}" for k in range(2)]
     jobs = [Job(name=run.name, outputs=(run / "step2_results.json",),
-                cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *JRDB_RECIPE, *ENCLOSED, *fold, "--seed", str(seed),
+                cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *JRDB_RECIPE, *ENCLOSED, *JRDB_CIRCULAR, *fold, "--seed", str(seed),
                      "--out-dir", str(run), "--resume"))
             for run, fold in [(full, ()), *((run, ("--fold", str(k), "--folds", "2")) for k, run in enumerate(folds))]]
     trained = tuple(run.name for run in (full, *folds))
     if JRDB_DECODE:
-        jobs.append(stamp(f"jrdb_field_k5_enclose_s{seed}_stamp", full / BEST, [run / BEST for run in folds], JRDB_DECODE, trained))
-        trained = (f"jrdb_field_k5_enclose_s{seed}_stamp",)
+        jobs.append(stamp(f"{JRDB_NAME}_s{seed}_stamp", full / BEST, [run / BEST for run in folds], JRDB_DECODE, trained))
+        trained = (f"{JRDB_NAME}_s{seed}_stamp",)
     memory = stage3(jrdb_stage3_name(seed), stamped(full / BEST, JRDB_DECODE), [stamped(run / BEST, JRDB_DECODE) for run in folds],
                     *JRDB, *FLOOR, *JRDB_FROZEN, "--chunk-s", "10", seed=seed, needs=trained)
     return jobs, memory
@@ -162,11 +167,9 @@ def finals(trained: Dict[str, List[Job]]) -> List[Tuple[str, Path, Tuple[str, ..
     frog0, drow0 = frog_stage3_name(0), "drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_slots64_long_stage3_s0"
     if DROW_INCLUSIVE:
         drow0 = f"{DROW_NAME}_{_tag(DROW_DECODE)}_day_oof_inclusive_slots64_long_stage3_s0"
-    jrdb0 = f"jrdb_field_k5_enclose_{_tag(JRDB_DECODE)}_oof_nofeat_long_slots64_stage3_s0" if JRDB_DECODE \
-        else "jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0"
+    # JRDB's seed 0 is among the runs trained here (circular padding), so it comes in with them below.
     rows = [(frog0, CHECKPOINTS / FROG_STAGE2_DIRS[0] / AVERAGED, ()),
-            (drow0, stamped(CHECKPOINTS / f"{DROW_NAME}_s0" / VAL_CHOSEN, DROW_DECODE if DROW_INCLUSIVE else ()), ("--dataset", "drow", *DENSIFIED)),
-            (jrdb0, stamped(CHECKPOINTS / "jrdb_field_k5_enclose_s0" / BEST, JRDB_DECODE), JRDB)]
+            (drow0, stamped(CHECKPOINTS / f"{DROW_NAME}_s0" / VAL_CHOSEN, DROW_DECODE if DROW_INCLUSIVE else ()), ("--dataset", "drow", *DENSIFIED))]
     for dataset, flags in (("frog", ()), ("drow", ("--dataset", "drow", *DENSIFIED)), ("jrdb", JRDB)):
         rows += [(j.name, Path(j.cli[j.cli.index("--stage2") + 1]), flags) for j in trained[dataset]]
     return rows

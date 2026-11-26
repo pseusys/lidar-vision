@@ -42,8 +42,8 @@ def stage3_jobs(prefix):
 
 
 class TestTheSeeds:
-    def test_three_frog_five_drow_three_jrdb_with_seed_0_on_file(self):
-        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (1, 2)}
+    def test_three_frog_five_drow_three_jrdb_with_jrdb_s_seed_0_retrained_for_circular_padding(self):
+        assert q.SEEDS == {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (0, 1, 2)}
 
     def test_every_frog_seed_is_seed_0s_memory_but_for_its_seed(self):
         reference = next(j for j in slots64.JOBS if j.name.startswith("frog"))
@@ -74,7 +74,30 @@ class TestTheSeeds:
                 if mine is not None:
                     assert differences(mine, reference) == {"seed"}, mine.name
                     compared += 1
-        assert compared == 4 * 3 + 2 * 3 + 2 * 2               # DROW and JRDB: full + two folds; FROG: two folds
+        assert compared == 4 * 3 + 2 * 2                       # DROW: full + two folds; FROG: two folds
+
+    def test_every_jrdb_stage2_and_fold_network_is_phase_2_s_seed_0_wrapped_round_the_circle(self):
+        """Circular padding is adopted for full-circle scans (owner, 2026-11-26), so every JRDB network carries it,
+        seed 0 included, and differs from the runs on file in that flag and its seed alone."""
+        references = {j.name: j for j in phase2.JOBS if j.name.startswith("jrdb_field_k5_enclose") and j.cli[1] == "step2"}
+        compared = 0
+        for seed in q.SEEDS["jrdb"]:
+            for part in ("", "_fold0", "_fold1"):
+                mine = job(f"jrdb_field_k5_enclose_circular{part}_s{seed}")
+                theirs = references[f"jrdb_field_k5_enclose{part}_s0"]
+                assert differences(mine, theirs) == ({"circular"} if seed == 0 else {"circular", "seed"}), mine.name
+                compared += 1
+        assert compared == 3 * 3
+
+    def test_jrdb_s_seed_0_stage2_is_the_circular_screen_s_run_so_it_is_not_trained_twice(self):
+        import queue_stage2_screens as screens
+        mine, screen = job("jrdb_field_k5_enclose_circular_s0"), next(j for j in screens.JOBS if j.name == "jrdb_field_k5_enclose_circular_s0")
+        assert mine.outputs == screen.outputs and differences(mine, screen) == set()
+
+    def test_the_readings_take_jrdb_s_seed_0_from_the_new_runs(self):
+        names = [name for name, _, flags in q.FINALS if flags == q.JRDB]
+        assert sorted(names) == sorted(q.jrdb_stage3_name(s) for s in (0, 1, 2))
+        assert all("circular" in name for name in names)
 
 
 class TestTheStampedDecode:
