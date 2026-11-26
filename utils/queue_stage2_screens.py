@@ -18,9 +18,15 @@ from queue_combined_drow import LEVERS, NAME as DROW_NAME
 from queue_out_of_fold import jrdb_stage2
 from queue_phase2 import ENCLOSED
 from queue_pre_phase3 import GATE, drow_stage2
-from run_queue import main
+from run_queue import Job, main
 
 JRDB_NAME = "jrdb_field_k5_enclose"
+
+#: The whole suite, less the one ROCm test that segfaults at random (`memory/gotchas.md`): the gate has one attempt
+#: and blocks every job behind it, so an environment fault must not stop the chain. That test is run on its own.
+FLAKY_GPU_TEST = ("tests/test_jrdb_cutout_training.py::TestTheRecipeTrains::"
+                  "test_two_epochs_of_dr_spaams_jrdb_recipe_run_and_keep_the_last_weights")
+SCREENS_GATE = Job(name=GATE.name, cli=(*GATE.cli, "--deselect", FLAKY_GPU_TEST), cwd=GATE.cwd)
 
 JOBS = [drow_stage2(f"{DROW_NAME}_batch_attention", *LEVERS, "--batch-attention"),
         jrdb_stage2(f"{JRDB_NAME}_batch_attention", *ENCLOSED, "--batch-attention"),
@@ -30,4 +36,4 @@ JOBS = [drow_stage2(f"{DROW_NAME}_batch_attention", *LEVERS, "--batch-attention"
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(JOBS, gate=GATE))
+    raise SystemExit(main(JOBS, gate=SCREENS_GATE))

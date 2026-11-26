@@ -52,6 +52,11 @@ class TestEachArmIsItsReferencePlusOneFlag:
     def test_adaptive_focusing_on_jrdb(self):
         assert differences(job("jrdb_field_k5_enclose_afm_s0"), JRDB_REFERENCE) == {"afm": True}
 
+    def test_the_gate_is_the_whole_suite_less_the_flaky_gpu_test_alone(self):
+        cli = q.SCREENS_GATE.cli
+        assert cli[:3] == ("-m", "pytest", "tests") and cli.count("--deselect") == 1
+        assert cli[-1].startswith("tests/test_jrdb_cutout_training.py::TestTheRecipeTrains::")
+
     def test_five_arms_each_writing_its_own_directory(self):
         outputs = [j.outputs[0].parent.name for j in q.JOBS]
         assert len(q.JOBS) == 5 and len(set(outputs)) == 5 and all(name.endswith("_s0") for name in outputs)
