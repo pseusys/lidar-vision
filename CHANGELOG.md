@@ -54,8 +54,20 @@ The replay's detection AP is the frozen 77.32%, so it scores the same detector.
 - **The memory keeps identity better than SORT**: +10.9 pp IDF1, +6.7 pp time on target.
 - **In absolute terms it keeps a person poorly.** Taken as the target at first sight, a person stays with the identity
   that found them for about a fifth of their frames, with 3.3 switches per person.
-- That is the measurement item 166 (b), an identity cue, was conditional on. Whether to build it is the owner's call,
-  before freezing.
+- That is the measurement item 166 (b), an identity cue, was conditional on. The owner chose to build it before
+  freezing.
+
+**Why the switches happen** (`switch_kinds`, `results/identity_jrdb_s0_switches.json`, the same replay):
+
+| tracker | switches | churn after a gap | churn in view | swap | unbacked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TAKHeLiPeD | 850 | 411 (48%) | 367 (43%) | 72 (8.5%) | 0 |
+| SORT | 789 | 658 (83%) | 103 (13%) | 28 (3.5%) | 0 |
+
+**91% of the memory's switches are churn**: a fresh identity picks a person up, after a gap in which they went
+unmatched or with no gap at all. Only 8.5% are two people trading identities. By the owner's design the cure is
+therefore a gallery of recently lost identities, keyed by place and time, not an appearance embedding. It works on the
+identities the memory's slots carry, not on their detections, so it changes no AP and no phase-4 recipe.
 
 **Online place adaptation, JRDB test, seed 0** (`results/adaptation/`). The frozen detector, through the same live
 path after a 10 s warm-up, reads 78.27% whole and 71.90% at stage 2, against 77.32 and 71.11% by the stored protocol.

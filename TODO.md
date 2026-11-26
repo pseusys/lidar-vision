@@ -152,7 +152,10 @@ Earlier text -- what: while deployed, fine-tune stage 2's head (or a small adapt
 cause (`switch_kinds`): churn after a gap, churn in view, swaps, unbacked detections. Then build the cure the larger
 share calls for: a gallery of recently retired slots for churn, an appearance embedding for swaps. Any appearance cue is
 a **learned embedding**: a small head on stage 2's decoder features at each detection, trained on JRDB's training
-identities; Sixth-Sense's (a) follows its detector | -- | (a) done, (b) ~2 days | (b) agreed |
+identities. **Diagnosed 2026-11-26** (`CHANGELOG.md`): of 850 switches, 411 are churn after a gap, 367 churn in
+view, 72 swaps, 0 unbacked. 91% is churn, so the cure is the gallery. It relinks a slot (re)filled near a recently lost
+identity, with radius and time tuned on JRDB's val identities. It changes no detection, so it does not hold phase 4;
+the embedding is not built unless the gallery leaves swaps as the larger share; Sixth-Sense's (a) follows its detector | -- | (a) done, (b) ~2 days | (b) agreed |
 
 #### 1. The dataset chain -- A63, and the live front
 
