@@ -15,12 +15,17 @@ the share of its frames on which the identity that first found it still holds it
 Identities: JRDB's `label_id`, read back from the label files (as `trajectory_predictability.py` does) and kept under
 the loader's visibility rule, so the people scored are the ones AP is scored on.
 
+Every switch is sorted by cause (`switch_kinds`). On JRDB 91% were churn -- a fresh identity picking a person up -- so
+each tracker is also read through a **gallery** of identities lost a moment ago (`relink`, `Gallery`), chosen on val's
+identities by IDF1 and read once on test. It relabels what the tracker reports and changes none of it.
+
     python identity_replay.py --dataset jrdb --stage2 <best> --memory <step3a best> --out ../results/identity_jrdb.json
 
 It loads the split's candidates and scans: run it only with no training job alive (`memory/gotchas.md`).
 """
 import json
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
@@ -34,6 +39,9 @@ from takheliped.utils.drow_utils import project_cartesian_from_polar
 #: A label matched to the split's own copy of it must lie this close; anything further means the two are misaligned.
 SAME_PLACE_M = 1e-3
 SORT_MIN_HITS = 3
+#: The galleries tried on val: how near (beyond what a person could walk meanwhile) and how long a lost identity is kept.
+GALLERY_RADII_M = (0.3, 0.5, 1.0)
+GALLERY_KEEP_S = (1.0, 3.0, 10.0)
 
 
 def peak_f1_threshold(frames: Sequence[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M) -> float:
@@ -55,7 +63,7 @@ def _accumulate(frames: Sequence[tuple], threshold: float, radius: float):
     per recording, because `motmetrics` stores ids in float columns under this pandas."""
     import motmetrics as mm
     acc, people, hypotheses = mm.MOTAccumulator(auto_id=True), {}, {}
-    for scores, xy, hyp, gt_xy, gt_ids in frames:
+    for scores, xy, hyp, gt_xy, gt_ids, *_ in frames:
         keep = np.asarray(scores) >= threshold
         hxy = np.asarray(xy, np.float64).reshape(-1, 2)[keep]
         distance = mm.distances.norm2squared_matrix(np.asarray(gt_xy, np.float64).reshape(-1, 2), hxy, max_d2=radius ** 2)
@@ -66,6 +74,70 @@ def _accumulate(frames: Sequence[tuple], threshold: float, radius: float):
 
 #: How far back a swap looks: an identity that held someone else within this many frames was taken from them.
 SWAP_FRAMES = 10
+
+
+@dataclass(frozen=True)
+class Gallery:
+    """How long a lost identity is kept, and how near a newcomer must turn up to inherit it: `radius_m` plus how far a
+    person could walk at `speed_mps` since it was lost. `handover` also lets a younger identity already in view take over
+    one that has just gone -- two slots that were on one person -- where without it only a fresh identity inherits."""
+    radius_m: float
+    keep_s: float
+    speed_mps: float = 1.5
+    handover: bool = False
+
+
+def _room(xy: np.ndarray, pose: np.ndarray) -> np.ndarray:
+    """Detection-frame points (x = -r sin phi, y = r cos phi) placed in the room by the robot's pose (x, y, yaw)."""
+    xy = np.asarray(xy, np.float64).reshape(-1, 2)
+    forward, left = xy[:, 1], -xy[:, 0]
+    c, s = np.cos(pose[2]), np.sin(pose[2])
+    return np.stack([pose[0] + c * forward - s * left, pose[1] + s * forward + c * left], 1)
+
+
+def relink(sequences: Sequence[Sequence[tuple]], threshold: float, gallery: Gallery) -> List[List[tuple]]:
+    """The same frames (scores, xy, ids, people xy, people ids, pose, time) with each reported identity relabelled
+    causally through `gallery`: an identity reported in an earlier frame and not in this one is lost, and is inherited
+    by the nearest eligible newcomer within reach. Only the labels change; the detections and their scores do not."""
+    out = []
+    for frames in sequences:
+        alias: Dict[str, str] = {}                       # raw identity -> the identity it is reported as
+        seen: Dict[str, float] = {}                      # identity -> when it was first reported
+        last: Dict[str, Tuple[float, np.ndarray]] = {}   # reported identity -> when and where it was last reported
+        relinked = []
+        for scores, xy, hyp, gt_xy, gt_ids, pose, t in frames:
+            reported = [i for i, keep in enumerate(np.asarray(scores) >= threshold) if keep]
+            room = _room(xy, pose)
+            for i in reported:
+                seen.setdefault(hyp[i], t)
+            current = {alias[hyp[i]] for i in reported if hyp[i] in alias}
+            lost = [(name, when, place) for name, (when, place) in last.items() if name not in current and when < t
+                    and t - when <= gallery.keep_s]
+            pairs = []
+            for name, when, place in lost:
+                for i in reported:
+                    raw = hyp[i]
+                    fresh = raw not in alias
+                    younger = gallery.handover and alias.get(raw) == raw and seen[raw] > seen.get(name, t)
+                    if raw != name and (fresh or younger):
+                        gap = float(np.linalg.norm(room[i] - place))
+                        if gap <= gallery.radius_m + gallery.speed_mps * (t - when):
+                            pairs.append((gap, name, raw))
+            taken_names, taken_raw = set(), set()
+            for _, name, raw in sorted(pairs):
+                if name in taken_names or raw in taken_raw:
+                    continue
+                last.pop(alias.get(raw, raw), None)
+                alias[raw] = name
+                taken_names.add(name), taken_raw.add(raw)
+            for i in reported:
+                alias.setdefault(hyp[i], hyp[i])
+                seen.setdefault(alias[hyp[i]], t)
+                last[alias[hyp[i]]] = (t, room[i])
+            labels = [alias[h] if i in set(reported) else h for i, h in enumerate(hyp)]
+            relinked.append((scores, xy, labels, gt_xy, gt_ids, pose, t))
+        out.append(relinked)
+    return out
 
 
 def switch_kinds(sequences: Sequence[Sequence[tuple]], threshold: float, radius: float = MATCH_RADIUS_M) -> Dict[str, int]:
@@ -169,7 +241,8 @@ def attach(frames: Sequence[tuple], ids: Sequence[List[str]], index: Sequence[in
             if gap.min() > SAME_PLACE_M:
                 raise ValueError(f"frame {f}: a person at {person} has no labelled twin (nearest {gap.min():.4f} m)")
             gt_ids.append(names[int(np.argmin(gap))])
-        grouped.setdefault(int(r), []).append((int(f), (scores, xy, hyp, gt, gt_ids)))
+        grouped.setdefault(int(r), []).append((int(f), (scores, xy, hyp, gt, gt_ids, split.data.pose[int(f)].astype(np.float64),
+                                                         float(split.data.time[int(f)]))))
     return [[frame for _, frame in sorted(rows, key=lambda row: row[0])] for _, rows in sorted(grouped.items())]
 
 
@@ -180,41 +253,49 @@ def main() -> None:
     parser.add_argument("--memory", type=Path, required=True)
     parser.add_argument("--streams", type=int, default=32)
     parser.add_argument("--radius", type=float, default=MATCH_RADIUS_M)
-    parser.add_argument("--thresholds", type=float, nargs=2, metavar=("MEMORY", "SORT"), default=None,
-                        help="the operating points an earlier run read off val; given, val is not replayed, which halves the memory")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
     device, _ = detect_device()
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
     readings = {}
-    for name in (("test",) if args.thresholds else ("val", "test")):
+    for name in ("val", "test"):
+        # One split at a time, and nothing of it kept but the light per-frame sequences: the candidates are the weight.
         split, spec = split_for_memory(name, 0, args.stage2, device, checkpoint)
         model = object_memory(checkpoint, split.data.features.shape[-1]).to(device)
         frames, ids = {}, []
         evaluate(model, split, device, 1, args.streams, evaluation_segments(split, 0, 0, 0), frames_out=frames, compute_metrics=False,
-                 spec=spec, identities_out=ids if name == "test" else None)
+                 spec=spec, identities_out=ids)
         sort_ids, sort_index = [], []
         sort_frames = replay_sort(split, SORT_MIN_HITS, args.radius, identities_out=sort_ids, index_out=sort_index)
-        readings[name] = dict(split=split, spec=spec, frames=frames, ids=ids, sort=(sort_frames, sort_ids, sort_index))
-    test = readings["test"]
-    thresholds = dict(zip(("memory", "sort"), args.thresholds)) if args.thresholds else \
-        dict(memory=peak_f1_threshold(readings["val"]["frames"]["memory"]), sort=peak_f1_threshold(readings["val"]["sort"][0]))
-    labels = jrdb_identities("test", test["spec"])
-    memory = attach(test["frames"]["memory"], test["ids"], test["frames"]["index"], labels, test["split"])
-    sort = attach(test["sort"][0], test["sort"][1], test["sort"][2], labels, test["split"])
+        labels = jrdb_identities(name, spec)
+        readings[name] = dict(memory=attach(frames["memory"], ids, frames["index"], labels, split),
+                              sort=attach(sort_frames, sort_ids, sort_index, labels, split),
+                              ap=dict(memory=float(score_detections(frames["memory"])["ap"]), sort=float(score_detections(sort_frames)["ap"])),
+                              threshold=dict(memory=peak_f1_threshold(frames["memory"]), sort=peak_f1_threshold(sort_frames)))
+        del split, model, frames, sort_frames
+    thresholds = readings["val"]["threshold"]
     result = dict(dataset=args.dataset, stage2=str(args.stage2), memory=str(args.memory), radius_m=args.radius, sort_min_hits=SORT_MIN_HITS,
-                  detection=dict(memory_ap=float(score_detections(test["frames"]["memory"])["ap"]),
-                                 sort_ap=float(score_detections(test["sort"][0])["ap"])),
-                  whole_detector=identity_metrics(memory, thresholds["memory"], args.radius),
-                  sort=identity_metrics(sort, thresholds["sort"], args.radius))
+                  thresholds_from_val=thresholds, detection=readings["test"]["ap"], galleries={})
+    for tracker in ("memory", "sort"):
+        # The gallery is chosen on val's identities by IDF1, and read once on test.
+        grid = [Gallery(radius, keep, handover=handover) for radius in GALLERY_RADII_M for keep in GALLERY_KEEP_S for handover in (False, True)]
+        on_val = [(identity_metrics(relink(readings["val"][tracker], thresholds[tracker], g), thresholds[tracker], args.radius)["idf1"], g)
+                  for g in grid]
+        best_idf1, best = max(on_val, key=lambda row: row[0])
+        test = readings["test"][tracker]
+        result["galleries"][tracker] = dict(val=[dict(radius_m=g.radius_m, keep_s=g.keep_s, handover=g.handover, idf1=v) for v, g in on_val],
+                                            chosen=dict(radius_m=best.radius_m, keep_s=best.keep_s, handover=best.handover, val_idf1=best_idf1))
+        result[tracker] = dict(plain=identity_metrics(test, thresholds[tracker], args.radius),
+                               gallery=identity_metrics(relink(test, thresholds[tracker], best), thresholds[tracker], args.radius))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
-    for what in ("whole_detector", "sort"):
-        m = result[what]
-        print(f"{what:15s} IDF1 {m['idf1']:.2%}  ID switches {m['id_switches']}  time on target {m['time_on_target']:.2%} "
-              f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  people {m['people']}  at {m['threshold']:.3f}  "
-              f"switches: {m['switches']}", flush=True)
+    for tracker in ("memory", "sort"):
+        for what in ("plain", "gallery"):
+            m = result[tracker][what]
+            print(f"{tracker:7s} {what:8s} IDF1 {m['idf1']:.2%}  ID switches {m['id_switches']}  time on target {m['time_on_target']:.2%} "
+                  f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  switches: {m['switches']}", flush=True)
+        print(f"{tracker:7s} gallery chosen on val: {result['galleries'][tracker]['chosen']}", flush=True)
     print(f"wrote {args.out}", flush=True)
 
 

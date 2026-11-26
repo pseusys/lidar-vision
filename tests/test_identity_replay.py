@@ -22,7 +22,7 @@ sys.path.insert(0, str(UTILS.parent / "library"))
 from takheliped.detectors.takheliped import ObjectMemory, SlotRules  # noqa: E402
 from takheliped.utils.tracking import SortTracker  # noqa: E402
 from train_takheliped import MAX_RANGE_M, SequenceCandidates, evaluate, evaluation_segments, frame_identities, pack  # noqa: E402
-from identity_replay import identity_metrics, peak_f1_threshold, switch_kinds  # noqa: E402
+from identity_replay import Gallery, identity_metrics, peak_f1_threshold, relink, switch_kinds  # noqa: E402
 
 
 class TestTheBookkeeping:
@@ -138,6 +138,54 @@ class TestWhySwitchesHappen:
     def test_a_detection_no_slot_backs_is_unbacked(self):
         frames = [_frame([("s:0:1" if t < 5 else f"s:free:{t}:0", 0.0, 2.0)], [("p", 0.0, 2.0)]) for t in range(6)]
         assert switch_kinds([frames], threshold=0.5) == dict(churn_after_gap=0, churn_in_view=0, swap=0, unbacked=1)
+
+
+def _posed(hyp, gt, t, pose=(0.0, 0.0, 0.0)):
+    """A frame with the robot's pose and the time: what the gallery needs to place an identity in the room."""
+    return (*_frame(hyp, gt), np.asarray(pose, np.float64), float(t))
+
+
+class TestTheGallery:
+    """Identities lost a moment ago, kept by place and time: a fresh identity that turns up where one was just lost
+    takes it over (`Gallery.handover` also lets a younger identity already in view take over one that has just gone).
+    It relabels what the memory reports and changes none of it, so detection AP cannot move."""
+
+    def test_a_fresh_identity_where_one_was_lost_inherits_it(self):
+        frames = [_posed([("a", 0.0, 2.0)], [("p", 0.0, 2.0)], t * 0.1) for t in range(5)] + \
+                 [_posed([], [("p", 0.0, 2.0)], t * 0.1) for t in range(5, 7)] + \
+                 [_posed([("b", 0.0, 2.1)], [("p", 0.0, 2.0)], t * 0.1) for t in range(7, 10)]
+        relinked = relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.5, keep_s=2.0))
+        assert identity_metrics(relinked, threshold=0.5)["id_switches"] == 0
+        assert identity_metrics([frames], threshold=0.5)["id_switches"] == 1
+
+    def test_a_fresh_identity_far_from_any_lost_one_keeps_its_own(self):
+        frames = [_posed([("a", 0.0, 2.0)], [("p", 0.0, 2.0)], 0.0), _posed([("b", 5.0, 5.0)], [("q", 5.0, 5.0)], 0.1)]
+        relinked = relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.5, keep_s=2.0))
+        assert relinked[0][1][2] == ["b"]
+
+    def test_an_identity_lost_longer_than_the_keep_time_is_not_inherited(self):
+        frames = [_posed([("a", 0.0, 2.0)], [], 0.0), _posed([("b", 0.0, 2.0)], [], 5.0)]
+        relinked = relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.5, keep_s=2.0))
+        assert relinked[0][1][2] == ["b"]
+
+    def test_the_place_is_the_room_s_so_a_turning_robot_does_not_fool_it(self):
+        # The person stands still at (0, 2) in the room; the robot turns 90 deg between the two sightings, so the
+        # detection frame sees them at (-2, 0) the second time.
+        frames = [_posed([("a", 0.0, 2.0)], [], 0.0, (0.0, 0.0, 0.0)), _posed([("b", -2.0, 0.0)], [], 0.5, (0.0, 0.0, -math.pi / 2))]
+        relinked = relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.3, keep_s=2.0))
+        assert relinked[0][1][2] == ["a"]
+
+    def test_a_younger_identity_in_view_takes_over_only_with_handover(self):
+        frames = [_posed([("a", 0.0, 2.0)], [("p", 0.0, 2.0)], t * 0.1) for t in range(3)] + \
+                 [_posed([("a", 0.0, 2.0), ("b", 0.1, 2.0)], [("p", 0.0, 2.0)], t * 0.1) for t in range(3, 5)] + \
+                 [_posed([("b", 0.1, 2.0)], [("p", 0.0, 2.0)], t * 0.1) for t in range(5, 9)]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0))[0][-1][2] == ["b"]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0, handover=True))[0][-1][2] == ["a"]
+
+    def test_detections_under_the_threshold_neither_lose_nor_inherit(self):
+        frames = [_posed([("a", 0.0, 2.0)], [], 0.0), (np.array([0.1]), np.array([[0.0, 2.0]]), ["b"], np.zeros((0, 2)), [],
+                                                        np.zeros(3), 0.1)]
+        assert relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.5, keep_s=2.0))[0][1][2] == ["b"]
 
 
 class TestTheOperatingPoint:
