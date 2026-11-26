@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Identity over time: does the memory keep one person in one slot? (the owner's question, 2026-11-26)
+
+Detection AP never asks it -- a found person counts whatever slot holds them -- and following a person needs nothing
+else. This replays a trained detector over a test split whose labels carry identities and scores who is who:
+
+- **the whole detector**: every reported person takes the identity of the slot behind it (`frame_identities`), so a
+  person whose slot faded and was refilled, or who was handed someone else's slot, shows up as a switch;
+- **SORT** on stage 2's candidates, the classical reference (`replay_sort`, ego-motion from the poses).
+
+Each is read at its own operating point, the score threshold at peak F1 on val, and scored by `motmetrics`
+(CLEAR MOT and IDF1) at 0.5 m, and by LoPF's time on target: each labelled person taken as the target at first sight,
+the share of its frames on which the identity that first found it still holds it.
+
+Identities: JRDB's `label_id`, read back from the label files (as `trajectory_predictability.py` does) and kept under
+the loader's visibility rule, so the people scored are the ones AP is scored on.
+
+    python identity_replay.py --dataset jrdb --stage2 <best> --memory <step3a best> --out ../results/identity_jrdb.json
+
+It loads the split's candidates and scans: run it only with no training job alive (`memory/gotchas.md`).
+"""
+import json
+from argparse import ArgumentParser, RawDescriptionHelpFormatter
+from pathlib import Path
+from typing import Dict, List, Sequence, Tuple
+
+import numpy as np
+import torch
+
+from train_takheliped import (MATCH_RADIUS_M, _prec_rec_2d, detect_device, evaluate, evaluation_segments, object_memory, replay_sort,
+                              score_detections, split_for_memory)
+from takheliped.utils.drow_utils import project_cartesian_from_polar
+
+#: A label matched to the split's own copy of it must lie this close; anything further means the two are misaligned.
+SAME_PLACE_M = 1e-3
+SORT_MIN_HITS = 3
+
+
+def peak_f1_threshold(frames: Sequence[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M) -> float:
+    """The score threshold at peak F1 over frames of (scores, xy, people), on the same curve `score_detections` reads."""
+    d_s, d_xy, d_f, g_xy, g_f = [], [], [], [], []
+    for f, (scores, xy, gt) in enumerate(frames):
+        d_s.append(np.asarray(scores)), d_xy.append(np.asarray(xy).reshape(-1, 2)), d_f.append(np.full(len(scores), f))
+        g_xy.append(np.asarray(gt).reshape(-1, 2)), g_f.append(np.full(len(gt), f))
+    g_f = np.concatenate(g_f)
+    recs, precs, threshs = _prec_rec_2d(np.concatenate(d_s).astype(np.float32), np.concatenate(d_xy).astype(np.float32), np.concatenate(d_f),
+                                        np.concatenate(g_xy).astype(np.float32), g_f, np.full(len(g_f), radius, np.float32))
+    recs, precs = np.asarray(recs, np.float64), np.asarray(precs, np.float64)
+    f1 = np.where(recs + precs > 0, 2 * recs * precs / np.maximum(recs + precs, 1e-12), 0.0)
+    return float(np.asarray(threshs)[int(np.argmax(f1))])
+
+
+def identity_metrics(sequences: Sequence[Sequence[tuple]], threshold: float, radius: float = MATCH_RADIUS_M) -> Dict[str, float]:
+    """Who is who over recordings, each a time-ordered list of frames (scores, xy, hypothesis ids, people xy, people ids):
+    the hypotheses at or above `threshold` matched to the people within `radius`. `motmetrics`' IDF1, ID switches and
+    the rest, and LoPF's time on target, averaged over the people and over their frames."""
+    import motmetrics as mm
+    accumulators, on_target, present = [], [], []
+    for frames in sequences:
+        acc = mm.MOTAccumulator(auto_id=True)
+        # Integer ids, one numbering per recording: `motmetrics` stores ids in float columns under this pandas.
+        people, hypotheses = {}, {}
+        for scores, xy, hyp, gt_xy, gt_ids in frames:
+            keep = np.asarray(scores) >= threshold
+            hxy = np.asarray(xy, np.float64).reshape(-1, 2)[keep]
+            distance = mm.distances.norm2squared_matrix(np.asarray(gt_xy, np.float64).reshape(-1, 2), hxy, max_d2=radius ** 2)
+            acc.update([people.setdefault(g, len(people)) for g in gt_ids],
+                       [hypotheses.setdefault(h, len(hypotheses)) for h, k in zip(hyp, keep) if k], distance)
+        accumulators.append(acc)
+        events = acc.mot_events
+        states = events[events["Type"].isin(["MATCH", "SWITCH", "MISS"])]
+        for _, rows in states.groupby("OId"):
+            matched = rows["HId"].dropna()
+            target = matched.iloc[0] if len(matched) else None
+            on_target.append(int((rows["HId"] == target).sum()) if target is not None else 0)
+            present.append(len(rows))
+    summary = mm.metrics.create().compute_many(
+        accumulators, metrics=["idf1", "idp", "idr", "num_switches", "num_fragmentations", "mota", "motp", "mostly_tracked",
+                               "num_unique_objects", "num_frames"], generate_overall=True).loc["OVERALL"]
+    shares = np.asarray(on_target, np.float64) / np.maximum(np.asarray(present, np.float64), 1)
+    return dict(idf1=float(summary["idf1"]), idp=float(summary["idp"]), idr=float(summary["idr"]),
+                id_switches=int(summary["num_switches"]), fragmentations=int(summary["num_fragmentations"]),
+                mota=float(summary["mota"]), motp_m=float(np.sqrt(summary["motp"])) if np.isfinite(summary["motp"]) else float("nan"),
+                mostly_tracked=int(summary["mostly_tracked"]), people=int(summary["num_unique_objects"]), frames=int(summary["num_frames"]),
+                time_on_target=float(shares.mean()) if len(shares) else float("nan"),
+                time_on_target_frames=float(np.sum(on_target) / max(np.sum(present), 1)), threshold=float(threshold))
+
+
+def jrdb_identities(split: str, spec) -> Dict[int, Tuple[np.ndarray, List[str]]]:
+    """Each annotated frame's people, packed frame index -> (xy `[G, 2]`, ids), as the loader keeps them: JRDB's label ids
+    attached to the extracted rows by content, then its visibility rule and the sensor's rated range."""
+    from extract_jrdb import DEFAULT_SOURCE, box_polar
+    from trajectory_predictability import identities
+    from takheliped.datasets.jrdb_dataset import JRDB_Dataset, VISIBLE_MIN_RETURNS, VISIBLE_RADIUS_M, jrdb_laser_angles, returns_near
+
+    ds, angles, out, offset = JRDB_Dataset(split=split, verbose=False), jrdb_laser_angles(), {}, 0
+    for s, name in enumerate(ds.filenames):
+        recording = Path(name).name[:-len(".bag")]
+        labels = json.loads((DEFAULT_SOURCE / "labels" / "labels_3d" / f"{recording}.json").read_text())["labels"]
+        stamps = json.loads((DEFAULT_SOURCE / "timestamps" / recording / "frames_pc.json").read_text())["data"]
+        frame_times = {Path(f["pointclouds"][0]["url"]).name: f["timestamp"] for f in stamps}
+        frames = [([b["label_id"] for b in labels[n]], box_polar(labels[n])) for n in sorted(labels, key=frame_times.__getitem__)]
+        scan_ids, rows = JRDB_Dataset._load_det(name + ".wp")
+        where = {int(i): r for r, i in enumerate(ds.scan_id[s])}
+        for scan, row, ids in zip(scan_ids, rows, identities(rows, frames)):
+            r = where[int(scan)]
+            keep = (returns_near(ds.scans[s][r], angles, row, VISIBLE_RADIUS_M) > VISIBLE_MIN_RETURNS) if len(row) else np.zeros(0, bool)
+            keep &= row[:, 0] <= spec.rated_range_m if len(row) else keep
+            xy = np.array([project_cartesian_from_polar(rr, phi) for rr, phi in row[keep]], np.float64).reshape(-1, 2)
+            out[offset + r] = (xy, [f"{recording}/{i}" for i, k in zip(ids, keep) if k])
+        offset += len(ds.scans[s])
+    return out
+
+
+def attach(frames: Sequence[tuple], ids: Sequence[List[str]], index: Sequence[int], labels: Dict[int, Tuple[np.ndarray, List[str]]],
+           split) -> List[List[tuple]]:
+    """Frames (scores, xy, people) with their hypothesis ids, the people's ids found by place, grouped by recording in
+    time order: the sequences `identity_metrics` reads. A person with no labelled twin within `SAME_PLACE_M` is an error."""
+    recording = np.searchsorted(split.offsets, np.asarray(index), side="right") - 1
+    grouped: Dict[int, List[Tuple[int, tuple]]] = {}
+    for (scores, xy, gt), hyp, f, r in zip(frames, ids, index, recording):
+        gt = np.asarray(gt, np.float64).reshape(-1, 2)
+        place, names = labels[int(f)]
+        gt_ids = []
+        for person in gt:
+            gap = np.linalg.norm(place - person, axis=1) if len(place) else np.array([np.inf])
+            if gap.min() > SAME_PLACE_M:
+                raise ValueError(f"frame {f}: a person at {person} has no labelled twin (nearest {gap.min():.4f} m)")
+            gt_ids.append(names[int(np.argmin(gap))])
+        grouped.setdefault(int(r), []).append((int(f), (scores, xy, hyp, gt, gt_ids)))
+    return [[frame for _, frame in sorted(rows, key=lambda row: row[0])] for _, rows in sorted(grouped.items())]
+
+
+def main() -> None:
+    parser = ArgumentParser(description=__doc__, formatter_class=RawDescriptionHelpFormatter)
+    parser.add_argument("--dataset", choices=("jrdb",), required=True)
+    parser.add_argument("--stage2", type=Path, required=True)
+    parser.add_argument("--memory", type=Path, required=True)
+    parser.add_argument("--streams", type=int, default=32)
+    parser.add_argument("--radius", type=float, default=MATCH_RADIUS_M)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+
+    device, _ = detect_device()
+    checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
+    readings = {}
+    for name in ("val", "test"):
+        split, spec = split_for_memory(name, 0, args.stage2, device, checkpoint)
+        model = object_memory(checkpoint, split.data.features.shape[-1]).to(device)
+        frames, ids = {}, []
+        evaluate(model, split, device, 1, args.streams, evaluation_segments(split, 0, 0, 0), frames_out=frames, compute_metrics=False,
+                 spec=spec, identities_out=ids if name == "test" else None)
+        sort_ids, sort_index = [], []
+        sort_frames = replay_sort(split, SORT_MIN_HITS, args.radius, identities_out=sort_ids, index_out=sort_index)
+        readings[name] = dict(split=split, spec=spec, frames=frames, ids=ids, sort=(sort_frames, sort_ids, sort_index))
+    val, test = readings["val"], readings["test"]
+    thresholds = dict(memory=peak_f1_threshold(val["frames"]["memory"]), sort=peak_f1_threshold(val["sort"][0]))
+    labels = jrdb_identities("test", test["spec"])
+    memory = attach(test["frames"]["memory"], test["ids"], test["frames"]["index"], labels, test["split"])
+    sort = attach(test["sort"][0], test["sort"][1], test["sort"][2], labels, test["split"])
+    result = dict(dataset=args.dataset, stage2=str(args.stage2), memory=str(args.memory), radius_m=args.radius, sort_min_hits=SORT_MIN_HITS,
+                  detection=dict(memory_ap=float(score_detections(test["frames"]["memory"])["ap"]),
+                                 sort_ap=float(score_detections(test["sort"][0])["ap"])),
+                  whole_detector=identity_metrics(memory, thresholds["memory"], args.radius),
+                  sort=identity_metrics(sort, thresholds["sort"], args.radius))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+    for what in ("whole_detector", "sort"):
+        m = result[what]
+        print(f"{what:15s} IDF1 {m['idf1']:.2%}  ID switches {m['id_switches']}  time on target {m['time_on_target']:.2%} "
+              f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  people {m['people']}  at {m['threshold']:.3f}", flush=True)
+    print(f"wrote {args.out}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

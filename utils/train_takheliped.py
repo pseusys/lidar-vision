@@ -1896,6 +1896,21 @@ def evaluation_segments(split, windows: int, window_frames: int, warmup_frames: 
             for i in np.unique(np.linspace(0, len(starts) - 1, max(1, round(windows * len(starts) / total))).astype(int))]
 
 
+def frame_identities(stream: str, generation: np.ndarray, match_index: np.ndarray, matched: np.ndarray, source: np.ndarray,
+                     person: np.ndarray, report: np.ndarray, frame: int) -> List[str]:
+    """The identity of each person `evaluate` reports in one frame, in its order: the kept candidates, then the coasting
+    slots. A candidate is the slot that matched it or was filled from it, written `stream:slot:generation`, where
+    `generation` `[K]` counts the slot's fillings, so a slot retired and reused is a new identity. A candidate no slot
+    backs is an identity of its own for this frame alone, since nothing carries it to the next."""
+    backing = np.full(len(person), -1)
+    backing[match_index[matched]] = np.flatnonzero(matched)
+    filled = source >= 0
+    backing[source[filled]] = np.flatnonzero(filled)
+    ids = [f"{stream}:{k}:{generation[k]}" if k >= 0 else f"{stream}:free:{frame}:{p}"
+           for p, k in enumerate(backing) if person[p]]
+    return ids + [f"{stream}:{k}:{generation[k]}" for k in np.flatnonzero(report)]
+
+
 @torch.no_grad()
 def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: int, segments: List[Tuple[int, int, int, int]],
              # 256, not 512, since 2026-10-25. `gather` fancy-indexes `d.features[flat]`, which copies a fresh
@@ -1905,7 +1920,7 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
     # by reading the loop rather than assumed -- an earlier guess that the `.astype` was the culprit was wrong.
     slice_frames: int = 256, extra_radii: Sequence[float] = (), reset_every_s: Optional[float] = None,
              drift_m_per_s: float = 0.0, heading_deg_per_s: float = 0.0, frames_out: Optional[Dict[str, list]] = None,
-             compute_metrics: bool = True, spec: DatasetSpec = FROG) -> Dict[str, Dict[str, float]]:
+             compute_metrics: bool = True, spec: DatasetSpec = FROG, identities_out: Optional[list] = None) -> Dict[str, Dict[str, float]]:
     """Play each segment (recording, first frame, frames, warm-up) from empty memory, `streams` at a time, and score every
     `stride`-th annotated frame after its warm-up: the candidates alone, and the candidates rescored plus coasting slots.
     Frames are gathered `slice_frames` at a time, so memory is bounded by streams x slice rather than by the longest recording.
@@ -1917,7 +1932,8 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
     `reset_every_s` empties every stream's memory on that period, which measures how long a memory the model actually uses; `drift_m_per_s` and `heading_deg_per_s` corrupt the odometry the slots are keyed on, which prices the room-frame design
     against a robot whose odometry drifts. `frames_out`, when given, receives the scored frames as `candidates` and
     `memory` lists of (scores, xy, annotated people), with each frame's packed index in `index`; `compute_metrics=False` then skips
-    the metrics, which on every annotated test frame cost far more than the replay."""
+    the metrics, which on every annotated test frame cost far more than the replay. `identities_out`, when given,
+    receives beside each `memory` frame the identity of every person it reports (`frame_identities`)."""
     model.eval()
     raw, memory, index, rescored, slot_age = [], [], [], [], []
     shift_person, shift_other = [], []
@@ -1936,6 +1952,7 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
             scored = np.nonzero(split.data.annotated[split.offsets[s] + first + warmup:split.offsets[s] + first + frames])[0] + warmup
             chosen[b, scored[::stride]] = True
         slots = model.initial_state(len(group), device)
+        generation = np.zeros(tuple(slots.alive.shape), np.int64)
         since_reset, since_start = np.zeros(len(group)), np.zeros(len(group))
         for t0 in range(0, length, slice_frames):
             t1 = min(t0 + slice_frames, length)
@@ -1952,6 +1969,8 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                                  reset=torch.from_numpy(due | (t == 0)).to(device), cand_features=batch["features"][:, i],
                                  free_range=batch["free_range"][:, i], angles=laser_angles(device, spec))
                 slots = out.slots
+                if identities_out is not None:
+                    generation += (out.events.source >= 0).cpu().numpy()
                 rows = np.nonzero(chosen[:, t])[0]
                 if not len(rows):
                     continue
@@ -1985,6 +2004,10 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                     backing[match_index[j][taken]] = age_s[j][taken]
                     slot_age.append(backing[person])
                     memory.append((np.concatenate([cand_p[j][person], slot_p[j][report]]), np.concatenate([refined[j][person], slot_xy[j][report]]), gt[j]))
+                    if identities_out is not None:
+                        s, first = group[rows[j]][:2]
+                        identities_out.append(frame_identities(f"{s}-{first}", generation[rows[j]], match_index[j], matched_slot[j],
+                                                               out.events.source[rows[j]].cpu().numpy(), person, report, index[-1]))
                     shift_person.append(shift[j][person & target[j]]), shift_other.append(shift[j][person & ~target[j]])
                     for c in others:
                         mine, labels = valid[j] & (cls[j] == c), other_xy[j][other_cls[j] == c]
@@ -3170,12 +3193,14 @@ def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index",
 
 # ---------------------------------------------------------------- step 4: ablations that need no training
 
-def replay_sort(split: Split, min_hits: int, match_radius: float = MATCH_RADIUS_M) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+def replay_sort(split: Split, min_hits: int, match_radius: float = MATCH_RADIUS_M, identities_out: Optional[list] = None,
+                index_out: Optional[list] = None) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """SORT (`tracking.SortTracker`, as `tracker_sweep.py` runs it) over every frame of every recording's cached candidates, with
-    ego-motion from the poses; its reported tracks on the annotated frames, as (scores, xy, annotated people)."""
+    ego-motion from the poses; its reported tracks on the annotated frames, as (scores, xy, annotated people). With
+    `identities_out` and `index_out`, each such frame's track ids, `recording:id`, and its packed frame index beside it."""
     d = split.data
     frames = []
-    for offset, n in zip(split.offsets, split.lengths):
+    for r, (offset, n) in enumerate(zip(split.offsets, split.lengths)):
         tracker = SortTracker(match_radius=match_radius, min_hits=min_hits, max_age=1)
         previous = None
         for f in range(int(offset), int(offset + n)):
@@ -3190,6 +3215,10 @@ def replay_sort(split: Split, min_hits: int, match_radius: float = MATCH_RADIUS_
             if d.annotated[f]:
                 reported = np.array(tracks, dtype=np.float64).reshape(-1, 3)
                 frames.append((reported[:, 0], reported[:, 1:], d.gt_xy[f][d.gt_valid[f]]))
+                if identities_out is not None:
+                    identities_out.append([f"sort{r}:{i}" for i in tracker.reported_ids])
+                if index_out is not None:
+                    index_out.append(f)
     return frames
 
 

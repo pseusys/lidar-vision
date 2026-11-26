@@ -376,6 +376,8 @@ class SortTracker:
         self.tracks: List[_SortTrack] = []
         self._next_id = 0
         self.frame_count = 0
+        #: The track id behind each detection the last `step` returned, in its order: what identity over time is scored on.
+        self.reported_ids: List[int] = []
 
     def step(self, detections: List[Tuple[float, float, float]],
              ego_dtheta: float = 0.0,
@@ -405,12 +407,13 @@ class SortTracker:
                 self.tracks.append(_SortTrack(x, y, score, self._next_id))
                 self._next_id += 1
 
-        out = []
+        out, self.reported_ids = [], []
         for t in self.tracks:
             if t.time_since_update < 1 and (t.hit_streak >= self.min_hits
                                             or self.frame_count <= self.min_hits):
                 x, y = t.position
                 out.append((t.score, x, y))
+                self.reported_ids.append(t.id)
         self.tracks = [t for t in self.tracks
                        if t.time_since_update <= self.max_age]
         return out
