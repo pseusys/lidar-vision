@@ -1,0 +1,216 @@
+"""
+Sixth-Sense's recordings, read the way the owner designed it on 2026-11-26.
+
+Arreghini, Carlotti, Nava, Paolillo and Giusti (IDSIA), "Sixth-Sense: Self-Supervised Learning of Spatial Awareness of
+Humans from a Planar Lidar", IEEE ARSO 2026, arXiv 2502.21029; data on Zenodo, DOI 10.5281/zenodo.14936069, eleven
+HDF5 recordings under `<datapath>/<environment>/<recording>.h5`. A TIAGo robot carries a front laser at 95 mm and a
+rear one at 329 mm; the authors fuse the two into one 360-ray scan at 1 deg and 10 m (`scan_virtual_history`, the
+last 50 of them per row), which is the input here as it is theirs. Every row carries per-ray labels: an RGB-D body
+tracker's inside the head camera's 65 deg view (`humans_*_sensor`, `camera_fov_mask`), and on the `lab` recordings
+OptiTrack's over the full circle (`humans_*_optitrack`). A person is three rays, its own and one either side.
+
+Read two ways (`view`):
+
+  - `crop`, every split: the 64 rays around the camera's view in each frame, turned into a frame centred on the
+    camera, its labels with it. Only there are the training labels; the beams outside them carry people nobody
+    labelled, so they are never read (owner). The head pans, so the crop's frame turns, and the pose turns with it.
+  - `circle`, the test split only: the full 360 rays against OptiTrack's labels, the scope of the authors' figures.
+
+Two things measured on the files (`memory/data-model.md`):
+
+  - six recordings hold fewer label rows than raw rows (1-66). The gap is one constant offset per recording, found
+    from the camera: each row's mask centre must point where the camera's transform points (0.25-0.42 deg at the
+    right offset, 0.9-20 deg at a wrong one). `label_offset` finds it and refuses a recording no offset fits.
+  - the odometry is the TF `base_link` in `odom`, read one raw frame on (`ODOMETRY_LAG`): against OptiTrack's own
+    pose of the robot on the test recording, its one-second motion errs by a median 9 mm and 0.25 deg there, where the
+    `odom` topic stalls on 19% of frames and errs by 0.17 m at the 90th percentile.
+
+The split is the one their released pretrained model was trained on (its `train_config.yaml`), so it can be scored
+on a test it never saw.
+"""
+
+import math
+from pathlib import Path
+from typing import Dict, List, Tuple, Union
+
+import h5py
+import numpy as np
+from numpy.typing import NDArray
+
+from ..utils.file_utils import SIXTH_SENSE_DATA_PATH
+from ..utils.generic_utils import Logging
+
+_DATASET_PATH = Path(__file__).parent.parent / SIXTH_SENSE_DATA_PATH
+
+N_RAYS = 360
+#: The fused scan's bearings, `scan_virtual_angle_min` -pi in steps of 1 deg.
+RAY_ANGLES = (-np.pi + np.radians(1.0) * np.arange(N_RAYS)).astype(np.float32)
+RANGE_MAX_M = 10.0
+RATE_HZ = 10.0
+#: The crop: the camera's 65 deg rounded to the U-Net's divisor of 8.
+CROP_RAYS = 64
+ODOMETRY_LAG = 1
+#: A recording whose best label offset leaves the mask this far from the camera is not aligned, and is refused.
+ALIGNMENT_LIMIT_DEG = 1.0
+
+#: Their released pretrained model's split: its training and validation files, and the OptiTrack recording it never saw.
+SIXTH_SENSE_SPLITS: Dict[str, Tuple[str, ...]] = {
+    "train": ("corridor_2024_12_12-16_36_58", "corridor_2024_12_13-10_35_11", "corridor_2024_12_13-10_53_19",
+              "corridor_2024_12_17-09_56_33", "corridor_2024_12_17-10_08_56", "corridor_2025_01_17-14_10_06",
+              "break_area_2025_01_21-17_17_22", "corridor_2024_12_19-10_02_15", "lab_2025_01_28-17_31_50"),
+    "val": ("break_area_2025_01_21-17_35_52",),
+    "test": ("lab_2025_01_29-16_39_36",),
+}
+
+
+def _wrap(angle):
+    return (np.asarray(angle) + np.pi) % (2 * np.pi) - np.pi
+
+
+def mask_centre(mask: NDArray) -> NDArray:
+    """Each row's camera view `[R, 360]` as its centre bearing `[R]`, the circular mean of the rays it covers."""
+    return np.angle((np.asarray(mask, bool) * np.exp(1j * RAY_ANGLES.astype(np.float64))).sum(-1))
+
+
+def _optical_bearing(transform: NDArray) -> NDArray:
+    """The depth camera's optical axis -- its z -- as a bearing in the base frame, from `[raw, 7]` (x y z qx qy qz qw)."""
+    qx, qy, qz, qw = (transform[:, k] for k in range(3, 7))
+    return np.arctan2(2 * (qy * qz - qx * qw), 2 * (qx * qz + qy * qw))
+
+
+def label_offset(mask: NDArray, camera: NDArray) -> int:
+    """How many raw rows precede the first label row: the offset at which every row's mask centre points where the
+    camera's transform `camera` `[raw, 7]` points, the head's random panning making it unambiguous."""
+    centre, bearing = mask_centre(mask), _optical_bearing(np.asarray(camera, np.float64))
+    rows = len(centre)
+    errors = [np.degrees(np.abs(_wrap(centre - bearing[d:d + rows]))).mean() for d in range(len(bearing) - rows + 1)]
+    best = int(np.argmin(errors))
+    if errors[best] > ALIGNMENT_LIMIT_DEG:
+        raise ValueError(f"no label offset aligns the camera mask with the camera's transform: the best, {best}, leaves "
+                         f"{errors[best]:.2f} deg against a limit of {ALIGNMENT_LIMIT_DEG} deg")
+    return best
+
+
+def ray_people(presence: NDArray, distance: NDArray) -> NDArray:
+    """Per-ray labels `[360]` back to people `[P, 2]` (range, bearing). Their labels are each person's own ray dilated
+    by one either side; the interior of each run of present rays is the own rays, and where two people's runs merge,
+    a change of distance splits them. A person is the mean bearing and distance of its interior rays."""
+    present = np.asarray(presence) > 0
+    if not present.any():
+        return np.zeros((0, 2))
+    distance = np.asarray(distance, np.float64)
+    interior = present & np.roll(present, 1) & np.roll(present, -1)
+    if present.all():
+        interior = present
+    # A run with no interior (one or two rays) is kept by its own rays, so no label is lost.
+    starts = np.flatnonzero(present & ~np.roll(present, 1))
+    for s in starts:
+        n = 1
+        while present[(s + n) % N_RAYS] and n < N_RAYS:
+            n += 1
+        run = (s + np.arange(n)) % N_RAYS
+        if not interior[run].any():
+            interior[run] = True
+    rays = np.flatnonzero(interior)
+    # Groups of interior rays: consecutive round the circle, at one distance.
+    breaks = ~(np.isin((rays - 1) % N_RAYS, rays)) | (distance[rays] != distance[(rays - 1) % N_RAYS])
+    groups: List[List[int]] = []
+    first = int(np.flatnonzero(breaks)[0]) if breaks.any() else 0
+    for k in range(len(rays)):
+        ray = int(rays[(first + k) % len(rays)])
+        if breaks[(first + k) % len(rays)] or not groups:
+            groups.append([ray])
+        else:
+            groups[-1].append(ray)
+    people = []
+    for group in groups:
+        bearings = RAY_ANGLES[group].astype(np.float64)
+        people.append((float(distance[group].mean()), float(np.angle(np.exp(1j * bearings).mean()))))
+    return np.asarray(people, np.float64).reshape(-1, 2)
+
+
+def crop_angles(n_rays: int = CROP_RAYS) -> NDArray:
+    """The crop's bearings in its own frame, symmetric about the camera: -31.5 to +31.5 deg for its 64 rays."""
+    return np.radians(np.arange(n_rays) - (n_rays - 1) / 2).astype(np.float32)
+
+
+def circle_angles(n_rays: int = N_RAYS) -> NDArray:
+    """The full fused scan's bearings, `RAY_ANGLES`; `n_rays` is the grid's own 360."""
+    if n_rays != N_RAYS:
+        raise ValueError(f"the fused scan has {N_RAYS} rays, not {n_rays}")
+    return RAY_ANGLES
+
+
+def crop_window(centre: float) -> Tuple[NDArray, float]:
+    """The 64 fused rays around bearing `centre`, wrapping round the seam, and the bearing of their frame's x axis --
+    midway between the two middle rays -- so that ray `k` of the crop lies at `crop_angles()[k]` in that frame."""
+    middle = int(round((centre + np.pi) / np.radians(1.0))) % N_RAYS
+    rays = (middle - CROP_RAYS // 2 + np.arange(CROP_RAYS)) % N_RAYS
+    frame = float(-np.pi + np.radians(middle - 0.5))
+    return rays, frame
+
+
+class SixthSense_Dataset(Logging):
+    """Sixth-Sense in DROW's interface: `scans`, `scan_time`, `odoms`, `det_id`, `det_wp`, `idet2iscan` (and empty
+    `det_wc`, `det_wa`: it labels people alone). Every row is labelled.
+
+    Parameters
+    ----------
+    datapath : the directory holding `<environment>/<recording>.h5`, as the Zenodo archive unpacks
+    split    : `train`, `val` or `test` (`SIXTH_SENSE_SPLITS`)
+    view     : `crop`, the camera's 64 rays in its own frame; or `circle`, the full scan, on the test split only
+    """
+
+    def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
+                 verbose: bool = True):
+        Logging.__init__(self, verbose)
+        if view not in ("crop", "circle"):
+            raise ValueError(f"view is 'crop' or 'circle', not {view!r}")
+        if view == "circle" and split != "test":
+            raise ValueError("the full circle is labelled only on the test recording (OptiTrack); training and val "
+                             "read the camera's crop")
+        names = SIXTH_SENSE_SPLITS[split]
+        self.filenames = [Path(datapath) / name.split("_20")[0] / f"{name}.h5" for name in names]
+        missing = [str(f) for f in self.filenames if not f.exists()]
+        if missing:
+            raise FileNotFoundError(f"Sixth-Sense recordings missing: {missing[:3]}... -- download and unpack Zenodo "
+                                    "10.5281/zenodo.14936069 there (memory/commands.md)")
+        source = "optitrack" if split == "test" else "sensor"
+        self.scans, self.scan_time, self.odoms, self.offsets = [], [], [], []
+        self.det_id, self.det_wp, self.idet2iscan = [], [], []
+        for path in self.filenames:
+            with h5py.File(path, "r") as f:
+                fused = np.asarray(f["scan_virtual_history"][:, -1, :], np.float32)
+                mask = np.asarray(f["camera_fov_mask"][:])
+                offset = label_offset(mask, f["tf_azure_kinect_depth_camera_link_wrt_base_link"][:])
+                base = np.asarray(f["tf_base_link_wrt_odom"][:], np.float64)
+                presence = np.asarray(f[f"humans_presence_{source}"][:])
+                distance = np.asarray(f[f"humans_distance_{source}"][:])
+            rows = len(fused)
+            raw = np.minimum(np.arange(rows) + offset + ODOMETRY_LAG, len(base) - 1)
+            yaw = 2 * np.arctan2(base[raw, 5], base[raw, 6])
+            people = [ray_people(presence[i], distance[i]) for i in range(rows)]
+            if view == "crop":
+                windows = [crop_window(c) for c in mask_centre(mask)]
+                scans = np.stack([fused[i, rays] for i, (rays, _) in enumerate(windows)])
+                frames = np.array([frame for _, frame in windows])
+                half = np.radians(CROP_RAYS / 2)
+                people = [p[np.abs(_wrap(p[:, 1] - frame)) <= half] for p, frame in zip(people, frames)]
+                people = [np.stack([p[:, 0], _wrap(p[:, 1] - frame)], 1) for p, frame in zip(people, frames)]
+                yaw = yaw + frames
+            else:
+                scans = fused
+            odom = np.zeros(rows, dtype=[("eq", np.uint32), ("t", np.float32), ("xya", np.float32, 3)])
+            odom["eq"], odom["t"] = np.arange(rows), np.arange(rows) / RATE_HZ
+            odom["xya"] = np.stack([base[raw, 0], base[raw, 1], np.unwrap(yaw)], 1)
+            self.scans.append(scans)
+            self.scan_time.append((np.arange(rows) / RATE_HZ).astype(np.float32))
+            self.odoms.append(odom)
+            self.offsets.append(offset)
+            self.det_id.append(np.arange(rows, dtype=np.uint32))
+            self.det_wp.append(people)
+            self.idet2iscan.append({i: i for i in range(rows)})
+        self.det_wc = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
+        self.det_wa = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
+        self._print(f"Sixth-Sense {split} ({view}): {len(self.filenames)} recordings, {sum(len(s) for s in self.scans)} "
+                    f"scans, {sum(len(p) for d in self.det_wp for p in d)} labels ({source}); label offsets {self.offsets}")

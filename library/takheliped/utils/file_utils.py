@@ -21,6 +21,9 @@ LFE_PPN_WEIGHTS_PATH   = Path("include/lfe_ppn.onnx")
 # JRDB requires manual download — see datasets/jrdb_dataset.py for instructions
 JRDB_DATA_PATH = Path("include/JRDB-data")
 
+# Sixth-Sense (Zenodo 10.5281/zenodo.14936069), unpacked as `<environment>/<recording>.h5` -- datasets/sixth_sense_dataset.py
+SIXTH_SENSE_DATA_PATH = Path("include/SixthSense-data")
+
 CACHE_DIR = Path.cwd() / Path("cache")
 
 

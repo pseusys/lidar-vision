@@ -48,6 +48,7 @@ sys.path.insert(0, str(_HERE))
 from takheliped.datasets.drow_dataset import DROW_Dataset, partition_files
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
 from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
+from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.detectors import LFEPeaksDetector
 from takheliped.detectors.takheliped import (
     ASSOCIATIONS, BEAM_DIVISOR, BLOCKS, CLASS_NORMS, HEADS, MAX_RANGE_M, RECURRENCES, VOTE_FRAMES, BatchAttention, CalibrationNetwork, MemoryOutput, ObjectMemory, SlotRules, Slots, free_range_profile, load_calibration_weights, render_prior, sanitize_ranges,
@@ -330,6 +331,18 @@ def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
     return JRDB_Dataset(split=split, verbose=False)
 
 
+def _sixth_sense_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """Sixth-Sense's camera crop, every split (owner, 2026-11-26): the 64 rays around the head camera's view, where its
+    labels are, in the camera's frame. `missing_return_m` is not consulted: an empty ray reads the fused scan's 10 m,
+    which is the model's range, so `sanitize_ranges` reads it as nothing within range."""
+    return SixthSense_Dataset(split=split, view="crop", verbose=False)
+
+
+def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """Sixth-Sense's full circle against OptiTrack: the test recording only, the scope of the authors' figures."""
+    return SixthSense_Dataset(split=split, view="circle", verbose=False)
+
+
 #: FROG, whose `rate_hz` is the corrected 40.01 Hz, not the 26.2 Hz median of its bunched stamps.
 FROG = DatasetSpec(name="frog", source_beams=720, fov_deg=180.0, source_spacing_deg=0.25, rate_hz=40.01,
                    max_range_m=MAX_RANGE_M, rated_range_m=61.0, annotated_share=1.0, people_per_annotated_frame=3.06,
@@ -350,7 +363,17 @@ JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing
                    max_range_m=25.0, rated_range_m=25.0, annotated_share=0.96, people_per_annotated_frame=7.53,
                    classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,), dt_average_frames=32,
                    grid=jrdb_laser_angles, loader=_jrdb_loader)
-DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB)}
+#: Sixth-Sense (Arreghini et al., ARSO 2026): the fused 360-ray scan of a 95 mm and a 329 mm laser, read as the camera's
+#: 64-ray crop -- training, val and the headline test -- and, as a second dataset for scoring only, as the full circle
+#: of its OptiTrack test recording. People per frame are the test's: 0.35 inside the camera's view, 2.38 round the circle.
+#: The label radius is JRDB's 0.4 m, its recipe being JRDB's (owner, 2026-11-26).
+SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, source_spacing_deg=1.0, rate_hz=10.0,
+                          max_range_m=10.0, rated_range_m=10.0, annotated_share=1.0, people_per_annotated_frame=0.35,
+                          classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,),
+                          dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader)
+SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
+                             people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
+DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged
