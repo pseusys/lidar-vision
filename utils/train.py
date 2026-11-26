@@ -644,7 +644,10 @@ class AdaptiveFocus:
     `alpha` 1.5 and `delta` 0.33 are their Table V. The paper gives no rate for the moving average, so `beta` 0.9 is
     this project's, a stated departure. The released code's fixed-centre form is a different mechanism (owner's
     choice of the paper's, 2026-11-26). The weight is a pure reweighting: computed from detached losses, it scales each
-    beam's gradient and adds none of its own. The state is the history, which a resumed run restores."""
+    beam's gradient and adds none of its own. The state is the history, which a resumed run restores.
+
+    An adaptation, not a reproduction (owner, 2026-11-26): the paper's text, read literally, centres the Gaussian near
+    twice the batch mean, where this centres it on the moving average itself, as its Fig. 3 draws it."""
 
     def __init__(self, alpha: float = 1.5, delta: float = 0.33, beta: float = 0.9):
         self.alpha, self.delta, self.beta = alpha, delta, beta
