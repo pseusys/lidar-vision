@@ -38,6 +38,51 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense built as a fourth dataset, and two traps in its files found before training (2026-11-26)
+
+*keywords: item 164, SixthSense_Dataset, sixth-sense, sixth-sense-circle, crop_window, label_offset, ODOMETRY_LAG, ray_people, queue_sixth_sense.py, sixth_sense_baseline.py, scan_virtual_history index 0, munkres*
+
+**Designed with the owner** (TODO row 164):
+- input: their fused 360-ray scan;
+- training: on the head camera's 64-ray crop only, since nothing outside it is labelled;
+- test: twice, on the crop (the headline) and over OptiTrack's full circle (the scope of their figures);
+- recipe: JRDB's;
+- split: their released pretrained model's (train seven `corridor` recordings, `break_area` 17:17 and `lab` 01-28;
+  val `break_area` 17:35; test `lab` 01-29).
+
+**Two things in the files would have quietly wrecked the run, and both were checked against the raw lasers**
+(`memory/data-model.md`):
+- **`scan_virtual_history` stores the row's own scan first.** Index 0 equals the fused scan rebuilt from the row's two
+  raw lasers and their mounts to 0.000 m (median over rows); index -1, which the first loader read, is 4.9 s old and
+  moved into the current pose. Their own model reads indices 0-29 and takes channel 0 as the current scan.
+- **Six recordings hold 1-66 fewer label rows than raw rows** (raw scans, transforms, odometry), at one constant offset
+  per recording. A single shift of a whole recording does not fit them all. Two independent checks give the same
+  offsets:
+  - each row's camera mask against the camera's transform: 0.25-0.42 deg, against 0.9-20 deg off it;
+  - the rebuilt scan against index 0: 0.000 m.
+
+  `label_offset` finds them at load time and refuses a recording that no offset fits within 1 deg.
+
+**Odometry**: `tf_base_link_wrt_odom` one raw frame on. Against OptiTrack's own robot pose on the test recording, its
+one-second motion errs by a median 9 mm and 0.25 deg. The `odom` topic is static on 19% of frames and errs by 0.17 m
+at the 90th percentile.
+
+**Labels** are per ray, each person dilated to three rays. Decoded back to people:
+- the test circle gives 19,861 people from 20,776 OptiTrack marker-frames (96%), never more than the three markers;
+- per frame: train crop 0.77, val crop 0.68, test crop 0.35, test circle 2.38.
+
+**Built, tests first, all passing** (21 loader tests and a synthetic step2 run on the crop scored on the circle; 5
+queue tests; 5 baseline-tool tests):
+- `takheliped/datasets/sixth_sense_dataset.py` and two dataset entries, `sixth-sense` (64 rays) and
+  `sixth-sense-circle` (360, score only);
+- `queue_sixth_sense.py`, JRDB's recipe flag for flag but the 10 m range, then the readings;
+- `sixth_sense_baseline.py`, their released model (32,360 parameters, a 43-ray field, 30 scans) by their scorer as
+  released and by this project's AP on both views;
+- `library/setup.py` fetches the recordings and their code at commit 9212d5e;
+- `munkres==1.1.4` for their scorer.
+
+**Queued**: `lidar_sixth_sense` starts when the stage-2 screens finish.
+
 ## DROW3's cutout retrained on JRDB: 71.71%, 5.6 pp under TAKHeLiPeD's whole detector and level with its stage 2 (2026-11-26)
 
 *keywords: item A63.3 (b), drow_t1_drspaam_jrdb, cutout_jrdb, 71.71, 77.32, 71.11, Jia et al. ICRA 2021 82.9, queue_jrdb_cutout.py*
