@@ -1112,13 +1112,30 @@ paper's related work, with the point it would support.
 - **Martín-Martín et al.**, "JRDB: A dataset and benchmark of egocentric robot visual perception of humans in built
   environments", IEEE TPAMI vol. 45 no. 6, 2023, pp. 6748-6765. The dataset's journal citation.
 - **Chen, Liu, Wu, Wang and Song**, "LoPF: An online LiDAR-only person-following framework", IEEE TIM vol. 71, 2022,
-  DOI 10.1109/TIM.2022.3212521 (abstract read 2026-11-26; the paper itself not obtained). Person following from a
-  **sparse 3D point cloud**, not a planar scan: the cloud is clustered, each cluster described by a hand-designed voxel
-  feature and classified by a U-shaped CNN, and the target followed by an unscented Kalman filter, a position filter
-  and an SVM re-identification classifier. Checked by outdoor following runs, with no detection AP on a public
-  benchmark. A U-Net and a person kept over time are what it shares with this project; its classifier works per
-  cluster, as DROW's does per cutout, and its persistence is hand-built rather than learned. Not a comparison point. Its
-  re-identification is the related work for the ROS follow-me node, once TAKHeLiPeD drives it.
+  DOI 10.1109/TIM.2022.3212521 (read in full 2026-11-26, the owner's copy). Person following from a **3D LiDAR**
+  (Velodyne VLP-16, 16 rings, about 1 m up) on a quadruped and a wheeled robot.
+  - **Detection, per cluster**: the ground is removed by RANSAC and outliers statistically, Euclidean clustering is
+    refined by dp-means, and each cluster gets five features. Four are hand-made: point count, nearest distance, and
+    two 2D histograms on its PCA planes. The fifth is an 8x8x4 normalised occupancy cube. A two-branch network
+    classifies the cluster: dense layers on the four, a small 3D U-Net on the cube.
+  - **Detection results**: cluster accuracy 92.75%, against 85.5% with the four hand-made features alone and 88.25%
+    with the cube alone. 71 us a cluster, 14.2 ms a second at 20 clusters and 10 Hz. Trained on 6,101 clusters from
+    L-CAS and their own recordings.
+  - **Following**: an unscented Kalman filter with nearest-neighbour association; a position filter that takes the
+    nearest candidate near the target's last place; and an online RBF-SVM re-identifier. It retrains every 30 s on
+    clusters labelled automatically (the followed target against other people, with stored object clusters as fixed
+    negatives) and is consulted only when the target is lost.
+  - **Results**: no AP. Precision 0.459 and 0.102 m position error on L-CAS against two 3D detectors, Koide et al.
+    2019 and Yan et al. 2020; following time, ID switches and precision on their own recordings. They state crowds
+    and dense occlusion as limits.
+  - **For this project**: its detection is a per-cluster classifier, DROW's per-cutout design with a 3D input, and
+    its persistence is a hand-built filter. It is not a comparison point: different sensor, different task metric. Two
+    ideas carry over, both recorded as proposals in `TODO.md`:
+    - **target re-identification by an online classifier on self-labelled data** -- the piece the ROS follow-me node
+      would need once TAKHeLiPeD's memory drives it, and their following metrics (time on target, ID switches) to
+      evaluate it;
+    - **retraining on the robot from its own labels**, which, turned to detection, is online adaptation to a place,
+      the condition under which this project's models fail most (test places unseen in training).
 - **Hou, Yu and Tao**, "BatchFormer: Learning to explore sample relationships for robust representation learning",
   IEEE/CVF CVPR 2022, pp. 7256-7266. The mechanism behind Li2Former's batched-spatial encoder, and why its
   reproduction at batch 1 is not Li2Former's regime (section 3.3.2).
@@ -1199,10 +1216,11 @@ Found on the way, through the papers above and the searches for them:
   - **Limits it states**: one person can give two detections, one per leg, and static objects are false positives
     without a tracker.
 
-Still behind a paywall, and the owner found no copy (2026-11-26): Chen et al., LoPF. Saved locally in `references/` (gitignored):
+Saved locally in `references/` (gitignored):
 Li2Former, Jia 2021, Jia 2022, JRDB (arXiv 1910.11792), BatchFormer (arXiv 2203.01522), Arreghini et al. 2026, and,
 fetched by the owner, Taipalus and Ahtiainen (DOI 10.1109/ROBIO.2011.6181529), Weinrich et al.
-(DOI 10.1109/ROMAN.2014.6926346) and Bouazizi et al. (DOI 10.1109/JIOT.2021.3127186).
+(DOI 10.1109/ROMAN.2014.6926346), Bouazizi et al. (DOI 10.1109/JIOT.2021.3127186) and Chen et al., LoPF
+(DOI 10.1109/TIM.2022.3212521).
 
 ---
 

@@ -38,6 +38,27 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LoPF read in full: a 3D per-cluster detector with an online re-identifier, not a comparison point; two ideas proposed (2026-11-26)
+
+*keywords: LoPF, Chen et al. TIM 2022, DOI 10.1109/TIM.2022.3212521, items 165 166 proposed, online SVM re-identification, L-CAS*
+
+The owner fetched Chen et al., "LoPF: An online LiDAR-only person-following framework" (IEEE TIM 71, 2022). It is in
+the gitignored `references/` and summarised in `docs/RESEARCH.md` section 7.5.
+- **What it is**: a Velodyne VLP-16 point cloud, clustered, with each cluster classified by a two-branch network: four
+  hand-made features, and an 8x8x4 occupancy cube through a small 3D U-Net. Cluster accuracy is 92.75%, against 85.5%
+  for the hand-made features alone and 88.25% for the cube alone.
+- **How it follows**: an unscented Kalman filter and a position filter track the target, and an online RBF-SVM
+  re-identifier, retrained every 30 s on self-labelled clusters, is used only when the target is lost.
+- **What it reports**: no AP on a benchmark this project uses. Precision 0.459 and 0.102 m position error on L-CAS,
+  and following time and ID switches on its own recordings.
+
+**Nothing changes before phase 4.** Its detection is DROW's per-cutout design moved to 3D clusters. Two ideas from it
+are proposed for after phase 4:
+- item 165, online adaptation to an unseen place from the robot's own labels: static structure as negatives, long
+  confident tracks as positives;
+- item 166, target re-identification and following metrics for the follow-me node, which waits on section E's
+  deployment question.
+
 ## Sixth-Sense's released model scored: 63.98% by this project's AP on the full circle, 10.32% by its own released scorer (2026-11-26)
 
 *keywords: item 164, sixth_sense_baseline.py, results/sixth_sense_baseline.json, detection_and_pose_metrics, recall cap, 63.98, 44.94, 10.32*
