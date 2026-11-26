@@ -1165,9 +1165,14 @@ Found on the way, through the papers above and the searches for them:
     - a frame in which nothing matches adds its false positives and drops its false negatives.
     Whether the stored labels are one ray or three per person has to be checked on the data before their numbers can
     be read.
-  - **Recorded, not used** (owner, 2026-11-26), then reopened the same day: the owner asked to add it as a dataset if
-    other detectors' numbers exist. They do not; the decision is pending. Its lasers sit at ankle and shin height, not
-    knee height, and its training labels are self-supervised rather than annotated.
+  - **Recorded, not used** (owner, 2026-11-26), then reopened the same day and **added as a fourth dataset before
+    phase 4** (owner): trained on the head camera's 64-ray crop, the one place its training labels exist, and tested
+    on the crop and on OptiTrack's full circle, on the split of their released model (`memory/data-model.md`). Its
+    lasers sit at ankle and shin height, not knee height, and its training labels are self-supervised rather than
+    annotated.
+  - **Their released model** is the paper's fully convolutional baseline: 32,360 parameters, a 43-ray receptive field
+    with circular padding, reading the row's 30 newest fused scans. `utils/sixth_sense_baseline.py` runs it and their
+    scorer as released, and scores the same outputs with this project's AP at 0.5 m.
 - **Jia, Hermans and Leibe**, "2D vs. 3D LiDAR-based person detection on mobile robots", IROS 2022, arXiv 2106.11239
   (saved, not yet read through). DR-SPAAM against CenterPoint on JRDB. Overall 3D wins, but on the persons the 2D
   laser actually sees they are about equal, and 2D is faster. That bears directly on what JRDB's 2D labels can be
