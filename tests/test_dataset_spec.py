@@ -28,7 +28,8 @@ from takheliped.datasets.frog_dataset import frog_laser_angles  # noqa: E402
 
 class TestTheTableSaysWhatTheDatasetIs:
     def test_every_dataset_this_project_trains_on_is_registered(self):
-        assert set(tak.DATASETS) == {"frog", "drow", "jrdb"}
+        # Sixth-Sense twice: its camera crop, trained and tested on, and its full circle, scored only.
+        assert set(tak.DATASETS) == {"frog", "drow", "jrdb", "sixth-sense", "sixth-sense-circle"}
 
     def test_frog_is_the_default_so_an_unchanged_command_is_an_unchanged_run(self):
         assert tak.DEFAULT_DATASET == "frog"
