@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Three stage-2 plug-ins built for the pre-phase-4 screens, and both chains' gates failed on a shape-key test (2026-11-26)
+
+*keywords: items 161 162 163, --afm, AdaptiveFocus, --circular, padding_mode circular, --batch-attention, BatchAttention, two_streams, queue_stage2_screens.py, SCREENS_GATE, network_shape exact keys*
+
+**All three are off by default, written tests first** (49 tests), and merged into main:
+- **`--circular`** (item 162): a full-circle scan read as a circle. Stage 1's median and neighbour features, the pad to
+  the U-Net's divisor, and every padded convolution wrap from the last beam to the first. It is exactly equivariant to a
+  turn of the sensor where the halvings divide the beam count; JRDB's 1,091 beams are padded to 1,096 from the other
+  end. It is refused on a scan that is not a full circle. It is a stored shape key: the same weights, read with
+  different arithmetic at the seam.
+- **`--batch-attention`** (item 163): BatchFormer's training-only stream (Hou et al. 2022) at the bottleneck. One
+  Transformer encoder layer (4 heads, a feed-forward as wide as the model, dropout 0.5) attends across every sector of
+  every scan in the batch, and the decoder and head run on the plain and the attended bottleneck with the loss on
+  both. The layer lives beside the network and is saved only in the resume file, so a checkpoint and its CPU cost are
+  the plain network's.
+- **`--afm`** (item 161): Li2Former's adaptive focusing, the paper's adaptive version, chosen by the owner and
+  recorded as an adaptation rather than a reproduction. Each positive beam's vote MSE is weighted by
+  `1.5 * 0.33^((l - L*)^2 / sigma^2)`, where `L*` is a moving average (rate 0.9, ours) and `sigma` the batch's spread.
+  The weight carries no gradient.
+
+`utils/queue_stage2_screens.py` screens them at one seed: batch attention and AFM on DROW (against 60.64%) and JRDB
+(against 71.11%), circular padding on JRDB. Each arm is its reference command plus one flag.
+
+**The chain's first launch was lost to a test.** Both chains' gates, the screens' at 15:14 and Sixth-Sense's at 15:17,
+failed on two tests in `test_train_takheliped.py`. They pin `network_shape`'s keys by exact equality, "so adding one
+is a decision", and `circular` is one. The full suite had not been run since the merge: its first run, beside the
+cutout's 4.9 GB scoring job, was stopped at 70% when headroom fell to 0.24 GB (`memory/gotchas.md`). The two expected
+dicts gained `circular=False`, and the full suite then passed on the idle host (2,674 passed, the flaky ROCm test
+deselected as the gate deselects it). The chains were relaunched about 25 minutes late, the screens first and the
+Sixth-Sense waiter behind them.
+
 ## LoPF read in full: a 3D per-cluster detector with an online re-identifier, not a comparison point; two ideas proposed (2026-11-26)
 
 *keywords: LoPF, Chen et al. TIM 2022, DOI 10.1109/TIM.2022.3212521, items 165 166 proposed, online SVM re-identification, L-CAS*
@@ -176,7 +207,11 @@ The gap is not explained further here. CPU timing of the cutout on JRDB's scans 
 
 The TAKHeLiPeD rows in that file are the script's default checkpoints, the superseded 2026-11-14 recipe (59.78% at
 stage 2), not the adopted one. The adopted recipe has not been through the sort; phase 4's readings give its 0.3 m AP.
-The train-split scoring is still running.
+
+**On its own training split** (`results/drow_t1_drspaam_jrdb_train.json`, the same scorer) the cutout reads 80.47%,
+8.76 pp above its test.
+
+The queue is complete, so TODO row A63.3 (b) is closed and deleted. This entry carries everything the row held.
 
 ## The owner's three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
 
