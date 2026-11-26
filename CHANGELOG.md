@@ -38,6 +38,41 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
+
+*keywords: items 165 166, identity_replay.py, frame_identities, motmetrics, time on target, SortTracker reported_ids, place_adaptation.py, StaticMap, track_positives, queue_identity.py, queue_adaptation.py*
+
+The owner: run both at seed 0 before phase 4, to see whether there is any gain. If there is, adopting the identity
+work (item 166) has to happen before freezing, since it changes the memory. The adaptation (item 165) gets its other
+seeds after freezing.
+
+**Identity over time** (item 166 (a), `identity_replay.py`):
+- the replay hands back, for every person the whole detector reports, the identity of the slot behind it
+  (`frame_identities`: slot and fill count, so a reused slot is a new identity);
+- SORT reports its track ids (`SortTracker.reported_ids`);
+- `motmetrics` scores IDF1 and ID switches at 0.5 m, and LoPF's time on target: each labelled person taken as the
+  target at first sight, the share of its frames still held by the identity that first found it;
+- each tracker is read at its val peak-F1 threshold;
+- JRDB's identities are its `label_id`s, kept under the loader's visibility rule.
+
+13 tests. A first run beside the JRDB batch-attention screen reached 3.5 GB with 1 GB of headroom left and was
+stopped; it is queued to run alone (`queue_identity.py`).
+
+**Online place adaptation** (item 165, `place_adaptation.py`):
+- a test recording streams through the whole detector live, starting from the frozen weights;
+- each frame takes one Adam step (1e-4) on that frame's self-labels;
+- negatives come from a room-frame static map: a return held for 10 s while the robot travelled 0.5 m;
+- positives, in the second arm, are the memory's tracks older than 3 s, above 0.9 and moved at least 0.5 m;
+- the adapting part is stage 2's per-beam head, the memory's rescoring head, or both;
+- the frozen detector runs through the same path on the same frames after a 10 s warm-up.
+
+14 tests. 28 arms are queued (`queue_adaptation.py`): JRDB, DROW and FROG after the identity replay, Sixth-Sense once
+its detector is trained.
+
+**Also this afternoon**: `pip install motmetrics` swapped numpy 2.5.5 into the venv for two minutes, under two
+running screens. Neither was harmed and no job started in the window. It was restored with numpy 1.26.4 and pandas
+2.2.3, which are pinned, and the trap is in `memory/gotchas.md`.
+
 ## The pre-phase-4 stage-2 screens, one seed each, as they land (2026-11-26)
 
 *keywords: items 161 162 163, queue_stage2_screens.py, batch_attention, circular, afm, 60.64, 71.11*
