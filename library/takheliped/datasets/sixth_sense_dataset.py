@@ -4,8 +4,10 @@ Sixth-Sense's recordings, read the way the owner designed it on 2026-11-26.
 Arreghini, Carlotti, Nava, Paolillo and Giusti (IDSIA), "Sixth-Sense: Self-Supervised Learning of Spatial Awareness of
 Humans from a Planar Lidar", IEEE ARSO 2026, arXiv 2502.21029; data on Zenodo, DOI 10.5281/zenodo.14936069, eleven
 HDF5 recordings under `<datapath>/<environment>/<recording>.h5`. A TIAGo robot carries a front laser at 95 mm and a
-rear one at 329 mm; the authors fuse the two into one 360-ray scan at 1 deg and 10 m (`scan_virtual_history`, the
-last 50 of them per row), which is the input here as it is theirs. Every row carries per-ray labels: an RGB-D body
+rear one at 329 mm; the authors fuse the two into one 360-ray scan at 1 deg and 10 m, which is the input here as it is
+theirs. `scan_virtual_history` holds 50 per row, **the row's own scan first** (index 0) and each older one moved into
+the current pose: index 0 equals the scan rebuilt from the row's raw lasers to the millimetre, where index -1 is 4.9 s
+old (measured 2026-11-26; their model reads indices 0-29 and its skip connection takes channel 0). Every row carries per-ray labels: an RGB-D body
 tracker's inside the head camera's 65 deg view (`humans_*_sensor`, `camera_fov_mask`), and on the `lab` recordings
 OptiTrack's over the full circle (`humans_*_optitrack`). A person is three rays, its own and one either side.
 
@@ -179,7 +181,7 @@ class SixthSense_Dataset(Logging):
         self.det_id, self.det_wp, self.idet2iscan = [], [], []
         for path in self.filenames:
             with h5py.File(path, "r") as f:
-                fused = np.asarray(f["scan_virtual_history"][:, -1, :], np.float32)
+                fused = np.asarray(f["scan_virtual_history"][:, 0, :], np.float32)       # the row's own scan
                 mask = np.asarray(f["camera_fov_mask"][:])
                 offset = label_offset(mask, f["tf_azure_kinect_depth_camera_link_wrt_base_link"][:])
                 base = np.asarray(f["tf_base_link_wrt_odom"][:], np.float64)

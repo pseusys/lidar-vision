@@ -56,9 +56,11 @@ def _write(path, rows, dropped, camera, base, people, optitrack=None):
     raw = rows + dropped
     path.parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(path, "w") as f:
-        scans = np.full((rows, 2, 360), 10.0, np.float32)
+        # Newest first, as theirs: index 0 is the row's own scan, the last an older one in the current pose.
+        scans = np.full((rows, 3, 360), 10.0, np.float32)
         for i in range(rows):
-            scans[i, -1] = 5.0 + 0.01 * np.arange(360) + i
+            scans[i, 0] = 5.0 + 0.01 * np.arange(360) + i
+            scans[i, -1] = 1.0
         f["scan_virtual_history"] = scans
         f["camera_fov_mask"] = np.stack([_mask(camera(i + dropped)) for i in range(rows)])
         presence, distance = zip(*(_rays(people(i)) for i in range(rows)))
@@ -173,10 +175,11 @@ class TestTheDataset:
             assert people[i][0][0] == 2.5 and abs(people[i][0][1] - math.radians(5)) <= math.radians(1.5)
         assert ds.idet2iscan[0] == {i: i for i in range(30)} and list(ds.det_id[0]) == list(range(30))
 
-    def test_the_crop_is_the_fused_scan_s_own_rays(self, recordings):
+    def test_the_crop_is_the_row_s_own_fused_scan_the_newest_in_its_history(self, recordings):
         ds = SixthSense_Dataset(recordings, split="train", verbose=False)
         with h5py.File(recordings / "corridor" / f"{SIXTH_SENSE_SPLITS['train'][0]}.h5", "r") as f:
-            full, mask = f["scan_virtual_history"][7, -1], f["camera_fov_mask"][7:8]
+            full, mask = f["scan_virtual_history"][7, 0], f["camera_fov_mask"][7:8]
+        assert (ds.scans[0][7] != 1.0).all()                        # not the oldest scan the history holds
         rays, _ = crop_window(mask_centre(mask)[0])
         np.testing.assert_array_equal(ds.scans[0][7], full[rays])
 
