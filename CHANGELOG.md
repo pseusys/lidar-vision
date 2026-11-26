@@ -84,6 +84,10 @@ the headline. The bars are DROW's stage-2 spread of 2.2-3.5 pp and JRDB's of 3.0
 | arm | dataset | test AP | reference | difference | best val (epoch) | reading |
 | --- | --- | ---: | ---: | ---: | --- | --- |
 | batch attention | DROW | 59.55% | 60.64% | -1.09 pp | 47.84% (10.75) against 47.73% (9.00) | tie; recall 82.3% against 80.7%, 1.88 false positives a frame against 1.54 |
+| batch attention | JRDB | 70.64% | 71.11% | -0.48 pp | 64.49% against 65.10% | tie; 15.2 false positives a frame against 13.9 |
+| circular padding | JRDB | 71.81% | 71.11% | +0.70 pp | 64.96% against 65.10% | tie; at 0.3, recall 90.8% against 92.7%, 14.2 false positives a frame against 13.9 |
+
+**Batch attention ties on both datasets** (-1.09 and -0.48 pp), so it does not go end to end and stays off.
 
 ## Three stage-2 plug-ins built for the pre-phase-4 screens, and both chains' gates failed on a shape-key test (2026-11-26)
 
