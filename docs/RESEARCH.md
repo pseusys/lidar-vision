@@ -338,6 +338,48 @@ all four combinations over one inference pass, is in [`../memory/performance-log
 rest of the numbers; the history is in [`../CHANGELOG.md`](../CHANGELOG.md). **Their code is used exactly as released** --
 the basin and the clamp are reported, not patched (owner's instruction, 2026-11-02).
 
+#### 3.3.2 Checked against the paper itself (2026-11-26)
+
+The owner obtained the published PDF (IEEE TIM vol. 73, 2024, article 8505612). It is kept locally, uncommitted, as
+`references/Yang2024_Li2Former_TIM.pdf`. What it settles:
+
+- **The architecture** (Section III, Fig. 2):
+  - 1-D convolutional backbone over cutouts (1x1, 3x3, 1x1 blocks with max pooling);
+  - three cascaded ODA blocks, each a temporal Transformer encoder in the main stream;
+  - a batched-spatial encoder in an auxiliary stream, used in training only and attending across `B x C` tokens, the
+    samples of a mini-batch and their cutouts;
+  - a time pooling that mixes average and max pooling with learned weights;
+  - two-layer MLP heads for class and position.
+  The code block in section 3.3 is this project's earlier reading and has none of the auxiliary stream; section 3.3.1
+  says so.
+- **The training recipe is in the paper** (Section IV-A3), although the repository has none:
+  - Adam, batch size 16, 40 epochs, learning rate 1e-4 decayed exponentially each iteration to 1e-6;
+  - `T = 5`, three ODA blocks (Table III), the adaptive focusing mechanism at alpha 1.5 and delta 0.33 (Table V);
+  - the same cutout parameters as DROW and DR-SPAAM;
+  - trained on an RTX 4090, tested on an RTX 2060.
+
+  This project's reproduction trained at batch 1 for 12 epochs (forced by memory). **At batch 1 the batched-spatial
+  encoder has nothing to attend across**, so it never trained the mechanism the paper adds. That is a cause the port
+  could not avoid on this hardware, and one the reproduction's 48.1% has to carry.
+- **The DROW figures are person AP**, Table I, DROW test:
+  - Li2Former-A (`T=5`): 76.4% at 0.5 m and 72.5% at 0.3 m, peak F1 72.0, EER 71.8;
+  - Li2Former without the AFM: 74.8%;
+  - 10.55 GFLOPs and 66.9 FPS on the RTX 2060.
+
+  The 76.4% equals DROW3's agnostic AUC by coincidence only. Their DROW **val** AP is 55.3% (Tables III and V), which
+  they attribute to val holding more distant people, the same val-test asymmetry this project measured.
+- **Their JRDB is not this project's JRDB.** Section IV-A1 synthesises 2D input from "a 10-cm horizontal slice around
+  human knee position" of JRDB's 3D point cloud and ignores labels under four points. The baselines in their JRDB
+  columns were scored on that input too (DROW `T=5` 76.5%, DR-SPAAM 76.8%). So their 81.4% cannot be set against any
+  number read from JRDB's 2D lasers.
+- **Their baseline rows** come from Jia et al. 2021's pseudo-label work, with and without pseudo labels (DROW `T=5`
+  69.8 / 72.6%, DR-SPAAM 69.9 / 71.1% on DROW). They are not DROW3's 71.7% or DR-SPAAM's 70.3% as this project quotes
+  them. Each cell keeps its own source.
+- **Speed on a robot** (Table VI, a Pepperl+Fuchs R2000, the RTX 2060 laptop): Li2Former-A at 28.6 FPS and 4.18 GB,
+  against DROW `T=1` at 50.7 and DR-SPAAM at 49.3. These are GPU figures, so they sit beside a CPU table, not in it.
+- **Their stated limits** (Section V): more parameters and a lower frame rate than CNN detectors, and trouble with
+  pedestrians moving fast.
+
 ### 3.4 LFE-Peaks and LFE-PPN — Amodeo et al. (2025)
 
 **Reference:** Amodeo, Pérez-Higueras, Merino, Caballero. *FROG: A new people detection dataset for knee-high 2D range finders*. Frontiers in Robotics and AI, 2025. arXiv:2306.08531.
@@ -1014,6 +1056,32 @@ The same trackers on LFE-Peaks' and LFE-PPN's detections (`../utils/tracker_swee
 | merge radius 0.30 -> 0.40 m (`PAPER.md`) | **21.9** | **~63** |
 
 ByteTrack trades far better than SORT on LFE-PPN's dense phantom field and about as well on LFE-Peaks, and the merge radius still dominates both: `PAPER.md`'s conclusion that no post-hoc stage beats a post-processing constant survives a 2022 tracker. Untuned CBMOT confidence (no decay) collapses AP on both detectors (49.8-51.2% and 36.6-39.4%), for the saturation reason above.
+
+### 7.5 Further work found through Li2Former's references (2026-11-26)
+
+Read in Li2Former's reference list. None is a baseline this project measures; each is a citation candidate for the
+paper's related work, with the point it would support.
+
+- **Taipalus and Ahtiainen**, "Human detection and tracking with knee-high mobile 2D LIDAR", IEEE ROBIO 2011,
+  pp. 1672-1677. The earliest knee-height 2D-LiDAR person detection on a mobile robot found here. It is the sensor
+  placement TAKHeLiPeD's name commits to, so it belongs at the head of the related work.
+- **Weinrich, Wengefeld, Schroeter and Gross**, "People detection and distinction of their walking aids in 2D laser
+  range data based on generic distance-invariant features", IEEE RO-MAN 2014, pp. 767-773. Classifying walking aids
+  in 2D laser data before DROW. It is the prior work for this project's per-class DROW reading and the inclusive
+  memory.
+- **Jia, Steinweg, Hermans and Leibe**, "Self-supervised person detection in 2D range data using a calibrated camera",
+  IEEE ICRA 2021, pp. 13301-13307, arXiv 2012.08890. The source of the DROW and JRDB baseline rows Li2Former quotes,
+  with and without pseudo labels. The first place to check this project's README-sourced JRDB cells.
+- **Martín-Martín et al.**, "JRDB: A dataset and benchmark of egocentric robot visual perception of humans in built
+  environments", IEEE TPAMI vol. 45 no. 6, 2023, pp. 6748-6765. The dataset's journal citation.
+- **Chen, Liu, Wu, Wang and Song**, "LoPF: An online LiDAR-only person-following framework", IEEE TIM vol. 71, 2022.
+  Person following from 2D LiDAR alone, the task this project's ROS follow-me node serves.
+- **Hou, Yu and Tao**, "BatchFormer: Learning to explore sample relationships for robust representation learning",
+  IEEE/CVF CVPR 2022, pp. 7256-7266. The mechanism behind Li2Former's batched-spatial encoder, and why its
+  reproduction at batch 1 is not Li2Former's regime (section 3.3.2).
+- **Bouazizi, Ye and Ohtsuki**, "2-D LiDAR-based approach for activity identification and fall detection", IEEE IoT
+  Journal vol. 9 no. 13, 2022; and **Wang, Chang, Yang and Xu**, "LiDAR-based dense pedestrian detection and
+  tracking", Applied Sciences vol. 12 no. 4, 2022. Further 2D-LiDAR human-perception work, context only.
 
 ---
 

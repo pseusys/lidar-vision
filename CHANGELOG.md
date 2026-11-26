@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Li2Former checked against its paper: the DROW figures stand, its JRDB figure is a different input, and the training recipe was published after all (2026-11-26)
+
+*keywords: item 79, item 159 proposed, references/Yang2024_Li2Former_TIM.pdf, Table I, Li2Former-A 76.4 72.5 peak-F1 72.0 EER 71.8, JRDB 10 cm knee-height slice of the 3D cloud, labels under 4 points ignored, Adam batch 16 40 epochs 1e-4 to 1e-6, BatchFormer batch 1, val 55.3, Taipalus 2011, Weinrich 2014, Jia 2021 pseudo labels*
+
+The owner obtained the PDF (IEEE TIM vol. 73, 2024). It is kept in a new, gitignored `references/` folder, since papers
+are copyrighted.
+
+| claim in this repository | the paper | verdict |
+| --- | --- | --- |
+| DROW 76.4% (Li2Former-A, `T=5`), 74.8% without the AFM, 72.5% at 0.3 m | Table I, DROW test, person AP | **confirmed**; peak F1 72.0 and EER 71.8 added |
+| 76.4% might be an agnostic AUC (it equals DROW3's) | person ("pedestrian") AP throughout | a coincidence |
+| JRDB 81.4%, "unchecked protocol" | a 10 cm knee-height slice of JRDB's **3D point cloud**, labels under 4 points ignored (Section IV-A1) | **not comparable** to any reading of JRDB's 2D lasers; marked so |
+| "no training recipe" | Section IV-A3: Adam, batch 16, 40 epochs, 1e-4 to 1e-6 per iteration, `T=5`, 3 ODA blocks, AFM alpha 1.5 / delta 0.33 | **wrong**: published in the paper, absent only from the repository |
+
+**What the recipe says about the reproduction (48.1%).** It trained at batch 1 for 12 epochs, forced by memory. The
+paper's batched-spatial encoder attends across the samples of a mini-batch, so at batch 1 it had nothing to attend to
+and never trained the mechanism the paper adds. Item 159 proposes a rerun under the published recipe for the phase-5
+discussion, with one epoch's memory measured first.
+
+**Also from the paper**:
+- Their DROW val AP is 55.3% against 76.4% on test, attributed to val's more distant people: the val-test asymmetry
+  this project measured.
+- Their DROW and JRDB baseline rows come from Jia et al. 2021's pseudo-label work.
+- They report GPU speed on a robot (28.6 FPS, against DROW's 50.7).
+
+Seven citation candidates from their reference list are in `docs/RESEARCH.md` section 7.5, led by Taipalus and
+Ahtiainen 2011, knee-high 2D-LiDAR detection on a mobile robot, and Weinrich et al. 2014, walking aids in 2D laser data.
+
+**Written into**: `memory/performance-log.md` (the Li2Former cells and footnote 2), `docs/RESEARCH.md` (sections 3.3.2
+and 7.5), `docs/ARCHITECTURE.md` and `docs/JRDB.temp.md` (the JRDB comparison), and `TODO.md` (items 79 and 159).
+
 ## Phase 4 prepared: the queue, the readings it needs, the release format, and DROW's densified bursts on `geometry-balanced` (2026-11-26)
 
 *keywords: item 134, utils/queue_phase4.py, utils/export_weights.py, safetensors 0.8.0, peak_f1, equal_error_rate, split_for_memory, calibrate_rescore reads the memory's dataset, merge_radius_sweep --apply, DENSIFIED_FROM, geometry-balanced-densified, 15747 of 17013 intervals, tests/test_phase4_queue.py, worktree phase4-prep merged*

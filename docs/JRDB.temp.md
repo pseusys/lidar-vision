@@ -192,6 +192,7 @@ Test is DR-SPAAM's 10 recordings, every labelled frame, 6,915 frames and 52,049 
 
 - **About 60%: the middle of the asked range, and about 25 pp under the published JRDB figures** (DR-SPAAM 84.9%, DROW3 82.9%, Li2Former 81.4%).
   That gap is not yet a measurement: the published figures are a README's, with split and class unverified, and no cutout detector has been retrained on these files, which is the comparison that counted on DROW.
+  **Li2Former's 81.4% is a different input** (checked against its paper, 2026-11-26): a 10 cm knee-height slice of JRDB's 3D point cloud, with labels under four points ignored, not the 2D lasers read here, so it is not a JRDB number this run can be set against.
 - **The memory adds nothing here** (-0.37 pp), where it added 3.5 pp on FROG and 22.6 on DROW.
   Its val AP peaked in the first epoch and never passed the candidates'; early stopping ended it at epoch 9.
   **Corrected 2026-11-21**: that was the stopping rule. Seeds 1 and 2 trained past JRDB's val (best epochs 33 and 52) and lift their candidates by +8.12 and +11.78 pp, to 64.86 and 69.88% (`CHANGELOG.md`).

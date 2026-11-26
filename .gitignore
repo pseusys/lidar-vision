@@ -55,3 +55,5 @@ checkpoints_jrdb
 # Trained weights of the proposed model, kept at the root so they survive a lost
 # checkpoints_three_horizon/. Weights are data: archived deliberately, never committed.
 weights_archive/
+# Third-party papers (PDFs) kept for checking citations. They are copyrighted: kept locally, never committed.
+references/
