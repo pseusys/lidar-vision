@@ -38,6 +38,55 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Adaptation's check and the appearance embedding built and chained after Sixth-Sense; Sixth-Sense's gate fixed (2026-11-27)
+
+*keywords: items 164 165 166, test_sixth_sense_queue circular, --labels oracle, static-clean, --optimizer sgd, --anchor, L2-SP, appearance_embedding.py, AppearanceHead, batch_hard_triplet, verification_pairs, appearance_jrdb_s0, free commit*
+
+**Sixth-Sense's gate failed at 01:41 on one test, and the recipe was right.**
+- The test compares Sixth-Sense's stage 2 with JRDB's phase-4 job flag for flag, expecting the dataset and the range
+  to be the only differences.
+- JRDB's job has carried `--circular` since the owner adopted circular padding. Sixth-Sense trains on the camera's
+  64-degree crop, an open arc that cannot be wrapped, so `circular: False` is a third, intended difference.
+- The test now says so. The queue was relaunched at 01:49 and its gate passed at 01:53.
+
+**Online adaptation: the check the owner asked for before dropping it** ("have we implemented it correctly? Maybe
+decreasing learning rate or slowing adaptation could work?"). `place_adaptation.py` gains two label arms that read the
+annotation, on annotated frames only:
+- `oracle`, the annotation itself, with every other beam and candidate background. Adapting on it must not hurt; if it
+  does, the loop is wrong.
+- `static-clean`, the static self-labels without the beams and candidates annotated people cover. It separates the
+  self-labels' noise (10.2% of people's beams on JRDB) from their one-sidedness.
+
+It also gains two step options:
+- `--optimizer sgd`, plain SGD;
+- `--anchor`, L2-SP's pull towards the frozen head (Li et al., ICML 2018).
+
+The suspect is Adam. It moves each parameter by about the learning rate per step whatever the gradient, so DROW's
+46,867 one-sided steps at 1e-4 allow up to 4.7 per parameter, and its stage-2 head did move by 3.74 in norm. SGD's
+step shrinks as the negatives are learnt. Twelve JRDB jobs lead `queue_adaptation.py`, at about 3.5 min each:
+- stage 2: the oracle and the cleaned labels at Adam 1e-4 and SGD 1e-2; static labels at Adam 1e-5 and 1e-6, SGD 1e-2
+  and 1e-3, and Adam 1e-4 with an anchor of 1;
+- the memory: the oracle, and static labels at SGD 1e-2 and at Adam 1e-6.
+
+**The appearance embedding, tried at seed 0 on JRDB** (`appearance_embedding.py`, the owner's call this morning).
+- **Detections**: every candidate on an annotated frame, matched one to one to a labelled person within 0.5 m, carries
+  that person's JRDB identity. Stage 2 is the full seed-0 network, the one the identity replay reads val and test
+  through, so the head trains in the feature space it will be used in.
+- **Head**: the candidate's decoder features, standardised, through a 64-unit MLP to a 32-d unit vector.
+- **Training**: Hermans et al.'s batch-hard triplet loss at margin 0.3, 3,000 Adam steps at 1e-3, the best of every
+  250 kept on val. Each batch holds 16 people x 4 detections from one recording within 10 s, so its negatives are the
+  people around at that moment.
+- **Go/no-go reading before the gallery uses it**: verification AUC on the pairs the gallery meets. A pair is an
+  earlier and a later detection in one recording, 0.2-3 s apart and within 2 m: same person or not. It is read on val
+  and test, against the cosine of the raw features. Chance is 0.5.
+- If it separates people, the gallery's choice of heir takes it next, tuned on val's identities and read once on test.
+
+**Neither runs beside Sixth-Sense's training.**
+- At 01:55 the training held 3.9 GB of commit and the host had 0.56 GB free. Steam and Edge were stopped, under the
+  owner's standing permission, which brought it back to 2.27 GB.
+- A JRDB replay beside that would risk both jobs, so one detached chain runs them after Sixth-Sense's queue: the
+  adaptation check, then the embedding (`queue_identity.py`'s `appearance_jrdb_s0`).
+
 ## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
 
 *keywords: items 165 166, identity_jrdb_s0.json, IDF1 46.5, time on target 21.4, adapt_jrdb, static label precision 10.2, track positives coasting logit, --no-coast*

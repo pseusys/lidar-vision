@@ -5,6 +5,10 @@
 switches and time on target for the memory and for SORT on its stage 2. It loads the split's candidates and scans,
 so it runs alone on the host, between two training chains.
 
+Then the appearance embedding the owner asked to try at seed 0 (2026-11-27): `appearance_embedding.py` trains a head
+on JRDB's training identities through the same stage 2 and reads its verification AUC on val and test, the go/no-go
+before the gallery uses it.
+
     python queue_identity.py --list
     python queue_identity.py
 """
@@ -14,10 +18,13 @@ from run_queue import CHECKPOINTS, REPO, Job, main
 RESULTS = REPO / "results"
 JRDB_STAGE2 = CHECKPOINTS / "jrdb_field_k5_enclose_s0" / BEST
 JRDB_MEMORY = CHECKPOINTS / "jrdb_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0" / "step3a_object_memory.best.pth"
+APPEARANCE = CHECKPOINTS / "jrdb_appearance_s0"
 
 JOBS = [Job(name="identity_jrdb_s0", outputs=(RESULTS / "identity_jrdb_s0.json",),
             cli=("identity_replay.py", "--dataset", "jrdb", "--stage2", str(JRDB_STAGE2), "--memory", str(JRDB_MEMORY),
-                 "--out", str(RESULTS / "identity_jrdb_s0.json")))]
+                 "--out", str(RESULTS / "identity_jrdb_s0.json"))),
+        Job(name="appearance_jrdb_s0", outputs=(APPEARANCE / "appearance.json",),
+            cli=("appearance_embedding.py", "--stage2", str(JRDB_STAGE2), "--out", str(APPEARANCE)))]
 
 
 if __name__ == "__main__":
