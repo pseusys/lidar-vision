@@ -115,7 +115,26 @@ of its own trainer, which scores the crop against OptiTrack's people.
   different points of the body.
 - The 0.5 m match radius would punish a constant offset between them. The scores' wider radii, and the released
   model's own 44.94%, are what to read it by.
-- **Stage 2 alone sits 6.5 pp under their released model on the crop.** The whole detector is still training.
+- **Stage 2 alone sits 6.5 pp under their released model on the crop.**
+
+**The memory helps on val and hurts on test** (`step3a_results.json`, 48 epochs, best at 40):
+
+| | val AP | test AP (crop) | at 0.3 m | FP / FN per frame (test) |
+| --- | ---: | ---: | ---: | --- |
+| stage 2's candidates | 82.89% | 38.44% | 35.73% | 2.053 / 0.061 |
+| whole detector | **87.26%** | **25.92%** | 22.90% | 1.637 / 0.065 |
+
+- **At the operating point the memory still trades well**: 99 false positives removed per false negative added.
+- **The ranking inverts**: on test the rescoring moves label-matched candidates by **-2.48 logits** and the rest by
+  **+1.92**, so AP falls 12.5 pp where val rises 4.4.
+- A memory boosts what persists and is consistent in the room. Three explanations fit a test-only inversion:
+  - people OptiTrack does not mark, who are real and persistent but count as false;
+  - a room frame that turns wrongly with the camera's pan, which the crop follows;
+  - a time lag between OptiTrack and the laser.
+- The memory is not trusted on this dataset until the full-circle scores and a look at the test recording separate
+  these. Its own match at 0.3 m (35.7 against 38.4% at 0.5 m) argues against a large constant offset in place.
+- The job exited 1 ten minutes after writing its results: the known ROCm teardown hang, killed by the queue's grace
+  (`memory/gotchas.md`), with its outputs complete.
 
 ## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
 
