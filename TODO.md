@@ -146,7 +146,17 @@ detector is trained.
 The static map labels 10.2% of people's beams as background, because people stand still. Track positives were broken
 in the first run, read off the silent coasting logit; fixed in 8e84bcb. Even fixed, they number 2 over the whole
 test. **DROW**: stage 2 adapting on static structure collapses the detector, 77.02 -> 34.73% whole over 46,867 one-sided
-steps. FROG and Sixth-Sense are running.
+steps. FROG, the control, loses too (86.60 -> 80.24%). 13 arms remain, paused 2026-11-26 21:30.
+
+**Owner, 2026-11-27**: "it seems weird to me that they fail so badly. Have we implemented it correctly? Maybe
+decreasing learning rate or slowing adaptation could work? If we proved it not to work however and nothing helps --
+then let's drop it now." So, before dropping it:
+- check the implementation with oracle labels (the true people as positives): adapting on correct labels must not
+  hurt;
+- then try slower adaptation: a smaller step, SGD instead of Adam (whose normalised steps keep pushing even when the
+  loss is tiny), and an anchor to the frozen weights.
+
+The remaining arms are not run.
 
 Earlier text -- what: while deployed, fine-tune stage 2's head (or a small adapter) on labels the detector gives itself in the current place: negatives from returns that never move in the room frame over many seconds, which odometry makes checkable, and positives from the memory's long, confident tracks; how: a replay of a test recording in time order, adapting online from its own first minutes and scored on the rest, against the frozen detector on the same frames; DROW and JRDB first, where the per-beam norm's condition holds; why: every measured failure of this project's models is a place unseen in training (`docs/ARCHITECTURE.md` section 4.1's condition), and an adaptation that needs no labels would act on exactly that; risk: self-labels confirm the detector's own mistakes, so static-structure negatives, which need no detector, should lead | not measured | ~2 days of code | proposed |
 | 3 | 166 | **identity over time: does the memory keep the same person in the same slot, and does a re-identification cue help where it does not** (proposed 2026-11-26 from LoPF; **revised the same day after the owner's question**: it needs no robot; **agreed by the owner the same day: at seed 0, before phase 4 -- adopting a cue changes the memory, so it is decided before freezing**) -- what: the memory associates by place alone (mutual nearest within a gate; featureless since 2026-11-25) and keeps an absent person about 9-10 s, which detection AP never tests, since a found person scores whatever slot holds them. Following does test it: a person who reappears after the slot has faded, far from where they were predicted, or after crossing someone else gets a new slot or someone else's; how: (a) **measure first, offline**, on the two datasets with identities -- JRDB's `label_id` (already read back by `trajectory_predictability.py`) and Sixth-Sense's three OptiTrack-marked people -- with each annotated person taken as the target at first sight: time on target, ID switches and IDF1, from replays of the test recordings; (b) **only if (a) shows switches**, an identity cue for association: an embedding from stage 2's decoder features, or shape and gait statistics, learned offline on identities or online per target as LoPF's is, scored by the same replay; the robot alone can show the closed loop (a follower that steers keeps its target in view), so the replay is the open-loop half; why: the follow-me node is the deployment the memory serves, and identity is what it needs and what no number here has measured. **(a) built 2026-11-26** (`identity_replay.py`: `evaluate` hands back each reported person's slot identity, SORT its track ids, `motmetrics` and LoPF's time on target at each tracker's val peak-F1 threshold; 13 tests); **JRDB queued** (`queue_identity.py`) to run alone between the screens and Sixth-Sense -- a first run beside a training job was stopped at 3.5 GB with 1 GB of headroom left; Sixth-Sense's identities, from its OptiTrack markers, follow once its seed 0 is trained **(a) measured on JRDB 2026-11-26** (`CHANGELOG.md`): the whole detector's IDF1 46.5%, 850 ID switches, **time on target 21.4%**, against SORT's 35.6% and 14.7%. Better than SORT, but a person keeps the identity that first found them for about a fifth of their frames. **(b) agreed by the owner (2026-11-26): built and tested before phase 4.** Design (owner): first split the switches by
@@ -160,8 +170,11 @@ the embedding is not built unless the gallery leaves swaps as the larger share. 
 (`CHANGELOG.md`): **IDF1 46.46 -> 50.13%, ID switches 850 -> 483, time on target 21.4 -> 28.4%**, with detections
 unchanged. The gallery was chosen on val (1.0 m, kept 1 s). Swaps rise from 72 to 207, wrong inheritances, which
 are now 43% of the switches, under churn's 57%; by the rule above, no embedding. An embedding would be the way to
-choose *which* lost identity a newcomer inherits. **Awaiting the owner**: adopt the gallery as the identity layer
-(recommended), and whether to try the embedding as its arbiter. Sixth-Sense's identities follow its detector; Sixth-Sense's (a) follows its detector | -- | (a) done, (b) ~2 days | (b) agreed |
+choose *which* lost identity a newcomer inherits. **Owner, 2026-11-27**:
+- **the gallery is adopted** as the identity layer: "just adopt it and move on";
+- **the appearance embedding is tried now, at seed 0 on JRDB**, with its other seeds after phase 4.
+
+Sixth-Sense's identities follow its detector | -- | (a) done, (b) gallery done, embedding ~2 days | gallery adopted; embedding at seed 0 |
 
 #### 1. The dataset chain -- A63, and the live front
 
