@@ -93,11 +93,18 @@ against the real data.
   model (44.94%), against 63-72% outside it.
 - **About 11 of the memory's 12.5 pp loss on the crop is the crop's own input to it.** From the full circle the memory
   is neutral in the same window (-1.3 pp).
-  - What the crop input adds is a room frame that turns with the camera and edges that things cross as it pans. This
-    check cannot tell those two apart.
+- **The cause is the moving field of view, not the turning frame.** The circle run was repeated with the memory fed
+  only the candidates inside each frame's window, in the circle's plain room frame. **It reads 26.35%** against those
+  candidates' 42.79%, the crop run's loss again.
+  - People cross the window's edges as the head pans, and the memory loses them there. The run kept the circle's
+    free-range profile, so the memory also saw open space where the removed candidates stood; the crop run itself does
+    not, and still loses as much.
 - Stage 2 gains 4.4 pp in the window from the full circle's context, at its edges at least.
-- **A pipeline fault of the crop view, not an architecture result.** The crop's whole-detector figure (25.92%) is not
-  reported as the detector's until it is found.
+- **A property of the crop protocol, not of the detector on a fixed sensor.**
+  - The crop exists because Sixth-Sense's training labels live in the camera's moving view.
+  - A deployed laser's field of view does not move, and the full circle, where the memory adds 7.3 pp, is the setting
+    that matches it.
+  - The crop's whole-detector figure (25.92%) is reported with this caveat, not as the detector's.
 
 ## Online adaptation checked and proposed for dropping: correct labels help, no self-label arm gains, and Adam was not the cause (2026-11-27)
 
