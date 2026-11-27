@@ -42,16 +42,16 @@ What the numbers decide:
 | | FROG | DROW | JRDB |
 | --- | --- | --- | --- |
 | scanner | Hokuyo UTM-30LX | SICK S300 (safety scanner) | two SICK LMS500 |
-| rated range | 0.1-30 m (white sheet), max 60 m | "distance measuring range" 30 m | not looked up (not on disk) |
-| rated accuracy | ±30 mm at 0.1-10 m, ±50 mm at 10-30 m | **not published** in the data sheet | not looked up |
-| angular step | 0.25° | 0.5° | - |
-| hardware field of view | 270° | 270° | - |
-| in the data | 720 beams / 180° | 450 beams / 225°, 37 cm above ground | loader assumes 541 / 270° |
-| nameplate rate | 40 Hz (25 ms/scan) | 12.5 Hz (paper) | - |
-| **measured rate** | **40.0 Hz** (mean over linked intervals, every file) | **12.7 Hz** (per-file mean, 12.4-12.7) | - |
-| timestamps | bunched: ~38 ms, ~38 ms, <0.1 ms; the median says 26.2 Hz | rounded to 0.05 s; the median says 10 Hz | - |
+| rated range | 0.1-30 m (white sheet), max 60 m | "distance measuring range" 30 m | 0.2-80 m working; 26 m at 10 % remission |
+| rated accuracy | ±30 mm at 0.1-10 m, ±50 mm at 10-30 m | **not published** in the data sheet | ±25 mm at 1-10 m, ±35 mm at 10-20 m systematic (a reseller's copy of SICK's sheet); 3 cm in the JRDB paper |
+| angular step | 0.25° | 0.5° | 0.167° (JRDB paper) |
+| hardware field of view | 270° | 270° | 190° each |
+| in the data | 720 beams / 180° | 450 beams / 225°, 37 cm above ground | 1,091 beams / 360°, the two lasers merged by DR-SPAAM's code |
+| nameplate rate | 40 Hz (25 ms/scan) | 12.5 Hz (paper) | 25 Hz (JRDB paper) |
+| **measured rate** | **40.0 Hz** (mean over linked intervals, every file) | **12.7 Hz** (per-file mean, 12.4-12.7) | **14.99 Hz**, the merged scan |
+| timestamps | bunched: ~38 ms, ~38 ms, <0.1 ms; the median says 26.2 Hz | rounded to 0.05 s; the median says 10 Hz | even: p10-p90 66.4-67.0 ms |
 
-Sources: Hokuyo's [UTM-30LX product page](https://www.hokuyo-aut.jp/search/single.php?serial=169); SICK's [S30B-2011BA data sheet](https://www.sick.com/media/pdf/5/45/845/dataSheet_S30B-2011BA_1026820_en.pdf) (response time 80 ms, warning field 8 m at 15 % reflectivity); Beyer, Hermans, Linder, Arras & Leibe, [Deep Person Detection in 2D Range Data](https://arxiv.org/abs/1804.02463), §II ("a SICK S300 laser scanner at 12.5 Hz and an angular resolution of 1/2 degree at 37 cm above ground").
+Sources: Hokuyo's [UTM-30LX product page](https://www.hokuyo-aut.jp/search/single.php?serial=169); SICK's [S30B-2011BA data sheet](https://www.sick.com/media/pdf/5/45/845/dataSheet_S30B-2011BA_1026820_en.pdf) (response time 80 ms, warning field 8 m at 15 % reflectivity); Beyer, Hermans, Linder, Arras & Leibe, [Deep Person Detection in 2D Range Data](https://arxiv.org/abs/1804.02463), §II ("a SICK S300 laser scanner at 12.5 Hz and an angular resolution of 1/2 degree at 37 cm above ground"); SICK's [LMS500-20000S01 data sheet](https://www.sick.com/media/pdf/5/45/045/dataSheet_LMS500-20000S01_1056468_en.pdf) (working and scanning range, aperture; the error lines were read from a reseller's copy of it); Martín-Martín et al., [JRDB](https://arxiv.org/abs/1910.11792) (the LMS500-20000's rate, step and accuracy as mounted).
 
 **DROW's timestamps are rounded to 0.05 s**, so its scan intervals are 0.05 s or 0.10 s (194k and 264k of them) and the median interval says 10 Hz. The true rate is the per-file mean, 12.7 Hz, matching the paper. Measured 2026-09-17 from the `time` column of every `DROWv2-data/*/*.csv`.
 
@@ -86,4 +86,22 @@ How DROW's annotators handled far or missing readings is not stated beyond the p
 
 ## JRDB
 
-Not on disk (manual registration, `gotchas.md`). Nothing is known about its noise yet.
+Measured 2026-11-27 (`scan_anomalies.py --dataset jrdb`, `results/scan_anomalies_jrdb.json`).
+It covers every extracted recording, train, val and test: 28,931 merged scans of 1,091 beams, 31.6M readings.
+
+- **No return is written as exactly 26.0 m**, past the driver's 25 m `range_max`: 11.26M readings, **35.7 %**.
+  Nothing is NaN, infinite, zero or negative; the smallest reading is 0.37 m.
+  The trainer's `--max-range-m 25` already reads 26.0 as the limit, so no loader change follows.
+- **Invalid readings are open space, as on FROG and DROW.** 64 % of them sit in runs of 26 frames or more, and 53 % in stretches over 20 beams wide.
+  They are rarer on people: 31.4 % of beams passing within 0.5 m of an annotated object, against 39.9 % elsewhere.
+- **One beam is almost never valid.** Beam 256 is invalid in 97.5 % of scans, against a per-beam median of 32.8 %.
+  It is one column of the merge, not a noise source.
+- **Spikes are rare**: 0.63 % of valid triples, 0.86 % near annotated objects; 1.6 % under 1 m.
+- **Jitter is small next to the 0.5 m match radius.**
+  Consecutive valid readings on one beam differ by a median of 4-6 mm under 10 m and 16-17 mm beyond, with a p90 of 40-60 mm under 5 m and 0.26 m at 10-20 m.
+  3.4-7.7 % of pairs differ by more than 0.5 m.
+  These are upper bounds: they include the robot's own motion (it moves in 21.6 % of half-second windows) and every step at an edge.
+  **The condition for odometry-compensated jitter does not fire on JRDB.**
+- **The rate is 14.99 Hz, evenly stamped** (p10-p90 66.4-67.0 ms), against the lasers' own 25 Hz: the merge resamples them.
+- **Labels run far past the lasers.** 860,561 labelled objects, 73,231 of them past the rated 26 m, the furthest at 80.1 m.
+  The loader and the trainer stop at 25 m (`JRDB_RANGE_LIMIT_M`).

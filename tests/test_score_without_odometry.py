@@ -71,3 +71,38 @@ def test_the_score_path_zeroes_the_split_it_scores():
     guarded = [n for n in ast.walk(tree) if isinstance(n, ast.If) and "no_odometry" in ast.unparse(n.test)
                and any(c in ast.walk(n) for c in calls)]
     assert guarded, "without_odometry is not under `args.no_odometry`"
+
+
+# ---- `--eval-drift-m-per-s`: the same memory scored on odometry that drifts, the robustness sweep any dataset can take
+
+
+def test_drift_is_off_unless_asked_for():
+    args = build_parser().parse_args(["score", "--stage2", "s2.pth"])
+    assert args.eval_drift_m_per_s == 0.0 and args.eval_heading_deg_per_s == 0.0
+    args = build_parser().parse_args(["score", "--stage2", "s2.pth", "--memory", "m.pth", "--eval-drift-m-per-s", "0.05",
+                                      "--eval-heading-deg-per-s", "0.5"])
+    assert args.eval_drift_m_per_s == 0.05 and args.eval_heading_deg_per_s == 0.5
+
+
+def test_drift_refuses_stage_two_alone_which_reads_no_pose():
+    args = build_parser().parse_args(["score", "--stage2", "s2.pth", "--eval-drift-m-per-s", "0.05"])
+    with pytest.raises(SystemExit, match="--memory"):
+        train_takheliped.score_checkpoint(args)
+
+
+def test_the_score_path_hands_the_drift_to_evaluate():
+    """Wiring: every `evaluate` call in `score_checkpoint` carries both drift flags, as `slot_experiments.py odometry`
+    passes them, so the sweep reads `evaluate`'s own corruption rather than a second one."""
+    tree = ast.parse(inspect.getsource(train_takheliped.score_checkpoint))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "evaluate"]
+    assert calls
+    for call in calls:
+        keywords = {k.arg: ast.unparse(k.value) for k in call.keywords}
+        assert keywords.get("drift_m_per_s") == "args.eval_drift_m_per_s"
+        assert keywords.get("heading_deg_per_s") == "args.eval_heading_deg_per_s"
+
+
+def test_the_results_say_which_drift_they_were_read_at():
+    source = inspect.getsource(train_takheliped.score_checkpoint)
+    assert "drift_m_per_s=args.eval_drift_m_per_s" in source.replace(" ", "")
+    assert "heading_deg_per_s=args.eval_heading_deg_per_s" in source.replace(" ", "")

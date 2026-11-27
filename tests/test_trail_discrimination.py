@@ -76,3 +76,26 @@ class TestTheAccounting:
         kept = [t for t in MIXED if t[0] >= L]
         assert fp_rm + sum(t[2] for t in kept) == sum(t[2] for t in MIXED)
         assert tp_lost + sum(t[1] for t in kept) == sum(t[1] for t in MIXED)
+
+
+class TestTheMergeRadius:
+    """The displacement bound's last open difference: LFE-Peaks' merge radius moved 0.40 -> 0.30 m between the 4.20 and the 2.58, so the
+    sweep takes the radius, and keys its cached detector pass on it so a replay at one radius never reads another's."""
+
+    def test_the_detector_takes_the_radius_and_keeps_its_default_without_one(self, monkeypatch):
+        import temporal_oracle
+        built = []
+        monkeypatch.setattr(temporal_oracle, "LFEPeaksDetector", lambda **kw: built.append(kw) or kw)
+        temporal_oracle._detector("lfe-peaks")
+        temporal_oracle._detector("lfe-peaks", merge_radius=0.4)
+        assert built == [{}, {"merge_radius": 0.4}]
+
+    def test_the_radius_is_refused_for_lfe_ppn_whose_suppression_is_not_a_merge(self):
+        import temporal_oracle
+        with pytest.raises(ValueError, match="lfe-peaks"):
+            temporal_oracle._detector("lfe-ppn", merge_radius=0.4)
+
+    def test_the_cache_key_is_unchanged_without_a_radius_and_carries_one_with_it(self):
+        from horizon_sweep import cache_tag
+        assert cache_tag("lfe-peaks", 0.3, 0.5, 0.6) == "lfe-peaks_0.3_0.5_0.6"
+        assert cache_tag("lfe-peaks", 0.3, 0.5, 0.6, merge_radius=0.4) == "lfe-peaks_0.3_0.5_0.6_merge0.4"

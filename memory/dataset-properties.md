@@ -402,8 +402,8 @@ per-object gap-bridging and a map does not help it.
   23.2%. **Do not quote 89.7% as an achievable target.** Measured properly on populated frames
   (`horizon_sweep.py --discrimination`), the best acausal trail-length filter reaches an
   exchange rate of **2.5 false positives per false negative**, and keyed on *displacement* --
-  the feature `docs/PAPER.md` actually argues for -- **4.20**, against SORT's 3.8 and the merge
-  radius's 21.9. The removal figure had no cost column and the cost column is most of the
+  the feature `docs/PAPER.md` actually argues for -- **2.58**, against SORT's 4.06 and the merge
+  radius's 21.9. (Earlier drafts said 4.20; it is not reproducible, `CHANGELOG.md` 2026-11-27.) The removal figure had no cost column and the cost column is most of the
   story.
 
 ## Per-dataset shape, and why numbers do not carry across
@@ -673,7 +673,11 @@ JRDB test, the adopted seed-0 whole detector (77.32%) and DROW3's cutout retrain
   - in `packard-poster-session_1`, a round pillar about 1.1 m away;
   - in `gates-159-group-meeting_0`, a door edge.
   They score low (median 0.59 against the 0.49 threshold), so they cost the high-recall end of the curve.
-  How much AP they cost is not measured.
+- **The near band, priced** (`jrdb_visibility.py --near-m 1.5`, labels and detections both cut).
+  Under 1.5 m, 3,838 seen people (7.4%), TAKHeLiPeD's whole detector reads 75.44% against the cutout's 80.26%, and its stage 2 64.41%.
+  Beyond 1.5 m it reads 76.04% against 69.70%.
+  At peak F1 it reports 0.89 detections a frame under 1.5 m, where 0.56 people stand, against the cutout's 0.41.
+  The pooled 77.32% is above both bands, so the near band is a weakness of its own, not a drag on the rest (`docs/ARCHITECTURE.md` section 6.3).
 - **The height cue undercounts tall things near the robot.** The Velodyne's vertical field cuts off their top, so the wall corner and the door edge sort as "low objects".
   "A tall structure" is therefore a floor and "a low object" a ceiling, most of all within 1.5 m.
   A person with no 2D box would sort as a tall structure: all six whole-detector samples drawn in that category are structures.

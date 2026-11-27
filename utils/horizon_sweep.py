@@ -39,6 +39,13 @@ from temporal_oracle import _detector, _detect_xy
 
 # ---------------------------------------------------------------- collection
 
+def cache_tag(detector: str, thresh: float, assoc: float, gate: float, merge_radius=None) -> str:
+    """The key of a cached detector pass: every setting the pass depends on, the merge radius only when overridden so the
+    passes cached at the default keep their names."""
+    tag = f"{detector}_{thresh}_{assoc}_{gate}"
+    return tag if merge_radius is None else f"{tag}_merge{merge_radius:g}"
+
+
 def dataset_rate(mode: str) -> float:
     """Frames per second of this FROG partition, read from the dataset every time.
 
@@ -54,7 +61,7 @@ def collect_recall(args):
     """One detector pass over annotated frames -> per-trajectory (frame, hit)."""
     ds = FROG_Dataset(split="test", mode="balanced", auto_download=False,
                       verbose=False)
-    det = _detector(args.detector)
+    det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
 
     tracks, hz_out = [], None
@@ -133,7 +140,7 @@ def collect_discrimination(args):
     """
     ds = FROG_Dataset(split="test", mode=args.mode, auto_download=False,
                       verbose=False)
-    det = _detector(args.detector)
+    det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
     hz = 1.0 / frame_period_s(ds.scan_time)
 
@@ -231,7 +238,7 @@ def collect_precision(args):
     """One detector pass over person-free frames -> phantom track frame lists."""
     ds = FROG_Dataset(split="test", mode="transferred", auto_download=False,
                       verbose=False)
-    det = _detector(args.detector)
+    det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
     hz = 1.0 / frame_period_s(ds.scan_time)
 
@@ -384,6 +391,9 @@ def main():
                     choices=["official", "transferred", "balanced"])
     ap.add_argument("--max-gap", type=int, default=0,
                     help="unmatched frames a trail survives before it breaks")
+    ap.add_argument("--merge-radius", type=float, default=None,
+                    help="lfe-peaks' leg-merge radius; its default, 0.30 m, reproduces the published AP. The displacement "
+                         "bound's 4.20 was read at the 0.40 m used before 2026-09-10")
     ap.add_argument("--cache", type=Path, default=_HERE / ".horizon_cache")
     args = ap.parse_args()
     if not (args.recall or args.precision or args.discrimination):
@@ -395,7 +405,7 @@ def main():
                    60.0, 120.0]
 
     args.cache.mkdir(exist_ok=True)
-    tag = f"{args.detector}_{args.thresh}_{args.assoc}_{args.gate}"
+    tag = cache_tag(args.detector, args.thresh, args.assoc, args.gate, args.merge_radius)
 
     if args.recall:
         f = args.cache / f"recall_{tag}.pkl"

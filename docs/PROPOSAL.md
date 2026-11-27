@@ -150,7 +150,7 @@ Every mechanism is scored by its **exchange rate**: how many false detections it
 | map of persistent scan returns per location | yes | 1.90 | 3.32 |
 | drop short-lived trails | no — idealised, sees the future | 2.54 | — |
 | SORT tracker (Bewley et al., *ICIP* 2016) | yes | 3.8 | 9.8 |
-| drop trails that never move | no — idealised, sees the future | 4.20 | — |
+| drop trails that never move | no — idealised, sees the future | 2.58 *(4.20 in the first draft, not reproducible)* | — |
 | **widen the detector's merging distance from 0.30 to 0.40 m** | yes | **21.9** | **~63** |
 
 Two reasons, and neither is about how long memory lasts:

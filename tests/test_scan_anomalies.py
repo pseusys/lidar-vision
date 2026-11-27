@@ -194,3 +194,33 @@ class TestScanAnomalies:
         report = format_report("test", checker.result())
         report.encode("ascii")
         assert "Missing returns" in report
+
+
+class TestJrdb:
+    """JRDB's merged scan: the two SICK LMS500s, read from the extracted `<recording>.bag.csv` with its `.bag.wp` labels."""
+
+    def test_the_lasers_are_in_the_sensor_table_with_a_source(self):
+        from scan_anomalies import DATASETS
+        sensor = SENSORS[DATASETS["jrdb"]["sensor"]]
+        assert "LMS500" in sensor.model and sensor.min_range_m == 0.2 and sensor.max_range_m == 26.0
+        assert sensor.source.startswith("https://www.sick.com/")
+
+    def test_the_no_return_marker_26_m_is_invalid_and_the_range_limit_is_not(self):
+        from scan_anomalies import DATASETS
+        no_return = DATASETS["jrdb"]["no_return_m"]
+        mask = invalid_mask(np.array([[25.0, 26.0, 12.7]], np.float32), no_return)
+        assert mask.tolist() == [[False, True, False]]
+
+    def test_segments_carry_the_scans_times_and_labels_of_every_split(self, tmp_path):
+        from scan_anomalies import jrdb_segments
+        for split, rows in (("test", 3), ("train", 2)):
+            (tmp_path / split).mkdir()
+            table = np.column_stack([np.arange(rows), 0.1 * np.arange(rows), np.full((rows, 4), 5.0)])
+            np.savetxt(tmp_path / split / f"rec_{split}.bag.csv", table, delimiter=",")
+            (tmp_path / split / f"rec_{split}.bag.wp").write_text("1,[[5.0, 0.2], [30.0, -1.0]]\n")
+        segments = {s.name.split("[")[0]: s for s in jrdb_segments(None, root=tmp_path)}
+        assert set(segments) == {"test/rec_test.bag.csv", "train/rec_train.bag.csv"}
+        test = segments["test/rec_test.bag.csv"]
+        assert test.scans.shape == (3, 4) and np.allclose(test.times, [0.0, 0.1, 0.2])
+        assert test.people[0] is None and test.people[2] is None
+        assert np.allclose(test.people[1], [[5.0, 0.2], [30.0, -1.0]])

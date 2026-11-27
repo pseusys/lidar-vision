@@ -3287,8 +3287,8 @@ def score_checkpoint(args) -> None:
     Without `--memory` it scores stage 2 alone (`score_stage2`), which is how a train-split AP is set beside a
     test AP of the same weights.
     """
-    if args.no_odometry and args.memory is None:
-        raise SystemExit("--no-odometry needs --memory: stage 2 alone reads no pose")
+    if (args.no_odometry or args.eval_drift_m_per_s or args.eval_heading_deg_per_s) and args.memory is None:
+        raise SystemExit("--no-odometry and the drift flags need --memory: stage 2 alone reads no pose")
     device, _ = detect_device()
     stage2_checkpoint = torch.load(args.stage2, map_location="cpu")
     if args.memory is None:
@@ -3319,7 +3319,10 @@ def score_checkpoint(args) -> None:
         split = with_class_features(split, int(stored["memory_classes"]))
         print("  every class's candidates, each one's class read beside its score and place, as this memory was trained", flush=True)
     model = object_memory(memory_checkpoint, split.data.features.shape[-1]).to(device)
-    results = dict(partitions=note, odometry=not args.no_odometry, test={})
+    results = dict(partitions=note, odometry=not args.no_odometry, test={},
+                   drift_m_per_s=args.eval_drift_m_per_s, heading_deg_per_s=args.eval_heading_deg_per_s)
+    if args.eval_drift_m_per_s or args.eval_heading_deg_per_s:
+        print(f"  odometry drifting at {args.eval_drift_m_per_s:g} m/s and {args.eval_heading_deg_per_s:g} deg/s", flush=True)
     for stride in args.test_strides:
         # Item 82's columns come off this same replay: `frames_out` hands back the frames it scored, so the
         # restricted reading costs no second pass and -- more to the point -- cannot be a second pass, since
@@ -3327,7 +3330,9 @@ def score_checkpoint(args) -> None:
         played = {} if args.eval_max_range_m else None
         results["test"][f"stride_{stride}"] = evaluate(model, split, device, stride, args.max_streams,
                                                        evaluation_segments(split, 0, 0, 0),
-                                                       extra_radii=EXTRA_TEST_RADII_M, frames_out=played, spec=spec)
+                                                       extra_radii=EXTRA_TEST_RADII_M, frames_out=played, spec=spec,
+                                                       drift_m_per_s=args.eval_drift_m_per_s,
+                                                       heading_deg_per_s=args.eval_heading_deg_per_s)
         c, m = (results["test"][f"stride_{stride}"][k] for k in ("candidates", "memory"))
         print(f"{args.split}, every {stride} annotated frame: "
               f"candidates AP {c['ap']:.2%} (0.3 m {c['ap_0.3m']:.2%}) P {c['precision']:.1%} "
@@ -3627,6 +3632,11 @@ def build_parser() -> argparse.ArgumentParser:
                             "which shapes the network, this narrows what a finished run is read on. 0 is off")
     score.add_argument("--no-odometry", action="store_true",
                        help="score the memory with every pose zeroed, as if the robot never moved; needs --memory")
+    score.add_argument("--eval-drift-m-per-s", type=float, default=0.0,
+                       help="score the memory on odometry whose position error grows at this rate (`perturb_poses`), the "
+                            "robustness sweep of `slot_experiments.py odometry` on any dataset; needs --memory")
+    score.add_argument("--eval-heading-deg-per-s", type=float, default=0.0,
+                       help="the heading half of that drift, degrees per second")
     score.add_argument("--out", type=Path, default=_HERE.parent / "results" / "score_results.json")
 
     step4 = sub.add_parser("step4")

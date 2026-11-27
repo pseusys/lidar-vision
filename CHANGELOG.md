@@ -38,6 +38,63 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Before phase 4, third pass: JRDB's near range is TAKHeLiPeD's weak band; the displacement oracle's 4.20 is not reproducible; JRDB's raw scans are clean; LFE stays at its published figures; jittered odometry queued (2026-11-27)
+
+*keywords: items 167 A48.x A49.c A40 A51.E11 134, jrdb_visibility --near-m, range_bands, by_range, jrdb_range_split.json, horizon_sweep --merge-radius, cache_tag, temporal_oracle _detector merge_radius, scan_anomalies --dataset jrdb, jrdb_segments, LMS500, 26.0 m no return, score --eval-drift-m-per-s --eval-heading-deg-per-s, queue_drift.py, 80.26, 75.44, 2.47, 2.58, 4.20, 35.7%*
+
+**The owner's answers**:
+- Sixth-Sense's recipe is approved, and the queue is unchanged;
+- item 167 is to be investigated now;
+- jittered odometry is to be screened early, since it may become a default for every phase-4 run;
+- the displacement oracle's fall is to be investigated soon ("if it's a bug, it might impact other numbers");
+- the LFE baselines take their authors' figures;
+- A49 runs now where it is an experiment.
+
+**Item 167: under 1.5 m TAKHeLiPeD trails the cutout; beyond it, it leads** (`jrdb_visibility.py --near-m`, which splits DR-SPAAM's AP with labels and detections both cut; 4 tests written first). JRDB test, seed 0, AP at 0.5 m:
+
+| | stage 2 | whole detector | cutout |
+| --- | ---: | ---: | ---: |
+| every range | 71.11% | 77.32% | 71.71% |
+| under 1.5 m, 3,838 seen people (7.4%) | 64.41% | 75.44% | **80.26%** |
+| 1.5 m and beyond | 70.30% | **76.04%** | 69.70% |
+| detections a frame at peak F1 under 1.5 m, against 0.56 people | 0.90 | 0.89 | 0.41 |
+
+- **near the robot, stage 2 trails the cutout by 15.9 pp and the whole detector by 4.8 pp.** The memory recovers 11.0 pp there, against 5.7 pp beyond;
+- TAKHeLiPeD over-reports near the robot and the cutout under-reports;
+- the pooled AP sits above both bands, so the near band is a weakness of its own, not a drag on the rest;
+- an untested reading places it as an architecture limit: a full-scan network sees width in beams, which grows as the range falls, while the cutout resamples to metres. No plug-in is proposed before phase 4. Written into `docs/ARCHITECTURE.md` section 6.3 and `memory/dataset-properties.md`.
+
+**A48.x: the displacement oracle's 4.20 is not reproducible, and nothing points at today's code.**
+- `horizon_sweep.py` takes `--merge-radius`, keyed into its cache, and `temporal_oracle._detector` passes it on (3 tests written first).
+- The cached control reproduces today's figure exactly: best **2.58** (0.10 m), 2.44 at 0.30 m.
+- At LFE-Peaks' earlier 0.40 m radius the bound reads **2.47**, 2.38 at 0.30 m: lower, not 4.20.
+- The radius had in any case moved on 2026-09-10, the day before 4.20 was recorded, so the 2026-10-10 hypothesis could not have held.
+- The code that produced 4.20 on 2026-09-11 was never committed: history runs from 481a5a8 (09-09) to c67c921 (09-18).
+- Heading interpolation (0.05), the association gate (0.02) and the merge radius are now all excluded.
+- 2.58 is reproduced three ways (`horizon_sweep.py`, `heading_ab.py`, today's control). The world transform under it passed the real-data alignment check (static structure within 1.5-4.4 cm on FROG).
+- **No bug is found in today's code**, so no other number moves.
+- The stale quotes of 4.20 as current are corrected in `memory/rejected-ideas.md`, `memory/dataset-properties.md`, `memory/slot-design-evidence.md` and `docs/PROPOSAL.md`. With the 2026-10-10 restatement, no place-keyed mechanism, not even the acausal oracles, beats SORT's 4.06.
+- `docs/PAPER.md` no longer blames the fall on the radius.
+
+**A49.c: JRDB's raw scans are clean** (`scan_anomalies.py --dataset jrdb`: the two LMS500s in `SENSORS`, a reader of the extracted files; 3 tests written first). Over 28,931 scans of every split:
+- no return is written as exactly 26.0 m, 35.7% of readings, and nothing is NaN, infinite, zero or negative;
+- invalid readings are open space, rarer on people (31.4% against 39.9%);
+- one beam of the merge (256) is invalid in 97.5% of scans;
+- spikes are 0.63% of valid triples;
+- the jitter median is 4-17 mm, with a p90 of 40-60 mm under 5 m. **A49.b's trigger does not fire on JRDB**;
+- the merged scan is evenly stamped at 14.99 Hz;
+- 73,231 labels lie past the rated 26 m.
+
+Written into `memory/noise-structure.md`, whose sensor table gains JRDB's column. The specs come from SICK's data sheet and the JRDB paper; the error lines were read from a reseller's copy, as stated there.
+
+**A40, decided (owner)**: the LFE baselines are reported at their authors' FROG figures, Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%. Their wrappers keep the 0.30 m that reproduces them, and 0.45 m, the AP optimum on the test recording, is not adopted (`memory/rejected-ideas.md`).
+
+**A51.E11, queued** (`utils/queue_drift.py`, 23 jobs, launched 15:09):
+- DROW's and JRDB's adopted seed-0 memories, each its control's exact command with `--train-drift-m-per-s 0.05 --train-heading-deg-per-s 2`;
+- both memories of each dataset scored at 0, 0.005, 0.02, 0.05 and 0.1 m/s of test drift;
+- the scoring goes through `train_takheliped.py score`, which gains `--eval-drift-m-per-s` and `--eval-heading-deg-per-s` (4 tests written first; refused without `--memory`);
+- the queue's own tests pin that each arm differs from its control in the two drift flags alone (8 tests).
+
 ## Before phase 4, second pass: Sixth-Sense's frozen stage 2 trails JRDB's recipe by 6.0 pp end to end; JRDB's false positives are structures, not missed labels; the identity gallery joins phase 4 (2026-11-27)
 
 *keywords: items 164 123 134 167, sixth_sense_frozen_stage2, CONDITION_STAGE2, sixth_sense name plug_ins tag, condition per view, IDENTITY phase4_identity, jrdb_false_positives.py, fit_columns, stitched_image0, velodyne_points, UPPER_YAW 0.085, 2D only 0.9%, near-range structure, parked robot, worktrees removed*

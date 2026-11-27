@@ -12,7 +12,8 @@ The answer picks the denoising mechanism, if any (`memory/noise-structure.md`), 
                       radius. Temporal averaging is only worth it if this is large.
     steps             A-B-B, the same thresholds: real motion, reported for scale and never to be filtered.
 
-Scans are read raw: FROG from `h5["scans"]` before `FROG_Dataset`'s clamp to 10 m, DROW from its CSV files. Robot motion is not
+Scans are read raw: FROG from `h5["scans"]` before `FROG_Dataset`'s clamp to 10 m, DROW from its CSV files, JRDB from the
+extraction's merged scan of its two lasers. Robot motion is not
 compensated, so part of the jitter and a few steps are the robot's own movement (FROG moves 1.88 cm per frame at p95).
 Files are cut into chunks of `CHUNK_FRAMES`, and runs and triples are not followed across a chunk boundary.
 No torch, no GPU, one chunk in memory at a time; still, do not run it beside a live training run (`memory/gotchas.md`).
@@ -21,6 +22,7 @@ Usage
 -----
     python scan_anomalies.py --dataset frog
     python scan_anomalies.py --dataset drow
+    python scan_anomalies.py --dataset jrdb
     python scan_anomalies.py --dataset frog --limit-files 1      # smoke run
 """
 
@@ -79,6 +81,12 @@ class Sensor:
 SENSORS: Dict[str, Sensor] = {
     "UTM-30LX": Sensor("Hokuyo UTM-30LX", 0.1, 30.0, "+-30 mm at 0.1-10 m, +-50 mm at 10-30 m", "https://www.hokuyo-aut.jp/search/single.php?serial=169"),
     "S300": Sensor("SICK S300", 0.0, 30.0, "not published", "https://www.sick.com/media/pdf/5/45/845/dataSheet_S30B-2011BA_1026820_en.pdf"),
+    # JRDB's two lasers, merged by the extraction into one 1,091-beam scan. The working range is 0.2-80 m; 26 m is the
+    # scanning range at 10% remission, the one a person's dark clothing meets, and the driver's `range_max` is 25 m.
+    # The error figures are SICK's, read from a reseller's copy of the same sheet; the JRDB paper gives 3 cm.
+    "LMS500": Sensor("two SICK LMS500-20000, merged", 0.2, 26.0,
+                     "+-25 mm at 1-10 m, +-35 mm at 10-20 m systematic; 7 / 9 mm statistical",
+                     "https://www.sick.com/media/pdf/5/45/045/dataSheet_LMS500-20000S01_1056468_en.pdf"),
 }
 
 # `no_return_m`: readings at or above it are the recording's own encoding of "no return". DROW's 29.96 m was measured
@@ -88,7 +96,7 @@ SENSORS: Dict[str, Sensor] = {
 DATASETS = {
     "frog": {"sensor": "UTM-30LX", "no_return_m": 60.5},
     "drow": {"sensor": "S300", "no_return_m": 29.95},
-    "jrdb": {"sensor": None, "no_return_m": None},
+    "jrdb": {"sensor": "LMS500", "no_return_m": 25.5},     # the driver writes no return as 26.0 m, past its 25 m `range_max`
 }
 
 
@@ -523,6 +531,22 @@ def drow_segments(limit_files: Optional[int]) -> Iterator[Segment]:
             yield Segment(f"{path.parent.name}/{path.name}[{start}:{start + len(part)}]", part[:, 2:].astype(np.float32), part[:, 1], people)
 
 
+def jrdb_segments(limit_files: Optional[int], root: Optional[Path] = None) -> Iterator[Segment]:
+    """Every extracted JRDB recording (train, val, test) in chunks: the merged scan of `<recording>.bag.csv` and its
+    `.bag.wp` labels as (range, angle), every label the extraction kept, seen or not; a scan without a line is unknown."""
+    from takheliped.datasets.jrdb_dataset import JRDB_Dataset
+    root = root or _LIBRARY / JRDB_DATA_PATH
+    for path in sorted(root.glob("*/*.bag.csv"))[:limit_files]:
+        scan_ids, times, scans = JRDB_Dataset._load_scan(str(path))
+        wp = path.with_name(path.name[:-len(".csv")] + ".wp")
+        labelled = dict(zip(*JRDB_Dataset._load_det(str(wp)))) if wp.exists() else {}
+        for start in range(0, len(scan_ids), CHUNK_FRAMES):
+            ids = scan_ids[start:start + CHUNK_FRAMES]
+            people = [labelled.get(int(i)) for i in ids]
+            yield Segment(f"{path.parent.name}/{path.name}[{start}:{start + len(ids)}]", scans[start:start + CHUNK_FRAMES],
+                          times[start:start + CHUNK_FRAMES].astype(np.float64), people)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset", choices=sorted(DATASETS), required=True)
@@ -533,12 +557,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None, help="JSON output (default: results/scan_anomalies_<dataset>.json)")
     args = ap.parse_args()
 
-    if args.dataset == "jrdb":
-        raise SystemExit(f"JRDB is not on disk ({_LIBRARY / JRDB_DATA_PATH}): it needs manual registration (memory/gotchas.md), and its sensors are not in SENSORS yet.")
     config = DATASETS[args.dataset]
     no_return_m = args.no_return_m if args.no_return_m is not None else config["no_return_m"]
-    angles = frog_laser_angles(720) if args.dataset == "frog" else laser_angles(450)
-    segments = frog_segments(args.limit_files) if args.dataset == "frog" else drow_segments(args.limit_files)
+    if args.dataset == "jrdb":
+        from takheliped.datasets.jrdb_dataset import jrdb_laser_angles
+        angles, segments = jrdb_laser_angles(), jrdb_segments(args.limit_files)
+    else:
+        angles = frog_laser_angles(720) if args.dataset == "frog" else laser_angles(450)
+        segments = frog_segments(args.limit_files) if args.dataset == "frog" else drow_segments(args.limit_files)
     checker = ScanAnomalies(SENSORS[config["sensor"]], np.asarray(angles, dtype=np.float64), no_return_m, jump_m=args.jump_m, agree_m=args.agree_m)
     for segment in segments:
         checker.add(segment)

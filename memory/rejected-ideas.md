@@ -541,13 +541,14 @@ Phantoms are furniture: static, long-lived, and fixed in the world while the rob
 | --- | --- |
 | detection-frequency per cell, exponentially forgetting | 0.57 |
 | background model from raw scan returns, keyed on hit rate | 1.90 (LFE-PPN 3.32) |
-| trail-length filter, *acausal oracle* | 2.54 |
-| displacement filter, *acausal oracle* | 4.20 |
-| *SORT, for reference* | *3.8* |
+| trail-length filter, *acausal oracle* | 2.37 |
+| displacement filter, *acausal oracle* | 2.58 |
+| *SORT, for reference* | *4.06* |
 | *merge radius, for reference* | *21.9* |
 
 **Why rejected.**
-Only the acausal displacement oracle beats SORT, and it is unreachable by construction and still 5x below a merge-radius tweak.
+No mechanism beats SORT, not even the acausal oracles, which are unreachable by construction; and a merge-radius tweak is 8.5x better than the best of them.
+The table is the 2026-10-10 restatement: before it, the trail oracle read 2.54 at the old frame rate and the displacement oracle 4.20, which beat SORT's 3.8; that 4.20 is not reproducible (`CHANGELOG.md` 2026-11-27).
 
 The 89.7% was measured on **person-free** frames, where a filter cannot destroy a true positive. It bounds *removal*, never *discrimination*, and the cost column turns out to be most of the story.
 
@@ -694,6 +695,10 @@ More sharply: **AP and the Tier 0 measurement disagree about the direction.** AP
 
 **What would reopen it.**
 A detector whose localisation error scales differently with range -- the premise is about localisation, and both detectors tested here share a backbone family. The code stays in place, defaulting to `slope = 0.0`, so that costs nothing to set up.
+
+**The constant 0.45 m is not adopted either (owner, 2026-11-27).** The LFE baselines are reported at their authors' published figures, FROG paper Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%.
+Their wrappers keep the 0.30 m that reproduces those figures, which the paper describes without a number.
+0.45 m is the AP optimum *on the test recording*, so adopting it would be tuning a baseline on test.
 
 ## Naive late-fusion temporal consensus (averaging confidence/position across recent frames)
 

@@ -65,8 +65,13 @@ from takheliped.utils.drow_utils import frame_period_s, project_cartesian_from_p
 from motion_analysis import build_tracks, to_world
 
 
-def _detector(name):
-    return LFEPeaksDetector() if name == "lfe-peaks" else LFEPPNDetector(score_thresh=0.01)
+def _detector(name, merge_radius=None):
+    """The published detector; `merge_radius` overrides LFE-Peaks' leg-merge radius (its default reproduces the paper)."""
+    if merge_radius is not None and name != "lfe-peaks":
+        raise ValueError("--merge-radius is lfe-peaks' leg merge; LFE-PPN suppresses whole person proposals instead")
+    if name == "lfe-peaks":
+        return LFEPeaksDetector() if merge_radius is None else LFEPeaksDetector(merge_radius=merge_radius)
+    return LFEPPNDetector(score_thresh=0.01)
 
 
 def _detect_xy(det, scan, angles, thresh):

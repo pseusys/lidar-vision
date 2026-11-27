@@ -734,8 +734,26 @@ false positives a frame are the highest of the three datasets. Read against the 
 Velodyne clouds, those on no one sit on structure edges and furniture, as the cutout's do. Almost none sit on a
 person the 3D labels missed: only 0.9% of JRDB's 2D boxes have no 3D label, and false positives land on labelled
 people's bearings at or below chance. One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked
-robot, which the cutout does not fire on. Its AP cost is unmeasured, and so is the near range's
-(`memory/dataset-properties.md`).
+robot, which the cutout does not fire on.
+
+**The near range is TAKHeLiPeD's weak band on JRDB** (`jrdb_visibility.py --near-m 1.5`, labels and detections both
+cut, 2026-11-27). AP at 0.5 m, seed 0:
+
+| JRDB test | stage 2 | whole detector | the cutout |
+| --- | ---: | ---: | ---: |
+| every range | 71.11% | **77.32%** | 71.71% |
+| under 1.5 m: 3,838 seen people, 7.4% | 64.41% | 75.44% | **80.26%** |
+| 1.5 m and beyond | 70.30% | **76.04%** | 69.70% |
+| detections a frame at peak F1, under 1.5 m (0.56 people a frame) | 0.90 | 0.89 | 0.41 |
+
+- Under 1.5 m the whole detector trails the cutout by 4.8 pp, and stage 2 by 15.9 pp. The memory recovers 11.0 pp
+  of it there, against 5.7 pp beyond. Beyond 1.5 m the whole detector leads by 6.3 pp.
+- Near the robot TAKHeLiPeD reports more than there are people, the cutout fewer.
+- A band's AP is not a share of the whole's: the pooled 77.32% sits above both bands, so dropping the near band does
+  not raise the rest.
+- **Not tested**: a full-scan network sees an object's width in beams, which grows as the range falls (at 0.7 m a
+  0.1 m leg spans about 25 of JRDB's beams), while the cutout resamples every window to a fixed width in metres. That
+  would place the near band as an architecture limit, and no plug-in is proposed for it before phase 4.
 
 ### 6.4 FROG under the same stage-3 changes
 

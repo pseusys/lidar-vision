@@ -71,7 +71,7 @@ python train_takheliped.py step3b --stage2 ../checkpoints_three_horizon/step2_ca
 #   step3b takes no --label-* flags: it reads the beam target, its radius and the dropout out of the stage-2
 #   checkpoint and prints them, because fine-tuning has to minimise the objective those weights already minimised.
 python train_takheliped.py step4 --stage2 ... --memory ... --joint ../checkpoints_three_horizon/step3b_joint.best.pth   # SORT and slot-count ablations, no training
-python scan_anomalies.py --dataset frog    # raw-scan noise report: no-return encodings, invalid runs, spikes, jitter, timestamps (also drow)
+python scan_anomalies.py --dataset frog    # raw-scan noise report: no-return encodings, invalid runs, spikes, jitter, timestamps (also drow, jrdb)
 
 # Another FROG partition. `--frog-mode` reaches every step that loads frames and is **stored in the checkpoint**,
 # so `evaluate.py` scores the partition the weights were trained on and refuses to put two in one pass. It also
@@ -349,6 +349,7 @@ python motion_analysis.py --headroom                     # of the people a stati
 python temporal_oracle.py                                # upper bound on what any trajectory reasoning could buy
 python horizon_sweep.py --detector lfe-peaks            # how long a horizon each oracle half actually needs
 python horizon_sweep.py --discrimination                # the role-C bound on POPULATED frames, where a filter can destroy people too
+python horizon_sweep.py --discrimination --merge-radius 0.4   # the same at LFE-Peaks' pre-2026-09-10 merge radius, cached under its own key
 python range_probe.py                                   # recall vs range, and the sub-threshold miss budget
 python repr_probe.py                                    # scale vs capacity, 1-NN over four window parameterisations
 python odometry_alignment.py --dataset jrdb              # do the scans and the odometry agree? static structure across moving pairs, against yaw / mirror / heading alternatives and clock shifts
@@ -447,6 +448,7 @@ python queue_jrdb_cutout.py --list
 #             checkpoints_jrdb/drow_t1_drspaam_jrdb.resume.pth; only the epoch in progress is lost
 # How much of a JRDB false-positive count is people the visibility rule drops: the same detections scored DR-SPAAM's
 # way, with the unseen labels ignored, and with every label; each side is merged into results/jrdb_visibility.json.
+# Each side also carries DR-SPAAM's AP split at --near-m (1.5 m by default), labels and detections both cut ("by_range").
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --stage2 <run>/step2_calibration.best.pth --memory <run>/step3a_object_memory.best.pth
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --cutout checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
 # What the false positives on no one sit on, from the rosbags' stitched panorama and Velodyne clouds: each one's bearing
@@ -560,6 +562,9 @@ python train_takheliped.py step3a --dataset jrdb --stage2 <fold0 best> --fold-st
 # The same memory scored as if the robot never moved (every pose zeroed): what its odometry is worth to it.
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
     --out ../results/odometry_rescore_<run>_no_odometry.json
+# The same memory scored on odometry that drifts (`perturb_poses`), slot_experiments.py odometry's sweep on any dataset:
+python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1     --eval-drift-m-per-s 0.05 --eval-heading-deg-per-s 0.5 --out ../results/<name>.json
+# DROW's and JRDB's adopted memories retrained on drifting odometry, then both swept at 0-0.1 m/s: python queue_drift.py --list
 
 # the whole DROW chain, with the two stage-2 arms that make its number readable
 python queue_drow.py --list
