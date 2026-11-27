@@ -24,7 +24,8 @@ sys.path.insert(0, str(UTILS.parent / "library"))
 
 from takheliped.detectors.takheliped import CalibrationNetwork, ObjectMemory, SlotRules  # noqa: E402
 from train_takheliped import FrameSplit  # noqa: E402
-from place_adaptation import (StaticMap, adapted_parameters, beam_labels, candidate_labels, play, track_positives)  # noqa: E402
+from place_adaptation import (StaticMap, adapted_parameters, beam_labels, candidate_labels, frame_labels, make_optimizer, play,  # noqa: E402
+                              track_positives)
 
 
 class TestTheStaticMap:
@@ -102,16 +103,70 @@ class TestTheLabels:
         assert target.tolist()[:2] == [True, False] and mask.tolist() == [True, True, False]
 
 
-def _split(frames=60, beams=64):
+class TestTheCheckArms:
+    """Two label arms that read the annotation, to check the machinery rather than to adapt (owner, 2026-11-27: "have we
+    implemented it correctly?"). The oracle is the annotation itself -- annotated people are people, every other beam is
+    background -- so adapting on it must not hurt, or the loop is wrong. The cleaned static arm is the self-labels with
+    every beam an annotated person covers taken out of the background, which separates the labels' noise from their
+    one-sidedness. Both learn only where a frame is annotated."""
+
+    static = np.array([True, True, False, False, True, False])
+    covered = np.array([False, True, False, False, False, True])
+    tracks = np.array([[1.0, 2.0]])
+    annotated = np.array([[0.0, 3.0]])
+
+    def test_the_self_label_arms_ignore_the_annotation(self):
+        background, people = frame_labels("static", self.static, self.tracks, self.annotated, self.covered)
+        assert background.tolist() == self.static.tolist() and len(people) == 0
+        background, people = frame_labels("static+tracks", self.static, self.tracks, None, None)
+        assert background.tolist() == self.static.tolist()
+        np.testing.assert_allclose(people, self.tracks)
+
+    def test_the_oracle_is_the_annotation_with_every_other_beam_background(self):
+        background, people = frame_labels("oracle", self.static, self.tracks, self.annotated, self.covered)
+        assert background.all()
+        np.testing.assert_allclose(people, self.annotated)
+
+    def test_the_cleaned_static_arm_drops_the_annotated_people_from_the_background_and_adds_no_one(self):
+        background, people = frame_labels("static-clean", self.static, self.tracks, self.annotated, self.covered)
+        assert background.tolist() == [True, False, False, False, True, False] and len(people) == 0
+
+    def test_the_annotation_arms_have_nothing_to_teach_on_an_unannotated_frame(self):
+        assert frame_labels("oracle", self.static, self.tracks, None, None) is None
+        assert frame_labels("static-clean", self.static, self.tracks, None, None) is None
+
+
+class TestTheStepSize:
+    """Adam moves every parameter by about the learning rate per step whatever the gradient, so thousands of one-sided
+    steps drift a head by thousands of learning rates; plain SGD's step shrinks with the loss. The anchor (L2-SP, Li et
+    al. 2018) pulls the adapted head back towards its frozen weights."""
+
+    def test_sgd_is_plain_sgd(self):
+        p = torch.nn.Parameter(torch.zeros(3))
+        sgd = make_optimizer([p], "sgd", 0.1)
+        assert type(sgd) is torch.optim.SGD and sgd.defaults["momentum"] == 0
+        assert type(make_optimizer([p], "adam", 0.1)) is torch.optim.Adam
+
+    def test_an_anchor_keeps_the_head_near_its_frozen_weights(self):
+        net, memory = _nets()
+        common = dict(adapt="stage2", labels="oracle", device="cpu", warmup_s=1.0, lr=1e-2, labelling=dict(
+            vote_collect_radius=0.4, nearest=True, sigma_m=0.0), static=dict(window_s=1.0, travel_m=0.1))
+        free = play(net, memory, _split(), **common)["head_moved"]
+        anchored = play(net, memory, _split(), anchor=10.0, **common)["head_moved"]
+        assert 0.0 < anchored < 0.5 * free
+
+
+def _split(frames=60, beams=64, annotated_every=1):
     """The robot drives at 0.5 m/s towards a wall 6 m ahead, fixed in the room; a person stays 2 m in front of it."""
     angles = np.linspace(-math.pi / 4, math.pi / 4, beams)
     robot_x = 0.05 * np.arange(frames)
     scans = ((6.0 - robot_x)[:, None] / np.cos(angles)[None, :]).astype(np.float32)
     scans[:, 30:34] = 2.0
     poses = np.stack([robot_x, np.zeros(frames), np.zeros(frames)], 1).astype(np.float32)
-    people = [np.array([[2.0, 0.0]])] * frames
-    xy = [np.array([[0.0, 2.0]])] * frames
-    return FrameSplit(scans, poses, np.zeros(frames, int), np.arange(frames), people, xy, [()] * frames, time=np.arange(frames) / 10.0)
+    annotated = np.arange(0, frames, annotated_every)
+    people = [np.array([[2.0, 0.0]])] * len(annotated)
+    xy = [np.array([[0.0, 2.0]])] * len(annotated)
+    return FrameSplit(scans, poses, np.zeros(frames, int), annotated, people, xy, [()] * len(annotated), time=np.arange(frames) / 10.0)
 
 
 def _nets(beams=64):
@@ -144,3 +199,9 @@ class TestTheStream:
             vote_collect_radius=0.4, nearest=True, sigma_m=0.0), static=dict(window_s=1.0, travel_m=0.1))
         assert torch.equal(net.head.weight, head) and torch.equal(net.stem.weight, rest)       # the caller's copy is frozen
         assert result["steps"] > 0 and result["head_moved"] > 0.0
+
+    def test_the_oracle_steps_on_every_annotated_frame_and_only_there(self):
+        net, memory = _nets()
+        result = play(net, memory, _split(annotated_every=3), adapt="both", labels="oracle", device="cpu", warmup_s=1.0, labelling=dict(
+            vote_collect_radius=0.4, nearest=True, sigma_m=0.0), static=dict(window_s=1.0, travel_m=0.1))
+        assert result["steps"] == 20 and result["person_beams"] > 0 and result["background_beams"] > 0

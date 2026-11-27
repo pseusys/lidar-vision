@@ -14,7 +14,20 @@ step on that frame's self-labels:
 Three parts may adapt (`adapt`): stage 2's per-beam head, the memory's rescoring head, or both; `none` is the frozen
 detector through the same path, the comparison every arm is read against, on the same frames after the same warm-up.
 
+Every adapting arm of the first screen collapsed, so two more label arms check the machinery rather than adapt (owner,
+2026-11-27), and both read the annotation, on annotated frames only:
+
+- **`oracle`** is the annotation itself: annotated people are people, every other beam and candidate background. It must
+  not hurt; if it does, the loop is wrong. On DROW it knows only the person class;
+- **`static-clean`** is the static self-labels with every beam and candidate an annotated person covers taken out of the
+  background, which separates the self-labels' noise from their one-sidedness.
+
+The step size is the other suspect: Adam moves each parameter by about `lr` per step whatever the gradient, so a long
+recording of one-sided steps drifts a head by thousands of learning rates. `--optimizer sgd` takes plain SGD, whose step
+shrinks with the loss, and `--anchor` adds L2-SP's pull back to the frozen weights (Li et al., ICML 2018).
+
     python place_adaptation.py --memory <step3a best> --adapt both --labels static+tracks --out ../results/adapt_jrdb_both_tracks.json
+    python place_adaptation.py --memory <step3a best> --adapt stage2 --labels static --optimizer sgd --lr 1e-2 --out ...
 
 It loads the split's scans: run it only with no training job alive (`memory/gotchas.md`).
 """
@@ -34,7 +47,10 @@ from train_takheliped import (DATASETS, DEFAULT_DATASET, DEFAULT_MODE, MATCH_RAD
                               reads_candidate_features, recording_bounds, score_detections, stage2_training)
 
 ADAPTS = ("none", "stage2", "memory", "both")
-LABELS = ("static", "static+tracks")
+#: The two self-label arms, then the two that read the annotation to check the machinery.
+LABELS = ("static", "static+tracks", "static-clean", "oracle")
+ANNOTATION_LABELS = ("static-clean", "oracle")
+OPTIMIZERS = ("adam", "sgd")
 #: One Adam step per frame at this rate; the owner set the arms, the step size is the agent's.
 LEARNING_RATE = 1e-4
 WARMUP_S = 10.0
@@ -124,13 +140,40 @@ def beam_labels(scan: np.ndarray, angles: np.ndarray, static: np.ndarray, people
     return class_columns(labels, tuple(class_ids)), votes, ignore
 
 
+def _near(xy: np.ndarray, people_xy: np.ndarray) -> np.ndarray:
+    """Which of `xy` `[N, 2]` lie within the match radius of one of `people_xy` `[P, 2]`."""
+    xy, people_xy = np.asarray(xy, np.float64).reshape(-1, 2), np.asarray(people_xy, np.float64).reshape(-1, 2)
+    return (np.linalg.norm(xy[:, None] - people_xy[None], axis=-1) <= MATCH_RADIUS_M).any(1) if len(people_xy) else np.zeros(len(xy), bool)
+
+
 def candidate_labels(cand_xy: np.ndarray, cand_valid: np.ndarray, people_xy: np.ndarray, on_static: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """The memory's targets: a candidate within the match radius of a tracked person is a person, one on static structure
     is not, and the rest leave the loss (`mask` False)."""
-    cand_xy, people_xy = np.asarray(cand_xy, np.float64).reshape(-1, 2), np.asarray(people_xy, np.float64).reshape(-1, 2)
-    near = (np.linalg.norm(cand_xy[:, None] - people_xy[None], axis=-1) <= MATCH_RADIUS_M).any(1) if len(people_xy) else np.zeros(len(cand_xy), bool)
+    near = _near(cand_xy, people_xy)
     background = np.asarray(on_static, bool) & ~near
     return near, np.asarray(cand_valid, bool) & (near | background)
+
+
+def frame_labels(kind: str, static: np.ndarray, tracks: np.ndarray, annotated: Optional[np.ndarray],
+                 covered: Optional[np.ndarray]) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """One frame's background beams and people `[P, 2]` under the label arm `kind`, or None where it has nothing to teach.
+    `static` and `static+tracks` are the self-labels (`static` beams, the memory's `tracks`); `static-clean` takes out of
+    the static background every beam an `annotated` person `covered`, and adds no one; `oracle` is the annotation, every
+    beam it does not make a person being background. The last two need an annotated frame."""
+    if kind in ANNOTATION_LABELS and annotated is None:
+        return None
+    if kind == "oracle":
+        return np.ones_like(static, dtype=bool), np.asarray(annotated, np.float64).reshape(-1, 2)
+    if kind == "static-clean":
+        return static & ~covered, np.zeros((0, 2))
+    return static, tracks if kind == "static+tracks" else np.zeros((0, 2))
+
+
+def make_optimizer(parameters: List[torch.nn.Parameter], kind: str, lr: float) -> torch.optim.Optimizer:
+    """Adam, or plain SGD (no momentum), whose step shrinks with the gradient where Adam's does not."""
+    if kind not in OPTIMIZERS:
+        raise ValueError(f"optimizer is one of {OPTIMIZERS}")
+    return torch.optim.Adam(parameters, lr=lr) if kind == "adam" else torch.optim.SGD(parameters, lr=lr)
 
 
 def adapted_parameters(net: CalibrationNetwork, memory: ObjectMemory, adapt: str) -> List[torch.nn.Parameter]:
@@ -152,10 +195,11 @@ def _world(points_robot: np.ndarray, pose: np.ndarray) -> np.ndarray:
 
 def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, adapt: str, labels: str, device, labelling: dict,
          static: Optional[dict] = None, warmup_s: float = WARMUP_S, lr: float = LEARNING_RATE, class_ids: Sequence[int] = (3,),
-         period_frames: int = 32) -> Dict[str, object]:
+         period_frames: int = 32, optimizer: str = "adam", anchor: float = 0.0) -> Dict[str, object]:
     """Play every recording of `split` through the whole detector from copies of the frozen `net` and `memory`, adapting
-    `adapt` on the `labels` arm; score every annotated frame after `warmup_s`. Returns the scored frames (`memory`,
-    `candidates`), how many steps were taken, how far stage 2's head moved, and the label counts."""
+    `adapt` on the `labels` arm with `optimizer` at `lr`, plus `anchor` times the squared distance of the adapted
+    parameters from their frozen values; score every annotated frame after `warmup_s`. Returns the scored frames
+    (`memory`, `candidates`), how many steps were taken, how far stage 2's head moved, and the label counts."""
     if adapt not in ADAPTS or labels not in LABELS:
         raise ValueError(f"adapt is one of {ADAPTS}, labels one of {LABELS}")
     angles = net.angles.cpu().numpy().astype(np.float64)
@@ -163,7 +207,7 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
     periods = frame_periods(split.time, offsets, lengths, period_frames)
     people_at = {int(f): i for i, f in enumerate(split.annotated)}
     frames_memory, frames_candidates = [], []
-    steps, moved, counts = 0, 0.0, dict(static_beams=0, person_beams=0, labelled_candidates=0, track_people=0)
+    steps, moved, counts = 0, 0.0, dict(background_beams=0, person_beams=0, labelled_candidates=0, track_people=0)
     for offset, length in zip(offsets, lengths):
         stage2, mem = copy.deepcopy(net).to(device).eval(), copy.deepcopy(memory).to(device).eval()
         for p in (*stage2.parameters(), *mem.parameters()):
@@ -171,13 +215,14 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
         trained = adapted_parameters(stage2, mem, adapt)
         for p in trained:
             p.requires_grad_(True)
-        optimizer = torch.optim.Adam(trained, lr=lr) if trained else None
+        frozen = [p.detach().clone() for p in trained]
+        step_rule = make_optimizer(trained, optimizer, lr) if trained else None
         head_before = stage2.head.weight.detach().clone()
         smap, state = StaticMap(**(static or {})), None
         start = float(split.time[offset])
         for f in range(int(offset), int(offset + length)):
             t, pose = float(split.time[f]) - start, split.poses[f].astype(np.float64)
-            with torch.set_grad_enabled(optimizer is not None):
+            with torch.set_grad_enabled(step_rule is not None):
                 joint, state = joint_step(stage2, mem, torch.from_numpy(split.scans[f][None]).to(device), torch.from_numpy(split.poses[f][None]).to(device),
                                           torch.from_numpy(np.asarray([periods[f]], np.float32)).to(device), state)
             if f in people_at and t >= warmup_s:
@@ -188,22 +233,32 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
                 slot_xy = joint.memory.slot_xy[0].detach().cpu().numpy()
                 frames_candidates.append((score[valid], xy[valid], gt))
                 frames_memory.append((np.concatenate([cand_p[valid], slot_p[report]]), np.concatenate([xy[valid], slot_xy[report]]), gt))
-            if optimizer is None:
+            if step_rule is None:
                 state = detach_joint(state)
                 continue
-            # The frame's self-labels. The static map learns from every frame an adapting run plays.
+            # The frame's labels. The static map learns from every frame an adapting run plays.
             scan = anchor_ranges(split.scans[f], stage2.max_range_m)
             returns = scan < stage2.max_range_m - 1e-3
             world = _world(np.stack([scan * np.cos(angles), scan * np.sin(angles)], 1), pose)
             static_beams = np.zeros(len(scan), bool)
             static_beams[returns] = smap.observe(world[returns], t, pose[:2])
             slots, events = joint.memory.slots, joint.memory.events
-            people = track_positives(slots.alive, slots.age_s, slots.position, slots.origin, events.matched, events.match_index,
+            tracks = track_positives(slots.alive, slots.age_s, slots.position, slots.origin, events.matched, events.match_index,
                                      joint.memory.candidate_logit, joint.cand_xy) if labels == "static+tracks" else np.zeros((0, 2))
-            counts["track_people"] += len(people)
-            loss = torch.zeros((), device=device)
+            annotated = split.people_xy[people_at[f]] if f in people_at else None
+            covered = None
+            if annotated is not None and labels in ANNOTATION_LABELS:
+                covered = make_targets(scan, angles, {3: [tuple(p) for p in _polar(annotated)]}, vote_collect_radius=labelling["vote_collect_radius"],
+                                       nearest=labelling["nearest"], frame=stage2.vote_frame)[0] > 0
+            taught = frame_labels(labels, static_beams, tracks, annotated, covered)
+            if taught is None:
+                state = detach_joint(state)
+                continue
+            background, people = taught
+            counts["track_people"] += len(tracks)
+            loss, labelled = torch.zeros((), device=device), False
             if adapt in ("stage2", "both"):
-                beams, votes, ignore = beam_labels(scan, angles, static_beams, people, radius=labelling["vote_collect_radius"],
+                beams, votes, ignore = beam_labels(scan, angles, background, people, radius=labelling["vote_collect_radius"],
                                                    nearest=labelling["nearest"], vote_frame=stage2.vote_frame, class_ids=class_ids, head=stage2.head_kind)
                 if not ignore.all():
                     soft = None
@@ -213,21 +268,30 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
                     term, _, _ = compute_loss(joint.logit[0].reshape(-1, stage2.class_columns), joint.votes[0], torch.from_numpy(beams).to(device),
                                               torch.from_numpy(votes).to(device), soft_labels=soft, ignore=torch.from_numpy(ignore).to(device),
                                               class_norm=stage2.class_norm)
-                    loss = loss + term
-                    counts["static_beams"] += int(static_beams.sum())
-                    counts["person_beams"] += int((~ignore & ~static_beams).sum())
+                    loss, labelled = loss + term, True
+                    person = beams > 0
+                    counts["background_beams"] += int((background & ~person).sum())
+                    counts["person_beams"] += int(person.sum())
             if adapt in ("memory", "both"):
                 cand_xy = joint.cand_xy[0].cpu().numpy()
-                rng, bearing = _polar(cand_xy).T
-                on_static = smap.query(_world(np.stack([rng * np.cos(bearing), rng * np.sin(bearing)], 1), pose), t, pose[:2])
+                if labels == "oracle":
+                    on_static = np.ones(len(cand_xy), bool)
+                else:
+                    rng, bearing = _polar(cand_xy).T
+                    on_static = smap.query(_world(np.stack([rng * np.cos(bearing), rng * np.sin(bearing)], 1), pose), t, pose[:2])
+                    if labels == "static-clean":
+                        on_static &= ~_near(cand_xy, annotated)
                 target, mask = candidate_labels(cand_xy, joint.cand_valid[0].cpu().numpy(), people, on_static)
                 if mask.any():
                     loss = loss + focal_loss(joint.memory.candidate_logit[0], torch.from_numpy(target).to(device), torch.from_numpy(mask).to(device))
+                    labelled = True
                     counts["labelled_candidates"] += int(mask.sum())
-            if loss.requires_grad:
-                optimizer.zero_grad(set_to_none=True)
+            if labelled:
+                if anchor:
+                    loss = loss + anchor * sum(((p - p0) ** 2).sum() for p, p0 in zip(trained, frozen))
+                step_rule.zero_grad(set_to_none=True)
                 loss.backward()
-                optimizer.step()
+                step_rule.step()
                 steps += 1
             state = detach_joint(state)
         moved += float(torch.linalg.vector_norm(stage2.head.weight.detach() - head_before))
@@ -242,6 +306,8 @@ def main() -> None:
     parser.add_argument("--split", choices=("val", "test"), default="test")
     parser.add_argument("--warmup-s", type=float, default=WARMUP_S)
     parser.add_argument("--lr", type=float, default=LEARNING_RATE)
+    parser.add_argument("--optimizer", choices=OPTIMIZERS, default="adam")
+    parser.add_argument("--anchor", type=float, default=0.0, help="L2-SP's weight on the squared distance from the frozen head")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
@@ -257,17 +323,18 @@ def main() -> None:
     split = load_frames(args.split, mode, spec)
     started = time.time()
     result = play(net, memory, split, adapt=args.adapt, labels=args.labels, device=device, labelling=stage2_training(stage2_checkpoint.get("args", {})),
-                  warmup_s=args.warmup_s, lr=args.lr, class_ids=spec.class_ids, period_frames=spec.dt_average_frames)
+                  warmup_s=args.warmup_s, lr=args.lr, class_ids=spec.class_ids, period_frames=spec.dt_average_frames,
+                  optimizer=args.optimizer, anchor=args.anchor)
     scored = dict(memory=score_detections(result["memory"]), candidates=score_detections(result["candidates"]))
     out = dict(dataset=spec.name, partition=mode, split=args.split, memory_checkpoint=str(args.memory), stage2=str(stage2_path),
-               adapt=args.adapt, labels=args.labels, lr=args.lr, warmup_s=args.warmup_s, steps=result["steps"], head_moved=result["head_moved"],
-               static_beams=result["static_beams"], person_beams=result["person_beams"], labelled_candidates=result["labelled_candidates"],
-               track_people=result["track_people"],
+               adapt=args.adapt, labels=args.labels, optimizer=args.optimizer, lr=args.lr, anchor=args.anchor, warmup_s=args.warmup_s,
+               steps=result["steps"], head_moved=result["head_moved"], background_beams=result["background_beams"],
+               person_beams=result["person_beams"], labelled_candidates=result["labelled_candidates"], track_people=result["track_people"],
                hours=(time.time() - started) / 3600,
                test={k: {m: float(v) for m, v in r.items() if np.isscalar(v)} for k, r in scored.items()})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print(f"{spec.name} adapt={args.adapt} labels={args.labels}: whole detector AP {scored['memory']['ap']:.2%}, stage 2 "
+    print(f"{spec.name} adapt={args.adapt} labels={args.labels} {args.optimizer} lr={args.lr:g} anchor={args.anchor:g}: whole detector AP {scored['memory']['ap']:.2%}, stage 2 "
           f"{scored['candidates']['ap']:.2%}, {result['steps']} steps; wrote {args.out}", flush=True)
 
 
