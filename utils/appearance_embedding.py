@@ -10,9 +10,14 @@ candidate decoder averages over the beams that voted for it -- trained on JRDB's
 - **Detections**: every candidate on an annotated frame, matched one to one to a labelled person within the match radius,
   carries that person's identity (`labelled_detections`). Stage 2 is the full seed-0 network the replay reads val and
   test through, so the embedding sees the feature space it will be used in.
-- **Loss**: the batch-hard triplet loss in its soft-margin form (Hermans et al., "In Defense of the Triplet Loss for
-  Person Re-Identification", 2017). Each batch is drawn from one recording within `WINDOW_S` of a random detection
-  (`sample_batch`), so its negatives are the people around at that moment, the ones the gallery has to tell apart.
+- **Loss**: the supervised contrastive loss (Khosla et al., "Supervised Contrastive Learning", NeurIPS 2020): every
+  detection against every other in the batch, its own person's as positives. Each batch is drawn from one recording
+  within `WINDOW_S` of a random detection (`sample_batch`), so its negatives are the people around at that moment, the
+  ones the gallery has to tell apart.
+  - Hermans et al.'s batch-hard triplet loss was tried first, hinged at 0.3 and then with its soft margin. Both
+    collapsed on JRDB: every val cosine was above 0.986, then at 1.000.
+  - Batch-hard mining picks the hardest positive. In a crowd that is often a candidate matched to the wrong person, and
+    pulling it in pulls everything together. The contrastive loss does not mine.
 - **Reading**, before the gallery uses it: verification AUC on the pairs the gallery faces (`verification_pairs`) -- an
   earlier detection and a later one in the same recording, `PAIR_GAP_S` apart and within `PAIR_NEAR_M` -- same person or
   not, on val and test, against the cosine of the raw features. Chance is 0.5.
@@ -48,6 +53,8 @@ PAIR_GAP_S = (0.2, 3.0)
 PAIR_NEAR_M = 2.0
 STEPS = 3000
 LEARNING_RATE = 1e-3
+#: The contrastive loss's temperature, Khosla et al.'s 0.1.
+TEMPERATURE = 0.1
 VAL_EVERY = 250
 
 
@@ -112,23 +119,20 @@ class AppearanceHead(nn.Module):
         return F.normalize(self.net((features - self.mean) / self.std), dim=-1)
 
 
-def batch_hard_triplet(embedding: torch.Tensor, identity: torch.Tensor) -> torch.Tensor:
-    """Hermans et al.'s batch-hard loss in its soft-margin form: each anchor against its farthest positive and its nearest
-    negative in the batch, through a softplus rather than a hinge; anchors with no positive or no negative leave the mean.
-
-    The hinge at 0.3 was tried first and collapsed on JRDB: its loss sat at the margin with every detection mapped near
-    one point (every val pair's cosine above 0.986). With all distances at zero the hinge's loss is constant at the
-    margin, where the softplus still has gradient. Hermans et al. recommend the soft margin for that reason."""
-    distance = torch.cdist(embedding, embedding)
-    same = identity[:, None] == identity[None, :]
-    eye = torch.eye(len(identity), dtype=torch.bool, device=embedding.device)
-    positive = same & ~eye
-    hardest_positive = torch.where(positive, distance, torch.zeros_like(distance)).max(1).values
-    hardest_negative = torch.where(~same, distance, torch.full_like(distance, float("inf"))).min(1).values
-    usable = positive.any(1) & (~same).any(1)
-    if not usable.any():
+def supervised_contrastive(embedding: torch.Tensor, identity: torch.Tensor, temperature: float = TEMPERATURE) -> torch.Tensor:
+    """Khosla et al.'s loss on unit vectors `[N, D]`: for each anchor, the mean over its positives of the log-softmax of
+    their similarity against every other detection in the batch, at `temperature`. Anchors with no positive leave the
+    mean."""
+    n = len(identity)
+    eye = torch.eye(n, dtype=torch.bool, device=embedding.device)
+    similarity = (embedding @ embedding.T / temperature).masked_fill(eye, float("-inf"))
+    log_prob = similarity - torch.logsumexp(similarity, dim=1, keepdim=True)
+    positive = (identity[:, None] == identity[None, :]) & ~eye
+    has = positive.any(1)
+    if not has.any():
         return embedding.sum() * 0.0
-    return F.softplus(hardest_positive - hardest_negative)[usable].mean()
+    mean_log = log_prob.masked_fill(~positive, 0.0).sum(1) / positive.sum(1).clamp(min=1)
+    return -mean_log[has].mean()
 
 
 def sample_batch(det: Detections, rng: np.random.Generator, identities: int = IDENTITIES_PER_BATCH, per_identity: int = PER_IDENTITY,
@@ -234,7 +238,7 @@ def train_head(train: Detections, val: Detections, *, steps: int = STEPS, lr: fl
         while batch is None:
             batch = sample_batch(train, rng)
         head.train()
-        loss = batch_hard_triplet(head(torch.from_numpy(train.features[batch])), torch.from_numpy(train.identity[batch]))
+        loss = supervised_contrastive(head(torch.from_numpy(train.features[batch])), torch.from_numpy(train.identity[batch]))
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
@@ -283,7 +287,7 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     torch.save(dict(state=head.state_dict(), features=int(head.mean.numel()), hidden=HIDDEN, dim=EMBED_DIM, stage2=str(args.stage2)),
                args.out / "appearance_head.pth")
-    result = dict(stage2=str(args.stage2), seed=args.seed, steps=args.steps, loss="batch-hard, soft margin", window_s=WINDOW_S, pair_gap_s=PAIR_GAP_S,
+    result = dict(stage2=str(args.stage2), seed=args.seed, steps=args.steps, loss="supervised contrastive", temperature=TEMPERATURE, window_s=WINDOW_S, pair_gap_s=PAIR_GAP_S,
                   pair_near_m=PAIR_NEAR_M, detections={k: int(len(v.identity)) for k, v in detections.items()},
                   people={k: int(len(np.unique(v.identity))) for k, v in detections.items()}, history=history, readings=readings,
                   hours=(time.time() - started) / 3600)

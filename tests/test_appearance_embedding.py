@@ -15,8 +15,8 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 sys.path.insert(0, str(UTILS))
 sys.path.insert(0, str(UTILS.parent / "library"))
 
-from appearance_embedding import (AppearanceHead, Detections, batch_hard_triplet, cosine_spread, labelled_detections, load_head,  # noqa: E402
-                                  roc_auc, sample_batch, verification_pairs)
+from appearance_embedding import (AppearanceHead, Detections, cosine_spread, labelled_detections, load_head,  # noqa: E402
+                                  roc_auc, sample_batch, supervised_contrastive, verification_pairs)
 from identity_replay import frame_looks  # noqa: E402
 from train_takheliped import SequenceCandidates, Split  # noqa: E402
 
@@ -87,16 +87,23 @@ class TestTheHeadAndLoss:
         ids = torch.tensor([0, 0, 1, 1])
         apart = torch.tensor([[1.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [-1.0, 0.0]])
         mixed = torch.tensor([[1.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [-1.0, 0.0]])
-        assert float(batch_hard_triplet(apart, ids)) < 0.2 < 2.0 < float(batch_hard_triplet(mixed, ids))
+        assert float(supervised_contrastive(apart, ids)) < 0.1 < 5.0 < float(supervised_contrastive(mixed, ids))
 
-    def test_a_collapsed_embedding_still_has_a_gradient(self):
-        """The hard-margin form sits at its margin with every detection on one point and the first run on JRDB collapsed
-        there (all val cosines above 0.986); the soft margin, Hermans et al.'s recommendation, keeps pushing."""
-        e = torch.tensor([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]) + 1e-3 * torch.randn(4, 2)
-        e.requires_grad_(True)
-        loss = batch_hard_triplet(e, torch.tensor([0, 0, 1, 1]))
+    def test_a_collapsed_embedding_sits_at_the_log_of_the_batch_and_is_pushed_out_of_it(self):
+        """Both triplet forms collapsed on JRDB, every val cosine above 0.986: batch-hard mining picks a mislabelled
+        positive in a crowd as the hardest and pulls everything together. Every positive against every negative does not
+        mine, and a near-collapsed batch is pushed apart."""
+        torch.manual_seed(0)
+        e = torch.nn.functional.normalize(torch.tensor([[1.0, 0.0]]).repeat(4, 1) + 1e-2 * torch.randn(4, 2), dim=1).requires_grad_(True)
+        loss = supervised_contrastive(e, torch.tensor([0, 0, 1, 1]))
         loss.backward()
-        assert float(loss.detach()) == pytest.approx(np.log(2.0), abs=0.01) and float(e.grad.abs().sum()) > 0.0
+        assert float(loss.detach()) == pytest.approx(np.log(3.0), abs=0.2) and float(e.grad.abs().sum()) > 0.0
+
+    def test_an_anchor_with_no_positive_leaves_the_mean(self):
+        e = torch.nn.functional.normalize(torch.randn(3, 4), dim=1).requires_grad_(True)
+        loss = supervised_contrastive(e, torch.tensor([0, 1, 2]))
+        loss.backward()
+        assert float(loss.detach()) == 0.0 and e.grad is not None
 
     def test_the_reading_reports_how_far_the_vectors_spread(self):
         vectors = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]])
@@ -104,12 +111,6 @@ class TestTheHeadAndLoss:
         spread = cosine_spread(vectors, pairs)
         assert spread["same_median"] == pytest.approx(1.0) and spread["different_median"] == pytest.approx(-0.5)
         assert spread["all_q05"] < spread["all_q95"]
-
-    def test_a_batch_with_no_usable_anchor_gives_a_zero_loss_that_still_backpropagates(self):
-        e = torch.randn(3, 2, requires_grad=True)
-        loss = batch_hard_triplet(e, torch.tensor([0, 1, 2]))
-        loss.backward()
-        assert float(loss.detach()) == 0.0 and e.grad is not None
 
 
 def _detections():
