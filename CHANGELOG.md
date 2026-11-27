@@ -99,6 +99,24 @@ step shrinks as the negatives are learnt. Twelve JRDB jobs lead `queue_adaptatio
   adaptation check, then the embedding and the replay with it (`queue_identity.py`'s `appearance_jrdb_s0` and
   `identity_jrdb_appearance_s0`).
 
+**Sixth-Sense's seed 0, as it lands.** Stage 2 on the camera crop, JRDB's recipe. Each network reports the test pass
+of its own trainer, which scores the crop against OptiTrack's people.
+
+| network | trained on | best val AP | test AP (crop) |
+| --- | --- | ---: | ---: |
+| stage 2, full | 42,701 frames | 82.44% | **38.44%** |
+| fold 0 | 15,696 frames | 79.41% | 37.70% |
+| fold 1 | 27,005 frames | 75.55% | 38.00% |
+| their released model, by this project's AP | -- | -- | 44.94% |
+
+- **Val and test disagree by 44 pp.** Val is `break_area`, labelled by the RGB-D body tracker as training is. Test is
+  `lab` 01-29, labelled by OptiTrack, in a room training saw on another day.
+- The likeliest cause is therefore the labels' source rather than the place: the two systems may mark a person at
+  different points of the body.
+- The 0.5 m match radius would punish a constant offset between them. The scores' wider radii, and the released
+  model's own 44.94%, are what to read it by.
+- **Stage 2 alone sits 6.5 pp under their released model on the crop.** The whole detector is still training.
+
 ## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
 
 *keywords: items 165 166, identity_jrdb_s0.json, IDF1 46.5, time on target 21.4, adapt_jrdb, static label precision 10.2, track positives coasting logit, --no-coast*
