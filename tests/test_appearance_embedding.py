@@ -15,8 +15,8 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 sys.path.insert(0, str(UTILS))
 sys.path.insert(0, str(UTILS.parent / "library"))
 
-from appearance_embedding import (AppearanceHead, Detections, batch_hard_triplet, labelled_detections, load_head, roc_auc,  # noqa: E402
-                                  sample_batch, verification_pairs)
+from appearance_embedding import (AppearanceHead, Detections, batch_hard_triplet, cosine_spread, labelled_detections, load_head,  # noqa: E402
+                                  roc_auc, sample_batch, verification_pairs)
 from identity_replay import frame_looks  # noqa: E402
 from train_takheliped import SequenceCandidates, Split  # noqa: E402
 
@@ -83,12 +83,27 @@ class TestTheHeadAndLoss:
         assert out.shape == (7, 32)
         torch.testing.assert_close(out.norm(dim=1), torch.ones(7))
 
-    def test_the_loss_is_zero_when_every_person_is_far_from_the_others_and_positive_when_a_neighbour_is_nearer(self):
+    def test_the_loss_is_small_when_every_person_is_far_from_the_others_and_large_when_a_neighbour_is_nearer(self):
         ids = torch.tensor([0, 0, 1, 1])
         apart = torch.tensor([[1.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [-1.0, 0.0]])
-        assert float(batch_hard_triplet(apart, ids)) == 0.0
         mixed = torch.tensor([[1.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [-1.0, 0.0]])
-        assert float(batch_hard_triplet(mixed, ids)) > 1.0
+        assert float(batch_hard_triplet(apart, ids)) < 0.2 < 2.0 < float(batch_hard_triplet(mixed, ids))
+
+    def test_a_collapsed_embedding_still_has_a_gradient(self):
+        """The hard-margin form sits at its margin with every detection on one point and the first run on JRDB collapsed
+        there (all val cosines above 0.986); the soft margin, Hermans et al.'s recommendation, keeps pushing."""
+        e = torch.tensor([[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [1.0, 0.0]]) + 1e-3 * torch.randn(4, 2)
+        e.requires_grad_(True)
+        loss = batch_hard_triplet(e, torch.tensor([0, 0, 1, 1]))
+        loss.backward()
+        assert float(loss.detach()) == pytest.approx(np.log(2.0), abs=0.01) and float(e.grad.abs().sum()) > 0.0
+
+    def test_the_reading_reports_how_far_the_vectors_spread(self):
+        vectors = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]])
+        pairs = (np.array([0, 0, 0]), np.array([1, 2, 3]), np.array([True, False, False]))
+        spread = cosine_spread(vectors, pairs)
+        assert spread["same_median"] == pytest.approx(1.0) and spread["different_median"] == pytest.approx(-0.5)
+        assert spread["all_q05"] < spread["all_q95"]
 
     def test_a_batch_with_no_usable_anchor_gives_a_zero_loss_that_still_backpropagates(self):
         e = torch.randn(3, 2, requires_grad=True)

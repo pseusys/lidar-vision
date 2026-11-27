@@ -10,9 +10,9 @@ candidate decoder averages over the beams that voted for it -- trained on JRDB's
 - **Detections**: every candidate on an annotated frame, matched one to one to a labelled person within the match radius,
   carries that person's identity (`labelled_detections`). Stage 2 is the full seed-0 network the replay reads val and
   test through, so the embedding sees the feature space it will be used in.
-- **Loss**: the batch-hard triplet loss (Hermans et al., "In Defense of the Triplet Loss for Person Re-Identification",
-  2017). Each batch is drawn from one recording within `WINDOW_S` of a random detection (`sample_batch`), so its
-  negatives are the people around at that moment, the ones the gallery has to tell apart.
+- **Loss**: the batch-hard triplet loss in its soft-margin form (Hermans et al., "In Defense of the Triplet Loss for
+  Person Re-Identification", 2017). Each batch is drawn from one recording within `WINDOW_S` of a random detection
+  (`sample_batch`), so its negatives are the people around at that moment, the ones the gallery has to tell apart.
 - **Reading**, before the gallery uses it: verification AUC on the pairs the gallery faces (`verification_pairs`) -- an
   earlier detection and a later one in the same recording, `PAIR_GAP_S` apart and within `PAIR_NEAR_M` -- same person or
   not, on val and test, against the cosine of the raw features. Chance is 0.5.
@@ -39,7 +39,6 @@ from train_takheliped import DATASETS, DEFAULT_MODE, MATCH_RADIUS_M, Split, load
 
 EMBED_DIM = 32
 HIDDEN = 64
-MARGIN = 0.3
 #: A batch: this many identities, this many detections of each, all from one recording within this many seconds.
 IDENTITIES_PER_BATCH = 16
 PER_IDENTITY = 4
@@ -113,9 +112,13 @@ class AppearanceHead(nn.Module):
         return F.normalize(self.net((features - self.mean) / self.std), dim=-1)
 
 
-def batch_hard_triplet(embedding: torch.Tensor, identity: torch.Tensor, margin: float = MARGIN) -> torch.Tensor:
-    """Hermans et al.'s batch-hard loss: each anchor against its farthest positive and its nearest negative in the batch,
-    hinged at `margin`; anchors with no positive or no negative leave the mean."""
+def batch_hard_triplet(embedding: torch.Tensor, identity: torch.Tensor) -> torch.Tensor:
+    """Hermans et al.'s batch-hard loss in its soft-margin form: each anchor against its farthest positive and its nearest
+    negative in the batch, through a softplus rather than a hinge; anchors with no positive or no negative leave the mean.
+
+    The hinge at 0.3 was tried first and collapsed on JRDB: its loss sat at the margin with every detection mapped near
+    one point (every val pair's cosine above 0.986). With all distances at zero the hinge's loss is constant at the
+    margin, where the softplus still has gradient. Hermans et al. recommend the soft margin for that reason."""
     distance = torch.cdist(embedding, embedding)
     same = identity[:, None] == identity[None, :]
     eye = torch.eye(len(identity), dtype=torch.bool, device=embedding.device)
@@ -125,7 +128,7 @@ def batch_hard_triplet(embedding: torch.Tensor, identity: torch.Tensor, margin: 
     usable = positive.any(1) & (~same).any(1)
     if not usable.any():
         return embedding.sum() * 0.0
-    return F.relu(hardest_positive - hardest_negative + margin)[usable].mean()
+    return F.softplus(hardest_positive - hardest_negative)[usable].mean()
 
 
 def sample_batch(det: Detections, rng: np.random.Generator, identities: int = IDENTITIES_PER_BATCH, per_identity: int = PER_IDENTITY,
@@ -176,12 +179,25 @@ def roc_auc(scores: np.ndarray, positive: np.ndarray) -> float:
     return float((ranks[positive].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
 
-def pair_auc(vectors: np.ndarray, pairs: Tuple[np.ndarray, np.ndarray, np.ndarray]) -> float:
-    """Verification AUC of the cosine between the two detections of each pair."""
-    i, j, same = pairs
+def _pair_cosines(vectors: np.ndarray, pairs: Tuple[np.ndarray, np.ndarray, np.ndarray]) -> np.ndarray:
+    i, j, _ = pairs
     a = vectors[i] / np.maximum(np.linalg.norm(vectors[i], axis=1, keepdims=True), 1e-12)
     b = vectors[j] / np.maximum(np.linalg.norm(vectors[j], axis=1, keepdims=True), 1e-12)
-    return roc_auc((a * b).sum(1), same)
+    return (a * b).sum(1)
+
+
+def pair_auc(vectors: np.ndarray, pairs: Tuple[np.ndarray, np.ndarray, np.ndarray]) -> float:
+    """Verification AUC of the cosine between the two detections of each pair."""
+    return roc_auc(_pair_cosines(vectors, pairs), pairs[2])
+
+
+def cosine_spread(vectors: np.ndarray, pairs: Tuple[np.ndarray, np.ndarray, np.ndarray]) -> Dict[str, float]:
+    """How far the pairs' cosines spread: the median for the same person and for different people, and the 5th and
+    95th percentiles over all. A collapsed embedding has an AUC above chance and every cosine near 1; a gallery floor is
+    only meaningful inside this range."""
+    cos, same = _pair_cosines(vectors, pairs), pairs[2]
+    return dict(same_median=float(np.median(cos[same])), different_median=float(np.median(cos[~same])),
+                all_q05=float(np.quantile(cos, 0.05)), all_q95=float(np.quantile(cos, 0.95)))
 
 
 def load_head(path: Path, stage2: Path) -> AppearanceHead:
@@ -224,8 +240,8 @@ def train_head(train: Detections, val: Detections, *, steps: int = STEPS, lr: fl
         optimizer.step()
         if step % VAL_EVERY == 0 or step == steps:
             auc = pair_auc(embed(head, val.features), val_pairs)
-            history.append(dict(step=step, loss=float(loss), val_auc=auc))
-            log(f"step {step}: loss {float(loss):.4f}, val verification AUC {auc:.4f}")
+            history.append(dict(step=step, loss=float(loss.detach()), val_auc=auc))
+            log(f"step {step}: loss {float(loss.detach()):.4f}, val verification AUC {auc:.4f}")
             if auc > best:
                 best, best_state = auc, {k: v.clone() for k, v in head.state_dict().items()}
     head.load_state_dict(best_state)
@@ -260,17 +276,22 @@ def main() -> None:
         d = detections[name]
         pairs = verification_pairs(d, np.random.default_rng(args.seed + 2))
         standardised = (d.features - head.mean.numpy()) / head.std.numpy()
+        vectors = embed(head, d.features)
         readings[name] = dict(pairs=int(len(pairs[2])), same_share=float(pairs[2].mean()) if len(pairs[2]) else float("nan"),
-                              auc_embedding=pair_auc(embed(head, d.features), pairs), auc_raw_features=pair_auc(standardised, pairs))
+                              auc_embedding=pair_auc(vectors, pairs), auc_raw_features=pair_auc(standardised, pairs),
+                              cosines=cosine_spread(vectors, pairs))
     args.out.mkdir(parents=True, exist_ok=True)
     torch.save(dict(state=head.state_dict(), features=int(head.mean.numel()), hidden=HIDDEN, dim=EMBED_DIM, stage2=str(args.stage2)),
                args.out / "appearance_head.pth")
-    result = dict(stage2=str(args.stage2), seed=args.seed, steps=args.steps, margin=MARGIN, window_s=WINDOW_S, pair_gap_s=PAIR_GAP_S,
+    result = dict(stage2=str(args.stage2), seed=args.seed, steps=args.steps, loss="batch-hard, soft margin", window_s=WINDOW_S, pair_gap_s=PAIR_GAP_S,
                   pair_near_m=PAIR_NEAR_M, detections={k: int(len(v.identity)) for k, v in detections.items()},
                   people={k: int(len(np.unique(v.identity))) for k, v in detections.items()}, history=history, readings=readings,
                   hours=(time.time() - started) / 3600)
     (args.out / "appearance.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     for name, r in readings.items():
+        c = r["cosines"]
+        print(f"{name}: cosines same person median {c['same_median']:.3f}, different {c['different_median']:.3f}, "
+              f"all from {c['all_q05']:.3f} to {c['all_q95']:.3f} (5th-95th)", flush=True)
         print(f"{name}: verification AUC {r['auc_embedding']:.4f} embedding, {r['auc_raw_features']:.4f} raw features "
               f"({r['pairs']} pairs, {r['same_share']:.1%} the same person)", flush=True)
     print(f"wrote {args.out}", flush=True)
