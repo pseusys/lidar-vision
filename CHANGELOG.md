@@ -38,6 +38,67 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The appearance embedding separates people (AUC 0.79) but does not lift identity; Sixth-Sense's crop loss is mostly its region, and the memory's part of it its input (2026-11-27)
+
+*keywords: item 166, item 164, appearance_jrdb_s0, supervised_contrastive, batch-hard collapse, identity_jrdb_appearance_s0, crop_window_of_circle, crop window, 2902 labels*
+
+**The appearance embedding at seed 0 on JRDB** (`checkpoints_three_horizon/jrdb_appearance_s0/appearance.json`).
+Three losses were trained, on 206,476 labelled detections of 905 training people.
+
+| loss | val AUC | test AUC | val cosines, same / different person (median) | verdict |
+| --- | ---: | ---: | --- | --- |
+| raw decoder features, standardised | 0.732 | 0.707 | -- | the reference |
+| batch-hard triplet, hinge 0.3 | 0.757 | 0.724 | all above 0.986 | collapsed |
+| batch-hard triplet, soft margin | 0.755 | 0.723 | 1.000 / 1.000 | collapsed |
+| **supervised contrastive (Khosla et al. 2020)** | **0.823** | **0.795** | 0.869 / 0.703 | **used** |
+
+- **Both triplet forms collapsed**: every detection mapped to nearly one point, the loss at its margin (0.30) and then at
+  log 2. Their AUCs rest on residual noise. The likeliest cause is batch-hard mining in crowds, where the hardest
+  positive is often a candidate matched to the wrong person; pulling it in pulls everything together.
+- **The contrastive loss separates people**: +9 pp of AUC over the raw features on val, +9 on test. Part of the raw
+  features' 0.71 may be range, since a pair's two detections lie within 2 m.
+- The collapsed runs are kept as `jrdb_appearance_hinge_s0` and `jrdb_appearance_softmargin_s0`, and the first replay
+  as `results/identity_jrdb_appearance_hinge_s0.json`. Its similarity floor of 0.5 refused nothing in any of 48
+  galleries. The floors now sit inside the measured spread, at 0.7 and 0.8.
+
+**The gallery by look, JRDB test** (`results/identity_jrdb_appearance_s0.json`). Both galleries were chosen on val by
+IDF1: the place-only one among 18, the look one among 162.
+
+| gallery | val IDF1 | **test IDF1** | ID switches | swaps | churn (gap / in view) | time on target (person / frame) |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| none | -- | 46.46% | 850 | 72 | 411 / 367 | 21.4% / 23.5% |
+| place: 1.0 m, kept 1 s | 51.58% | **50.13%** | 483 | 207 | 146 / 130 | 28.4% / 34.3% |
+| place + look: 0.5 m, kept 10 s, 2 m per unit, floor 0.7 | 53.55% | **49.98%** | 446 | 155 | 139 / 152 | 29.0% / 34.9% |
+
+- **A tie on test** (-0.15 pp IDF1), where val promised +2.0 pp.
+- The look does what it was built for: **swaps fall from 207 to 155**, and switches by 8%. But its floor refuses some
+  rightful heirs, so churn in view rises from 130 to 152.
+- Time on target moves +0.6 pp, inside any seed's noise. Detections are unchanged.
+- **Proposal: the gallery stays place-only at phase 4.** The look is not adopted at seed 0, by the one-seed rule. Its
+  other seeds, which the owner put after phase 4, are the only reason to read it again.
+
+**Sixth-Sense: the circle run scored inside each frame's crop window** (`crop_window_of_circle.py`, scratchpad). The
+circle's weights, its 360-ray input and its plain odometry are kept. Detections and labels are filtered to the
+camera's 64 degrees with the crop's own rule. The labels kept number the crop's 2,902 exactly, which checks the window
+against the real data.
+
+| test, AP at 0.5 m | stage 2 | whole detector | memory's effect |
+| --- | ---: | ---: | ---: |
+| crop run, 64-ray input | 38.44% | 25.92% | -12.52 pp |
+| circle run, inside the crop window | 42.79% | 41.46% | -1.33 pp |
+| circle run, outside it | 62.76% | 71.50% | +8.74 pp |
+| their released model, on the crop | -- | 44.94% | -- |
+
+- **The camera's region of this recording is hard for any input**: about 42% with all 360 rays in view, as for their
+  model (44.94%), against 63-72% outside it.
+- **About 11 of the memory's 12.5 pp loss on the crop is the crop's own input to it.** From the full circle the memory
+  is neutral in the same window (-1.3 pp).
+  - What the crop input adds is a room frame that turns with the camera and edges that things cross as it pans. This
+    check cannot tell those two apart.
+- Stage 2 gains 4.4 pp in the window from the full circle's context, at its edges at least.
+- **A pipeline fault of the crop view, not an architecture result.** The crop's whole-detector figure (25.92%) is not
+  reported as the detector's until it is found.
+
 ## Online adaptation checked and proposed for dropping: correct labels help, no self-label arm gains, and Adam was not the cause (2026-11-27)
 
 *keywords: item 165, adapt_jrdb oracle, static-clean, sgd0.01, adam1e-06, anchor1, one-sided negatives, self-labelled positives*
