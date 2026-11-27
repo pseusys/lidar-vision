@@ -2,7 +2,8 @@
 readings on the crop and on the full circle.
 
 The comparison the recipe rests on is JRDB's: a stage 2 or a memory that differed from JRDB's in anything but the
-dataset, its range and the paths would put a second change inside the reading.
+dataset, its range and the paths would put a second change inside the reading. The one other difference is circular
+padding, which JRDB's full circle takes (owner, 2026-11-26) and the camera's 64-degree crop, an open arc, cannot.
 """
 import sys
 from pathlib import Path
@@ -32,9 +33,9 @@ JRDB_JOBS, JRDB_MEMORY = phase4.jrdb(0)
 
 
 class TestTheRecipeIsJrdbs:
-    def test_each_stage_2_differs_from_jrdb_s_in_the_dataset_and_the_range_alone(self):
+    def test_each_stage_2_differs_from_jrdb_s_in_the_dataset_the_range_and_the_wrap_alone(self):
         for mine, theirs in zip(q.STAGE2, JRDB_JOBS):
-            assert differences(mine, theirs) == {"dataset": "sixth-sense", "max_range_m": 10.0}
+            assert differences(mine, theirs) == {"dataset": "sixth-sense", "max_range_m": 10.0, "circular": False}
 
     def test_the_folds_are_by_index_as_jrdb_s(self):
         assert [parsed(j.cli)["fold"] for j in q.STAGE2] == [0, 0, 1]
