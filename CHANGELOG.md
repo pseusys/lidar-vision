@@ -125,16 +125,46 @@ of its own trainer, which scores the crop against OptiTrack's people.
 | whole detector | **87.26%** | **25.92%** | 22.90% | 1.637 / 0.065 |
 
 - **At the operating point the memory still trades well**: 99 false positives removed per false negative added.
-- **The ranking inverts**: on test the rescoring moves label-matched candidates by **-2.48 logits** and the rest by
-  **+1.92**, so AP falls 12.5 pp where val rises 4.4.
-- A memory boosts what persists and is consistent in the room. Three explanations fit a test-only inversion:
-  - people OptiTrack does not mark, who are real and persistent but count as false;
-  - a room frame that turns wrongly with the camera's pan, which the crop follows;
-  - a time lag between OptiTrack and the laser.
-- The memory is not trusted on this dataset until the full-circle scores and a look at the test recording separate
-  these. Its own match at 0.3 m (35.7 against 38.4% at 0.5 m) argues against a large constant offset in place.
+- The trainer's log reads the rescoring as moving label-matched candidates by -2.48 logits and the rest by +1.92.
+  **Those are uncalibrated medians and do not describe the ranking.** The calibrated checkpoint the scores read moves
+  them by -0.07 and -1.34, so the memory still separates people from the rest on the median. What holds is AP, 12.5 pp
+  down where val rises 4.4.
 - The job exited 1 ten minutes after writing its results: the known ROCm teardown hang, killed by the queue's grace
-  (`memory/gotchas.md`), with its outputs complete.
+  (`memory/gotchas.md`), with its outputs complete. The six score jobs that read the memory did the same.
+
+**Every reading, test recording `lab` 01-29, 8,335 frames** (`results/sixth_sense_score_*.json`). The weights are
+the same in every row; the circle reads them on all 360 rays against OptiTrack's people, with 2.38 people per frame
+against the crop's 0.35.
+
+| view | stage 2 | whole detector | memory's effect | their released model |
+| --- | ---: | ---: | ---: | ---: |
+| camera crop, 64 rays | 38.44% | **25.92%** | -12.52 pp | 44.94% |
+| full circle, 360 rays | 60.36% | **67.62%** | +7.26 pp | 63.98% |
+| full circle, wrap on at inference | 60.91% | **67.94%** | +7.03 pp | -- |
+
+CPU, 4 threads, batch 1 (`tracking_baselines.py latency`), against a 100 ms scan period:
+
+| view | stage 2 | decode | memory | total (p99) |
+| --- | ---: | ---: | ---: | ---: |
+| crop | 11.17 ms | 0.44 ms | 4.31 ms | **15.99 ms** (17.24) |
+| circle | 13.41 ms | 3.41 ms | 4.50 ms | **21.26 ms** (22.64) |
+
+- **On the full circle the whole detector leads their released model by 3.6 pp** (67.62 against 63.98%), and by
+  4.0 pp with the wrap on, which adds +0.32 pp, a tie. The circle is the scope of their published figures.
+- **The memory flips sign between views**: +7.3 pp on the circle, -12.5 pp on the crop, with the same weights on the
+  same recording.
+- **The crop's damage sits in the confident end.** The memory's peak F1 (43.3%) and EER (38.2%) are within 2 pp of
+  its candidates' (45.5%, 40.2%), while AP falls 12.5 pp: its highest scores include false positives.
+- **The crop is hard for their model too**: 63.98% on the circle, 44.94% on the crop.
+- What differs between the two views for the memory:
+  - the crop's room frame turns with the camera's pan, the robot's yaw plus the crop's bearing, built from the same
+    ray angles as the circle;
+  - the crop sees only what the camera looks at, so things enter and leave its 64 degrees as the head pans.
+- An unmarked person or an OptiTrack lag would hurt the circle too, so neither fits the flip.
+- **The next check**: score the circle run inside each frame's crop window, against the crop's labels.
+  - If the memory helps there, the crop's input to the memory is at fault (its frame, or its edges).
+  - If it does not, the crop region of this recording is what is hard, for both detectors.
+- Scoring the circle run inside the crop window needs the test recording loaded, so it waits for a free host.
 
 ## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
 
