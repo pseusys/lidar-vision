@@ -13,7 +13,8 @@ This scores the same detections three ways at each association radius:
 and sorts the false positives at an operating point by what they sit on: an unseen label with one to five returns
 ("glimpsed"), an unseen label with none ("empty"), within `--beside-m` of a person without being their match, or no one.
 The assignment is the scorer's own -- Hungarian, inside the radius -- with the seen labels covered first. Last, DR-SPAAM's
-AP is split at `--near-m` of the sensor, labels and detections both cut, which prices the detections near the robot.
+AP is split band by band of range at `--range-edges`, labels and detections both cut, which prices the detections near
+the robot.
 
     python utils/jrdb_visibility.py --stage2 checkpoints_three_horizon/jrdb_stage2_s0/step2_calibration.best.pth \
         --memory checkpoints_three_horizon/jrdb_stage3_s0/step3a_object_memory.best.pth
@@ -39,6 +40,7 @@ if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
 from train import _safe_auc  # noqa: E402
+from train_takheliped import peak_f1_threshold, range_bands  # noqa: E402
 
 from takheliped.datasets.jrdb_dataset import returns_near  # noqa: E402
 from takheliped.utils.drow_utils import _prec_rec_2d, project_cartesian_from_polar  # noqa: E402
@@ -47,7 +49,7 @@ RADII_M = (0.5, 0.3)
 OPERATING_THRESHOLD = 0.3       # the scorer's own fixed operating point, the one the 22.8 per frame was read at
 BESIDE_M = 1.0                  # an unmatched detection this near a label is a duplicate or a displaced vote
 NO_ONE_BANDS_M = (5.0, 10.0)    # where the detections on no one are: under 5 m, 5-10 m, past 10 m
-NEAR_M = 1.5                    # the range split: static structure beside a parked robot draws false positives under it
+RANGE_EDGES_M = (1.5,)          # the range split: static structure beside a parked robot draws false positives under 1.5 m
 
 Frame = Tuple[np.ndarray, np.ndarray, np.ndarray]
 
@@ -122,18 +124,6 @@ def regimes(frames: Sequence[Frame], hidden: Sequence[np.ndarray], radius: float
                 every_label=_ap(frames, [np.concatenate([_xy(g), _xy(h)]) for (_, _, g), h in zip(frames, hidden)], radius))
 
 
-def peak_f1_threshold(frames: Sequence[Frame], radius: float) -> float:
-    """The score threshold at DR-SPAAM's peak F1, on its own protocol."""
-    scores, xy, index = _flat(frames)
-    gt = [_xy(g) for _, _, g in frames]
-    gt_f = np.concatenate([np.full(len(g), f) for f, g in enumerate(gt)])
-    recs, precs, threshs = (np.asarray(a, np.float64) for a in _prec_rec_2d(
-        scores.astype(np.float32), xy.astype(np.float32), index, np.concatenate(gt).astype(np.float32), gt_f,
-        np.full(len(gt_f), radius, np.float32)))
-    f1 = np.where(recs + precs > 0, 2 * recs * precs / np.where(recs + precs > 0, recs + precs, 1.0), 0.0)
-    return float(threshs[int(np.nanargmax(f1))])
-
-
 def false_positive_sources(frames: Sequence[Frame], hidden: Sequence[np.ndarray], hidden_returns: Sequence[np.ndarray],
                            radius: float, threshold: float, beside_m: float = BESIDE_M) -> Dict[str, float]:
     """Per frame, at detections scoring `threshold` or more: true positives, and each false positive in one place --
@@ -175,35 +165,15 @@ def false_positive_sources(frames: Sequence[Frame], hidden: Sequence[np.ndarray]
     return out
 
 
-def range_bands(frames: Sequence[Frame], near_m: float, radius: float, threshold: float) -> Dict[str, dict]:
-    """DR-SPAAM's AP with the seen labels and the detections both cut to under `near_m` of the sensor, and to `near_m` or
-    more, beside each band's people and its detections at `threshold` a frame. The far band against the whole is what
-    the near detections cost; a detection and its person on opposite sides of the cut fall apart, which at a 0.5 m
-    radius touches only the people within 0.5 m of it."""
-    out: Dict[str, dict] = {}
-    for name, lo, hi in (("near", 0.0, near_m), ("far", near_m, np.inf)):
-        cut = []
-        for scores, det, seen in frames:
-            scores, det, seen = np.asarray(scores, np.float64).reshape(-1), _xy(det), _xy(seen)
-            keep = (np.linalg.norm(det, axis=1) >= lo) & (np.linalg.norm(det, axis=1) < hi)
-            people = (np.linalg.norm(seen, axis=1) >= lo) & (np.linalg.norm(seen, axis=1) < hi)
-            cut.append((scores[keep], det[keep], seen[people]))
-        people = sum(len(g) for _, _, g in cut)
-        detections = sum(len(s) for s, _, _ in cut)
-        out[name] = dict(ap=_ap(cut, [g for _, _, g in cut], radius) if people and detections else float("nan"), people=people,
-                         detections_per_frame=sum(int((s >= threshold).sum()) for s, _, _ in cut) / len(cut))
-    return out
-
-
 def report(frames: Sequence[Frame], hidden: Sequence[np.ndarray], hidden_returns: Sequence[np.ndarray],
-           near_m: float = NEAR_M) -> dict:
+           edges: Sequence[float] = RANGE_EDGES_M) -> dict:
     """One detector's whole reading: the three APs at both radii, the false positives at the fixed operating point and
-    at the detector's own peak F1, and DR-SPAAM's AP split at `near_m` of the sensor."""
+    at the detector's own peak F1, and DR-SPAAM's AP band by band of range, cut at `edges` (`range_bands`)."""
     out = {f"ap_{radius:g}m": regimes(frames, hidden, radius) for radius in RADII_M}
     peak = peak_f1_threshold(frames, RADII_M[0])
     out["at_0.3"] = false_positive_sources(frames, hidden, hidden_returns, RADII_M[0], OPERATING_THRESHOLD)
     out["at_peak_f1"] = false_positive_sources(frames, hidden, hidden_returns, RADII_M[0], peak)
-    out["by_range"] = dict(range_bands(frames, near_m, RADII_M[0], peak), near_m=near_m, threshold=float(peak))
+    out["by_range"] = dict(threshold=float(peak), bands=range_bands(frames, edges, RADII_M[0], peak))
     return out
 
 
@@ -300,9 +270,8 @@ def _line(name: str, r: dict) -> str:
             f"{'':<15} FP per frame at 0.3: {o['false_positive_per_frame']:.2f} = glimpsed {o['on_a_glimpsed_label_per_frame']:.2f}"
             f" + empty {o['on_an_empty_label_per_frame']:.2f} + beside a person {o['beside_a_person_per_frame']:.2f}"
             f" + no one {o['on_no_one_per_frame']:.2f}; TP {o['true_positive_per_frame']:.2f}\n"
-            f"{'':<15} under {b['near_m']:g} m: AP {b['near']['ap']:.2%} over {b['near']['people']} people, "
-            f"{b['near']['detections_per_frame']:.2f} detections a frame at peak F1  |  past it: AP {b['far']['ap']:.2%} over "
-            f"{b['far']['people']} people, {b['far']['detections_per_frame']:.2f} a frame")
+            f"{'':<15} by range: " + "; ".join(f"{band} m AP {x['ap']:.2%} over {x['people']} people, {x['detections_per_frame']:.2f} "
+                                                 f"a frame at peak F1" for band, x in b["bands"].items()))
 
 
 def main(argv=None) -> int:
@@ -313,7 +282,8 @@ def main(argv=None) -> int:
     ap.add_argument("--split", default="test", choices=("train", "val", "test"))
     ap.add_argument("--streams", type=int, default=32)
     ap.add_argument("--batch", type=int, default=64)
-    ap.add_argument("--near-m", type=float, default=NEAR_M, help="the range split: AP under this distance and at or past it")
+    ap.add_argument("--range-edges", type=float, nargs="+", default=list(RANGE_EDGES_M),
+                    help="the range split: DR-SPAAM's AP band by band, cut at these distances in metres")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "jrdb_visibility.json")
     args = ap.parse_args(argv)
     if bool(args.memory) != bool(args.stage2):
@@ -329,7 +299,7 @@ def main(argv=None) -> int:
         ap.error("name a detector: --stage2 with --memory, or --cutout")
     results = json.loads(args.out.read_text(encoding="utf-8")) if args.out.exists() else {}
     for name, (frames, hidden, returns) in sides.items():
-        results[name] = report(frames, hidden, returns, args.near_m)
+        results[name] = report(frames, hidden, returns, args.range_edges)
         results[name].update(split=args.split, source=str(args.cutout if name == "cutout" else args.memory if name == "whole_detector" else args.stage2))
         print(_line(name, results[name]), flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)

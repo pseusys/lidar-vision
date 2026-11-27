@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The near range, queued on every dataset: band readings, wider median windows reopened, near oversampling (2026-11-27)
+
+*keywords: item 168, near range, range_bands, band_columns, peak_f1_threshold, score --eval-range-edges, cutout_range_split.py, frames_from_detections, jrdb_visibility --range-edges, --extra-median-deg, extra_median_deg, median_over, --near-oversample --near-m, near_weights, epoch_order, queue_near_range.py, lidar_near_range, F3 reopened, 51-53% under 2 m*
+
+**The owner's call**: experiment on the near range before phase 4, since a real limitation should be found before
+multiple seeds are committed and a fixable one matters more; ask whether it is the same on the other datasets. Schedule
+it after the drift screen. Reopen the rejected wider median window ahead of a window in metres ("more consistent with
+the current architecture"), and try "a whole range of wider windows".
+
+**Why the near range, counted before anything ran**:
+- two of stage 2's ten input channels are sized in degrees: range minus the 11-degree median, and the neighbours at +-1-2 beams;
+- the median channel reads about 0 on a near person's own beams: 98% of people at 0-1 m, 41% at 1-2 m (FROG, 2026-10-05);
+- DROW holds **51-53%** of its labelled objects under 2 m and 24-27% under 1.5 m, so it meets the rejected channel's reopen condition;
+- JRDB trains on 2.1% of its labels under 1.5 m.
+
+**Built** (tests first except the cutout script's, whose one test was written beside it):
+- `train_takheliped.range_bands` / `band_columns` / `peak_f1_threshold`: any detector's frames band by band. Labels and
+  detections are cut alike, each band is scored by `score_detections`, and its errors at the whole range's peak F1 are
+  split into misses, detections beside a person and detections on no one. `score --eval-range-edges` reads it for the
+  whole detector and for stage 2 alone (6 tests).
+- `jrdb_visibility.py` now reads through the same function (`--range-edges` replaces `--near-m`), its tests adapted.
+- `utils/cutout_range_split.py`: a `train.py` cutout on any dataset, `evaluate_auc`'s detections rejoined to their frames.
+- `--extra-median-deg W...`: one more range-minus-median channel per window, after the ten, the stem widened to
+  match, the windows stored as a shape key. Off is bit-identical (10 tests, including a 15-degree object that vanishes
+  from the 11-degree channel and shows over 33).
+- `--near-oversample W --near-m R`: each epoch draws its scans with replacement, those holding a person within R
+  weighted W, the epoch length and batch size kept. Off is the permutation every run trained on, draw for draw (4 tests).
+- `utils/queue_near_range.py`, 25 jobs (7 tests):
+  - band readings of every dataset's adopted detector and of the stage 2s the arms compare with;
+  - the stored metric-field stage 2s beside their controls;
+  - DROW3's cutout on DROW and on JRDB;
+  - then 33 deg and 33 + 66 + 132 deg on DROW and JRDB, and oversampling x4 under 1.5 m on JRDB, each its control's
+    command plus one change.
+- Waits for the drift screen through the scheduled task `lidar_near_range`.
+
+Not run here: a window in metres and the owner's near and far detectors, each after these are read. The model code was
+edited in the working tree while the drift queue runs; every default is bit-identical and tested, so its remaining jobs
+read what they read before.
+
 ## Before phase 4, third pass: JRDB's near range is TAKHeLiPeD's weak band; the displacement oracle's 4.20 is not reproducible; JRDB's raw scans are clean; LFE stays at its published figures; jittered odometry queued (2026-11-27)
 
 *keywords: items 167 A48.x A49.c A40 A51.E11 134, jrdb_visibility --near-m, range_bands, by_range, jrdb_range_split.json, horizon_sweep --merge-radius, cache_tag, temporal_oracle _detector merge_radius, scan_anomalies --dataset jrdb, jrdb_segments, LMS500, 26.0 m no return, score --eval-drift-m-per-s --eval-heading-deg-per-s, queue_drift.py, 80.26, 75.44, 2.47, 2.58, 4.20, 35.7%*

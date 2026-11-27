@@ -448,7 +448,7 @@ python queue_jrdb_cutout.py --list
 #             checkpoints_jrdb/drow_t1_drspaam_jrdb.resume.pth; only the epoch in progress is lost
 # How much of a JRDB false-positive count is people the visibility rule drops: the same detections scored DR-SPAAM's
 # way, with the unseen labels ignored, and with every label; each side is merged into results/jrdb_visibility.json.
-# Each side also carries DR-SPAAM's AP split at --near-m (1.5 m by default), labels and detections both cut ("by_range").
+# Each side also carries DR-SPAAM's AP band by band, cut at --range-edges (1.5 m by default), labels and detections both cut ("by_range").
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --stage2 <run>/step2_calibration.best.pth --memory <run>/step3a_object_memory.best.pth
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --cutout checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
 # What the false positives on no one sit on, from the rosbags' stitched panorama and Velodyne clouds: each one's bearing
@@ -563,8 +563,13 @@ python train_takheliped.py step3a --dataset jrdb --stage2 <fold0 best> --fold-st
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
     --out ../results/odometry_rescore_<run>_no_odometry.json
 # The same memory scored on odometry that drifts (`perturb_poses`), slot_experiments.py odometry's sweep on any dataset:
-python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1     --eval-drift-m-per-s 0.05 --eval-heading-deg-per-s 0.5 --out ../results/<name>.json
+python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --eval-drift-m-per-s 0.05 --eval-heading-deg-per-s 0.5 --out ../results/<name>.json
 # DROW's and JRDB's adopted memories retrained on drifting odometry, then both swept at 0-0.1 m/s: python queue_drift.py --list
+# Any detector band by band of range (AP, and misses / duplicates / detections on no one at its peak F1), with or without --memory:
+python train_takheliped.py score --dataset drow --frog-mode official-densified --stage2 <val_chosen> --test-strides 1 --eval-range-edges 1 1.5 3 5 10 --out ../results/<name>.json
+# A train.py cutout read the same way on any dataset:
+python cutout_range_split.py --cutout ../checkpoints_drow/drow_t1_drspaam_recipe.pth --dataset drow --edges 1 1.5 3 5 10 --out ../results/<name>.json
+# The near range on every dataset, then the wide-median and near-oversampling stage-2 arms: python queue_near_range.py --list
 
 # the whole DROW chain, with the two stage-2 arms that make its number readable
 python queue_drow.py --list

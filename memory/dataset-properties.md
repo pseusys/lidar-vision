@@ -673,7 +673,7 @@ JRDB test, the adopted seed-0 whole detector (77.32%) and DROW3's cutout retrain
   - in `packard-poster-session_1`, a round pillar about 1.1 m away;
   - in `gates-159-group-meeting_0`, a door edge.
   They score low (median 0.59 against the 0.49 threshold), so they cost the high-recall end of the curve.
-- **The near band, priced** (`jrdb_visibility.py --near-m 1.5`, labels and detections both cut).
+- **The near band, priced** (`jrdb_visibility.py --range-edges 1.5`, labels and detections both cut).
   Under 1.5 m, 3,838 seen people (7.4%), TAKHeLiPeD's whole detector reads 75.44% against the cutout's 80.26%, and its stage 2 64.41%.
   Beyond 1.5 m it reads 76.04% against 69.70%.
   At peak F1 it reports 0.89 detections a frame under 1.5 m, where 0.56 people stand, against the cutout's 0.41.

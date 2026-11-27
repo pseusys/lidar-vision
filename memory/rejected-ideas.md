@@ -391,6 +391,10 @@ would count.
 
 **Reopen if** a dataset puts most people within 2 m of the sensor (a service robot in a corridor), where the blind spot covers the bulk of the data rather than 14% of it.
 
+**Reopened 2026-11-27 (owner).** DROW meets the condition: 51-53% of its people are under 2 m.
+On JRDB TAKHeLiPeD trails the cutout by 4.8 pp under 1.5 m.
+Rebuilt as `--extra-median-deg`, with 33 deg and the ladder 33, 66 and 132 deg as one-seed stage-2 arms on DROW and JRDB, read band by band of range (`TODO.md`, the near-range row).
+
 ## A merge radius on the object memory's output
 
 *keywords: A58, merge radius, NMS, double report, duplicate detection, coasting slot beside a candidate, merge_detections, oracle bound*

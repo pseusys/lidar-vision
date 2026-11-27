@@ -121,8 +121,8 @@ class TestWhereTheFalsePositivesSit:
 
 
 class TestTheRangeBands:
-    """What near-range detections cost: the same frames scored with labels and detections both cut to under `near_m`,
-    and to `near_m` or more."""
+    """What near-range detections cost, through `train_takheliped.range_bands`: the same frames scored with labels and
+    detections both cut at each edge."""
 
     @staticmethod
     def _near_false_positives():
@@ -141,30 +141,24 @@ class TestTheRangeBands:
         from jrdb_visibility import range_bands
         frames = self._near_false_positives()
         far_only = [(s[:1], xy[:1], gt) for s, xy, gt in frames]
-        bands = range_bands(frames, near_m=1.5, radius=0.5, threshold=0.3)
-        assert bands["far"]["ap"] == pytest.approx(score_detections(far_only, radius=0.5)["ap"])
-        assert bands["far"]["ap"] > score_detections(frames, radius=0.5)["ap"]
-        assert bands["far"]["people"] == 4 and bands["near"]["people"] == 0
-
-    def test_the_near_band_counts_its_detections_at_the_threshold_per_frame(self):
-        from jrdb_visibility import range_bands
-        bands = range_bands(self._near_false_positives(), near_m=1.5, radius=0.5, threshold=0.3)
-        assert bands["near"]["detections_per_frame"] == pytest.approx(0.5)
-        assert bands["far"]["detections_per_frame"] == pytest.approx(0.75)
-        assert np.isnan(bands["near"]["ap"])
+        bands = range_bands(frames, (1.5,), 0.5, 0.3)
+        assert bands["1.5-inf"]["ap"] == pytest.approx(score_detections(far_only, radius=0.5)["ap"])
+        assert bands["1.5-inf"]["ap"] > score_detections(frames, radius=0.5)["ap"]
+        assert bands["1.5-inf"]["people"] == 4 and bands["0-1.5"]["people"] == 0
+        assert bands["0-1.5"]["detections_per_frame"] == pytest.approx(0.5) and np.isnan(bands["0-1.5"]["ap"])
 
     def test_a_label_on_the_boundary_is_far(self):
         from jrdb_visibility import range_bands
         frames = [(np.array([0.8]), np.array([(0.0, 1.5)]), np.array([(0.0, 1.5)])),
                   (np.array([0.7]), np.array([(4.0, 4.0)]), np.array([(0.0, 1.5)])),
                   (np.array([0.6]), np.array([(0.0, 1.5)]), np.array([(0.0, 1.5)]))]
-        bands = range_bands(frames, near_m=1.5, radius=0.5, threshold=0.3)
-        assert bands["far"]["people"] == 3 and bands["near"]["people"] == 0
-        assert bands["far"]["ap"] == pytest.approx(score_detections(frames, radius=0.5)["ap"])
+        bands = range_bands(frames, (1.5,), 0.5, 0.3)
+        assert bands["1.5-inf"]["people"] == 3 and bands["0-1.5"]["people"] == 0
+        assert bands["1.5-inf"]["ap"] == pytest.approx(score_detections(frames, radius=0.5)["ap"])
 
     def test_the_report_carries_the_bands_at_the_peak_threshold(self):
         from jrdb_visibility import report
         frames = self._near_false_positives()
-        out = report(frames, [NONE] * len(frames), [np.zeros(0, int)] * len(frames), near_m=1.5)
-        assert set(out["by_range"]) == {"near", "far", "near_m", "threshold"}
-        assert out["by_range"]["near_m"] == 1.5 and out["by_range"]["threshold"] == pytest.approx(out["at_peak_f1"]["threshold"])
+        out = report(frames, [NONE] * len(frames), [np.zeros(0, int)] * len(frames), edges=(1.5,))
+        assert list(out["by_range"]["bands"]) == ["0-1.5", "1.5-inf"]
+        assert out["by_range"]["threshold"] == pytest.approx(out["at_peak_f1"]["threshold"])

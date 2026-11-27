@@ -736,7 +736,7 @@ person the 3D labels missed: only 0.9% of JRDB's 2D boxes have no 3D label, and 
 people's bearings at or below chance. One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked
 robot, which the cutout does not fire on.
 
-**The near range is TAKHeLiPeD's weak band on JRDB** (`jrdb_visibility.py --near-m 1.5`, labels and detections both
+**The near range is TAKHeLiPeD's weak band on JRDB** (`jrdb_visibility.py --range-edges 1.5`, labels and detections both
 cut, 2026-11-27). AP at 0.5 m, seed 0:
 
 | JRDB test | stage 2 | whole detector | the cutout |

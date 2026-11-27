@@ -9,7 +9,7 @@ poses are world odometry `(x, y, theta)` with x forward at theta = 0, y left, th
 """
 from dataclasses import dataclass, fields, replace
 from math import log, radians, sqrt
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 from torch import (
     Tensor, arange, arctan, argsort, atan2, cat, cos, cumprod, exp, expm1, floor, full, full_like, isfinite, linspace, log1p, logsumexp, long,
@@ -69,9 +69,12 @@ def scan_scale(ranges: Tensor, max_range_m: float = MAX_RANGE_M) -> Tensor:
 
 
 def beam_features(ranges: Tensor, angles: Tensor, max_range_m: float = MAX_RANGE_M, median_window_deg: float = MEDIAN_WINDOW_DEG,
-                  depth_m: Optional[float] = None, scan_normalised: bool = False, circular: bool = False) -> Tensor:
+                  depth_m: Optional[float] = None, scan_normalised: bool = False, circular: bool = False,
+                  extra_median_deg: Sequence[float] = ()) -> Tensor:
     """Per-beam input channels `[..., N] -> [..., 10, N]`: range, range minus local median, and each neighbour's endpoint
     (along, across) in the beam's own frame relative to the beam's endpoint. Ranges pass through `sanitize_ranges` first.
+    `extra_median_deg` appends one more range-minus-median channel per window, after the ten: the 11-degree median is
+    the person itself for anyone nearer than about 2 m, and a wider arc sees past them (`step2 --extra-median-deg`).
     `depth_m` clips every depth delta -- range minus median and each along offset -- to +-depth_m, the depth axis of a
     cutout's window; the range and the across offsets are left as they are. `scan_normalised` reads the range channel
     as a ratio to the scan's median return range (`scan_scale`), the other nine staying metric.
@@ -84,8 +87,12 @@ def beam_features(ranges: Tensor, angles: Tensor, max_range_m: float = MAX_RANGE
     edge = "circular" if circular else "replicate"
 
     flat = r.reshape(-1, 1, n)
-    window = max(1, round(radians(median_window_deg) / step)) | 1
-    median = pad(flat, (window // 2, window // 2), mode=edge).unfold(-1, window, 1).median(dim=-1).values.reshape(r.shape)
+
+    def median_over(window_deg: float) -> Tensor:
+        window = max(1, round(radians(window_deg) / step)) | 1
+        return pad(flat, (window // 2, window // 2), mode=edge).unfold(-1, window, 1).median(dim=-1).values.reshape(r.shape)
+
+    median = median_over(median_window_deg)
 
     reach = max(abs(o) for o in NEIGHBOUR_OFFSETS)
     r_pad = pad(flat, (reach, reach), mode=edge).reshape(*r.shape[:-1], n + 2 * reach)
@@ -97,6 +104,7 @@ def beam_features(ranges: Tensor, angles: Tensor, max_range_m: float = MAX_RANGE
         # Across the seam the bearings differ by a whole turn less a step; wrapped, they are a step apart again.
         dphi = _wrap(dphi) if circular else dphi
         channels += [clip(neighbour * cos(dphi) - r), neighbour * sin(dphi)]
+    channels += [clip(r - median_over(window_deg)) for window_deg in extra_median_deg]
     return stack(channels, dim=-2)
 
 
@@ -1163,6 +1171,8 @@ class CalibrationNetwork(nn.Module):
     Item 104's two DROW arms, both off by default: `input_features` "scan-norm" reads the range channel as a ratio to the
     scan's median return range (`scan_scale`); `local_level` adds a cutout-like branch that sets each beam's logit, the
     U-Net's being added with its mean over the scan removed (`local_logit`, `forward`).
+    `extra_median_deg`, empty by default, adds a range-minus-median input channel per window, for people near enough to
+    fill the 11-degree one.
     `circular`, off by default, reads a full-circle scan as a circle rather than a line: stage 1's neighbours, the pad
     to the halvings' divisor and every padded convolution wrap from one end of the beam axis to the other.
     `two_streams` is BatchFormer's training-only stream (`BatchAttention`): the decoder and head run once more on a
@@ -1174,8 +1184,11 @@ class CalibrationNetwork(nn.Module):
                  prior_channels: int = 0, dropout: float = 0.0, max_range_m: float = MAX_RANGE_M, input_features: str = "beam",
                  gather_width_m: float = 0.0, gather_samples: int = 9, vote_frame: str = "beam", block: str = "convnext",
                  aggregator: bool = True, head: str = "binary", class_norm: str = "softmax", classes: int = 1, local_level: bool = False,
-                 norm: str = "scan", field_m: float = 0.0, temporal_lags: Tuple[int, ...] = (), circular: bool = False):
+                 norm: str = "scan", field_m: float = 0.0, temporal_lags: Tuple[int, ...] = (), circular: bool = False,
+                 extra_median_deg: Tuple[float, ...] = ()):
         super().__init__()
+        if extra_median_deg and input_features == "lfe":
+            raise ValueError("extra_median_deg widens the range-minus-median channel, which LFE's one-channel input does not have")
         if circular and (gather_width_m > 0 or local_level):
             raise ValueError("a circular stage 2 cannot take the metric gather or the local level: both read a window "
                              "that stops at the scan's ends")
@@ -1207,7 +1220,10 @@ class CalibrationNetwork(nn.Module):
         # but both are recorded so `network_shape` restores a checkpoint into the network it was trained as.
         self.vote_frame, self.block = vote_frame, block
         self.register_buffer("angles", angles.clone(), persistent=False)
-        self.stem = nn.Conv1d(INPUT_CHANNELS[input_features], c0, 1)
+        # One more range-minus-median channel per extra window, after the ten (`beam_features`); none, the stem every
+        # checkpoint on file was trained with.
+        self.extra_median_deg = tuple(float(w) for w in extra_median_deg)
+        self.stem = nn.Conv1d(INPUT_CHANNELS[input_features] + len(self.extra_median_deg), c0, 1)
         # Off unless asked for, and bit-identical when off, so every trained checkpoint keeps reading the same
         #. The step comes from the laser's own angles rather than a constant: a different
         # sensor has a different increment, and the window is specified in metres.
@@ -1316,7 +1332,7 @@ class CalibrationNetwork(nn.Module):
         gates by (`None` without one) and the beam count before padding."""
         x = lfe_features(ranges, self.max_range_m) if self.input_features == "lfe" else beam_features(
             ranges, self.angles, self.max_range_m, depth_m=TUNNEL_DEPTH_M if self.input_features == "tunnel" else None,
-            scan_normalised=self.input_features == "scan-norm", circular=self.circular)
+            scan_normalised=self.input_features == "scan-norm", circular=self.circular, extra_median_deg=self.extra_median_deg)
         lifted = self.stem(x)
         if self.gather is not None:
             lifted = self.gather(lifted, sanitize_ranges(ranges, self.max_range_m))

@@ -1195,7 +1195,10 @@ def network_shape(args: Dict[str, str]) -> Dict[str, object]:
             "temporal_lags": parameters["temporal_lags"].default if args.get("temporal_lags") in unset
             else tuple(literal_eval(args["temporal_lags"])),
             # The same weights read round a circle rather than along a line, so a shape key like `norm`.
-            "circular": parameters["circular"].default if args.get("circular") in unset else literal_eval(args["circular"])}
+            "circular": parameters["circular"].default if args.get("circular") in unset else literal_eval(args["circular"]),
+            # Each extra median window is one more stem input, so a shape key like `channels`.
+            "extra_median_deg": parameters["extra_median_deg"].default if args.get("extra_median_deg") in unset
+            else tuple(float(w) for w in literal_eval(args["extra_median_deg"]))}
 
 
 def stage2_training(args: Dict[str, str]) -> Dict[str, object]:
@@ -1303,6 +1306,18 @@ def object_memory(checkpoint: dict, feature_dim: int, capacity: Optional[int] = 
         state = {k: v for k, v in state.items() if not k.startswith("rescore")}
     memory.load_state_dict(state)
     return memory
+
+
+def near_weights(people_polar: Sequence[np.ndarray], near_m: float, weight: float) -> np.ndarray:
+    """Each annotated scan's draw weight: `weight` when it holds a person (range, bearing) nearer than `near_m`, else 1."""
+    return np.array([weight if len(p) and float(np.asarray(p, np.float64).reshape(-1, 2)[:, 0].min()) < near_m else 1.0
+                     for p in people_polar])
+
+
+def epoch_order(rng: np.random.Generator, n: int, weights: Optional[np.ndarray]) -> np.ndarray:
+    """One epoch's annotated scans: the permutation every run on file trained on, or with `weights` (`near_weights`), `n`
+    draws with replacement in proportion to them, so the epoch keeps its length and its batches their size."""
+    return rng.permutation(n) if weights is None else rng.choice(n, size=n, replace=True, p=weights / weights.sum())
 
 
 def mirror_people(people_polar: np.ndarray, angles: np.ndarray) -> np.ndarray:
@@ -1805,6 +1820,73 @@ def score_detections(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], ra
         result.update(own_threshold=float(threshs[j]) if j is not None else float("nan"), own_recall=float(recs[j]) if j is not None else float("nan"),
                       own_fp_per_frame=float(fps[j]) if j is not None else float("nan"), own_fn_per_frame=(n_gt - float(tps[j])) / n if j is not None else float("nan"))
     return result
+
+
+def peak_f1_threshold(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M) -> float:
+    """The score threshold at the peak F1 of `score_detections`' own precision-recall curve over `frames`."""
+    d_s = np.concatenate([np.asarray(s, np.float32).reshape(-1) for s, _, _ in frames])
+    d_xy = np.concatenate([np.asarray(xy, np.float32).reshape(-1, 2) for _, xy, _ in frames])
+    d_f = np.concatenate([np.full(len(np.asarray(s).reshape(-1)), f) for f, (s, _, _) in enumerate(frames)])
+    gt = [np.asarray(g, np.float32).reshape(-1, 2) for _, _, g in frames]
+    g_f = np.concatenate([np.full(len(g), f) for f, g in enumerate(gt)])
+    recs, precs, threshs = (np.asarray(a, np.float64) for a in _prec_rec_2d(d_s, d_xy, d_f, np.concatenate(gt), g_f,
+                                                                             np.full(len(g_f), radius, np.float32)))
+    f1 = np.where(recs + precs > 0, 2 * recs * precs / np.where(recs + precs > 0, recs + precs, 1.0), 0.0)
+    return float(threshs[int(np.nanargmax(f1))])
+
+
+BESIDE_M = 1.0      # an unmatched detection this near a label is a duplicate or a displaced vote, not one on no one
+
+
+def range_bands(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], edges: Sequence[float], radius: float = MATCH_RADIUS_M,
+                threshold: float = OPERATING_THRESHOLD) -> Dict[str, Dict[str, float]]:
+    """`frames` scored band by band of range from the sensor, `[0, e1)`, `[e1, e2)`, ..., `[ek, inf)`: each band's labels
+    and detections cut alike and scored by `score_detections`, beside its errors at `threshold` per frame -- people found
+    and missed (one to one inside `radius`), and unmatched detections split into those within `BESIDE_M` of any label of
+    the frame (a duplicate or a displaced vote) and those on no one. A band's AP is not a share of the whole's; a
+    detection and its person on opposite sides of an edge fall apart, which touches only the people within `radius` of it."""
+    bounds = [0.0, *map(float, edges), np.inf]
+    out: Dict[str, Dict[str, float]] = {}
+    for lo, hi in zip(bounds[:-1], bounds[1:]):
+        cut, count = [], dict(tp=0, fn=0, beside=0, no_one=0, kept=0)
+        for scores, xy, gt in frames:
+            scores, xy = np.asarray(scores, np.float64).reshape(-1), np.asarray(xy, np.float64).reshape(-1, 2)
+            gt = np.asarray(gt, np.float64).reshape(-1, 2)
+            d_in = (np.linalg.norm(xy, axis=1) >= lo) & (np.linalg.norm(xy, axis=1) < hi)
+            g_in = (np.linalg.norm(gt, axis=1) >= lo) & (np.linalg.norm(gt, axis=1) < hi)
+            cut.append((scores[d_in], xy[d_in], gt[g_in]))
+            det, people = xy[d_in & (scores >= threshold)], gt[g_in]
+            matched = np.zeros(len(det), bool)
+            if len(det) and len(people):
+                distance = np.linalg.norm(det[:, None] - people[None], axis=-1)
+                rows, cols = linear_sum_assignment(np.where(distance <= radius, distance, 1e6))
+                hit = distance[rows, cols] <= radius
+                matched[rows[hit]] = True
+            near_label = (np.linalg.norm(det[:, None] - gt[None], axis=-1).min(1) <= BESIDE_M) if len(gt) else np.zeros(len(det), bool)
+            count["tp"] += int(matched.sum())
+            count["fn"] += len(people) - int(matched.sum())
+            count["beside"] += int((~matched & near_label).sum())
+            count["no_one"] += int((~matched & ~near_label).sum())
+            count["kept"] += len(det)
+        n = len(frames)
+        row = score_detections(cut, radius) if sum(len(g) for _, _, g in cut) else dict(ap=float("nan"), people=0)
+        out[f"{lo:g}-{hi:g}"] = dict(ap=float(row["ap"]), people=int(row["people"]), tp_per_frame=count["tp"] / n,
+                                     fn_per_frame=count["fn"] / n, fp_beside_a_person_per_frame=count["beside"] / n,
+                                     fp_on_no_one_per_frame=count["no_one"] / n, detections_per_frame=count["kept"] / n)
+    return out
+
+
+def band_columns(played: Dict[str, list], edges: Sequence[float]) -> Dict[str, Dict[str, object]]:
+    """Each side of one pass scored by `range_bands`, its errors read at that side's own whole-range peak F1."""
+    columns = {}
+    for side, frames in played.items():
+        threshold = peak_f1_threshold(frames)
+        bands = range_bands(frames, edges, threshold=threshold)
+        columns[side] = dict(threshold=threshold, bands=bands)
+        print(f"  by range, {side} (errors at its peak-F1 threshold {threshold:.3f}): " + "; ".join(
+            f"{name} m AP {b['ap']:.2%} over {b['people']} people, missed {b['fn_per_frame']:.2f} beside {b['fp_beside_a_person_per_frame']:.2f} "
+            f"on no one {b['fp_on_no_one_per_frame']:.2f} a frame" for name, b in bands.items()), flush=True)
+    return columns
 
 
 def restrict_to_range(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius_m: float,
@@ -2679,6 +2761,11 @@ def train_calibration(args) -> None:
         print(f"--transplant: {len(donors)} enclosed empty training scans lend their backgrounds", flush=True)
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
+    # The near range's data-starvation control: scans holding a person within --near-m drawn --near-oversample times as often.
+    draw_weights = near_weights(train_split.people_polar, args.near_m, args.near_oversample) if args.near_oversample != 1.0 else None
+    if draw_weights is not None:
+        print(f"--near-oversample: {int((draw_weights > 1).sum())} of {len(draw_weights)} training scans hold a person within "
+              f"{args.near_m:g} m and are drawn {args.near_oversample:g} times as often", flush=True)
     val_positions = np.unique(np.linspace(0, len(val_split.annotated) - 1, min(args.val_frames, len(val_split.annotated))).astype(int))
     optimizer = torch.optim.AdamW(trained, lr=args.lr, weight_decay=args.weight_decay)
     if args.schedule == "plateau":
@@ -2706,7 +2793,7 @@ def train_calibration(args) -> None:
         print(f"resuming {resume_path.name}: {step} iterations done, {done_hours:.2f} h already spent", flush=True)
     t_block = time.time()
     while not done:
-        for chunk in np.array_split(rng.permutation(len(train_split.annotated)), iterations):
+        for chunk in np.array_split(epoch_order(rng, len(train_split.annotated), draw_weights), iterations):
             frames = train_split.annotated[chunk]
             ranges = frame_batch(train_split, frames, device)
             scans, people = [train_split.scans[f] for f in frames], [train_split.people_polar[c] for c in chunk]
@@ -3327,7 +3414,7 @@ def score_checkpoint(args) -> None:
         # Item 82's columns come off this same replay: `frames_out` hands back the frames it scored, so the
         # restricted reading costs no second pass and -- more to the point -- cannot be a second pass, since
         # restricting the candidates before the memory sees them would change the run rather than its score.
-        played = {} if args.eval_max_range_m else None
+        played = {} if args.eval_max_range_m or args.eval_range_edges else None
         results["test"][f"stride_{stride}"] = evaluate(model, split, device, stride, args.max_streams,
                                                        evaluation_segments(split, 0, 0, 0),
                                                        extra_radii=EXTRA_TEST_RADII_M, frames_out=played, spec=spec,
@@ -3340,8 +3427,11 @@ def score_checkpoint(args) -> None:
         print(f"  memory AP {m['ap']:.2%} (0.3 m {m['ap_0.3m']:.2%}) P {m['precision']:.1%} "
               f"R {m['recall']:.1%} FP {m['fp_per_frame']:.3f} FN {m['fn_per_frame']:.3f}  "
               f"exchange rate {m['exchange_rate']:.2f}", flush=True)
-        if played is not None:
+        if args.eval_max_range_m:
             results["test"][f"stride_{stride}"].update(restricted_columns(played, args.eval_max_range_m))
+        if args.eval_range_edges:
+            results["test"][f"stride_{stride}"]["by_range"] = band_columns(
+                {side: played[side] for side in ("candidates", "memory")}, args.eval_range_edges)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=1), encoding="utf-8")
@@ -3365,6 +3455,8 @@ def score_stage2(args, checkpoint: dict, device) -> None:
               f"FP {r['fp_per_frame']:.3f}  FN {r['fn_per_frame']:.3f}", flush=True)
         if args.eval_max_range_m:
             r.update(restricted_columns({"stage2": played}, args.eval_max_range_m))
+        if args.eval_range_edges:
+            r["by_range"] = band_columns({"stage2": played}, args.eval_range_edges)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     print(f"wrote {args.out}", flush=True)
@@ -3630,6 +3722,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="item 82: also score this run against the labels inside this radius, both with the far "
                             "detections kept and with them dropped. Scoring only -- unlike step2's --max-range-m, "
                             "which shapes the network, this narrows what a finished run is read on. 0 is off")
+    score.add_argument("--eval-range-edges", type=float, nargs="+", default=None,
+                       help="also score band by band of range, cut at these distances in metres (`range_bands`): AP per "
+                            "band, and its misses, duplicates and detections on no one at the whole range's peak F1")
     score.add_argument("--no-odometry", action="store_true",
                        help="score the memory with every pose zeroed, as if the robot never moved; needs --memory")
     score.add_argument("--eval-drift-m-per-s", type=float, default=0.0,
@@ -3789,6 +3884,14 @@ def build_parser() -> argparse.ArgumentParser:
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
     step2.add_argument("--roll-deg", type=float, default=0.0, help="beam roll: yaw half the training scans by up to this many "
                        "degrees, the labels with them -- the beams opened read as no return, a full circle wraps; 0 is off")
+    step2.add_argument("--near-oversample", type=float, default=1.0,
+                       help="draw the training scans that hold a person within --near-m this many times as often, each epoch "
+                            "keeping its length (with replacement); 1 is the permutation every run on file trained on")
+    step2.add_argument("--near-m", type=float, default=1.5, help="the distance --near-oversample counts a person as near within")
+    step2.add_argument("--extra-median-deg", type=float, nargs="*", default=[],
+                       help="one more range-minus-median input channel per window, in degrees, after the ten: the 11-degree "
+                            "median is a near person themselves, so their own beams read about 0 there; a wider arc sees "
+                            "past them. Travels with the checkpoint; none is the input every checkpoint on file read")
     step2.add_argument("--circular", action="store_true", help="read a full-circle scan (JRDB's) as a circle: stage 1's "
                        "neighbours, the pad to the U-Net's divisor and every padded convolution wrap from the last beam to "
                        "the first, so a person at the seam behind the robot is not cut in two; refused on a scan that is "
