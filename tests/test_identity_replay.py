@@ -188,6 +188,48 @@ class TestTheGallery:
         assert relink([frames], threshold=0.5, gallery=Gallery(radius_m=0.5, keep_s=2.0))[0][1][2] == ["b"]
 
 
+def _looked(hyp, gt, t, looks, pose=(0.0, 0.0, 0.0)):
+    """A posed frame with each reported detection's appearance vector, NaN where it has none (a coasting report)."""
+    return (*_posed(hyp, gt, t, pose), np.asarray(looks, np.float64).reshape(len(hyp), -1))
+
+
+class TestTheGalleryByAppearance:
+    """With an appearance vector on each detection, the gallery chooses the heir by place plus `appearance_m` metres per
+    unit of cosine distance between the newcomer and the lost identity's look, a running average of its detections; and
+    `min_similarity` refuses an heir that looks like no one lost. A detection with no vector falls back to place."""
+
+    A, B = [1.0, 0.0], [0.0, 1.0]
+
+    def test_the_heir_is_the_lost_identity_it_looks_like_not_the_nearest(self):
+        # a and b walk side by side and are both lost; the one newcomer turns up nearest a, looking like b.
+        frames = [_looked([("a", 0.0, 2.0), ("b", 0.4, 2.0)], [], t * 0.1, [self.A, self.B]) for t in range(3)] + \
+                 [_looked([("c", 0.05, 2.0)], [], 0.4, [self.B])]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0))[0][-1][2] == ["a"]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0, appearance_m=1.0))[0][-1][2] == ["b"]
+
+    def test_a_newcomer_that_looks_like_no_one_lost_keeps_its_own_identity_under_a_floor(self):
+        frames = [_looked([("a", 0.0, 2.0)], [], 0.0, [self.A]), _looked([("c", 0.0, 2.0)], [], 0.1, [self.B])]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0))[0][-1][2] == ["a"]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0, min_similarity=0.5))[0][-1][2] == ["c"]
+
+    def test_a_detection_with_no_appearance_falls_back_to_place(self):
+        frames = [_looked([("a", 0.0, 2.0)], [], 0.0, [self.A]), _looked([("c", 0.0, 2.0)], [], 0.1, [[np.nan, np.nan]])]
+        gallery = Gallery(radius_m=0.5, keep_s=2.0, appearance_m=1.0, min_similarity=0.5)
+        assert relink([frames], 0.5, gallery)[0][-1][2] == ["a"]
+
+    def test_the_look_follows_the_identity_s_recent_detections(self):
+        # a looked like A long ago and like B lately; the newcomer looking like B inherits it past the floor.
+        frames = [_looked([("a", 0.0, 2.0)], [], t * 0.1, [self.A if t < 2 else self.B]) for t in range(20)] + \
+                 [_looked([("c", 0.0, 2.0)], [], 2.1, [self.B])]
+        assert relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0, min_similarity=0.9))[0][-1][2] == ["a"]
+
+    def test_the_frames_keep_their_vectors(self):
+        frames = [_looked([("a", 0.0, 2.0)], [], 0.0, [self.A])]
+        out = relink([frames], 0.5, Gallery(radius_m=0.5, keep_s=2.0))[0][0]
+        assert len(out) == 8
+        np.testing.assert_array_equal(out[7], [self.A])
+
+
 class TestTheOperatingPoint:
     def test_it_is_the_threshold_at_peak_f1(self):
         frames = [(np.array([0.9, 0.3]), np.array([[0.0, 2.0], [5.0, 5.0]]), np.array([[0.0, 2.0]])) for _ in range(5)]

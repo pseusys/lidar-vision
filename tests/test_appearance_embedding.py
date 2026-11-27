@@ -8,14 +8,16 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 
 UTILS = Path(__file__).resolve().parents[1] / "utils"
 sys.path.insert(0, str(UTILS))
 sys.path.insert(0, str(UTILS.parent / "library"))
 
-from appearance_embedding import (AppearanceHead, Detections, batch_hard_triplet, labelled_detections, roc_auc, sample_batch,  # noqa: E402
-                                  verification_pairs)
+from appearance_embedding import (AppearanceHead, Detections, batch_hard_triplet, labelled_detections, load_head, roc_auc,  # noqa: E402
+                                  sample_batch, verification_pairs)
+from identity_replay import frame_looks  # noqa: E402
 from train_takheliped import SequenceCandidates, Split  # noqa: E402
 
 
@@ -52,6 +54,30 @@ class TestTheLabelledDetections:
 
 
 class TestTheHeadAndLoss:
+    def test_a_saved_head_loads_only_for_the_stage_2_it_was_trained_on(self, tmp_path):
+        head = AppearanceHead(5)
+        path = tmp_path / "appearance_head.pth"
+        torch.save(dict(state=head.state_dict(), features=5, hidden=64, dim=32, stage2=str(tmp_path / "a.pth")), path)
+        loaded = load_head(path, tmp_path / "a.pth")
+        x = torch.randn(3, 5)
+        torch.testing.assert_close(loaded(x), head.eval()(x))
+        with pytest.raises(SystemExit):
+            load_head(path, tmp_path / "b.pth")
+
+    def test_the_replay_gives_each_rescored_candidate_its_vector_and_each_coasting_report_none(self):
+        split = _split()
+        head = AppearanceHead(5).eval()
+        valid_xy = split.data.xy[3][split.data.valid[3]]
+        frames = [(np.array([0.9, 0.8, 0.7]), np.concatenate([valid_xy, [[7.0, 7.0]]]), np.zeros((0, 2)))]
+        looks = frame_looks(head, split, frames, [3])[0]
+        assert looks.shape == (3, 32) and np.isfinite(looks[:2]).all() and np.isnan(looks[2]).all()
+
+    def test_the_replay_refuses_frames_whose_candidates_are_not_the_split_s_in_order(self):
+        split = _split()
+        frames = [(np.array([0.9, 0.8, 0.7]), np.array([[5.0, 5.0], [0.0, 2.0], [1.0, 2.0]]), np.zeros((0, 2)))]
+        with pytest.raises(ValueError):
+            frame_looks(AppearanceHead(5).eval(), split, frames, [0])
+
     def test_the_head_returns_unit_vectors(self):
         out = AppearanceHead(5)(torch.randn(7, 5))
         assert out.shape == (7, 32)
@@ -109,13 +135,15 @@ class TestTheReading:
         np.testing.assert_array_equal(same, det.identity[i] == det.identity[j])
         assert same.any() and (~same).any()
 
-    def test_the_queued_embedding_reads_the_stage_2_the_identity_replay_reads(self):
+    def test_the_queued_embedding_reads_the_stage_2_the_identity_replay_reads_and_the_replay_reads_it_after(self):
         import queue_identity as q
-        replay, appearance = q.JOBS
+        replay, appearance, looked = q.JOBS
 
-        def stage2(job):
-            return job.cli[job.cli.index("--stage2") + 1]
-        assert appearance.cli[0] == "appearance_embedding.py" and stage2(appearance) == stage2(replay)
+        def flag(job, name):
+            return job.cli[job.cli.index(name) + 1]
+        assert appearance.cli[0] == "appearance_embedding.py" and flag(appearance, "--stage2") == flag(replay, "--stage2") == flag(looked, "--stage2")
+        assert looked.needs == (appearance.name,) and Path(flag(looked, "--appearance")).parent == Path(flag(appearance, "--out"))
+        assert flag(looked, "--memory") == flag(replay, "--memory") and flag(looked, "--out") != flag(replay, "--out")
 
     def test_the_auc_is_one_for_a_perfect_ranking_zero_for_a_reversed_one_and_a_half_for_ties(self):
         positive = np.array([True, True, False, False])

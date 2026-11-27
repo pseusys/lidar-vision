@@ -184,6 +184,17 @@ def pair_auc(vectors: np.ndarray, pairs: Tuple[np.ndarray, np.ndarray, np.ndarra
     return roc_auc((a * b).sum(1), same)
 
 
+def load_head(path: Path, stage2: Path) -> AppearanceHead:
+    """The head saved at `path`, refused unless it was trained on `stage2`'s features: another network's feature space
+    would make its vectors noise."""
+    stored = torch.load(path, map_location="cpu", weights_only=False)
+    if Path(stored["stage2"]).resolve() != Path(stage2).resolve():
+        raise SystemExit(f"{path} was trained on {stored['stage2']}'s features, not {stage2}'s")
+    head = AppearanceHead(stored["features"], stored["hidden"], stored["dim"])
+    head.load_state_dict(stored["state"])
+    return head.eval()
+
+
 def embed(head: AppearanceHead, features: np.ndarray, chunk: int = 65536) -> np.ndarray:
     head.eval()
     with torch.no_grad():

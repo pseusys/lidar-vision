@@ -27,13 +27,13 @@ import json
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 
-from train_takheliped import (MATCH_RADIUS_M, _prec_rec_2d, detect_device, evaluate, evaluation_segments, object_memory, replay_sort,
-                              score_detections, split_for_memory)
+from train_takheliped import (DEFAULT_MODE, MATCH_RADIUS_M, _prec_rec_2d, detect_device, evaluate, evaluation_segments, load_split,
+                              object_memory, replay_sort, score_detections, split_for_memory)
 from takheliped.utils.drow_utils import project_cartesian_from_polar
 
 #: A label matched to the split's own copy of it must lie this close; anything further means the two are misaligned.
@@ -42,6 +42,10 @@ SORT_MIN_HITS = 3
 #: The galleries tried on val: how near (beyond what a person could walk meanwhile) and how long a lost identity is kept.
 GALLERY_RADII_M = (0.3, 0.5, 1.0)
 GALLERY_KEEP_S = (1.0, 3.0, 10.0)
+#: With an appearance head: a wider reach, which a look may make safe, and the look's weight and floor.
+APPEARANCE_RADII_M = (0.5, 1.0, 2.0)
+APPEARANCE_WEIGHTS_M = (0.5, 2.0)
+APPEARANCE_FLOORS = (None, 0.5)
 
 
 def peak_f1_threshold(frames: Sequence[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M) -> float:
@@ -80,11 +84,33 @@ SWAP_FRAMES = 10
 class Gallery:
     """How long a lost identity is kept, and how near a newcomer must turn up to inherit it: `radius_m` plus how far a
     person could walk at `speed_mps` since it was lost. `handover` also lets a younger identity already in view take over
-    one that has just gone -- two slots that were on one person -- where without it only a fresh identity inherits."""
+    one that has just gone -- two slots that were on one person -- where without it only a fresh identity inherits.
+
+    Where the frames carry appearance vectors (`appearance_embedding.py`), the heir is the candidate with the least place
+    gap plus `appearance_m` metres per unit of cosine distance from the lost identity's look, and `min_similarity`
+    refuses an heir that looks less like it than that. A detection with no vector is chosen by place alone."""
     radius_m: float
     keep_s: float
     speed_mps: float = 1.5
     handover: bool = False
+    appearance_m: float = 0.0
+    min_similarity: Optional[float] = None
+
+
+#: How far an identity's look moves towards each new detection of it: a running average over its last few.
+LOOK_RATE = 0.2
+
+
+def _similarity(look: Optional[np.ndarray], vector: Optional[np.ndarray]) -> Optional[float]:
+    """The cosine between an identity's look and a detection's vector, or None where either is missing."""
+    if look is None or vector is None or not np.isfinite(vector).all():
+        return None
+    return float(look @ vector / max(np.linalg.norm(look) * np.linalg.norm(vector), 1e-12))
+
+
+def _followed(look: Optional[np.ndarray], vector: np.ndarray) -> np.ndarray:
+    blended = vector if look is None else (1.0 - LOOK_RATE) * look + LOOK_RATE * vector
+    return blended / max(np.linalg.norm(blended), 1e-12)
 
 
 def _room(xy: np.ndarray, pose: np.ndarray) -> np.ndarray:
@@ -96,16 +122,19 @@ def _room(xy: np.ndarray, pose: np.ndarray) -> np.ndarray:
 
 
 def relink(sequences: Sequence[Sequence[tuple]], threshold: float, gallery: Gallery) -> List[List[tuple]]:
-    """The same frames (scores, xy, ids, people xy, people ids, pose, time) with each reported identity relabelled
-    causally through `gallery`: an identity reported in an earlier frame and not in this one is lost, and is inherited
-    by the nearest eligible newcomer within reach. Only the labels change; the detections and their scores do not."""
+    """The same frames (scores, xy, ids, people xy, people ids, pose, time[, appearance vectors]) with each reported
+    identity relabelled causally through `gallery`: an identity reported in an earlier frame and not in this one is lost,
+    and is inherited by the nearest eligible newcomer within reach -- nearest by place, plus by look where the frames
+    carry vectors. Only the labels change; the detections and their scores do not."""
     out = []
     for frames in sequences:
         alias: Dict[str, str] = {}                       # raw identity -> the identity it is reported as
         seen: Dict[str, float] = {}                      # identity -> when it was first reported
         last: Dict[str, Tuple[float, np.ndarray]] = {}   # reported identity -> when and where it was last reported
+        look: Dict[str, np.ndarray] = {}                 # reported identity -> its running appearance
         relinked = []
-        for scores, xy, hyp, gt_xy, gt_ids, pose, t in frames:
+        for scores, xy, hyp, gt_xy, gt_ids, pose, t, *extra in frames:
+            vectors = np.asarray(extra[0], np.float64) if extra else None
             reported = [i for i, keep in enumerate(np.asarray(scores) >= threshold) if keep]
             room = _room(xy, pose)
             for i in reported:
@@ -122,7 +151,11 @@ def relink(sequences: Sequence[Sequence[tuple]], threshold: float, gallery: Gall
                     if raw != name and (fresh or younger):
                         gap = float(np.linalg.norm(room[i] - place))
                         if gap <= gallery.radius_m + gallery.speed_mps * (t - when):
-                            pairs.append((gap, name, raw))
+                            similarity = _similarity(look.get(name), None if vectors is None else vectors[i])
+                            if similarity is not None and gallery.min_similarity is not None and similarity < gallery.min_similarity:
+                                continue
+                            cost = gap if similarity is None else gap + gallery.appearance_m * (1.0 - similarity)
+                            pairs.append((cost, name, raw))
             taken_names, taken_raw = set(), set()
             for _, name, raw in sorted(pairs):
                 if name in taken_names or raw in taken_raw:
@@ -134,8 +167,10 @@ def relink(sequences: Sequence[Sequence[tuple]], threshold: float, gallery: Gall
                 alias.setdefault(hyp[i], hyp[i])
                 seen.setdefault(alias[hyp[i]], t)
                 last[alias[hyp[i]]] = (t, room[i])
+                if vectors is not None and np.isfinite(vectors[i]).all():
+                    look[alias[hyp[i]]] = _followed(look.get(alias[hyp[i]]), vectors[i])
             labels = [alias[h] if i in set(reported) else h for i, h in enumerate(hyp)]
-            relinked.append((scores, xy, labels, gt_xy, gt_ids, pose, t))
+            relinked.append((scores, xy, labels, gt_xy, gt_ids, pose, t, *extra))
         out.append(relinked)
     return out
 
@@ -227,12 +262,13 @@ def jrdb_identities(split: str, spec) -> Dict[int, Tuple[np.ndarray, List[str]]]
 
 
 def attach(frames: Sequence[tuple], ids: Sequence[List[str]], index: Sequence[int], labels: Dict[int, Tuple[np.ndarray, List[str]]],
-           split) -> List[List[tuple]]:
+           split, looks: Optional[Sequence[np.ndarray]] = None) -> List[List[tuple]]:
     """Frames (scores, xy, people) with their hypothesis ids, the people's ids found by place, grouped by recording in
-    time order: the sequences `identity_metrics` reads. A person with no labelled twin within `SAME_PLACE_M` is an error."""
+    time order: the sequences `identity_metrics` reads, each frame with its appearance vectors last where `looks` is
+    given. A person with no labelled twin within `SAME_PLACE_M` is an error."""
     recording = np.searchsorted(split.offsets, np.asarray(index), side="right") - 1
     grouped: Dict[int, List[Tuple[int, tuple]]] = {}
-    for (scores, xy, gt), hyp, f, r in zip(frames, ids, index, recording):
+    for k, ((scores, xy, gt), hyp, f, r) in enumerate(zip(frames, ids, index, recording)):
         gt = np.asarray(gt, np.float64).reshape(-1, 2)
         place, names = labels[int(f)]
         gt_ids = []
@@ -241,9 +277,26 @@ def attach(frames: Sequence[tuple], ids: Sequence[List[str]], index: Sequence[in
             if gap.min() > SAME_PLACE_M:
                 raise ValueError(f"frame {f}: a person at {person} has no labelled twin (nearest {gap.min():.4f} m)")
             gt_ids.append(names[int(np.argmin(gap))])
+        extra = () if looks is None else (looks[k],)
         grouped.setdefault(int(r), []).append((int(f), (scores, xy, hyp, gt, gt_ids, split.data.pose[int(f)].astype(np.float64),
-                                                         float(split.data.time[int(f)]))))
+                                                         float(split.data.time[int(f)]), *extra)))
     return [[frame for _, frame in sorted(rows, key=lambda row: row[0])] for _, rows in sorted(grouped.items())]
+
+
+def frame_looks(head, split, frames: Sequence[tuple], index: Sequence[int]) -> List[np.ndarray]:
+    """Each whole-detector frame's appearance vectors, from `split` decoded with its decoder features: the frame's
+    rescored candidates come first, its valid person candidates in order, and take the head's vectors; its coasting
+    reports, which no candidate backs, take NaN. A first entry off its candidate's place is an ordering error."""
+    from appearance_embedding import embed
+
+    d, out = split.data, []
+    for (scores, xy, _), f in zip(frames, index):
+        keep = d.valid[f] & (d.cls[f] == 0)
+        vectors = embed(head, d.features[f][keep].astype(np.float32))
+        if len(vectors) > len(scores) or not np.allclose(np.asarray(xy)[:len(vectors)], d.xy[f][keep], atol=1e-4):
+            raise ValueError(f"frame {f}: the reported candidates are not the split's valid person candidates in order")
+        out.append(np.concatenate([vectors, np.full((len(scores) - len(vectors), vectors.shape[1]), np.nan)]))
+    return out
 
 
 def main() -> None:
@@ -253,11 +306,17 @@ def main() -> None:
     parser.add_argument("--memory", type=Path, required=True)
     parser.add_argument("--streams", type=int, default=32)
     parser.add_argument("--radius", type=float, default=MATCH_RADIUS_M)
+    parser.add_argument("--appearance", type=Path, help="an `appearance_embedding.py` head on this stage 2: the whole detector's "
+                                                         "gallery is also chosen with the heir's look")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
     device, _ = detect_device()
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
+    head = None
+    if args.appearance is not None:
+        from appearance_embedding import load_head
+        head = load_head(args.appearance, args.stage2)
     readings = {}
     for name in ("val", "test"):
         # One split at a time, and nothing of it kept but the light per-frame sequences: the candidates are the weight.
@@ -269,33 +328,51 @@ def main() -> None:
         sort_ids, sort_index = [], []
         sort_frames = replay_sort(split, SORT_MIN_HITS, args.radius, identities_out=sort_ids, index_out=sort_index)
         labels = jrdb_identities(name, spec)
-        readings[name] = dict(memory=attach(frames["memory"], ids, frames["index"], labels, split),
+        looks = None
+        if head is not None:
+            # The featureless memory's split carries no decoder features, so the same candidates are read again with them.
+            mode = checkpoint.get("frog_mode", checkpoint.get("args", {}).get("frog_mode", DEFAULT_MODE))
+            looks = frame_looks(head, load_split(name, 0, args.stage2, device, mode, spec), frames["memory"], frames["index"])
+        readings[name] = dict(memory=attach(frames["memory"], ids, frames["index"], labels, split, looks),
                               sort=attach(sort_frames, sort_ids, sort_index, labels, split),
                               ap=dict(memory=float(score_detections(frames["memory"])["ap"]), sort=float(score_detections(sort_frames)["ap"])),
                               threshold=dict(memory=peak_f1_threshold(frames["memory"]), sort=peak_f1_threshold(sort_frames)))
-        del split, model, frames, sort_frames
+        del split, model, frames, sort_frames, looks
     thresholds = readings["val"]["threshold"]
     result = dict(dataset=args.dataset, stage2=str(args.stage2), memory=str(args.memory), radius_m=args.radius, sort_min_hits=SORT_MIN_HITS,
-                  thresholds_from_val=thresholds, detection=readings["test"]["ap"], galleries={})
-    for tracker in ("memory", "sort"):
-        # The gallery is chosen on val's identities by IDF1, and read once on test.
-        grid = [Gallery(radius, keep, handover=handover) for radius in GALLERY_RADII_M for keep in GALLERY_KEEP_S for handover in (False, True)]
+                  appearance=None if head is None else str(args.appearance), thresholds_from_val=thresholds, detection=readings["test"]["ap"],
+                  galleries={})
+
+    def chosen(tracker: str, grid: List[Gallery]) -> Tuple[Gallery, dict]:
+        """The gallery of `grid` with the best IDF1 on val's identities, and the record of the choice."""
         on_val = [(identity_metrics(relink(readings["val"][tracker], thresholds[tracker], g), thresholds[tracker], args.radius)["idf1"], g)
                   for g in grid]
         best_idf1, best = max(on_val, key=lambda row: row[0])
-        test = readings["test"][tracker]
-        result["galleries"][tracker] = dict(val=[dict(radius_m=g.radius_m, keep_s=g.keep_s, handover=g.handover, idf1=v) for v, g in on_val],
-                                            chosen=dict(radius_m=best.radius_m, keep_s=best.keep_s, handover=best.handover, val_idf1=best_idf1))
-        result[tracker] = dict(plain=identity_metrics(test, thresholds[tracker], args.radius),
-                               gallery=identity_metrics(relink(test, thresholds[tracker], best), thresholds[tracker], args.radius))
+        return best, dict(val=[dict(vars(g), idf1=v) for v, g in on_val], chosen=dict(vars(best), val_idf1=best_idf1))
+
+    def on_test(tracker: str, gallery: Gallery) -> Dict[str, float]:
+        return identity_metrics(relink(readings["test"][tracker], thresholds[tracker], gallery), thresholds[tracker], args.radius)
+
+    for tracker in ("memory", "sort"):
+        # Each gallery is chosen on val's identities by IDF1, and read once on test.
+        place = [Gallery(radius, keep, handover=handover) for radius in GALLERY_RADII_M for keep in GALLERY_KEEP_S for handover in (False, True)]
+        best, result["galleries"][tracker] = chosen(tracker, place)
+        result[tracker] = dict(plain=identity_metrics(readings["test"][tracker], thresholds[tracker], args.radius), gallery=on_test(tracker, best))
+        if tracker == "memory" and head is not None:
+            looked = [Gallery(radius, keep, handover=handover, appearance_m=weight, min_similarity=floor) for radius in APPEARANCE_RADII_M
+                      for keep in GALLERY_KEEP_S for handover in (False, True) for weight in APPEARANCE_WEIGHTS_M for floor in APPEARANCE_FLOORS]
+            best, result["galleries"]["memory_appearance"] = chosen(tracker, looked)
+            result[tracker]["gallery_appearance"] = on_test(tracker, best)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
     for tracker in ("memory", "sort"):
-        for what in ("plain", "gallery"):
+        for what in [k for k in ("plain", "gallery", "gallery_appearance") if k in result[tracker]]:
             m = result[tracker][what]
             print(f"{tracker:7s} {what:8s} IDF1 {m['idf1']:.2%}  ID switches {m['id_switches']}  time on target {m['time_on_target']:.2%} "
                   f"(frames {m['time_on_target_frames']:.2%})  MOTA {m['mota']:.2%}  switches: {m['switches']}", flush=True)
         print(f"{tracker:7s} gallery chosen on val: {result['galleries'][tracker]['chosen']}", flush=True)
+    if "memory_appearance" in result["galleries"]:
+        print(f"memory  gallery with appearance chosen on val: {result['galleries']['memory_appearance']['chosen']}", flush=True)
     print(f"wrote {args.out}", flush=True)
 
 

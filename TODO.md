@@ -190,9 +190,12 @@ choose *which* lost identity a newcomer inherits. **Owner, 2026-11-27**:
 - **read first by verification AUC** on the gallery's pairs (0.2-3 s apart, within 2 m), on val and test, against the
   raw features' cosine.
 
-Only if it separates people does the gallery's choice of heir take it, tuned on val's identities and read once on
-test. **Queued** as `queue_identity.py`'s `appearance_jrdb_s0`, chained after Sixth-Sense's queue and the adaptation
-check.
+The gallery's choice of heir by look is built too (`Gallery.appearance_m` / `min_similarity`, `--appearance`). It is
+tuned on val's identities over 72 galleries and read once on test beside the place-only gallery. **Queued** as
+`queue_identity.py`'s `appearance_jrdb_s0` then `identity_jrdb_appearance_s0`, chained after Sixth-Sense's queue and
+the adaptation check. The decision rule is the agent's proposal: adopt the look only if it clearly beats the place-only
+gallery's 50.13% IDF1 on test, with time on target no worse. At one seed a marginal gain is ignored. IDF1 has no
+measured spread yet, so the owner decides at the reading.
 
 Sixth-Sense's identities follow its detector | -- | (a) done, (b) gallery done, embedding ~2 days | gallery adopted; embedding at seed 0 |
 

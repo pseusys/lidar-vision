@@ -40,7 +40,7 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ## Adaptation's check and the appearance embedding built and chained after Sixth-Sense; Sixth-Sense's gate fixed (2026-11-27)
 
-*keywords: items 164 165 166, test_sixth_sense_queue circular, --labels oracle, static-clean, --optimizer sgd, --anchor, L2-SP, appearance_embedding.py, AppearanceHead, batch_hard_triplet, verification_pairs, appearance_jrdb_s0, free commit*
+*keywords: items 164 165 166, test_sixth_sense_queue circular, --labels oracle, static-clean, --optimizer sgd, --anchor, L2-SP, appearance_embedding.py, AppearanceHead, batch_hard_triplet, verification_pairs, appearance_jrdb_s0, Gallery appearance_m min_similarity, frame_looks, identity_jrdb_appearance_s0, free commit*
 
 **Sixth-Sense's gate failed at 01:41 on one test, and the recipe was right.**
 - The test compares Sixth-Sense's stage 2 with JRDB's phase-4 job flag for flag, expecting the dataset and the range
@@ -79,13 +79,25 @@ step shrinks as the negatives are learnt. Twelve JRDB jobs lead `queue_adaptatio
 - **Go/no-go reading before the gallery uses it**: verification AUC on the pairs the gallery meets. A pair is an
   earlier and a later detection in one recording, 0.2-3 s apart and within 2 m: same person or not. It is read on val
   and test, against the cosine of the raw features. Chance is 0.5.
-- If it separates people, the gallery's choice of heir takes it next, tuned on val's identities and read once on test.
+- **The gallery by look** (`relink`, `Gallery.appearance_m` / `min_similarity`, `identity_replay.py --appearance`):
+  - each identity keeps a running look, an average of its detections' vectors at rate 0.2;
+  - a lost identity's heir is the newcomer with the least place gap plus `appearance_m` metres per unit of cosine
+    distance, and `min_similarity` refuses one that looks less alike than that;
+  - a coasting report, which no candidate backs, is chosen by place alone.
+- The replay runs whatever the AUC says, since its few minutes give the answer in IDF1 and switches:
+  - the grid is wider reaches (0.5, 1, 2 m), the same keep times and hand-over, weights 0.5 and 2 m, and floors
+    none and 0.5, 72 galleries;
+  - the gallery is chosen on val's identities and read on test beside the place-only gallery chosen the same way;
+  - SORT keeps the place-only gallery.
+- A frame whose reported candidates are not the split's valid person candidates in order raises, which guards the
+  vectors' alignment on the real data.
 
 **Neither runs beside Sixth-Sense's training.**
 - At 01:55 the training held 3.9 GB of commit and the host had 0.56 GB free. Steam and Edge were stopped, under the
   owner's standing permission, which brought it back to 2.27 GB.
 - A JRDB replay beside that would risk both jobs, so one detached chain runs them after Sixth-Sense's queue: the
-  adaptation check, then the embedding (`queue_identity.py`'s `appearance_jrdb_s0`).
+  adaptation check, then the embedding and the replay with it (`queue_identity.py`'s `appearance_jrdb_s0` and
+  `identity_jrdb_appearance_s0`).
 
 ## Identity over time on JRDB: the memory keeps a person's identity for a fifth of their frames; adaptation from static structure costs 6-12 pp there (2026-11-26)
 
