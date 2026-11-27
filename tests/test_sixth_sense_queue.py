@@ -63,3 +63,23 @@ class TestTheReadings:
         assert q.JOBS[-len(q.LATENCY):] == q.LATENCY
         assert all("--device" in j.cli and j.cli[j.cli.index("--device") + 1] == "cpu" for j in q.LATENCY)
         assert {j.cli[j.cli.index("--dataset") + 1] for j in q.LATENCY} == {"sixth-sense", "sixth-sense-circle"}
+
+
+class TestTheConditionArm:
+    """Sixth-Sense's test room is in its training set (`lab`, the day before), so by the plug-ins' condition -- test
+    places unseen in training -- its stage 2 should not need the per-beam norm or the synthetic room. One seed of the
+    frozen FROG stage 2 tests that, read by stage 2 alone on the crop and round the circle, plain and wrapped."""
+
+    def test_the_arm_is_seed_0_s_stage_2_without_the_per_beam_norm_its_kernel_and_the_room(self):
+        # The kernel's default is `None`, which builds the frozen network's 7.
+        assert differences(q.CONDITION, q.STAGE2[0]) == {"norm": "scan", "kernel_size": None, "enclose": 0.0}
+
+    def test_it_is_scored_by_stage_2_alone_on_the_crop_and_the_circle_plain_and_wrapped(self):
+        seen = {(parsed(j.cli)["dataset"], parsed(j.cli)["stage2"].name) for j in q.CONDITION_SCORES}
+        assert seen == {("sixth-sense", "step2_calibration.best.pth"), ("sixth-sense-circle", "step2_calibration.best.pth"),
+                        ("sixth-sense-circle", "step2_calibration.best.circular.pth")}
+        assert all("--memory" not in j.cli and q.CONDITION.name in j.needs for j in q.CONDITION_SCORES)
+        assert q.CONDITION_STAMP.cli == ("stamp_circular.py", str(q.CONDITION.outputs[0].parent / "step2_calibration.best.pth"))
+
+    def test_it_runs_before_the_latency_sweep(self):
+        assert q.JOBS[-len(q.LATENCY):] == q.LATENCY and q.CONDITION in q.JOBS

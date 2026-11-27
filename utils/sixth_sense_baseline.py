@@ -9,13 +9,21 @@ their own peak suppression, their 28-threshold AP. Its known defects are reporte
 The same outputs are then scored this project's way: their suppression's peaks at its lowest threshold (0.1) become
 detections -- the peak's bearing, their distance and presence, each the mean of three rays as their code takes it --
 and `score_detections` reads them at 0.5 m against `SixthSense_Dataset`'s people, over the full circle and inside the
-camera's crop, the two views TAKHeLiPeD is tested on.
+camera's crop, the two views TAKHeLiPeD is tested on. `--split val` reads the crop alone, since val is labelled by
+the body tracker inside the camera's view and has no OptiTrack.
+
+`--latency N` instead times their model under this project's CPU protocol: batch 1, `--threads` threads, N consecutive
+test rows after one warm-up, their network and their peak suppression timed apart. The 30-scan history is read from
+the file, where a robot would build it by moving 29 past scans into the current pose, so the figure is a floor.
 
     python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
+    python sixth_sense_baseline.py --split val --out ../results/sixth_sense_baseline_val.json
+    python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/sixth_sense_released_latency/latency_cpu_t4.json
 """
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -32,6 +40,37 @@ from takheliped.datasets.sixth_sense_dataset import (
 UPSTREAM = Path(__file__).resolve().parents[1] / "library" / "takheliped" / "include" / "sixth_sense_upstream"
 #: Their threshold grid starts here; a peak below it is in none of their operating points.
 LOWEST_THRESHOLD = 0.1
+
+
+def readings(split: str) -> Tuple[str, ...]:
+    """What a split can be scored on: OptiTrack's full circle, which their scorer reads too, exists on test alone."""
+    return ("their_scorer", "ours_circle", "ours_crop") if split == "test" else ("ours_crop",)
+
+
+def summarise(timings: Dict[str, List[float]]) -> Dict[str, object]:
+    """Median, p99 and mean of each phase's per-row milliseconds and of their per-row sum."""
+    total = np.sum([np.asarray(v, np.float64) for v in timings.values()], axis=0)
+    result: Dict[str, object] = {k: dict(median=float(np.median(v)), p99=float(np.percentile(v, 99)), mean=float(np.mean(v)))
+                                 for k, v in {**timings, "total": total}.items()}
+    result["frames"] = int(len(total))
+    return result
+
+
+def latency(model: torch.nn.Module, history: h5py.Dataset, length: int, rows: int) -> Dict[str, object]:
+    """Their network and their suppression, one row at a time on the CPU, the first row a warm-up."""
+    timings: Dict[str, List[float]] = {"network": [], "suppression": []}
+    with torch.no_grad():
+        for i in range(rows + 1):
+            x = torch.from_numpy(np.asarray(history[i:i + 1, :length], np.float32))
+            t0 = time.perf_counter()
+            pred = model(x)
+            t1 = time.perf_counter()
+            peaks(pred)
+            t2 = time.perf_counter()
+            if i:
+                timings["network"].append(1000 * (t1 - t0))
+                timings["suppression"].append(1000 * (t2 - t1))
+    return summarise(timings)
 
 
 def their_model(upstream: Path, device: str) -> Tuple[torch.nn.Module, dict]:
@@ -106,28 +145,47 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=_DATASET_PATH)
     parser.add_argument("--upstream", type=Path, default=UPSTREAM, help="their package and pretrained model, as setup.py unpacks them")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--split", choices=("test", "val"), default="test")
+    parser.add_argument("--latency", type=int, default=0, metavar="N", help="time N consecutive test rows instead of scoring")
+    parser.add_argument("--threads", type=int, default=4, help="CPU threads for --latency, as this project's protocol")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
+    if args.latency:
+        torch.set_num_threads(args.threads)
+        args.device = "cpu"
     model, config = their_model(args.upstream, args.device)
-    name = SIXTH_SENSE_SPLITS["test"][0]
+    name = SIXTH_SENSE_SPLITS[args.split][0]
     path = args.data / name.split("_20")[0] / f"{name}.h5"
+    length = config["history_parameters"]["length"]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.latency:
+        with h5py.File(path, "r") as f:
+            result = latency(model, f["scan_virtual_history"], length, args.latency)
+        result.update(device="cpu", threads=torch.get_num_threads(), recording=name, history_read_from_file=True)
+        args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
+        print(f"cpu, {torch.get_num_threads()} threads: " + "  ".join(f"{k} {v['median']:.2f} ms (p99 {v['p99']:.2f})"
+                                                                 for k, v in result.items() if isinstance(v, dict)), flush=True)
+        return
+    wanted = readings(args.split)
     with h5py.File(path, "r") as f:
-        pred = predict(model, f["scan_virtual_history"], config["history_parameters"]["length"], args.device)
+        pred = predict(model, f["scan_virtual_history"], length, args.device)
         frames = [crop_window(c)[1] for c in mask_centre(f["camera_fov_mask"][:])]
-        print("their scorer (their protocol) ...", flush=True)
-        result = {"their_scorer": theirs(pred, f)}
+        result = {}
+        if "their_scorer" in wanted:
+            print("their scorer (their protocol) ...", flush=True)
+            result["their_scorer"] = theirs(pred, f)
     detections = peaks(pred)
-    circle = SixthSense_Dataset(args.data, split="test", view="circle", verbose=False)
-    crop = SixthSense_Dataset(args.data, split="test", view="crop", verbose=False)
-    result["ours_circle"] = ours(detections, circle.det_wp[0])
+    if "ours_circle" in wanted:
+        circle = SixthSense_Dataset(args.data, split=args.split, view="circle", verbose=False)
+        result["ours_circle"] = ours(detections, circle.det_wp[0])
+    crop = SixthSense_Dataset(args.data, split=args.split, view="crop", verbose=False)
     result["ours_crop"] = ours([in_crop(d, frame) for d, frame in zip(detections, frames)], crop.det_wp[0])
     result["model"] = dict(parameters=sum(p.numel() for p in model.parameters()), receptive_field_rays=model.receptive_field,
-                           history=config["history_parameters"], test=name)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+                           history=config["history_parameters"], split=args.split, recording=name)
     args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
-    print(f"their scorer: AP {result['their_scorer']['ap']:.2%}; this project's AP at 0.5 m: circle "
-          f"{result['ours_circle']['ap']:.2%}, crop {result['ours_crop']['ap']:.2%}", flush=True)
+    print("this project's AP at 0.5 m: " + ", ".join(f"{k[5:]} {result[k]['ap']:.2%}" for k in wanted if k.startswith("ours"))
+          + (f"; their scorer: AP {result['their_scorer']['ap']:.2%}" if "their_scorer" in result else ""), flush=True)
     print(f"wrote {args.out}", flush=True)
 
 

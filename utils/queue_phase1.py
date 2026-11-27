@@ -20,7 +20,7 @@ Each arm is an existing run plus one change, so the pair prices that change alon
   against `drow_softmax_k5_s0`; and the augmented stage 2 end to end on DROW, averaged by val's choice and stage 3 at
   the frozen recipe, as the DROW end-to-end runs were (`queue_position_norm_k5.py`).
 - The two designs the owner approved on 2026-11-18, on the per-beam norm at kernel 5 with the binary head: the
-  range-gated metric field (`--field-m`, `docs/METRIC_FIELD.temp.md`) at 1 and 2 m on DROW and FROG, against
+  range-gated metric field (`--field-m`, `memory/rejected-ideas.md`) at 1 and 2 m on DROW and FROG, against
   `drow_field_k5_s0` and `frog_field_k5_s0`; and the corridor-shaped draw (`--enclose-shape corridor`) on both,
   against the room-shaped `drow_field_k5_enclose_s0` and `frog_field_k5_enclose_s0`.
 

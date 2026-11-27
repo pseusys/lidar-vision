@@ -641,10 +641,34 @@ Without the features the out-of-fold memory runs on each dataset's full stage 2 
 With four hold-out folds and the features kept, trained at least 45 epochs, the memory reaches 74.5-77.2% on the four fold networks (`CHANGELOG.md`, 2026-11-19); stopped on val at epoch 9 it had passed its candidates through.
 JRDB's three-recording val split is a weak guide for stage 3: it put the in-fold run 3.3 pp up and the out-of-fold one 1.1 up, and test reversed the order.
 
+## Sixth-Sense: the camera's region is hard for any input, and val and test are labelled by different systems (2026-11-27)
+
+Arreghini et al.'s recording, test `lab` 01-29, seed 0 of the JRDB-recipe detector and the authors' released model,
+both read on the same frames by this project's AP at 0.5 m (`sixth_sense_window.py`, `sixth_sense_baseline.py`):
+
+| region of the test recording | people a frame | TAKHeLiPeD stage 2 | whole detector | their released model |
+| --- | ---: | ---: | ---: | ---: |
+| the full circle | 2.38 | 60.91% | 67.94% | 63.98% |
+| inside the head camera's 64 degrees | 0.35 | 42.79% | 41.39% | 44.94% |
+| outside it | 2.03 | 63.32% | 71.74% | -- |
+
+- **The camera's region is where both detectors are weakest**, by about 20 pp, with all 360 rays in view either
+  way. The camera looks where the head pans, at the people the robot attends to, and at 0.35 a frame there are few
+  people there for its false positives to weigh against.
+- **Val and test disagree for both models.** On val's crop, labelled by the RGB-D body tracker as training is, the
+  authors' model reads 76.01% and this project's stage 2 82.44%; on test's crop, labelled by OptiTrack, 44.94% and
+  38.44%. A 31-44 pp drop that both detectors share is the labels' or the recording's, not one detector's.
+- **The test room is in training**: `lab` 01-28, the day before, trains; `break_area` 17:17 trains beside val's
+  17:35. By the plug-ins' condition (`docs/ARCHITECTURE.md` section 4.1) Sixth-Sense is FROG's kind, a place seen in
+  training.
+- The fused scan's odometry (`tf_base_link_wrt_odom`) errs by a median 9 mm and 0.25 deg over a second against
+  OptiTrack's robot pose (`data-model.md`).
+
 ## What is not measured yet
 
 - **Whether temporal *ordering* carries information about the label at all**, model-free. The 0.5pp shuffle result tested one architecture with a known-weak spatial backbone; it is not evidence about the data.
 - **Whether missed people leave sub-threshold evidence.** If the 21% of people a detector misses mostly produce weak-but-persistent responses, a temporal model has recall headroom that a tracker which only filters cannot reach. A tracker that *rescores* from track confidence can (CBMOT, `../docs/RESEARCH.md` §7.4.1), so that part of the headroom is not exclusive to an architecture, and E14-E15 measure how much of it a rule reaches.
 - **JRDB's displacement horizons and phantoms**: only its forecast, its in-view spans and its stage-2 fit are measured
   (the section above); `motion_analysis.py` and `phantom_analysis.py` have not been run on it.
-- **Any venue beyond these two.**
+- **The horizon questions on any venue but FROG's and DROW's.** JRDB and Sixth-Sense have their detector readings
+  (the two sections above), not these model-free analyses.

@@ -312,6 +312,25 @@ Scored against every label within 25 m, the frozen detector's 59.3% becomes 28.1
 The rule is not why its precision is low, though (`utils/jrdb_visibility.py`): ignoring the unseen labels instead of charging the detections on them lifts AP by 0.93 pp, and 1.8 of its 22.1 false positives per frame at threshold 0.3 sit on an unseen person against 15.7 on no label within 1 m.
 Read a JRDB false-positive count as the detector's own, then, and an every-label AP as a property of the sensor height rather than of a detector.
 
+## AP does not compare across datasets, and every number states its range limit
+
+Moved here from `TODO.md`'s A63 block on 2026-11-27, where it had stood as a reporting rule since 2026-11-04.
+Person density differs 3.8x between FROG and DROW, so an AP is set against that dataset's own published baselines only, never against another dataset's.
+Every figure states its range limit (FROG and Sixth-Sense 10 m, JRDB 25 m, DROW 29.99 m), since 10 m is not a neutral choice on DROW, where 7.3% of the labels lie past it.
+The per-dataset parameters themselves have one home, `DatasetSpec` in `utils/train_takheliped.py`, which `parameter_table` prints at the head of every run and every checkpoint stores; prose quotes the measurements behind it (`dataset-properties.md`), never a copy of the table.
+
+## A Sixth-Sense number names its view, and the crop as input is a protocol, not a deployment (2026-11-27)
+
+Sixth-Sense trains on the head camera's 64-ray crop, since its training labels exist only there, and the same weights are read three ways on the one test recording.
+- **The full circle**, OptiTrack's people on all 360 rays, with the wrap on: the headline, and the scope of the authors' figures.
+- **The full circle scored inside the camera's window**: how the authors' released model is read on the crop (44.94%), so this is the crop comparison that holds.
+  The labels kept must number the crop view's 2,902, which `sixth_sense_window.py` checks.
+- **The crop as input**: the training view. The memory loses 12.5 pp here because people cross the window's edges as the head pans, which a fixed laser never does; fed only the window's candidates in the plain room frame it loses the same (26.35%).
+  Quote it only with that reason beside it.
+
+Val and test are labelled by different systems, the body tracker and OptiTrack, and both models drop between them: the authors' model from 76.01% to 44.94% on the crop, this project's stage 2 from 82.44% to 38.44%.
+So a Sixth-Sense val number says little about its test, for either detector.
+
 ## A tracker must be fed every frame, not the frames you happen to score
 
 `SimpleTracker` assumes `dt = 1.0` — one `step()` per sensor frame. Feeding it only the *scored* frames breaks it in two ways that both look like "tracking does not help":

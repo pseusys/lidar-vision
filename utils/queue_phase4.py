@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Phase 4: the frozen architecture at its final seeds, then every reading the owner asked for (designed 2026-11-25).
 
-**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26). Seed 0 of FROG and DROW is the run already on file, so this
-trains FROG seeds 1-2 and DROW 1-4, each its dataset's seed-0 run in everything but the seed. JRDB's recipe gained
-circular padding (owner, 2026-11-26), so all three of its seeds are trained, seed 0's stage 2 being the circular
-screen's own run:
+**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26), Sixth-Sense 3 (owner, 2026-11-27). Seed 0 of FROG, DROW and
+Sixth-Sense is the run already on file, so this trains FROG seeds 1-2, DROW 1-4 and Sixth-Sense 1-2, each its dataset's
+seed-0 run in everything but the seed. JRDB's recipe gained circular padding (owner, 2026-11-26), so all three of its
+seeds are trained, seed 0's stage 2 being the circular screen's own run:
 
 - **FROG**: the frozen stage 2 (its three seeds exist), two fold networks by recording, the featureless out-of-fold
   memory at 64 slots.
@@ -13,6 +13,10 @@ screen's own run:
   DROW (owner, 2026-11-25). With `DROW_INCLUSIVE` every seed is stamped with seed 0's per-class radii and trained inclusive.
 - **JRDB**: the per-beam stage 2 with the synthetic room and circular padding, two fold networks by index, the featureless
   out-of-fold memory at 64 slots with the 45-epoch floor. With `JRDB_DECODE` every seed is stamped with seed 0's merge radius.
+- **Sixth-Sense**: JRDB's recipe on the camera's 64-ray crop, at the fused scan's 10 m, without the wrap, which an open
+  arc cannot take. Each seed is read as seed 0 was (`queue_sixth_sense.py`): calibrated on val, its stage 2 stamped to
+  wrap round the circle, scored on the crop and on the wrapped circle, whole and by stage 2, and the wrapped circle
+  scored inside the camera's window as well (`sixth_sense_window.py`), the view their released model is read in.
 
 **Second partitions, one seed each**: FROG `balanced` and DROW `geometry-balanced` under the same recipes, densified
 bursts included (`geometry-balanced-densified`), and with the same readings as `official` (owner, 2026-11-25).
@@ -21,8 +25,9 @@ bursts included (`geometry-balanced-densified`), and with the same readings as `
 --write`), FROG's phantoms per person-free frame (`empty_scene.py`; `official` on `transferred`'s person-free frames,
 `balanced` on its own test's), one scoring pass by the current code (person AP at 0.5 and 0.3 m, peak F1, EER,
 DROW's other classes), and last, alone on the host, the matched latency sweep on the CPU and then the GPU: every
-memory, `ROUNDS` interleaved rounds, 2,000 consecutive test scans at batch 1. The latency sweep reads test scans, which
-no DROW partition changes the sensor of, so it times DROW on `--dataset drow` alone.
+memory, `ROUNDS` interleaved rounds, 2,000 consecutive test scans at batch 1, Sixth-Sense's on the wrapped circle and
+each CPU round also timing Sixth-Sense's released model beside it. The latency sweep reads test scans, which no DROW
+partition changes the sensor of, so it times DROW on `--dataset drow` alone.
 
     python queue_phase4.py --list
     python queue_phase4.py
@@ -46,7 +51,7 @@ JRDB_DECODE: Tuple[str, ...] = ()
 DROW_INCLUSIVE = False
 DROW_DECODE = ("0.5", "1.0", "1.2")         # DROW's per-class radii, chosen on seed 0's val; the inclusive memory reads them
 
-SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (0, 1, 2)}
+SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (0, 1, 2), "sixth-sense": (1, 2)}
 #: Full-circle scans read as a circle: adopted for JRDB, the one full circle trained on (owner, 2026-11-26).
 JRDB_CIRCULAR = ("--circular",)
 JRDB_NAME = "jrdb_field_k5_enclose_circular"
@@ -144,6 +149,67 @@ def jrdb(seed: int) -> Tuple[List[Job], Job]:
     return jobs, memory
 
 
+# ---- Sixth-Sense: JRDB's recipe on the camera's crop, read on the crop and round the wrapped circle (owner, 2026-11-27)
+SIXTH_SENSE_NAME = "sixth_sense_field_k5_enclose"
+SIXTH_SENSE = ("--dataset", "sixth-sense")
+SIXTH_SENSE_CIRCLE = ("--dataset", "sixth-sense-circle")
+#: JRDB's stage-2 recipe (`queue_jrdb.RECIPE`) with the fused scan's own 10 m in place of JRDB's 25 m.
+SIXTH_SENSE_RECIPE = ("--max-range-m", "10", "--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3",
+                      "--label-radius", "0.4")
+#: The crop-trained stage 2 stamped to wrap round the full circle (`stamp_circular.py`).
+WRAPPED = "step2_calibration.best.circular.pth"
+
+
+def sixth_sense_stage3_name(seed: int) -> str:
+    return f"{SIXTH_SENSE_NAME}_oof_nofeat_long_slots64_stage3_s{seed}"
+
+
+def _sixth_sense_runs(seed: int) -> Tuple[Path, List[Path]]:
+    return CHECKPOINTS / f"{SIXTH_SENSE_NAME}_s{seed}", [CHECKPOINTS / f"{SIXTH_SENSE_NAME}_fold{k}_s{seed}" for k in range(2)]
+
+
+def sixth_sense(seed: int) -> Tuple[List[Job], Job]:
+    full, folds = _sixth_sense_runs(seed)
+    jobs = [Job(name=run.name, outputs=(run / "step2_results.json",),
+                cli=("train_takheliped.py", "step2", *SIXTH_SENSE, *SIXTH_SENSE_RECIPE, *ENCLOSED, *fold, "--seed", str(seed),
+                     "--out-dir", str(run), "--resume"))
+            for run, fold in [(full, ()), *((run, ("--fold", str(k), "--folds", "2")) for k, run in enumerate(folds))]]
+    memory = stage3(sixth_sense_stage3_name(seed), full / BEST, [run / BEST for run in folds], *SIXTH_SENSE, *FLOOR, *JRDB_FROZEN,
+                    "--chunk-s", "10", seed=seed, needs=tuple(run.name for run in (full, *folds)))
+    return jobs, memory
+
+
+def sixth_sense_score(seed: int, view: str, flags: Tuple[str, ...], memory: bool, stage2: Path, needs: tuple) -> Job:
+    """One seed's test scored on one view, by the whole detector or by stage 2 alone. Seed 0's files keep the names
+    `queue_sixth_sense.py` gave them before phase 4."""
+    what, suffix = "whole" if memory else "stage2", "" if seed == 0 else f"_s{seed}"
+    out = RESULTS / f"sixth_sense_score_{view}_{what}{suffix}.json"
+    return Job(name=f"sixth_sense_score_{view}_{what}{suffix}", outputs=(out,), needs=needs,
+               cli=("train_takheliped.py", "score", *flags, "--stage2", str(stage2),
+                    *(("--memory", str(memory_of(sixth_sense_stage3_name(seed)))) if memory else ()),
+                    "--test-strides", "1", "5", "--out", str(out)))
+
+
+def sixth_sense_readings(seed: int, trained: bool = True) -> Tuple[Job, Job, List[Job], Job]:
+    """One seed's calibration, its wrap stamp, its four scores (crop and wrapped circle, whole and stage 2) and its window
+    reading. `trained` says whether this queue trains the seed, which is what the first two wait on."""
+    full, _ = _sixth_sense_runs(seed)
+    name = sixth_sense_stage3_name(seed)
+    calibration = Job(name=f"{name}_calibrated", outputs=(RESULTS / f"sixth_sense_calibration_{name}.json",),
+                      needs=(name,) if trained else (),
+                      cli=("calibrate_rescore.py", "--memory", str(memory_of(name)), "--stage2", str(full / BEST),
+                           "--out", str(RESULTS / f"sixth_sense_calibration_{name}.json"), "--write"))
+    stamp_job = Job(name=f"{full.name}_circular", outputs=(full / WRAPPED,), needs=(full.name,) if trained else (),
+                    cli=("stamp_circular.py", str(full / BEST)))
+    both = (calibration.name, stamp_job.name)
+    scores = [sixth_sense_score(seed, "crop", SIXTH_SENSE, memory, full / BEST, (calibration.name,)) for memory in (True, False)] + \
+             [sixth_sense_score(seed, "circle_wrapped", SIXTH_SENSE_CIRCLE, memory, full / WRAPPED, both) for memory in (True, False)]
+    out = RESULTS / f"sixth_sense_window_s{seed}.json"
+    window = Job(name=f"sixth_sense_window_s{seed}", outputs=(out,), needs=both,
+                 cli=("sixth_sense_window.py", "--stage2", str(full / WRAPPED), "--memory", str(memory_of(name)), "--out", str(out)))
+    return calibration, stamp_job, scores, window
+
+
 # ---- the second partitions, one seed each
 BALANCED_FROG = "frog_balanced_rec_oof_nofeat_slots64_stage3_s0"
 BALANCED_DROW = f"{DROW_NAME}_gb_day_oof_nofeat_slots64_stage3_s0"
@@ -176,8 +242,8 @@ def finals(trained: Dict[str, List[Job]]) -> List[Tuple[str, Path, Tuple[str, ..
 
 
 TRAINING: List[Job] = []
-MEMORIES: Dict[str, List[Job]] = {"frog": [], "drow": [], "jrdb": []}
-for dataset, build in (("frog", frog), ("drow", drow), ("jrdb", jrdb)):
+MEMORIES: Dict[str, List[Job]] = {"frog": [], "drow": [], "jrdb": [], "sixth-sense": []}
+for dataset, build in (("frog", frog), ("drow", drow), ("jrdb", jrdb), ("sixth-sense", sixth_sense)):
     for s in SEEDS[dataset]:
         jobs, memory = build(s)
         TRAINING += [*jobs, memory]
@@ -204,6 +270,14 @@ def needs_of(name: str) -> tuple:
     return (name,) if any(j.name == name for j in TRAINING) else ()
 
 
+#: Every Sixth-Sense seed read as seed 0 was: (calibration, wrap stamp, scores, window).
+SIXTH_SENSE_READINGS = [sixth_sense_readings(s, trained=s in SEEDS["sixth-sense"]) for s in (0, *SEEDS["sixth-sense"])]
+SIXTH_SENSE_JOBS = [job for calibration, stamp_job, scores, window in SIXTH_SENSE_READINGS
+                    for job in (calibration, stamp_job, *scores, window)]
+#: Sixth-Sense timed on the wrapped circle, the deployed view, beside every other memory.
+TIMED = [*READ, *((sixth_sense_stage3_name(s), _sixth_sense_runs(s)[0] / WRAPPED, SIXTH_SENSE_CIRCLE) for s in (0, *SEEDS["sixth-sense"]))]
+
+
 def timing_flags(flags: Tuple[str, ...]) -> Tuple[str, ...]:
     """The latency sweep's view of a dataset's flags: it reads test scans, and no DROW partition changes the sensor, so
     DROW is timed on `--dataset drow` alone; its `--frog-mode` takes FROG's partitions only."""
@@ -226,11 +300,25 @@ SCORES = [Job(name=f"{name}_scored", outputs=(RESULTS / f"phase4_score_{name}.js
 #: (`latency_cpu_t4.json`, `latency_gpu.json`).
 LATENCY_DIR = RESULTS / "phase4_latency"
 LATENCY_FILE = {"cpu": "latency_cpu_t4.json", "auto": "latency_gpu.json"}
-LATENCY = [Job(name=f"{name}_latency_{device}_r{r}", outputs=(LATENCY_DIR / f"{name}_{device}_r{r}" / LATENCY_FILE[device],),
+
+
+def latency(name: str, stage2: Path, flags: Tuple[str, ...], device: str, r: int) -> Job:
+    return Job(name=f"{name}_latency_{device}_r{r}", outputs=(LATENCY_DIR / f"{name}_{device}_r{r}" / LATENCY_FILE[device],),
                cli=("tracking_baselines.py", "latency", *timing_flags(flags), "--stage2", str(stage2),
                     "--memory", str(memory_of(name)), "--device", device, *(("--threads", "4") if device == "cpu" else ()),
                     "--frames", "2000", "--out", str(LATENCY_DIR / f"{name}_{device}_r{r}")))
-           for device in ("cpu", "auto") for r in range(1, ROUNDS + 1) for name, stage2, flags in READ]
+
+
+def released_latency(r: int) -> Job:
+    """Sixth-Sense's released model on the CPU under the same protocol, once in every CPU round."""
+    out = LATENCY_DIR / f"sixth_sense_released_cpu_r{r}" / LATENCY_FILE["cpu"]
+    return Job(name=f"sixth_sense_released_latency_cpu_r{r}", outputs=(out,),
+               cli=("sixth_sense_baseline.py", "--latency", "2000", "--threads", "4", "--out", str(out)))
+
+
+LATENCY = [job for device in ("cpu", "auto") for r in range(1, ROUNDS + 1)
+           for job in [*(latency(name, stage2, flags, device, r) for name, stage2, flags in TIMED),
+                       *((released_latency(r),) if device == "cpu" else ())]]
 
 #: DROW's per-class and "any object" readings of every stage 2, DROW3's way (owner, 2026-11-26), at the radii seed 0's
 #: val chose. Stage 2 alone: the frozen memory is person-only, so these are the numbers a per-class table can hold.
@@ -240,7 +328,7 @@ CLASSES = [Job(name=f"{run}_classes", outputs=(RESULTS / f"phase4_classes_{run}.
                     "--score-at", *DROW_DECODE, "--out", str(RESULTS / f"phase4_classes_{run}.json")))
            for run, mode in DROW_STAGE2S]
 
-JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *CLASSES, *LATENCY]
+JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *SIXTH_SENSE_JOBS, *CLASSES, *LATENCY]
 
 
 if __name__ == "__main__":

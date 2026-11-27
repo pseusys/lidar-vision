@@ -11,7 +11,7 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 sys.path.insert(0, str(UTILS))
 sys.path.insert(0, str(UTILS.parent / "library"))
 
-from sixth_sense_baseline import in_crop, ours, xy  # noqa: E402
+from sixth_sense_baseline import in_crop, ours, readings, summarise, xy  # noqa: E402
 
 
 def _at(score, rng, bearing):
@@ -44,3 +44,22 @@ class TestTheHandOff:
     def test_a_detection_past_the_match_radius_is_a_miss(self):
         result = ours([np.array([[0.9, 2.0, 0.6]])], [np.array([[2.0, 0.0]])])
         assert result["recall"] == 0.0 and result["fn_per_frame"] == 1.0
+
+
+class TestTheViewsEachSplitCanBeScoredOn:
+    """Val is labelled by the body tracker inside the camera's view alone; OptiTrack's full circle, which their scorer
+    reads, exists on the test recording only."""
+
+    def test_test_reads_their_scorer_the_circle_and_the_crop(self):
+        assert readings("test") == ("their_scorer", "ours_circle", "ours_crop")
+
+    def test_val_reads_the_crop_alone(self):
+        assert readings("val") == ("ours_crop",)
+
+
+class TestTheTiming:
+    def test_each_phase_and_their_sum_per_row_are_summarised(self):
+        result = summarise({"network": [1.0, 2.0, 3.0], "suppression": [1.0, 1.0, 4.0]})
+        assert result["network"]["median"] == 2.0 and result["suppression"]["median"] == 1.0
+        assert result["total"]["median"] == 3.0 and result["total"]["mean"] == 4.0
+        assert result["frames"] == 3

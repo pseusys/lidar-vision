@@ -15,10 +15,11 @@ single knee-height 2-D LiDAR.
 >
 > **This freezes the architecture on FROG, not on every dataset.** The parameters here are fitted to FROG by design.
 >
-> **DROW and JRDB: PROPOSED 2026-11-25, not frozen.** Section 6 gives each its own configuration, built from the FROG
-> architecture by switching on the plug-in parts of [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on).
-> Every number there is **one seed**. The choices are decided with the owner before the multi-seed runs and frozen by
-> them: DROW **75.48%** wp-AUC, JRDB **77.32%**, both at 64 slots, each about 20-22 ms a frame on the CPU.
+> **DROW, JRDB and Sixth-Sense: PROPOSED 2026-11-25 (Sixth-Sense 2026-11-27), not frozen.** Section 6 gives each
+> its own configuration, built from the FROG architecture by switching on the plug-in parts of
+> [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on). Every number there is **one seed**. The choices
+> are decided with the owner before the multi-seed runs and frozen by them: DROW **75.48%** wp-AUC, JRDB **77.32%**,
+> Sixth-Sense **67.94%** on the full circle, all at 64 slots, each about 18-22 ms a frame on the CPU.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -251,6 +252,33 @@ decisions with no gradient to give. Only the slot state, the recurrence and the 
 slot-to-slot self-attention (E6, the only O(K²) term), no coasting head, no bound on the rescoring
 correction (O1), no curriculum.
 
+### The identity layer — a gallery of lost identities (adopted 2026-11-27)
+
+Detection AP never asks whether a person keeps one identity; a follower does. Each reported person carries the
+identity of the slot that holds them, and a slot keeps an absent person about 9-10 s. Measured on JRDB's track
+identities, a person keeps the identity that first found them for a fifth of their frames, and 91% of the ID switches
+are churn: a person who reappears after their slot has faded, or away from where it was predicted, gets a new
+identity (411 after a gap, 367 in view, of 850).
+
+**The gallery** (`identity_replay.Gallery`, `relink`) sits after stage 3 and changes no detection. An identity whose
+person is no longer reported is kept for `keep_s`. A newcomer that turns up within `radius_m`, plus the distance a
+person walking at 1.5 m/s could cover since the loss, inherits the identity instead of a new one. Place and time only;
+**1.0 m and 1 s**, chosen on JRDB's val identities among 18 galleries (`identity_replay.py`, `GALLERY_RADII_M`,
+`GALLERY_KEEP_S`, with and without a hand-over between two identities in view).
+
+| JRDB test, seed 0 | IDF1 | ID switches | time on target | MOTA |
+| --- | ---: | ---: | ---: | ---: |
+| the memory's slot identities | 46.46% | 850 | 21.4% | 41.7% |
+| **the same, through the gallery** | **50.13%** | **483** | **28.4%** | 42.2% |
+| SORT on stage 2's candidates, through its own val-chosen gallery (0.3 m, 3 s) | 51.71% | 359 | 26.2% | 34.2% |
+
+Time on target is LoPF's: the share of each person's frames on which they carry the identity they were first given.
+Each tracker reports at its own val peak-F1 threshold. **With the gallery SORT edges the memory on IDF1 and switches,
+and stays under it on time on target and MOTA**: with both galleried, what separates them is mostly what each one
+reports, not how it links it. An appearance embedding that
+would choose the heir by look tied on test and was not adopted (`memory/rejected-ideas.md`). These are one seed on
+one dataset.
+
 ---
 
 ## 4. Parametrisable
@@ -284,44 +312,64 @@ detector sd 0.17 pp; JRDB's stage 2 3.0 pp.
 
 **Stage 2, the network itself.** These change the weights or the inference.
 
-| part | flag | FROG | DROW | JRDB | on when | evidence |
-| --- | --- | :---: | :---: | :---: | --- | --- |
-| **per-beam normalisation** -- ConvNeXt's own LayerNorm in each block, in place of `GroupNorm(1, C)` over the whole scan | `--norm position` | off | **on** | **on** | the test set is recorded in places the training set never saw (below) | stage 2: DROW +11.1 pp (five seeds), JRDB +5.7 pp, FROG -1.5 pp; whole detector: DROW +10.95 pp, JRDB +5.62, FROG -0.65 pp on matched averaging; +1.0 ms CPU |
-| **depthwise kernel 5** | `--kernel-size 5` | 7 | **5** | **5** | with the per-beam norm, whose receptive field is the kernels' own | +3.8 pp on DROW under the per-beam norm; smaller kernels add nothing more |
-| **softmax head over the dataset's classes** | `--head multiclass --class-norm softmax` | n/a | **on** | n/a | the dataset annotates person-like classes (DROW's wheelchairs and walkers) | DROW stage 2 +2.7 pp (five seeds); whole detector +7.58 pp (seeds 0-1) |
-| metric receptive field (range-gated kernels) | `--field-m 1.0` | off | off | off | not found | +4.23 pp on a weaker DROW stage 2, nothing on the adopted one (-2.06 / +0.47 pp); FROG -2.7 pp; JRDB ties; +3.0 ms CPU |
-| coarse temporal convolution over past frames | `--temporal-span-s 2.5` | off | off | off | not found | DROW stage 2 +2.70 pp, whole detector -0.62 pp (74.44 against 75.06%): the memory takes back what it adds |
-| whole-scan aggregator | `--aggregator` | off | off | off | -- | a tie on FROG, and 16,384 parameters saved |
-| circular padding -- stage 1's neighbours, the pad to the U-Net's divisor and every padded convolution wrap from the last beam to the first | `--circular` | refused | refused | **on** | the scan is a full circle, so its first and last beams are neighbours (Arreghini et al. 2026's circular convolutions) | JRDB stage 2 71.81% against 71.11%, a tie; **adopted for full-circle scans by the owner (2026-11-26)** as the geometry's own reading; exactly equivariant to a turn of the sensor where the halvings divide the beam count, and JRDB's 1,091 beams are padded to 1,096 from the other end. Sixth-Sense trains on a seamless crop, and its full-circle score wraps the same weights (`stamp_circular`) |
-| **merge radius per class** -- stage 2's decode suppression, chosen on val and stamped into a copy of the stage-2 checkpoint | `merge_radius_sweep.py` | 0.5 m | person 0.5, wheelchair **1.0**, walker **1.2 m**; nothing across classes | 0.5 m | val chooses per dataset and class; end to end where val moves; the default wins ties | DROW test: wheelchair 68.72 -> 77.53%, walker 41.26 -> 47.46%, persons unchanged; suppressing across classes costs DROW's persons 1.7-4.9 pp on val; JRDB's val chose 0.7 m, which tied end to end (77.77 / 77.32%) and placed detections 4.7 pp worse at 0.3 m; FROG's val keeps 0.5 m |
+| part | flag | FROG | DROW | JRDB | Sixth-Sense | on when | evidence |
+| --- | --- | :---: | :---: | :---: | :---: | --- | --- |
+| **per-beam normalisation** -- ConvNeXt's own LayerNorm in each block, in place of `GroupNorm(1, C)` over the whole scan | `--norm position` | off | **on** | **on** | **on** | the test set is recorded in places the training set never saw (below) | stage 2: DROW +11.1 pp (five seeds), JRDB +5.7 pp, FROG -1.5 pp; whole detector: DROW +10.95 pp, JRDB +5.62, FROG -0.65 pp on matched averaging; +1.0 ms CPU |
+| **depthwise kernel 5** | `--kernel-size 5` | 7 | **5** | **5** | **5** | with the per-beam norm, whose receptive field is the kernels' own | +3.8 pp on DROW under the per-beam norm; smaller kernels add nothing more |
+| **softmax head over the dataset's classes** | `--head multiclass --class-norm softmax` | n/a | **on** | n/a | n/a | the dataset annotates person-like classes (DROW's wheelchairs and walkers) | DROW stage 2 +2.7 pp (five seeds); whole detector +7.58 pp (seeds 0-1) |
+| metric receptive field (range-gated kernels) | `--field-m 1.0` | off | off | off | off | not found | +4.23 pp on a weaker DROW stage 2, nothing on the adopted one (-2.06 / +0.47 pp); FROG -2.7 pp; JRDB ties; +3.0 ms CPU |
+| coarse temporal convolution over past frames | `--temporal-span-s 2.5` | off | off | off | off | not found | DROW stage 2 +2.70 pp, whole detector -0.62 pp (74.44 against 75.06%): the memory takes back what it adds |
+| whole-scan aggregator | `--aggregator` | off | off | off | off | -- | a tie on FROG, and 16,384 parameters saved |
+| circular padding -- stage 1's neighbours, the pad to the U-Net's divisor and every padded convolution wrap from the last beam to the first | `--circular` | refused | refused | **on** | **at inference** | the scan is a full circle, so its first and last beams are neighbours (Arreghini et al. 2026's circular convolutions) | JRDB stage 2 71.81% against 71.11%, a tie; **adopted for full-circle scans by the owner (2026-11-26)** as the geometry's own reading; exactly equivariant to a turn of the sensor where the halvings divide the beam count, and JRDB's 1,091 beams are padded to 1,096 from the other end. Sixth-Sense trains on a seamless crop, and its full-circle score wraps the same weights (`stamp_circular`) |
+| **merge radius per class** -- stage 2's decode suppression, chosen on val and stamped into a copy of the stage-2 checkpoint | `merge_radius_sweep.py` | 0.5 m | person 0.5, wheelchair **1.0**, walker **1.2 m**; nothing across classes | 0.5 m | 0.5 m | val chooses per dataset and class; end to end where val moves; the default wins ties | DROW test: wheelchair 68.72 -> 77.53%, walker 41.26 -> 47.46%, persons unchanged; suppressing across classes costs DROW's persons 1.7-4.9 pp on val; JRDB's val chose 0.7 m, which tied end to end (77.77 / 77.32%) and placed detections 4.7 pp worse at 0.3 m; FROG's val keeps 0.5 m |
 
 **Stage 2, training only.** These cost training time and nothing at inference.
 
-| part | flag | FROG | DROW | JRDB | on when | evidence |
-| --- | --- | :---: | :---: | :---: | --- | --- |
-| **synthetic room** -- each beam reads the nearer of its return and a random wall, behind every label | `--enclose 0.5` | off | (replaced) | **on** | test places unseen in training, as for the per-beam norm | stage 2: DROW 40.28 -> 48.05%, JRDB 65.47 -> 71.11%, FROG -0.52 pp; the corridor shape ties on DROW and is 2.5 pp under the room on JRDB |
-| **background transplant** -- a real empty training scan laid over the scan by `min`, pushed behind every label | `--enclose 0 --transplant 0.5` | off | **on** | impossible | as the room, *and* the training set holds annotated scans with nobody in them, which are the donors | DROW stage 2 55.38% against the room's 51.95%; whole detector 73.66% against 65.76%. JRDB has no empty annotated training scan |
-| **beam roll** -- half the training scans yawed by up to 30 deg, the labels with them | `--roll-deg 30` | off | **on** | off | the scan is a sector, not a full circle | stage 2: DROW +3.13 pp, FROG +0.90 pp, JRDB -0.96 pp (a tie); whole detector: DROW 69.94% against 65.76%, FROG ties. On a sector each beam index keeps a fixed place against the scan's edges, which a roll breaks; a full circle has no edges |
-| **densified bursts** -- the scans between two annotated ones labelled by interpolation | `--frog-mode official-densified` | n/a | **on** | n/a | the annotation is sparse and in bursts (DROW: every 5th scan) | DROW stage 2 55.61%, whole detector 67.53% against 65.76%; stage 2 trains 2.5x slower |
-| batch-wise attention -- BatchFormer's training-only stream (Hou et al., CVPR 2022), as in Li2Former: one Transformer encoder layer across every bottleneck sector of every scan in the batch, the decoder and head run on the plain and the attended bottleneck with the loss on both | `--batch-attention` | off | off | off | not found | stage 2: DROW 59.55% against 60.64%, JRDB 70.64% against 71.11%, a tie on both (2026-11-26); nothing of it is in the checkpoint, so inference and its CPU cost are unchanged, and training runs the decoder twice |
-| adaptive focusing -- Li2Former's AFM, adapted from the paper's adaptive version (Eq. 9-10) rather than reproduced: each positive beam's vote MSE weighted by `1.5 * 0.33^((l - L*)^2 / sigma^2)`, `L*` a moving average of each batch's mean (rate 0.9, ours: the paper gives none), `sigma` the batch's spread | `--afm` | off | off | off | not found | stage 2: DROW 60.41% against 60.64%, JRDB 68.44% against 71.11%, a tie on both (2026-11-26), where Li2Former credits it with +1.6 pp on DROW and +1.8 on JRDB; the released code's fixed-centre form is a different mechanism and is not the one read here (owner, 2026-11-26) |
-| beam mirror | `--mirror` (default on) | on | on | on | any uniform beam grid | on since 2026-10-06 |
-| label radii | `--label-radius` | 0.6 | 0.35 / 0.6 / 0.4 | 0.4 | the dataset's own published radii | the default reads them from the dataset |
-| weight averaging | `average_checkpoints.py` | the recipe's windows | val chooses (`--val-chosen`) | the val-best checkpoint | val chooses wherever a run peaks later than FROG's epoch 1.25-2.75 | the recipe's windows cost DROW's per-beam stage 2 7.9 pp; val chooses the unaveraged checkpoint on all three combined DROW runs; on JRDB the choice changes nothing |
+| part | flag | FROG | DROW | JRDB | Sixth-Sense | on when | evidence |
+| --- | --- | :---: | :---: | :---: | :---: | --- | --- |
+| **synthetic room** -- each beam reads the nearer of its return and a random wall, behind every label | `--enclose 0.5` | off | (replaced) | **on** | **on** | test places unseen in training, as for the per-beam norm | stage 2: DROW 40.28 -> 48.05%, JRDB 65.47 -> 71.11%, FROG -0.52 pp; the corridor shape ties on DROW and is 2.5 pp under the room on JRDB |
+| **background transplant** -- a real empty training scan laid over the scan by `min`, pushed behind every label | `--enclose 0 --transplant 0.5` | off | **on** | impossible | off | as the room, *and* the training set holds annotated scans with nobody in them, which are the donors | DROW stage 2 55.38% against the room's 51.95%; whole detector 73.66% against 65.76%. JRDB has no empty annotated training scan |
+| **beam roll** -- half the training scans yawed by up to 30 deg, the labels with them | `--roll-deg 30` | off | **on** | off | n/a | the scan is a sector, not a full circle | stage 2: DROW +3.13 pp, FROG +0.90 pp, JRDB -0.96 pp (a tie); whole detector: DROW 69.94% against 65.76%, FROG ties. On a sector each beam index keeps a fixed place against the scan's edges, which a roll breaks; a full circle has no edges |
+| **densified bursts** -- the scans between two annotated ones labelled by interpolation | `--frog-mode official-densified` | n/a | **on** | n/a | n/a | the annotation is sparse and in bursts (DROW: every 5th scan) | DROW stage 2 55.61%, whole detector 67.53% against 65.76%; stage 2 trains 2.5x slower |
+| batch-wise attention -- BatchFormer's training-only stream (Hou et al., CVPR 2022), as in Li2Former: one Transformer encoder layer across every bottleneck sector of every scan in the batch, the decoder and head run on the plain and the attended bottleneck with the loss on both | `--batch-attention` | off | off | off | off | not found | stage 2: DROW 59.55% against 60.64%, JRDB 70.64% against 71.11%, a tie on both (2026-11-26); nothing of it is in the checkpoint, so inference and its CPU cost are unchanged, and training runs the decoder twice |
+| adaptive focusing -- Li2Former's AFM, adapted from the paper's adaptive version (Eq. 9-10) rather than reproduced: each positive beam's vote MSE weighted by `1.5 * 0.33^((l - L*)^2 / sigma^2)`, `L*` a moving average of each batch's mean (rate 0.9, ours: the paper gives none), `sigma` the batch's spread | `--afm` | off | off | off | off | not found | stage 2: DROW 60.41% against 60.64%, JRDB 68.44% against 71.11%, a tie on both (2026-11-26), where Li2Former credits it with +1.6 pp on DROW and +1.8 on JRDB; the released code's fixed-centre form is a different mechanism and is not the one read here (owner, 2026-11-26) |
+| beam mirror | `--mirror` (default on) | on | on | on | on | any uniform beam grid | on since 2026-10-06 |
+| label radii | `--label-radius` | 0.6 | 0.35 / 0.6 / 0.4 | 0.4 | 0.4 | the dataset's own published radii | the default reads them from the dataset |
+| weight averaging | `average_checkpoints.py` | the recipe's windows | val chooses (`--val-chosen`) | the val-best checkpoint | the val-best checkpoint | val chooses wherever a run peaks later than FROG's epoch 1.25-2.75 | the recipe's windows cost DROW's per-beam stage 2 7.9 pp; val chooses the unaveraged checkpoint on all three combined DROW runs; on JRDB the choice changes nothing |
 
 The three DROW levers stack at stage 2, +8.69 pp combined against +10.22 summed. They reach 60.64%, 2.6 pp under the
 DROW3 cutout retrained here at one frame (63.20%).
 
+**The two wall augmentations**, the synthetic room and the background transplant, answer one property of official
+DROW: its test is enclosed and its training open (72.3% of test scans fall under the training split's 10th percentile
+of median return, against 8.7-10.6% on the other partitions). An open scan can be enclosed by putting walls in front of
+its far returns; an enclosed one cannot be opened, since nothing behind its walls was recorded.
+- **The room** (`--enclose P`): with probability `P` a training scan is enclosed by a rectangle about the sensor, at a
+  random orientation, with half-extents drawn from 1-4 m. Every beam reads `min(r, d(theta))`, the nearer of its own
+  return and the wall along its bearing, with 1 cm of range noise on the wall.
+- **The transplant** (`--enclose 0 --transplant P`): the wall is a real one, the nearer of the scan and a donor, an
+  annotated training scan with nothing labelled in it and a median return in the split's lowest quarter
+  (`transplant_donors`). DROW's training split holds 401 donors (1,824 on the densified partition); a split with none is
+  refused.
+- **Every labelled object stays in view, by construction.** Each side of the room, or the donor, is pushed out as far
+  as it must be, and no further, until every labelled object and every beam within 0.6 m of one lies a margin of
+  0.2-1.0 m inside it. Labels never move; the targets are built from the new scan, as after `--mirror`. Over every
+  training scan of official DROW enclosed, 0 of 834,599 beams on a labelled object changed (`utils/enclose_check.py`).
+- **Half the scans, not all.** Enclosing every scan collapses DROW's stage 2 (30.17%), since DROW's val recording is
+  open; at half it gains 7.77 pp. The probability was fixed before any run, not tuned.
+- **Not adopted**: a corridor-shaped draw (`--enclose-shape corridor`, two walls 0.7-2 m either side, ends 10-20 m
+  away), which ties the room on DROW and is 2.5 pp under it on JRDB.
+
 **Stage 3, the memory.**
 
-| part | flag | FROG | DROW | JRDB | on when | evidence |
-| --- | --- | :---: | :---: | :---: | --- | --- |
-| **out-of-fold candidates** -- each training recording's candidates from a stage 2 that never saw it | `--fold-stage2 <fold 0> <fold 1>` | **on**, by recording | **on**, by day | **on**, by index | stage 2 fits its training recordings much harder than its test ones | FROG 87.37% against the frozen seed's 86.11%; JRDB 77.57% against 72.87% in fold; DROW ties (75.09 / 75.06%) |
-| stage 2's decoder features in the memory's input -- **the default since 2026-11-25 is without them**: each candidate's score and place only | `--candidate-features` | off | off | off | not found | a fold network's decoder features are not the full network's, so a memory that reads them must be tested on a fold network; without them it reads the full one, which is what out-of-fold candidates need. No measurable CPU change: the features enter one linear layer |
-| slot count -- **64 by default since 2026-11-25** | `--slots` | 64 | 64 | 64 | -- | 64 against 256: FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09% and 68.18 / 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
-| **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
-| chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
-| **inclusive memory** -- every class's candidates enter the memory, which reads each one's class beside score and place and rescores it against labels of its own class | `--inclusive` | n/a | off | n/a | a deployment that needs every class, at a cost to persons | DROW, one seed: persons 72.60% against the person-only memory's 75.48% (-2.88 pp), but wheelchairs 77.53 -> 82.75% and walkers 47.46 -> 70.64% over their candidates. Person AP is read on person candidates only, so another class can never be a person false positive |
+| part | flag | FROG | DROW | JRDB | Sixth-Sense | on when | evidence |
+| --- | --- | :---: | :---: | :---: | :---: | --- | --- |
+| **out-of-fold candidates** -- each training recording's candidates from a stage 2 that never saw it | `--fold-stage2 <fold 0> <fold 1>` | **on**, by recording | **on**, by day | **on**, by index | **on**, by index | stage 2 fits its training recordings much harder than its test ones | FROG 87.37% against the frozen seed's 86.11%; JRDB 77.57% against 72.87% in fold; DROW ties (75.09 / 75.06%) |
+| stage 2's decoder features in the memory's input -- **the default since 2026-11-25 is without them**: each candidate's score and place only | `--candidate-features` | off | off | off | off | not found | a fold network's decoder features are not the full network's, so a memory that reads them must be tested on a fold network; without them it reads the full one, which is what out-of-fold candidates need. No measurable CPU change: the features enter one linear layer |
+| slot count -- **64 by default since 2026-11-25** | `--slots` | 64 | 64 | 64 | 64 | -- | 64 against 256: FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09% and 68.18 / 65.76%; the memory phase 5.94 -> 4.23 ms on DROW |
+| **training floor** | `--min-epochs 45` (default 5) | off | **on** | **on** | **on** | val is one or a few recordings, which stop stage 3 at its first epochs | JRDB in fold 70.66 -> 72.87% (best at epoch 40, stopped at 1 without it); DROW's stage 3s stopped at epochs 8-9 |
+| chunk length | `--chunk-s 10` | 10 s | 10 s | 10 s | 10 s | -- | DROW at 35 s ties (65.18 against 65.76%) at 4.8x the training time |
+| **inclusive memory** -- every class's candidates enter the memory, which reads each one's class beside score and place and rescores it against labels of its own class | `--inclusive` | n/a | off | n/a | n/a | a deployment that needs every class, at a cost to persons | DROW, one seed: persons 72.60% against the person-only memory's 75.48% (-2.88 pp), but wheelchairs 77.53 -> 82.75% and walkers 47.46 -> 70.64% over their candidates. Person AP is read on person candidates only, so another class can never be a person false positive |
 
 > **64 slots and the freeze's "128 loses 0.74 pp"** (section 5.1) are different measurements. The freeze compared an
 > in-fold memory with features at one seed against three. The 64-slot rows compare the featureless out-of-fold memory
@@ -651,6 +699,7 @@ training scan, so the transplant has no donors. Its scans are full circles, so b
 | scoring | DR-SPAAM's visibility rule | -- | ignoring the unseen labels lifts AP 0.93 pp |
 | block normalisation / kernel | **per beam / 5** | scan-wide / 7 | plug-ins (4.1) |
 | geometry | **synthetic room 0.5** | none | plug-in; the corridor is 2.5 pp under it |
+| circular padding | **on** | -- | plug-in, a tie at stage 2 (71.81 against 71.11%), adopted for full circles (owner, 2026-11-26); phase 4 retrains seed 0 with it |
 | stage-2 weights | the val-best checkpoint | the recipe's average | val's averaging choice changes nothing on JRDB |
 | DR-SPAAM's training targets (`--ignore-unseen-m`) | off | -- | they cost about ten points |
 | stage-3 candidates | **featureless, out of fold**, two folds by index | in fold, with features | plug-in: +4.70 pp over in fold |
@@ -666,6 +715,7 @@ training scan, so the transplant has no donors. Its scans are full circles, so b
 | + synthetic room, in fold, the 45-epoch floor | 71.11% | 72.87% | +1.86 pp |
 | + featureless out of fold, 256 slots | 71.11% | 77.57% | +6.56 pp |
 | **proposed: the same at 64 slots** -- adopted, a tie | **71.11%** | **77.32%** | +6.31 pp |
+| the proposal's stage 2 with circular padding, one-seed screen | 71.81% | -- | -- |
 
 The whole detector runs in about 22 ms a frame on the CPU (256 slots, JRDB's own scans), against a 67 ms scan period.
 **Against published JRDB figures**, DR-SPAAM 84.9% and DROW3 82.9%, it sits 5-8 pp under. Those two are no longer
@@ -673,8 +723,9 @@ README figures: they are Jia et al., ICRA 2021, Table II. They read the same inp
 merged to 1,091 points), the same 10 test sequences and the same visibility rule, but train on 17 sequences where this
 run trains on 14. **Li2Former's 81.4% is not comparable at all.** Its paper (Section IV-A1) synthesises
 JRDB's 2D input from a 10 cm knee-height slice of the 3D point cloud and ignores labels under four points; this run
-reads JRDB's 2D lasers. The like-for-like reference is DROW3's cutout retrained here on these files, as on DROW,
-running since 2026-11-26.
+reads JRDB's 2D lasers. **The like-for-like reference**, DROW3's cutout retrained here on these files under
+DR-SPAAM's JRDB recipe, reads **71.71%**: level with stage 2 alone and 5.6 pp under the whole detector, the same order
+as on DROW. Its CPU time on JRDB's own scans is a phase-5 measurement.
 
 **The open question JRDB adds**: its false positives a frame are the highest of the three datasets, and 64 slots
 roughly halve them. Are they furniture, people JRDB left unlabelled, or the robot's surroundings? That is an
@@ -687,6 +738,68 @@ The stage-3 plug-ins were also run on FROG's frozen seed-0 stage 2. The featurel
 outside FROG's 0.17 pp spread. **Adopted on FROG 2026-11-25 (owner).** This changes the frozen FROG recipe's stage 3,
 so the multi-seed runs re-measure every FROG figure the memory touches. FROG's stage 2 is unchanged by every proposal
 here.
+
+### 6.5 Sixth-Sense — proposed 2026-11-27, one seed
+
+**Sixth-Sense is JRDB's configuration, trained on a camera's crop and read round the full circle.** Arreghini et al.'s
+public recording (Zenodo 10.5281/zenodo.14936069) fuses two planar lasers, at 95 and 329 mm, into one 360-ray scan at
+1 deg and 10 Hz. Its training labels come from an RGB-D body tracker on the robot's head camera and exist only inside
+the camera's view, which moves as the head pans; its test labels come from OptiTrack, over the full circle, on one
+recording. So the network trains on the 64 rays about the camera's axis, never on an unlabelled beam, and the same
+weights are read on all 360.
+
+| parameter | Sixth-Sense | JRDB (6.3) | basis |
+| --- | --- | --- | --- |
+| beams / field of view | **training: the camera's 64 rays, 1 deg apart; reading: 360 / 360 deg** | 1,091 / 360 deg | dataset: labels exist only in the camera's view |
+| rate / annotation | 10 Hz, every scan | 15 Hz, every scan | dataset |
+| labels | training and val: the body tracker, inside the camera's view; test: OptiTrack, full circle (2.38 people a frame) | the 2D lasers' visible labels | dataset |
+| `max_range_m` | **10 m** | 25 m | the fused scan's own |
+| label radius | 0.4 m | 0.4 m | JRDB's |
+| split | the authors' released model's: train seven `corridor` recordings, `break_area` 17:17, `lab` 01-28; val `break_area` 17:35; test `lab` 01-29, 8,335 frames | -- | their released model is then scored on a recording it never saw |
+| block normalisation / kernel / geometry | per beam / 5 / synthetic room 0.5 | the same | JRDB's recipe (owner, 2026-11-26); the frozen FROG stage 2 ties (below) |
+| circular padding | **off in training**, an open arc; **on at inference** on the full circle (`stamp_circular.py`) | on | a tie (+0.32 pp), adopted under the full-circle rule (owner, 2026-11-27) |
+| stage 3's pose | training: odometry turned by the crop's bearing; reading: plain odometry | odometry | the crop's frame turns with the camera |
+| stage 3 | featureless, out of fold by index, 64 slots, 45-epoch floor | the same | JRDB's |
+
+**Results, the test recording, AP at 0.5 m, seed 0**, the same weights in every row:
+
+| reading | stage 2 alone | whole detector | the authors' released model |
+| --- | ---: | ---: | ---: |
+| **the full circle, wrap on -- the headline** | 60.91% | **67.94%** | 63.98% |
+| the full circle scored inside the camera's window, the view their crop figure is read in | 42.79% | 41.39% | 44.94% |
+| the camera's crop as input, the training view | 38.44% | 25.92% | -- |
+
+| CPU, 4 threads, batch 1, three interleaved rounds, against a 100 ms period | median | p99 |
+| --- | ---: | ---: |
+| TAKHeLiPeD on the full circle: stage 2 11.1, decoding 2.6, memory 3.9 ms | **17.64 ms** | 20.27 ms |
+| the authors' released model: network 3.2, peak suppression 1.1 ms | **4.35 ms** | 5.82 ms |
+
+- **On the full circle the whole detector leads the authors' released model by 4.0 pp**, at four times its CPU cost.
+  Their model is a 32,360-parameter FCN over 30 past scans, and its time is a floor: the 30-scan history is read from
+  the file, where a robot would build it by moving 29 past scans into the current pose.
+- **Inside the camera's window both read 41-45%**, against 63-72% outside it, and theirs leads by 3.6 pp: the
+  region the head looks at is hard for either detector (`memory/dataset-properties.md`).
+- **The crop as input is not a deployment.** There the memory loses 12.5 pp, because people cross the window's
+  edges as the head pans; fed only the window's candidates in the plain room frame it loses the same (26.35%). A
+  fixed laser has no moving field of view, and on the full circle the memory adds 7.0 pp.
+**The plug-ins are on here without their condition.** Sixth-Sense's test room is in training (`lab`, the day before),
+as FROG's is, so section 4.1's condition says the per-beam norm, kernel 5 and the room should be off. The frozen FROG
+stage 2, one seed, everything else unchanged (`queue_sixth_sense.py`'s condition arm), reads:
+
+| stage 2 alone, seed 0 | val (crop) | test, crop | test, full circle | the same, wrapped | false positives a frame, circle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| JRDB's recipe, the proposal | 82.44% | 38.44% | 60.36% | **60.91%** | 13.0 |
+| the frozen FROG stage 2 | 81.54% | 41.37% | 57.40% | 57.90% | 7.9 |
+
+Every difference is inside 3 pp, JRDB's stage-2 seed spread, so it is a tie and is not run end to end. It is what
+the condition predicts: where test places were seen in training, the parts buy none of the 6-11 pp they buy on DROW
+and JRDB. **Proposed: JRDB's recipe stays**, by the page's own asymmetry (switching the parts on where they are not needed
+costs little), and since it reads 3.0 pp higher on the full circle, the view that counts; the owner decides before
+phase 4.
+
+- **Not tried**: the transplant and the other plug-ins, by the owner's call to take JRDB's recipe; beam roll, whose
+  condition is a sector scan, since the crop already turns with the camera; and stage 3 trained on the full circle,
+  which would feed it unlabelled beams.
 
 ---
 
@@ -725,18 +838,18 @@ so they still run the commands they ran. A checkpoint loads as it was trained wh
 
 | flag | default | used | meaning |
 | --- | --- | --- | --- |
-| `--dataset` | `frog` | `drow`, `jrdb` | the recording source; stored in every checkpoint |
+| `--dataset` | `frog` | `drow`, `jrdb`, `sixth-sense` (`sixth-sense-circle` scores only) | the recording source; stored in every checkpoint |
 | `--frog-mode` | `official` | DROW `official-densified` | the partition (FROG `official` / `transferred` / `balanced`, DROW `official` / `geometry-balanced` / `geometry-shifted` / `official-densified`); `evaluate` refuses to mix two |
 | `--seed` | 0 | 0-4 | -- |
 | `--resume` | off | always in a queue | continue from `<mode>_resume.pth`, written after every evaluation |
-| *step2:* `--max-range-m` | 10 | DROW 29.99, JRDB 25 | the model's range; a missing or out-of-range return reads as this value |
+| *step2:* `--max-range-m` | 10 | DROW 29.99, JRDB 25, Sixth-Sense 10 | the model's range; a missing or out-of-range return reads as this value |
 | `--label-radius` | the dataset's | -- | one radius, or one per class |
 | `--label-sigma-m` | 0.3 | -- | the soft Gaussian beam target |
 | `--norm` / `--kernel-size` | `scan` / 7 | DROW, JRDB: `position` / 5 | plug-ins |
 | `--head` / `--class-norm` | `binary` / `softmax` | DROW `multiclass` | plug-in |
 | `--enclose` / `--enclose-shape` / `--transplant` / `--roll-deg` | 0 / `room` / 0 / 0 | JRDB `--enclose 0.5`; DROW `--transplant 0.5 --roll-deg 30` | training-only plug-ins |
 | `--field-m`, `--temporal-span-s`, `--aggregator` | off | off | screened and not adopted |
-| `--circular` | off | JRDB | a full-circle scan read as a circle (stored, refused off a full circle; adopted for JRDB) |
+| `--circular` | off | JRDB | a full-circle scan read as a circle (stored, refused off a full circle; adopted for JRDB). Sixth-Sense's crop-trained weights are wrapped for the full circle by `stamp_circular.py` |
 | `--batch-attention` / `--afm` | off | off | screened and not adopted: BatchFormer's training-only stream; Li2Former's adaptive focusing on the vote term |
 | `--checkpoint-every` | 0 | 0.25 | periodic checkpoints, which averaging needs |
 | `--max-epochs` / `--patience` / `--min-epochs` | 20 / 12 evaluations / 2 | -- | evaluations every 0.25 epochs |

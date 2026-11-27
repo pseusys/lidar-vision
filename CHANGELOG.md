@@ -38,6 +38,117 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Before phase 4: Sixth-Sense's last readings and its place in phase 4, adaptation and the embedding dropped, the queue and the temporary docs revised (2026-11-27)
+
+*keywords: items 164 165 166 119 123 134 A63.3 A63.4 A63.5, sixth_sense_window.py, sixth_sense_baseline.py --split val --latency, sixth_sense_frozen_stage2_s0, queue_phase4 sixth_sense sixth_sense_readings SIXTH_SENSE_READINGS released_latency, temporary docs folded, DROW.temp.md, JRDB.temp.md, METRIC_FIELD.temp.md, GEOMETRY_AUGMENTATION.temp.md, 41.39, 76.01, 4.35 ms, 17.64 ms*
+
+**The owner's decisions this morning**: record and drop online adaptation and the appearance embedding; for
+Sixth-Sense, run any experiment still worth running, then write its architecture and parameters up; wrap the full
+circle at inference and add Sixth-Sense to phase 4; and revise `TODO.md` and the temporary docs, folding each into the
+permanent docs or dropping it, before phase 4.
+
+**Dropped, with their evidence** (`memory/rejected-ideas.md`):
+- online adaptation to a place from self-labels: the loop is right and no self-labelled arm gains (the entry below);
+- the appearance embedding in the identity gallery: it separates people but ties the place-only gallery on IDF1; its
+  further seeds are not queued.
+
+**Sixth-Sense: three readings on an idle host** (`sixth_sense_window.py`, new; `sixth_sense_baseline.py --split val`
+and `--latency`, new; tests first, all passing).
+
+| test, AP at 0.5 m, seed 0 | stage 2 | whole detector | their released model |
+| --- | ---: | ---: | ---: |
+| full circle, wrap on | 60.91% | **67.94%** | 63.98% |
+| full circle, inside each frame's camera window (2,902 labels, the crop's own) | 42.79% | **41.39%** | 44.94% |
+| full circle, outside the window | 63.32% | 71.74% | -- |
+
+- The window reading is now `sixth_sense_window.py`, promoted from this morning's scratch script, with the wrap on.
+  It refuses to run if the window keeps a label count other than the crop view's. The wrap changes nothing inside
+  the window (42.79% either way) and lowers the memory there by 0.07 pp.
+- **Their model on val's crop reads 76.01%** (body-tracker labels), against 44.94% on test's (OptiTrack). This
+  project's stage 2 reads 82.44% and 38.44%. Both detectors drop 31-44 pp between the two label sources, so the drop
+  is the data's, not one detector's (`memory/dataset-properties.md`).
+
+| CPU, 4 threads, batch 1, three interleaved rounds | round 1 | round 2 | round 3 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| TAKHeLiPeD, full circle wrapped (stage 2 11.1, decoding 2.6, memory 3.9 ms) | 17.50 ms | 17.82 ms | 17.64 ms | 19.9-21.1 ms |
+| their released model (network 3.2, peak suppression 1.1 ms) | 4.35 ms | 4.35 ms | 4.38 ms | 5.8-5.9 ms |
+
+- Their model is four times cheaper. Its figure is a floor: the 30-scan history is read from the file, where a robot
+  would build it.
+- This morning's 21.26 ms for the same detector was timed in another session, right after training, and is not set
+  beside these (`memory/interpreting-evaluation.md`).
+
+**The plug-ins' condition, read on a fourth dataset** (`queue_sixth_sense.py`'s condition arm,
+`sixth_sense_frozen_stage2_s0`). Sixth-Sense's test room is in its training set (`lab`, the day before), so
+`docs/ARCHITECTURE.md` section 4.1's condition, test places unseen in training, does not hold: it predicts that the
+per-beam norm, kernel 5 and the room are not needed. The frozen FROG stage 2 was trained with Sixth-Sense's range and
+labels, everything else as seed 0's, and read by stage 2 alone (val best at epoch 7.0, 9.6 min):
+
+| stage 2 alone, seed 0 | val (crop) | test, crop | test, full circle | the same, wrapped | false positives a frame, circle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| JRDB's recipe, as trained | 82.44% | 38.44% | 60.36% | **60.91%** | 13.0 |
+| the frozen FROG stage 2 | 81.54% | 41.37% | 57.40% | 57.90% | 7.9 |
+
+- **Every difference is inside 3 pp**, JRDB's stage-2 seed spread: a tie, and by the screens' rule not run end to end.
+- **It is what the condition predicts**: where the test place was seen in training, the parts buy none of the 6-11 pp
+  they buy on DROW and JRDB. Sixth-Sense is the second such dataset, after FROG.
+- The frozen stage 2 places 40% fewer false positives round the circle, at a lower AP.
+- **Proposed: JRDB's recipe stays for phase 4.** It reads 3.0 pp higher on the full circle, the headline view, and
+  the conditions page's own asymmetry argues for the parts where in doubt. The alternative retrains seed 0's whole
+  detector, about 1.5 h, before phase 4. The owner decides.
+
+**Sixth-Sense in phase 4** (`queue_phase4.py`; tests first):
+- seeds 1-2 are trained as seed 0 (`sixth_sense`), and every seed, 0 included, is read as seed 0 was
+  (`sixth_sense_readings`): calibrated on val, stamped to wrap, scored on the crop and on the wrapped circle, whole
+  and by stage 2, and scored inside the window;
+- the latency sweep times each seed on the wrapped circle, and each CPU round also times their released model
+  (`released_latency`);
+- seed 0's readings keep the file names they were written under; `queue_sixth_sense.py` now builds seed 0 through
+  the same functions, and its jobs compare identical to the old file's, plus the window reading and the condition
+  arm;
+- the queue lists 227 jobs; seed 0's Sixth-Sense readings show done.
+
+**`docs/ARCHITECTURE.md`**:
+- section 3 gains the identity layer: the gallery, its parameters (1.0 m, 1 s) and its JRDB readings beside SORT's;
+- section 4.1's three plug-in tables gain a Sixth-Sense column, and the training-only table the wall augmentations'
+  mechanism, from the geometry temporary doc;
+- section 6.3 gains circular padding and the cutout reference's 71.71%, which it still called running;
+- section 6.5 is new: Sixth-Sense's parameters, readings, CPU and what was not tried.
+
+**The revision of `TODO.md`** (913 to 434 lines). Every row of phases 0-3 is closed, and each was deleted after
+checking that an entry here carries it:
+- phases 0-2: items 120, 121, 129, 112, 130-132, 111, 113, 118, and phase 2's "phase 1's changes on JRDB", every one of
+  which was run or impossible there;
+- phase 3: items 116 (the owner decided on it on 2026-11-25), 161, 162, 163, 164, 165, 166 and the decision row;
+- **item 119**, dataset properties against model behaviour: answered by `docs/ARCHITECTURE.md` section 4.1's
+  condition table. Each candidate property is set there against the dataset that rules it out, and the part-by-part
+  DROW split is row 105's. Deleted on that reading; the owner may reopen it;
+- A63.3, whose (a) and (b) both reported (its (b) row was already marked closed in the cutout's entry);
+- the blocks that held nothing open: section 1b's narrative and its closed rows, the FROG pre-print list, A63's step
+  table, the DROW list of 2026-11-04 and items 76, 77, 78, 83 and 84. Item 84's design is `docs/RESEARCH.md`'s.
+- Added: a row for the owner's two calls before phase 4 (Sixth-Sense's stage 2, and the gallery at phase 4's JRDB seeds).
+- Kept: phase 4 (134, 105), phase 5, the open detail rows (79, 123, 103, 105), the FROG residue, the writing, the
+  parked items 74 and 80, A48, A53, A54, and sections S to E.
+- Re-tiered: item 123 (JRDB's false positives against the images) after phase 4, since it loads JRDB; A63.4 (HOTA
+  and OSPA, IDF1 and MOTA being measured), A63.5 (an identity loss) and Sixth-Sense's identities to section D.
+- Two rules only A63's block held moved to `memory/interpreting-evaluation.md`: AP does not compare across datasets,
+  every number states its range limit, and `DatasetSpec` is the one parameter table.
+
+**The four temporary docs, folded and deleted**:
+
+| doc | where it went |
+| --- | --- |
+| `DROW.temp.md` | already in `memory/dataset-properties.md` and `memory/data-model.md` (the dataset), `docs/ARCHITECTURE.md` sections 4.1 and 6.2 (the architecture, the averaging rule, the condition), and the entries here (every table) |
+| `JRDB.temp.md` | `memory/data-model.md` (the files and the loader), `memory/interpreting-evaluation.md` (the visibility rule), `docs/ARCHITECTURE.md` section 6.3 (the decisions, the parameters, the cutout) |
+| `METRIC_FIELD.temp.md` | `memory/rejected-ideas.md`: why the interpolated design cannot realise a metric field, the gated variant, its screens and its CPU |
+| `GEOMETRY_AUGMENTATION.temp.md` | `docs/ARCHITECTURE.md` section 4.1: the room, the transplant, the margin rule, the real-data check, the corridor not adopted |
+
+Two docstrings that named a temporary doc now name its permanent home (`tests/test_geometry_augmentation.py`,
+`utils/queue_phase1.py`).
+
+**Checked**: 197 tests across the changed files and the console-ASCII check pass, ruff passes on every changed file,
+and `verify_memory.py` reports no errors. The full suite ran as the Sixth-Sense queue's gate at 10:15 and passed.
+
 ## The appearance embedding separates people (AUC 0.79) but does not lift identity; Sixth-Sense's crop loss is mostly its region, and the memory's part of it its input (2026-11-27)
 
 *keywords: item 166, item 164, appearance_jrdb_s0, supervised_contrastive, batch-hard collapse, identity_jrdb_appearance_s0, crop_window_of_circle, crop window, 2902 labels*

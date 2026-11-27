@@ -7,6 +7,86 @@ Open questions live in [`../TODO.md`](../TODO.md); this file is for settled ones
 
 Each entry states what was proposed, what was measured, and what new evidence would be needed to reopen it.
 
+## Online adaptation to a place from the robot's own labels
+
+*keywords: item 165, place_adaptation.py, queue_adaptation.py, static structure, one-sided negatives, oracle labels, static-clean, L2-SP anchor, LoPF*
+
+**Idea.** While deployed, fine-tune stage 2's head, the memory's rescoring head or both, one small step a frame, on
+labels the detector gives itself in the current place. Negatives are returns held at one room-frame place for about
+10 s while the robot moves at least 0.5 m. Positives are the memory's long, confident tracks. The source is LoPF
+(Chen et al., TIM 2022), which retrains its re-identifier every 30 s on self-labelled clusters.
+
+**What was measured (2026-11-26/27, seed 0, JRDB, DROW and FROG; `CHANGELOG.md`).**
+- Every self-labelled arm loses: 5.9-12.4 pp on JRDB against the frozen 78.27%; DROW's stage 2 falls from 77.02% to
+  34.73% whole; FROG, the control, from 86.60% to 80.24%.
+- **The loop itself is correct.** On the test's own annotation the memory gains 3.9 pp and stage 2 2.0 pp under SGD.
+- **Adam is not the cause.** Plain SGD loses more on the same labels (-7.5 to -12.7 pp); an L2-SP anchor recovers
+  0.7 of 5.9 pp; Adam at 1e-6 holds the frozen figure only because the head moves by 0.01.
+- **The labels are.** The static map calls 10.2% of people's beams background, since people stand still; removing
+  the annotated people cuts the loss to 1.35 pp, which remains because every label is a negative.
+- The track rule finds 2 positives in JRDB's whole test.
+
+**Why rejected (owner, 2026-11-27).** The owner's rule: if the implementation is right and nothing slower holds the
+frozen figure, drop it. Both held. The 13 unrun screen arms are not run.
+
+**What would reopen it.** A source of positive labels that needs no detector: a second sensor that sees people, or a
+user confirming the followed person. With only negatives every step lowers scores.
+
+## An appearance embedding choosing the identity gallery's heir
+
+*keywords: item 166, appearance_embedding.py, AppearanceHead, supervised_contrastive, batch-hard triplet collapse, Gallery appearance_m, min_similarity, IDF1 49.98*
+
+**Idea.** The place-only identity gallery hands a lost identity to the nearest newcomer, and its wrong hand-overs
+(swaps) became 43% of the ID switches. A learned look should choose the right heir. The look is a 32-d unit vector
+from stage 2's decoder features at each detection, trained on JRDB's training identities.
+
+**What was measured (2026-11-27, seed 0, JRDB; `CHANGELOG.md`).**
+- Batch-hard triplet loss collapsed in both its hinge and soft-margin forms: every detection mapped to nearly one
+  point. Khosla et al.'s supervised contrastive loss trains: verification AUC 0.823 on val and 0.795 on test, against
+  the raw features' 0.732 and 0.707.
+- The gallery by place and look, chosen on val, **ties on test**: IDF1 49.98% against the place-only 50.13%. Swaps
+  fall from 207 to 155, but the similarity floor refuses some rightful heirs, so churn in view rises from 130 to 152.
+  Time on target 29.0% against 28.4%.
+
+**Why rejected (owner, 2026-11-27).** A tie at one seed is not adopted. The gallery stays place-only, and the
+embedding's further seeds are not queued.
+
+**What would reopen it.** A measured IDF1 spread over seeds that turns the tie into a gain, or a dataset where swaps,
+not churn, dominate the switches. Sixth-Sense's three marked people are too few to show either.
+
+## A receptive field sized in metres in stage 2
+
+*keywords: item 111, --field-m, range-gated kernels, metric field, Bewley et al. CoRL 2020, range-conditioned dilated convolutions, test_metric_field.py*
+
+**Idea.** A field counted in beams is right at one range only: under the per-beam norm DROW's best field shrank in
+beams as range grew (104 beams under 2 m, 58 beyond), and even 58 beams span 3.6 m at 7 m against the cutout's 1 m. A
+field fixed in metres, `W`, would take each range band's best width at once, and mean the same on FROG's 0.25 deg,
+DROW's 0.5 and JRDB's 0.33.
+
+**The published mechanism cannot realise it in this U-Net (2026-11-18).** Bewley et al.'s range-conditioned
+convolutions (CoRL 2020) place each tap `j * s` metres from the centre and read it off-grid. Measured by gradient,
+with the tests written first:
+- with linear interpolation a 1 m field reaches 1.8 / 2.5 / 5.9 m at 1 / 3 / 7 m, as a 0.001 m one does: a coarse
+  position is eight beams wide, so any tap off centre takes part of its neighbour, and every layer reaches a whole
+  position;
+- with the nearest position, past about 1.4 `W` m every tap reads its own position.
+
+**What was built instead: range-gated kernels** (`--field-m W`, the owner's choice). Each layer keeps its beam kernel
+and, at each position, runs it whole only while the field already spent, in metres at that range, plus its own reach
+stays within `W`; otherwise its centre tap alone. A 1 m field measures 0.98 / 1.06 / 1.47 m at 1 / 3 / 7 m.
+
+**What was measured (one seed each, stage 2; `CHANGELOG.md`).**
+- On the per-beam stage 2 of the time: DROW +4.23 pp at 1 m, +1.86 at 2 m, all of it recall; FROG -2.71 / -2.50 pp.
+- On the adopted stage 2s it ties: DROW -2.06 pp with the room, +0.47 over the corridor; JRDB -0.44 pp, recall bought
+  with 5.6 more false positives a frame.
+- CPU: stage 2 13.6 -> 16.6 ms (+22%), since a gated layer runs both its kernel and its centre tap.
+
+**Why rejected (2026-11-20, phase 3).** It ties on both adopted stage 2s and costs 3 ms a frame; the flag stays, off,
+with every plug-in (`docs/ARCHITECTURE.md` section 4.1).
+
+**What would reopen it.** A stage 2 whose far-range recall, not its false positives, is the limit, or a gather that
+computes only the kept taps and so removes the CPU cost.
+
 ## A learned association width
 
 *keywords: item 20, D5, association width, gate_m, SlotRules, S4, 99.2%, flat curve*

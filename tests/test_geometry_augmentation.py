@@ -1,6 +1,6 @@
 """`step2 --enclose`: an open training scan enclosed by a synthetic room, the labelled objects left as recorded.
 
-The design is `docs/GEOMETRY_AUGMENTATION.temp.md`. What these tests pin: the room's wall distance along each bearing,
+The design is `docs/ARCHITECTURE.md` section 4.1's wall augmentations. What these tests pin: the room's wall distance along each bearing,
 that no beam ever gets longer, that every beam on a labelled person, wheelchair or walker keeps its recorded range
 (the room grows until its wall stands behind them), that the same seed draws the same room, and that the flag is off
 by default so every run on file trains as it did.

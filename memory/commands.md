@@ -457,6 +457,13 @@ python queue_sixth_sense.py --list
 python train_takheliped.py score --dataset sixth-sense-circle --stage2 <best> --memory <step3a best> --test-strides 1 5
 # Their released model, run as released, scored by their own scorer and by this project's AP on both views:
 python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
+# ... on val's crop (body-tracker labels, no OptiTrack), and timed under the CPU protocol (4 threads, batch 1):
+python sixth_sense_baseline.py --split val --out ../results/sixth_sense_baseline_val.json
+python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/<dir>/latency_cpu_t4.json
+# The full circle scored inside each frame's camera window, how their model's crop figure is read; it refuses to run
+# if the window keeps a label count other than the crop view's. --window-only-input hands the memory only the
+# window's candidates (the moving-field-of-view diagnosis):
+python sixth_sense_window.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --out ../results/sixth_sense_window_s0.json
 
 # FROG read at DROW's 0.5 deg spacing: every second beam, 360 of them, 45 sectors. Unlike the range limit
 # this one **is** every stage's flag, because `dataset_spec` reads it from the command line rather than
