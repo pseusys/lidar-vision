@@ -42,10 +42,12 @@ SORT_MIN_HITS = 3
 #: The galleries tried on val: how near (beyond what a person could walk meanwhile) and how long a lost identity is kept.
 GALLERY_RADII_M = (0.3, 0.5, 1.0)
 GALLERY_KEEP_S = (1.0, 3.0, 10.0)
-#: With an appearance head: a wider reach, which a look may make safe, and the look's weight and floor.
+#: With an appearance head: a wider reach, which a look may make safe, and the look's weight and floor. The floors sit
+#: inside the spread the head's cosines span on val's pairs, where a different person's median is 0.70 and the same
+#: person's 0.87 (`appearance.json`). A floor of 0.5, below nearly every pair, refused nothing in the first replay.
 APPEARANCE_RADII_M = (0.5, 1.0, 2.0)
-APPEARANCE_WEIGHTS_M = (0.5, 2.0)
-APPEARANCE_FLOORS = (None, 0.5)
+APPEARANCE_WEIGHTS_M = (0.5, 2.0, 5.0)
+APPEARANCE_FLOORS = (None, 0.7, 0.8)
 
 
 def peak_f1_threshold(frames: Sequence[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius: float = MATCH_RADIUS_M) -> float:
