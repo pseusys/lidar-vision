@@ -38,6 +38,49 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Online adaptation checked and proposed for dropping: correct labels help, no self-label arm gains, and Adam was not the cause (2026-11-27)
+
+*keywords: item 165, adapt_jrdb oracle, static-clean, sgd0.01, adam1e-06, anchor1, one-sided negatives, self-labelled positives*
+
+**The check on JRDB's test, seed 0** (`results/adaptation/adapt_jrdb_*_{adam,sgd}*_s0.json`). The frozen detector,
+through the same live path, reads 78.27% whole and 71.90% at stage 2.
+
+| part | labels | step | whole | diff. | stage 2 | diff. | head moved |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| memory | **oracle** | Adam 1e-4 | **82.21%** | **+3.94** | 71.90% | -- | -- |
+| stage 2 | **oracle** | SGD 1e-2 | **79.41%** | **+1.14** | **73.94%** | **+2.04** | 4.84 |
+| stage 2 | oracle | Adam 1e-4 | 76.66% | -1.61 | 72.49% | +0.59 | 1.30 |
+| stage 2 | static, cleaned | Adam 1e-4 | 76.92% | -1.35 | 68.93% | -2.97 | 0.67 |
+| stage 2 | static, cleaned | SGD 1e-2 | 71.23% | -7.04 | 61.52% | -10.38 | 3.67 |
+| stage 2 | static | Adam 1e-4 (the screen) | 72.41% | -5.86 | 64.24% | -7.66 | 0.78 |
+| stage 2 | static | Adam 1e-4, anchor 1 | 73.07% | -5.20 | 64.80% | -7.10 | 0.64 |
+| stage 2 | static | Adam 1e-5 | 77.91% | -0.36 | 70.84% | -1.06 | 0.11 |
+| stage 2 | static | Adam 1e-6 | 78.25% | -0.02 | 71.82% | -0.08 | 0.01 |
+| stage 2 | static | SGD 1e-3 | 70.78% | -7.49 | 62.28% | -9.62 | 1.23 |
+| stage 2 | static | SGD 1e-2 | 65.57% | -12.70 | 55.74% | -16.16 | 4.04 |
+| memory | static | Adam 1e-6 | 78.26% | -0.01 | -- | -- | -- |
+| memory | static | SGD 1e-2 | 46.40% | -31.87 | -- | -- | -- |
+
+- **The loop is right.** On the annotation the memory gains 3.9 pp, and stage 2 gains 2.0 pp (1.1 whole) under SGD.
+  These are upper bounds, since they train on the test's own labels; what they show is that a step on correct labels
+  helps.
+  - At Adam 1e-4 the oracle lifts stage 2 slightly (+0.59) but costs the whole detector 1.61 pp. The likeliest reason
+    is that the frozen memory meets a stage 2 whose scores have moved, unmeasured.
+- **Adam was not the cause, and the agent's hypothesis is withdrawn.** On the same self-labels plain SGD hurts more,
+  -7.5 pp at 1e-3 and -12.7 at 1e-2, and the anchor recovers 0.7 of the 5.9 pp.
+- **The labels' noise is part of it, and their one-sidedness is the rest.**
+  - Taking annotated people out of the static background cuts Adam's loss from 5.86 to 1.35 pp. The 10.2% of people's
+    beams the static map calls background cost about three quarters of it.
+  - Cleaned labels still lose under both steps, because they are all negatives: each step pushes scores down.
+- **Slower steps only approach the frozen detector.** At 1e-6 the head moves 0.01 and the detector reads 78.25%: no
+  loss because nothing adapts.
+- **No arm on self-labels gains.** The oracle shows what is missing: positives. On JRDB the track rule finds 2 over the
+  whole test. Without a reliable self-labelled positive the idea has nothing to learn from.
+
+**Proposal: drop online adaptation as negative.** By the rule the owner set: the loop was checked and works, and
+nothing slower holds the frozen figure, let alone beats it. The 13 unrun screen arms are not run. The one thing that
+would reopen it is a source of positives that needs no detector, which this project does not have.
+
 ## Adaptation's check and the appearance embedding built and chained after Sixth-Sense; Sixth-Sense's gate fixed (2026-11-27)
 
 *keywords: items 164 165 166, test_sixth_sense_queue circular, --labels oracle, static-clean, --optimizer sgd, --anchor, L2-SP, appearance_embedding.py, AppearanceHead, batch_hard_triplet, verification_pairs, appearance_jrdb_s0, Gallery appearance_m min_similarity, frame_looks, identity_jrdb_appearance_s0, free commit*
