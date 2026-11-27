@@ -75,11 +75,47 @@ class TestTheConditionArm:
         assert differences(q.CONDITION, q.STAGE2[0]) == {"norm": "scan", "kernel_size": None, "enclose": 0.0}
 
     def test_it_is_scored_by_stage_2_alone_on_the_crop_and_the_circle_plain_and_wrapped(self):
-        seen = {(parsed(j.cli)["dataset"], parsed(j.cli)["stage2"].name) for j in q.CONDITION_SCORES}
+        alone = [j for j in q.CONDITION_SCORES if "--memory" not in j.cli]
+        seen = {(parsed(j.cli)["dataset"], parsed(j.cli)["stage2"].name) for j in alone}
         assert seen == {("sixth-sense", "step2_calibration.best.pth"), ("sixth-sense-circle", "step2_calibration.best.pth"),
                         ("sixth-sense-circle", "step2_calibration.best.circular.pth")}
-        assert all("--memory" not in j.cli and q.CONDITION.name in j.needs for j in q.CONDITION_SCORES)
         assert q.CONDITION_STAMP.cli == ("stamp_circular.py", str(q.CONDITION.outputs[0].parent / "step2_calibration.best.pth"))
+
+    def test_its_stage_2_readings_keep_the_files_already_written(self):
+        assert q.CONDITION.outputs == (q.CHECKPOINTS / "sixth_sense_frozen_stage2_s0" / "step2_results.json",)
+        names = {j.outputs[0].name for j in q.CONDITION_SCORES if "--memory" not in j.cli}
+        assert names == {f"sixth_sense_condition_score_{v}_stage2.json" for v in ("crop", "circle", "circle_wrapped")}
+
+
+class TestTheConditionArmEndToEnd:
+    """The owner's call (2026-11-27): the frozen FROG stage 2 read as a whole detector before choosing Sixth-Sense's
+    phase-4 recipe. Its fold networks and memory are seed 0's but for the three plug-ins."""
+
+    def test_its_fold_networks_are_seed_0_s_without_the_plug_ins(self):
+        assert len(q.CONDITION_STAGE2) == 3 and q.CONDITION_STAGE2[0] == q.CONDITION
+        for mine, theirs in zip(q.CONDITION_STAGE2[1:], q.STAGE2[1:]):
+            assert differences(mine, theirs) == {"norm": "scan", "kernel_size": None, "enclose": 0.0}
+
+    def test_its_memory_is_seed_0_s_on_its_own_stage_2(self):
+        assert differences(q.CONDITION_MEMORY, q.MEMORY) == {}
+        assert parsed(q.CONDITION_MEMORY.cli)["stage2"].parent.name == "sixth_sense_frozen_stage2_s0"
+        assert {f.parent.name for f in parsed(q.CONDITION_MEMORY.cli)["fold_stage2"]} ==             {"sixth_sense_frozen_stage2_fold0_s0", "sixth_sense_frozen_stage2_fold1_s0"}
+
+    def test_it_is_calibrated_and_read_whole_on_the_crop_the_wrapped_circle_and_the_window(self):
+        memory = str(q.memory_of(q.CONDITION_MEMORY.name))
+        assert q.CONDITION_CALIBRATION.cli[q.CONDITION_CALIBRATION.cli.index("--memory") + 1] == memory
+        whole = [j for j in q.CONDITION_SCORES if "--memory" in j.cli]
+        assert {(parsed(j.cli)["dataset"], parsed(j.cli)["stage2"].name) for j in whole} ==             {("sixth-sense", "step2_calibration.best.pth"), ("sixth-sense-circle", "step2_calibration.best.circular.pth")}
+        assert all(j.cli[j.cli.index("--memory") + 1] == memory and q.CONDITION_CALIBRATION.name in j.needs for j in whole)
+        assert q.CONDITION_WINDOW.cli[q.CONDITION_WINDOW.cli.index("--memory") + 1] == memory
+        assert q.CONDITION_WINDOW.outputs[0].name == "sixth_sense_condition_window_s0.json"
+
+    def test_nothing_of_the_arm_shares_a_name_or_an_output_with_seed_0(self):
+        arm = [*q.CONDITION_STAGE2, q.CONDITION_MEMORY, q.CONDITION_CALIBRATION, q.CONDITION_STAMP, *q.CONDITION_SCORES, q.CONDITION_WINDOW]
+        mine = [*q.STAGE2, q.MEMORY, q.CALIBRATION, q.STAMP, *q.SCORES, q.WINDOW]
+        assert not {j.name for j in arm} & {j.name for j in mine}
+        assert not {o for j in arm for o in j.outputs} & {o for j in mine for o in j.outputs}
+        assert all(j in q.JOBS for j in arm)
 
     def test_it_runs_before_the_latency_sweep(self):
         assert q.JOBS[-len(q.LATENCY):] == q.LATENCY and q.CONDITION in q.JOBS

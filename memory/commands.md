@@ -449,6 +449,10 @@ python queue_jrdb_cutout.py --list
 # way, with the unseen labels ignored, and with every label; each side is merged into results/jrdb_visibility.json.
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --stage2 <run>/step2_calibration.best.pth --memory <run>/step3a_object_memory.best.pth
 .venv/Scripts/python.exe -I utils/jrdb_visibility.py --cutout checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
+# What the false positives on no one sit on, from the rosbags' stitched panorama and Velodyne clouds: each one's bearing
+# against the 2D person boxes and the height of what stands there; refuses to sort if either map misses the labelled people.
+# Writes results/jrdb_false_positives.json and a rendered sample beside it (results/jrdb_false_positives/):
+cd utils && ../.venv/Scripts/python.exe jrdb_false_positives.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --cutout ../checkpoints_jrdb/drow_t1_drspaam_jrdb.pth
 
 # Sixth-Sense (memory/data-model.md): trained and tested on the head camera's 64-ray crop of the fused scan
 # (--dataset sixth-sense), and scored again over the OptiTrack full circle (--dataset sixth-sense-circle, score only).

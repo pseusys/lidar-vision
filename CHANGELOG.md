@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Before phase 4, second pass: Sixth-Sense's frozen stage 2 read end to end, the identity gallery added to phase 4, JRDB's false positives against the images built (2026-11-27)
+
+*keywords: items 164 123 134, sixth_sense_frozen_stage2, CONDITION_STAGE2, sixth_sense name plug_ins tag, IDENTITY phase4_identity, jrdb_false_positives.py, fit_columns, stitched_image0, velodyne_points, UPPER_YAW 0.085, worktrees removed*
+
+**The owner's answers (this afternoon)**: run the frozen FROG stage 2 on Sixth-Sense end to end before choosing its
+phase-4 recipe; replay the identity gallery on phase 4's JRDB seeds; remove the merged worktrees; run item 123 before
+JRDB is frozen, since it may say something about JRDB's results.
+
+**Sixth-Sense's frozen stage 2, end to end** (`queue_sixth_sense.py`, `CONDITION_*`; tests first):
+- `queue_phase4.sixth_sense` and `sixth_sense_readings` take a run name, the stage-2 plug-ins and a file tag, so the arm is
+  seed 0's recipe without `ENCLOSED`: its two fold networks, the same memory, calibration and seed 0's readings, into
+  files tagged `condition_`;
+- its stage 2 and its stage-2 scores are the ones written this morning, and keep their files;
+- phase 4's 226 jobs compare identical to the last commit's.
+
+**The identity gallery in phase 4** (`queue_phase4.IDENTITY`): `identity_replay.py` on each of JRDB's three memories,
+after its calibration and before the latency sweep, place only. It writes `results/phase4_identity_<memory>.json`.
+
+**Item 123, built** (`utils/jrdb_false_positives.py`, 31 tests with the console check; `jrdb_visibility.py` hands back
+each replayed frame's annotation):
+- the test rosbags carry `ros_indigosdk_node/stitched_image0` (the 3760 x 480 panorama, 15 Hz) and both Velodynes'
+  `velodyne_points`, so nothing is downloaded;
+- each false positive on no one gets two cues and one of five categories: a person labelled in 2D only, on a labelled
+  person's bearing at another depth, a tall structure, a low object, or nothing above the laser. The panorama's box
+  coverage is read beside the box shares as their chance;
+- **both maps were checked on the real files before any detection is sorted**, and the script refuses to sort if
+  either fails:
+
+| check, JRDB test | result | limit |
+| --- | --- | --- |
+| bearing to panorama column, each 3D label against its own 2D box (same `label_id`), 154,824 people | median miss **7.5 px** (0.7 deg), 6.1-14.3 px per recording; forward at column 1856, columns running against the bearing | 20 px |
+| the two Velodynes merged by `calibration/defaults.yaml`, upper yaw +0.085 rad, four frames of `packard-poster-session-2019-03-20_1` | 93% of labelled people have points within 0.25 m; the tallest 0.16-0.24 m from the label's height (median); -0.085 and 0 stand 25-35% fewer points on them | 0.35 m |
+
+- it runs once the Sixth-Sense arm frees the GPU, on the adopted seed-0 whole detector (77.32%) and the cutout (71.71%).
+
+**The nine worktrees** under `.claude/worktrees/`, each clean and merged into main, are removed; their branches remain.
+
 ## Before phase 4: Sixth-Sense's last readings and its place in phase 4, adaptation and the embedding dropped, the queue and the temporary docs revised (2026-11-27)
 
 *keywords: items 164 165 166 119 123 134 A63.3 A63.4 A63.5, sixth_sense_window.py, sixth_sense_baseline.py --split val --latency, sixth_sense_frozen_stage2_s0, queue_phase4 sixth_sense sixth_sense_readings SIXTH_SENSE_READINGS released_latency, temporary docs folded, DROW.temp.md, JRDB.temp.md, METRIC_FIELD.temp.md, GEOMETRY_AUGMENTATION.temp.md, 41.39, 76.01, 4.35 ms, 17.64 ms*

@@ -199,3 +199,23 @@ class TestSixthSense:
         for seed, (_, stamp, _, window) in zip((0, *q.SEEDS["sixth-sense"]), q.SIXTH_SENSE_READINGS):
             assert window.cli[0] == "sixth_sense_window.py" and stamp.outputs[0] == q.Path(window.cli[window.cli.index("--stage2") + 1])
             assert q.Path(window.cli[window.cli.index("--memory") + 1]).parent.name.endswith(f"stage3_s{seed}")
+
+
+class TestTheIdentityReadings:
+    """The identity gallery, adopted 2026-11-27, replayed on JRDB's three seeds so its IDF1 has a seed spread (owner,
+    2026-11-27). Place only: the appearance embedding was dropped."""
+
+    def replays(self):
+        return [j for j in q.JOBS if j.cli[0] == "identity_replay.py"]
+
+    def test_every_jrdb_memory_is_replayed_once_after_its_calibration(self):
+        jrdb = [name for name, _, flags in q.READ if flags == q.JRDB]
+        assert len(jrdb) == 3 and sorted(j.name for j in self.replays()) == sorted(f"{n}_identity" for n in jrdb)
+        for j in self.replays():
+            name = j.name[:-len("_identity")]
+            assert j.needs == (f"{name}_calibrated",) and j.cli[j.cli.index("--memory") + 1] == str(q.memory_of(name))
+            assert j.cli[j.cli.index("--dataset") + 1] == "jrdb" and "--appearance" not in j.cli
+
+    def test_they_run_before_the_latency_sweep(self):
+        first_timed = min(i for i, j in enumerate(q.JOBS) if j.cli[:2] == ("tracking_baselines.py", "latency"))
+        assert all(q.JOBS.index(j) < first_timed for j in self.replays())

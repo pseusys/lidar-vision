@@ -26,7 +26,7 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -201,9 +201,11 @@ def hidden_labels(ds) -> Tuple[List[np.ndarray], List[np.ndarray]]:
     return xy, returns
 
 
-def takheliped_sides(stage2: Path, memory: Path, split_name: str, device, streams: int, batch: int) -> Dict[str, Tuple[list, list, list]]:
+def takheliped_sides(stage2: Path, memory: Path, split_name: str, device, streams: int, batch: int,
+                     order_out: Optional[Dict[str, List[int]]] = None) -> Dict[str, Tuple[list, list, list]]:
     """Stage 2 alone, and the whole detector, on every annotated frame of `split_name`, as the training script's test
-    passes play them; each frame matched back to its annotation by its packed index."""
+    passes play them; each frame matched back to its annotation by its packed index. `order_out`, when given, receives
+    each side's frames as positions in the annotation order `hidden_labels` walks."""
     import torch
     import train_takheliped as tak
     spec = tak.JRDB
@@ -225,14 +227,17 @@ def takheliped_sides(stage2: Path, memory: Path, split_name: str, device, stream
             raise RuntimeError(f"the replay's frame {a} does not carry that annotation's people: the packing differs")
     sides["candidates"] = played["candidates"]
     sides["whole_detector"] = played["memory"]
+    if order_out is not None:
+        order_out.update(stage2=list(range(len(sides["stage2"]))), candidates=list(order), whole_detector=list(order))
     print(f"whole detector on {len(order)} annotated frames", flush=True)
     return {"stage2": (sides["stage2"], hidden, returns),
             "candidates": (sides["candidates"], [hidden[a] for a in order], [returns[a] for a in order]),
             "whole_detector": (sides["whole_detector"], [hidden[a] for a in order], [returns[a] for a in order])}
 
 
-def cutout_side(weights: Path, split_name: str, device) -> Tuple[list, list, list]:
-    """A cutout detector trained by `train.py`, through `evaluate_auc`, the pass `evaluate.py` scores it with."""
+def cutout_side(weights: Path, split_name: str, device, pairs_out: Optional[list] = None) -> Tuple[list, list, list]:
+    """A cutout detector trained by `train.py`, through `evaluate_auc`, the pass `evaluate.py` scores it with.
+    `pairs_out`, when given, receives each frame's (recording, annotation) pair."""
     from types import SimpleNamespace
 
     import torch
@@ -257,6 +262,8 @@ def cutout_side(weights: Path, split_name: str, device) -> Tuple[list, list, lis
         seen = _xy(ds.det_wp[s][d])
         frames.append((det["scores"][here].astype(np.float64), xy[here],
                        np.array([project_cartesian_from_polar(r, phi) for r, phi in seen], np.float64).reshape(-1, 2)))
+    if pairs_out is not None:
+        pairs_out.extend((int(s), int(d)) for s, d in det["pairs"])
     print(f"cutout on {len(frames)} annotated frames: person AP {result['wp']:.2%} by evaluate_auc", flush=True)
     hidden, returns = hidden_labels(ds)
     return frames, hidden, returns
