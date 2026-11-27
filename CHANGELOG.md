@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Before phase 4, second pass: Sixth-Sense's frozen stage 2 read end to end, the identity gallery added to phase 4, JRDB's false positives against the images built (2026-11-27)
+## Before phase 4, second pass: Sixth-Sense's frozen stage 2 trails JRDB's recipe by 6.0 pp end to end; JRDB's false positives are structures, not missed labels; the identity gallery joins phase 4 (2026-11-27)
 
-*keywords: items 164 123 134, sixth_sense_frozen_stage2, CONDITION_STAGE2, sixth_sense name plug_ins tag, IDENTITY phase4_identity, jrdb_false_positives.py, fit_columns, stitched_image0, velodyne_points, UPPER_YAW 0.085, worktrees removed*
+*keywords: items 164 123 134 167, sixth_sense_frozen_stage2, CONDITION_STAGE2, sixth_sense name plug_ins tag, condition per view, IDENTITY phase4_identity, jrdb_false_positives.py, fit_columns, stitched_image0, velodyne_points, UPPER_YAW 0.085, 2D only 0.9%, near-range structure, parked robot, worktrees removed*
 
 **The owner's answers (this afternoon)**: run the frozen FROG stage 2 on Sixth-Sense end to end before choosing its
 phase-4 recipe; replay the identity gallery on phase 4's JRDB seeds; remove the merged worktrees; run item 123 before
@@ -52,6 +52,25 @@ JRDB is frozen, since it may say something about JRDB's results.
   files tagged `condition_`;
 - its stage 2 and its stage-2 scores are the ones written this morning, and keep their files;
 - phase 4's 226 jobs compare identical to the last commit's.
+
+**Read end to end, JRDB's recipe leads by 6.0 pp on the full circle.** Seed 0, AP at 0.5 m. The memory and two score
+jobs exit 1 after writing their files, the ROCm teardown every memory job here has shown:
+
+| reading | JRDB's recipe | the frozen FROG stage 2 | difference |
+| --- | ---: | ---: | ---: |
+| stage 2, test crop | 38.44% | 41.37% | -2.93 |
+| stage 2, wrapped circle: inside the camera's window / outside | 42.79 / 63.32% | 42.77 / 60.15% | +0.02 / +3.17 |
+| **whole detector, wrapped circle** | **67.94%** | 61.91% | **+6.03** |
+| whole detector, inside the window / outside | 41.39 / 71.74% | 38.15 / 68.21% | +3.24 / +3.53 |
+| whole detector, test crop | 25.92% | 28.49% | -2.57 |
+
+- **the condition holds per view**: the frozen stage 2 wins on the crop, the view training saw. The two tie inside
+  the window. The parts win on the 296 deg the crop-trained network never had as input;
+- the memory adds 7.0 pp to the recipe's candidates and 4.0 pp to the frozen stage 2's. The pooled circle's gap is
+  wider than either part's, because the frozen arm's memory ranks the two regions' detections against each other
+  worse: weighted by people, its parts predict 63.8% and it reads 61.9%;
+- **proposed: JRDB's recipe for Sixth-Sense in phase 4**, which `queue_phase4.py` already trains. The owner decides.
+  Written into `docs/ARCHITECTURE.md` section 6.5, with a line under section 4.1's condition.
 
 **The identity gallery in phase 4** (`queue_phase4.IDENTITY`): `identity_replay.py` on each of JRDB's three memories,
 after its calibration and before the latency sweep, place only. It writes `results/phase4_identity_<memory>.json`.
@@ -71,7 +90,31 @@ each replayed frame's annotation):
 | bearing to panorama column, each 3D label against its own 2D box (same `label_id`), 154,824 people | median miss **7.5 px** (0.7 deg), 6.1-14.3 px per recording; forward at column 1856, columns running against the bearing | 20 px |
 | the two Velodynes merged by `calibration/defaults.yaml`, upper yaw +0.085 rad, four frames of `packard-poster-session-2019-03-20_1` | 93% of labelled people have points within 0.25 m; the tallest 0.16-0.24 m from the label's height (median); -0.085 and 0 stand 25-35% fewer points on them | 0.35 m |
 
-- it runs once the Sixth-Sense arm frees the GPU, on the adopted seed-0 whole detector (77.32%) and the cutout (71.71%).
+- it ran on the adopted seed-0 whole detector (77.32%) and the cutout (71.71%) in 27 min, and both gates held on the
+  frames it read. The column map is as above. The clouds stand points on 90.4% of labelled people, with the tallest a
+  median **0.350 m** short of the label's height: the gate's edge, against 0.16-0.24 m on the four frames.
+
+**Item 123's answer: JRDB's false positives are the detector's, not the labels'.** At each one's peak-F1 threshold:
+
+| false positives on no one, JRDB test | TAKHeLiPeD | cutout |
+| --- | ---: | ---: |
+| a frame | 1.49 | 1.06 |
+| tall structure / low object | 45.8 / 27.3% | 44.7 / 32.0% |
+| on a labelled person's bearing at another depth (chance: box coverage) | 26.0% (31.2%) | 21.0% (28.1%) |
+| a person with a 2D box and no 3D label / nothing above the laser | 0.0 / 0.9% | 0.0 / 2.2% |
+| within 1.5 m of the robot | **14.9%** | 0.8% |
+
+- 1,440 of the test's 156,264 2D boxes (0.9%) have no 3D label, so JRDB leaves almost no image person unlabelled.
+  The 0.0% is the data's, checked against the label files.
+- the rendered samples are door frames, wall ends, pillars, whiteboard stands, chairs and tables; 93-98% recur within
+  0.3 m and 30 scans, so they are static;
+- **TAKHeLiPeD's own mode is static structure beside a parked robot.** 1,533 false positives lie within 1.5 m, against
+  the cutout's 56. 1,315 of them come from a wall corner 0.75 m behind the robot (`svl-meeting-gates-2_1`, one fixed
+  point on 523 scans), a round pillar (`packard-poster-session_1`) and a door edge (`gates-159-group-meeting_0`). They
+  score low (median 0.59 against a 0.49 threshold), and their AP cost is not measured;
+- near the robot the Velodyne's vertical field cuts off tall things' tops, so "tall structure" is a floor and "low object" a
+  ceiling. Written into `memory/dataset-properties.md` and `docs/ARCHITECTURE.md` section 6.3, which carried the
+  question.
 
 **The nine worktrees** under `.claude/worktrees/`, each clean and merged into main, are removed; their branches remain.
 

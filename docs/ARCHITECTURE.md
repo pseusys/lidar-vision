@@ -393,7 +393,9 @@ where its training data was recorded? Every scan statistic tried as a cheaper te
 | look-alikes, or sparse crowding | JRDB has neither (7.5 seen people a frame, one class) and gains 5.7 pp |
 
 **There is no threshold.** Two datasets on one side and one on the other fix a direction, not a cut-off. A deployment
-that is partly in the training venue has no measured answer. **When in doubt, switching the parts on is the cheaper
+that is partly in the training venue has no measured answer. Sixth-Sense is the nearest measured case: its test
+room is in training, but its full-circle reading is not the crop training saw. There the parts lose 2.9 pp on the
+crop and win 3.2 pp outside the camera's window, one seed (section 6.5). **When in doubt, switching the parts on is the cheaper
 mistake**: where they are not needed they cost 0.5-1.8 pp (FROG), and where they are needed, leaving them off costs
 6-11 pp (DROW, JRDB). That asymmetry argued for making them the default. **Decided 2026-11-25 (owner): every plug-in
 stays off by default.** The default model is the simplest one, and each part is switched on explicitly for the
@@ -727,9 +729,13 @@ reads JRDB's 2D lasers. **The like-for-like reference**, DROW3's cutout retraine
 DR-SPAAM's JRDB recipe, reads **71.71%**: level with stage 2 alone and 5.6 pp under the whole detector, the same order
 as on DROW. Its CPU time on JRDB's own scans is a phase-5 measurement.
 
-**The open question JRDB adds**: its false positives a frame are the highest of the three datasets, and 64 slots
-roughly halve them. Are they furniture, people JRDB left unlabelled, or the robot's surroundings? That is an
-inspection against the stitched panorama, queued.
+**JRDB's false positives are the detector's, not the labels'** (`utils/jrdb_false_positives.py`, 2026-11-27). Its
+false positives a frame are the highest of the three datasets. Read against the rosbags' stitched panorama and
+Velodyne clouds, those on no one sit on structure edges and furniture, as the cutout's do. Almost none sit on a
+person the 3D labels missed: only 0.9% of JRDB's 2D boxes have no 3D label, and false positives land on labelled
+people's bearings at or below chance. One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked
+robot, which the cutout does not fire on. Its AP cost is unmeasured, and so is the near range's
+(`memory/dataset-properties.md`).
 
 ### 6.4 FROG under the same stage-3 changes
 
@@ -756,7 +762,7 @@ weights are read on all 360.
 | `max_range_m` | **10 m** | 25 m | the fused scan's own |
 | label radius | 0.4 m | 0.4 m | JRDB's |
 | split | the authors' released model's: train seven `corridor` recordings, `break_area` 17:17, `lab` 01-28; val `break_area` 17:35; test `lab` 01-29, 8,335 frames | -- | their released model is then scored on a recording it never saw |
-| block normalisation / kernel / geometry | per beam / 5 / synthetic room 0.5 | the same | JRDB's recipe (owner, 2026-11-26); the frozen FROG stage 2 ties (below) |
+| block normalisation / kernel / geometry | per beam / 5 / synthetic room 0.5 | the same | JRDB's recipe (owner, 2026-11-26); the frozen FROG stage 2 reads 6.0 pp lower end to end (below) |
 | circular padding | **off in training**, an open arc; **on at inference** on the full circle (`stamp_circular.py`) | on | a tie (+0.32 pp), adopted under the full-circle rule (owner, 2026-11-27) |
 | stage 3's pose | training: odometry turned by the crop's bearing; reading: plain odometry | odometry | the crop's frame turns with the camera |
 | stage 3 | featureless, out of fold by index, 64 slots, 45-epoch floor | the same | JRDB's |
@@ -782,20 +788,36 @@ weights are read on all 360.
 - **The crop as input is not a deployment.** There the memory loses 12.5 pp, because people cross the window's
   edges as the head pans; fed only the window's candidates in the plain room frame it loses the same (26.35%). A
   fixed laser has no moving field of view, and on the full circle the memory adds 7.0 pp.
-**The plug-ins are on here without their condition.** Sixth-Sense's test room is in training (`lab`, the day before),
-as FROG's is, so section 4.1's condition says the per-beam norm, kernel 5 and the room should be off. The frozen FROG
-stage 2, one seed, everything else unchanged (`queue_sixth_sense.py`'s condition arm), reads:
 
-| stage 2 alone, seed 0 | val (crop) | test, crop | test, full circle | the same, wrapped | false positives a frame, circle |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| JRDB's recipe, the proposal | 82.44% | 38.44% | 60.36% | **60.91%** | 13.0 |
-| the frozen FROG stage 2 | 81.54% | 41.37% | 57.40% | 57.90% | 7.9 |
+**The plug-ins are on here against their condition, and end to end they win by 6.0 pp.** Sixth-Sense's test room is
+in training (`lab`, the day before), as FROG's is, so section 4.1's condition says the per-beam norm, kernel 5 and the
+room should be off. The frozen FROG stage 2 was run end to end with everything else unchanged: its own two fold
+networks, memory and calibration (`queue_sixth_sense.py`'s condition arm). One seed, AP at 0.5 m:
 
-Every difference is inside 3 pp, JRDB's stage-2 seed spread, so it is a tie and is not run end to end. It is what
-the condition predicts: where test places were seen in training, the parts buy none of the 6-11 pp they buy on DROW
-and JRDB. **Proposed: JRDB's recipe stays**, by the page's own asymmetry (switching the parts on where they are not needed
-costs little), and since it reads 3.0 pp higher on the full circle, the view that counts; the owner decides before
-phase 4.
+| reading, seed 0 | JRDB's recipe, the proposal | the frozen FROG stage 2 | difference |
+| --- | ---: | ---: | ---: |
+| stage 2, val (the crop) | 82.44% | 81.54% | +0.90 |
+| stage 2, test crop | 38.44% | 41.37% | -2.93 |
+| stage 2, full circle, unwrapped / wrapped | 60.36 / 60.91% | 57.40 / 57.90% | +2.96 / +3.01 |
+| stage 2, inside the camera's window / outside it | 42.79 / 63.32% | 42.77 / 60.15% | +0.02 / +3.17 |
+| **whole detector, full circle, wrapped -- the headline** | **67.94%** | 61.91% | **+6.03** |
+| whole detector, inside the camera's window / outside it | 41.39 / 71.74% | 38.15 / 68.21% | +3.24 / +3.53 |
+| whole detector, test crop | 25.92% | 28.49% | -2.57 |
+| false positives a frame at 0.3 on the wrapped circle, stage 2 / whole | 13.48 / 4.80 | 7.97 / 2.46 | |
+
+- **On the headline the proposal leads by 6.0 pp**, twice JRDB's stage-2 seed spread, so even on one seed it is not
+  a tie. The memory adds 7.0 pp to the proposal's candidates and 4.0 pp to the frozen stage 2's.
+- **Read part by part, the condition holds per view, not per recording.** On the crop, the view training saw, the
+  frozen stage 2 leads by 2.9 pp, as on FROG. Inside the camera's window the two stage 2s tie to 0.02 pp. Outside
+  it lie 296 deg of rays the crop-trained network never had as input, and there the parts buy 3.2 pp. That reading is
+  one seed's: an observation, not a rule.
+- **The pooled circle's gap, 6.0 pp, is wider than either part's.** AP on the whole circle also ranks the window's
+  detections against the rest, and the frozen arm's memory mixes the two regions' scores worse. Weighted by their
+  people, its parts predict 63.8% against the 61.9% read.
+- The frozen stage 2 fires fewer false positives at the threshold, and its memory keeps that lead. AP ranks the other
+  way.
+
+**Proposed: JRDB's recipe for phase 4**, which `queue_phase4.py` already trains. The owner decides.
 
 - **Not tried**: the transplant and the other plug-ins, by the owner's call to take JRDB's recipe; beam roll, whose
   condition is a sector scan, since the crop already turns with the camera; and stage 3 trained on the full circle,

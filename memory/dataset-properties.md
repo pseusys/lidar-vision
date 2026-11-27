@@ -1,6 +1,6 @@
 # Dataset properties — what the data itself constrains
 
-*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background
+*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background, jrdb_false_positives.py, false positives on no one, stitched panorama, Velodyne height, near-range structure*
 
 **Measured behaviour of the recordings, not their file formats** — the formats are in [`data-model.md`](data-model.md), model scores in [`performance-log.md`](performance-log.md).
 
@@ -637,6 +637,46 @@ Without stage 2's decoder features the out-of-fold memory can run on the full st
 Held to 45 epochs past JRDB's misleading val it reaches **77.57%**, and 77.61% on four hold-out folds' candidates: JRDB's best whole detector, on the full stage 2 (`CHANGELOG.md`, 2026-11-20).
 DROW's memory is held back the same way, less: out-of-fold, its lift rises from +13.82 to +16.68 pp, on a fold network 7 pp weaker at stage 2 (`CHANGELOG.md`, 2026-11-19).
 FROG's least: +3.35 -> +4.20 pp, the whole detector tying the frozen one on a stage 2 trained on one of its two recordings -- the in-fold penalty follows how hard stage 2 memorises its training places.
+
+### What JRDB's false positives on no one sit on (2026-11-27)
+
+`utils/jrdb_false_positives.py` reads each false positive on no one -- unmatched, and beyond 1.0 m of every label, seen or unseen -- against the rosbags' stitched panorama and the two Velodynes.
+Two maps are checked on the real files before anything is sorted:
+
+- bearing to panorama column: 154,824 labelled people miss their own 2D box's centre by a median 7.5 px (0.7 deg);
+- the merged clouds: 90.4% of labelled people have points within 0.25 m, and their tallest point falls a median 0.350 m short of the label's height.
+  That passes the 0.35 m gate at its edge, against 0.16-0.24 m on the four frames checked while building.
+
+JRDB test, the adopted seed-0 whole detector (77.32%) and DROW3's cutout retrained on JRDB (71.71%), at each one's peak-F1 threshold (0.49 and 0.72):
+
+| false positives on no one | TAKHeLiPeD | cutout |
+| --- | ---: | ---: |
+| a frame | 1.49 | 1.06 |
+| a tall structure: points over 1.2 m, no person's box | 45.8% | 44.7% |
+| a low object: tallest point 0.2-1.2 m | 27.3% | 32.0% |
+| on a labelled person's bearing, at another depth (chance: the boxes cover 31.2 / 28.1% of the panorama) | 26.0% | 21.0% |
+| a person with a 2D box and no 3D label | 0.0% (1) | 0.0% (0) |
+| nothing above the laser | 0.9% | 2.2% |
+| within 1.5 m of the robot | **14.9%** | 0.8% |
+| seen again within 0.3 m and 30 scans, in the robot's frame | 97.6% | 93.0% |
+
+- **The labels are not the cause.** JRDB labels nearly every image person in 3D: 1,440 of the test's 156,264 2D boxes (0.9%) have no 3D label.
+  False positives fall on labelled people's bearings at or below the boxes' coverage.
+  At the 0.3 threshold the ranking holds (TAKHeLiPeD 5.38 a frame, cutout 3.51; tall structures 38 and 47%, no 2D-only person).
+- **They are what a knee-height laser confuses with legs**: door frames, wall ends, pillars, whiteboard stands, chairs and tables.
+  That is the reading of the rendered samples (`results/jrdb_false_positives/`).
+  Nearly all recur in place, so they are static.
+- **One mode is TAKHeLiPeD's own: static structure beside a parked robot.**
+  1,533 of its false positives lie within 1.5 m, against the cutout's 56.
+  1,315 of them come from three recordings:
+  - in `svl-meeting-gates-2_1`, a wall corner 0.75 m behind the robot, at one fixed point on 523 scans;
+  - in `packard-poster-session_1`, a round pillar about 1.1 m away;
+  - in `gates-159-group-meeting_0`, a door edge.
+  They score low (median 0.59 against the 0.49 threshold), so they cost the high-recall end of the curve.
+  How much AP they cost is not measured.
+- **The height cue undercounts tall things near the robot.** The Velodyne's vertical field cuts off their top, so the wall corner and the door edge sort as "low objects".
+  "A tall structure" is therefore a floor and "a low object" a ceiling, most of all within 1.5 m.
+  A person with no 2D box would sort as a tall structure: all six whole-detector samples drawn in that category are structures.
 Without the features the out-of-fold memory runs on each dataset's full stage 2 and is its best whole detector at one seed: DROW 67.18% (in-fold 65.76%), JRDB 77.57%, FROG **87.37%** against the frozen three seeds' 86.11-86.43% -- on FROG, beyond the seed spread (`CHANGELOG.md`, 2026-11-20).
 With four hold-out folds and the features kept, trained at least 45 epochs, the memory reaches 74.5-77.2% on the four fold networks (`CHANGELOG.md`, 2026-11-19); stopped on val at epoch 9 it had passed its candidates through.
 JRDB's three-recording val split is a weak guide for stage 3: it put the in-fold run 3.3 pp up and the out-of-fold one 1.1 up, and test reversed the order.
@@ -661,6 +701,8 @@ both read on the same frames by this project's AP at 0.5 m (`sixth_sense_window.
 - **The test room is in training**: `lab` 01-28, the day before, trains; `break_area` 17:17 trains beside val's
   17:35. By the plug-ins' condition (`docs/ARCHITECTURE.md` section 4.1) Sixth-Sense is FROG's kind, a place seen in
   training.
+  Its *input* is not, though: training sees the camera's 64 rays, and the full-circle reading adds 296 deg the network never had as input.
+  Read end to end on one seed, the plug-ins lose 2.9 pp on the crop, tie inside the window and win 3.2 pp outside it, 6.0 pp on the whole circle (`docs/ARCHITECTURE.md` section 6.5).
 - The fused scan's odometry (`tf_base_link_wrt_odom`) errs by a median 9 mm and 0.25 deg over a second against
   OptiTrack's robot pose (`data-model.md`).
 
