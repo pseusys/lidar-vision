@@ -46,10 +46,15 @@ from train_takheliped import (DATASETS, DEFAULT_DATASET, DEFAULT_MODE, MATCH_RAD
                               detect_device, focal_loss, frame_periods, joint_step, load_frames, make_targets, object_memory,
                               reads_candidate_features, recording_bounds, score_detections, stage2_training)
 
+from sixth_sense_camera import camera_frames, in_window
+
 ADAPTS = ("none", "stage2", "memory", "both")
 #: The two self-label arms, then the two that read the annotation to check the machinery.
-LABELS = ("static", "static+tracks", "static-clean", "oracle")
+#: Then two that teach one window of the scan alone: a second sensor's people (Sixth-Sense's head camera), and the
+#: annotation cut to the same window, their bound.
+LABELS = ("static", "static+tracks", "static-clean", "oracle", "camera", "oracle-window")
 ANNOTATION_LABELS = ("static-clean", "oracle")
+WINDOW_LABELS = ("camera", "oracle-window")
 OPTIMIZERS = ("adam", "sgd")
 #: One Adam step per frame at this rate; the owner set the arms, the step size is the agent's.
 LEARNING_RATE = 1e-4
@@ -155,11 +160,17 @@ def candidate_labels(cand_xy: np.ndarray, cand_valid: np.ndarray, people_xy: np.
 
 
 def frame_labels(kind: str, static: np.ndarray, tracks: np.ndarray, annotated: Optional[np.ndarray],
-                 covered: Optional[np.ndarray]) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+                 covered: Optional[np.ndarray], window: Optional[np.ndarray] = None) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     """One frame's background beams and people `[P, 2]` under the label arm `kind`, or None where it has nothing to teach.
     `static` and `static+tracks` are the self-labels (`static` beams, the memory's `tracks`); `static-clean` takes out of
     the static background every beam an `annotated` person `covered`, and adds no one; `oracle` is the annotation, every
-    beam it does not make a person being background. The last two need an annotated frame."""
+    beam it does not make a person being background. The last two need an annotated frame. The window arms teach
+    `window` alone: `annotated` holds its people (the camera's, or the annotation's inside it), every other beam in it
+    is background, and every beam outside it leaves the loss."""
+    if kind in WINDOW_LABELS:
+        if window is None:
+            return None
+        return np.asarray(window, bool) & ~(np.zeros_like(window, bool) if covered is None else covered), np.asarray(annotated, np.float64).reshape(-1, 2)
     if kind in ANNOTATION_LABELS and annotated is None:
         return None
     if kind == "oracle":
@@ -195,10 +206,12 @@ def _world(points_robot: np.ndarray, pose: np.ndarray) -> np.ndarray:
 
 def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, adapt: str, labels: str, device, labelling: dict,
          static: Optional[dict] = None, warmup_s: float = WARMUP_S, lr: float = LEARNING_RATE, class_ids: Sequence[int] = (3,),
-         period_frames: int = 32, optimizer: str = "adam", anchor: float = 0.0) -> Dict[str, object]:
+         period_frames: int = 32, optimizer: str = "adam", anchor: float = 0.0,
+         camera: Optional[Sequence[Tuple[np.ndarray, np.ndarray]]] = None) -> Dict[str, object]:
     """Play every recording of `split` through the whole detector from copies of the frozen `net` and `memory`, adapting
     `adapt` on the `labels` arm with `optimizer` at `lr`, plus `anchor` times the squared distance of the adapted
-    parameters from their frozen values; score every annotated frame after `warmup_s`. Returns the scored frames
+    parameters from their frozen values; score every annotated frame after `warmup_s`. The window arms read `camera`,
+    one `(window [N], people [P, 2])` per frame of `split`. Returns the scored frames
     (`memory`, `candidates`), how many steps were taken, how far stage 2's head moved, and the label counts."""
     if adapt not in ADAPTS or labels not in LABELS:
         raise ValueError(f"adapt is one of {ADAPTS}, labels one of {LABELS}")
@@ -246,11 +259,13 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
             tracks = track_positives(slots.alive, slots.age_s, slots.position, slots.origin, events.matched, events.match_index,
                                      joint.memory.candidate_logit, joint.cand_xy) if labels == "static+tracks" else np.zeros((0, 2))
             annotated = split.people_xy[people_at[f]] if f in people_at else None
-            covered = None
-            if annotated is not None and labels in ANNOTATION_LABELS:
+            covered, window = None, None
+            if labels in WINDOW_LABELS:
+                window, annotated = camera[f]
+            if annotated is not None and (labels in ANNOTATION_LABELS or labels in WINDOW_LABELS):
                 covered = make_targets(scan, angles, {3: [tuple(p) for p in _polar(annotated)]}, vote_collect_radius=labelling["vote_collect_radius"],
                                        nearest=labelling["nearest"], frame=stage2.vote_frame)[0] > 0
-            taught = frame_labels(labels, static_beams, tracks, annotated, covered)
+            taught = frame_labels(labels, static_beams, tracks, annotated, covered, window=window)
             if taught is None:
                 state = detach_joint(state)
                 continue
@@ -276,6 +291,8 @@ def play(net: CalibrationNetwork, memory: ObjectMemory, split: FrameSplit, *, ad
                 cand_xy = joint.cand_xy[0].cpu().numpy()
                 if labels == "oracle":
                     on_static = np.ones(len(cand_xy), bool)
+                elif labels in WINDOW_LABELS:
+                    on_static = in_window(cand_xy, window, angles)
                 else:
                     rng, bearing = _polar(cand_xy).T
                     on_static = smap.query(_world(np.stack([rng * np.cos(bearing), rng * np.sin(bearing)], 1), pose), t, pose[:2])
@@ -308,23 +325,30 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=LEARNING_RATE)
     parser.add_argument("--optimizer", choices=OPTIMIZERS, default="adam")
     parser.add_argument("--anchor", type=float, default=0.0, help="L2-SP's weight on the squared distance from the frozen head")
+    parser.add_argument("--dataset", choices=tuple(DATASETS), default=None,
+                        help="read this view instead of the one the memory trained on: Sixth-Sense's full circle, say")
+    parser.add_argument("--stage2", type=Path, default=None, help="this stage 2 instead of the memory's own: the circle-wrapped copy")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
     device, _ = detect_device()
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
     stored = checkpoint.get("args", {})
-    stage2_path = Path(stored["stage2"])
+    stage2_path = args.stage2 or Path(stored["stage2"])
     stage2_checkpoint = torch.load(stage2_path, map_location="cpu", weights_only=False)
-    spec = DATASETS[checkpoint.get("dataset", stored.get("dataset", DEFAULT_DATASET))]
+    spec = DATASETS[args.dataset or checkpoint.get("dataset", stored.get("dataset", DEFAULT_DATASET))]
     mode = checkpoint.get("frog_mode", stored.get("frog_mode", DEFAULT_MODE))
     net = calibration_network(stage2_checkpoint, spec.angles()).to(device)
     memory = object_memory(checkpoint, net.head.in_channels if reads_candidate_features(stored) else 0).to(device)
     split = load_frames(args.split, mode, spec)
+    camera = camera_frames("sensor" if args.labels == "camera" else "optitrack") if args.labels in WINDOW_LABELS else None
+    if camera is not None and len(camera) != len(split.scans):
+        raise SystemExit(f"the camera labels hold {len(camera)} rows and {spec.name}'s {args.split} split {len(split.scans)}: "
+                         "the window arms read Sixth-Sense's one test recording, row for row")
     started = time.time()
     result = play(net, memory, split, adapt=args.adapt, labels=args.labels, device=device, labelling=stage2_training(stage2_checkpoint.get("args", {})),
                   warmup_s=args.warmup_s, lr=args.lr, class_ids=spec.class_ids, period_frames=spec.dt_average_frames,
-                  optimizer=args.optimizer, anchor=args.anchor)
+                  optimizer=args.optimizer, anchor=args.anchor, camera=camera)
     scored = dict(memory=score_detections(result["memory"]), candidates=score_detections(result["candidates"]))
     out = dict(dataset=spec.name, partition=mode, split=args.split, memory_checkpoint=str(args.memory), stage2=str(stage2_path),
                adapt=args.adapt, labels=args.labels, optimizer=args.optimizer, lr=args.lr, anchor=args.anchor, warmup_s=args.warmup_s,

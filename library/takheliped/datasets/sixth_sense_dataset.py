@@ -32,7 +32,7 @@ on a test it never saw.
 """
 
 from pathlib import Path
-from typing import Dict, List, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 import h5py
 import numpy as np
@@ -160,10 +160,13 @@ class SixthSense_Dataset(Logging):
     datapath : the directory holding `<environment>/<recording>.h5`, as the Zenodo archive unpacks
     split    : `train`, `val` or `test` (`SIXTH_SENSE_SPLITS`)
     view     : `crop`, the camera's 64 rays in its own frame; or `circle`, the full scan, on the test split only
+    labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on the test split and the
+               tracker elsewhere. The tracker's people exist inside the camera's view alone, which `camera_masks` keeps
+               per row `[R, 360]` for either view
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
-                 verbose: bool = True):
+                 verbose: bool = True, labels: Optional[str] = None):
         Logging.__init__(self, verbose)
         if view not in ("crop", "circle"):
             raise ValueError(f"view is 'crop' or 'circle', not {view!r}")
@@ -176,8 +179,10 @@ class SixthSense_Dataset(Logging):
         if missing:
             raise FileNotFoundError(f"Sixth-Sense recordings missing: {missing[:3]}... -- download and unpack Zenodo "
                                     "10.5281/zenodo.14936069 there (memory/commands.md)")
-        source = "optitrack" if split == "test" else "sensor"
-        self.scans, self.scan_time, self.odoms, self.offsets = [], [], [], []
+        if labels not in (None, "optitrack", "sensor"):
+            raise ValueError(f"labels is 'optitrack' or 'sensor', not {labels!r}")
+        source = labels or ("optitrack" if split == "test" else "sensor")
+        self.scans, self.scan_time, self.odoms, self.offsets, self.camera_masks = [], [], [], [], []
         self.det_id, self.det_wp, self.idet2iscan = [], [], []
         for path in self.filenames:
             with h5py.File(path, "r") as f:
@@ -208,6 +213,7 @@ class SixthSense_Dataset(Logging):
             self.scan_time.append((np.arange(rows) / RATE_HZ).astype(np.float32))
             self.odoms.append(odom)
             self.offsets.append(offset)
+            self.camera_masks.append(mask.astype(bool))
             self.det_id.append(np.arange(rows, dtype=np.uint32))
             self.det_wp.append(people)
             self.idet2iscan.append({i: i for i in range(rows)})

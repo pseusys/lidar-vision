@@ -87,6 +87,11 @@ SENSORS: Dict[str, Sensor] = {
     "LMS500": Sensor("two SICK LMS500-20000, merged", 0.2, 26.0,
                      "+-25 mm at 1-10 m, +-35 mm at 10-20 m systematic; 7 / 9 mm statistical",
                      "https://www.sick.com/media/pdf/5/45/045/dataSheet_LMS500-20000S01_1056468_en.pdf"),
+    # Sixth-Sense's input is not a laser's own scan: the dataset bins a SICK TiM561 (front) and a YDLIDAR TG15 (rear)
+    # into 360 rays at 1 deg, each the nearest return in its bin, 10 m where a bin is empty. The two lasers' error figures
+    # are not checked here.
+    "TiM561+TG15": Sensor("SICK TiM561 and YDLIDAR TG15, fused by the dataset into 360 rays at 1 deg", 0.0, 10.0,
+                          "not checked: each ray is the nearest of two lasers' returns in its bin", "https://doi.org/10.5281/zenodo.14936069"),
 }
 
 # `no_return_m`: readings at or above it are the recording's own encoding of "no return". DROW's 29.96 m was measured
@@ -97,6 +102,7 @@ DATASETS = {
     "frog": {"sensor": "UTM-30LX", "no_return_m": 60.5},
     "drow": {"sensor": "S300", "no_return_m": 29.95},
     "jrdb": {"sensor": "LMS500", "no_return_m": 25.5},     # the driver writes no return as 26.0 m, past its 25 m `range_max`
+    "sixth-sense": {"sensor": "TiM561+TG15", "no_return_m": 9.999},   # an empty bin reads exactly 10.0 m
 }
 
 
@@ -547,6 +553,22 @@ def jrdb_segments(limit_files: Optional[int], root: Optional[Path] = None) -> It
                           times[start:start + CHUNK_FRAMES].astype(np.float64), people)
 
 
+def sixth_sense_segments(limit_files: Optional[int], root: Optional[Path] = None) -> Iterator[Segment]:
+    """Every Sixth-Sense recording (train, val, test) in chunks: the fused scan each row was labelled on (index 0 of its
+    history), at the dataset's 10 Hz, with the head camera's people as (range, angle) -- the labels every recording has."""
+    from takheliped.datasets.sixth_sense_dataset import _DATASET_PATH, ray_people
+    root = root or _DATASET_PATH
+    for path in sorted(root.glob("*/*.h5"))[:limit_files]:
+        with h5py.File(path, "r") as f:
+            scans = np.asarray(f["scan_virtual_history"][:, 0, :], np.float32)
+            presence, distance = np.asarray(f["humans_presence_sensor"][:]), np.asarray(f["humans_distance_sensor"][:])
+        times = np.arange(len(scans), dtype=np.float64) / 10.0
+        for start in range(0, len(scans), CHUNK_FRAMES):
+            end = min(start + CHUNK_FRAMES, len(scans))
+            yield Segment(f"{path.parent.name}/{path.name}[{start}:{end}]", scans[start:end], times[start:end],
+                          [ray_people(presence[i], distance[i]) for i in range(start, end)])
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset", choices=sorted(DATASETS), required=True)
@@ -562,6 +584,9 @@ def main() -> None:
     if args.dataset == "jrdb":
         from takheliped.datasets.jrdb_dataset import jrdb_laser_angles
         angles, segments = jrdb_laser_angles(), jrdb_segments(args.limit_files)
+    elif args.dataset == "sixth-sense":
+        from takheliped.datasets.sixth_sense_dataset import RAY_ANGLES
+        angles, segments = RAY_ANGLES, sixth_sense_segments(args.limit_files)
     else:
         angles = frog_laser_angles(720) if args.dataset == "frog" else laser_angles(450)
         segments = frog_segments(args.limit_files) if args.dataset == "frog" else drow_segments(args.limit_files)
