@@ -751,9 +751,17 @@ cut, 2026-11-27). AP at 0.5 m, seed 0:
 - Near the robot TAKHeLiPeD reports more than there are people, the cutout fewer.
 - A band's AP is not a share of the whole's: the pooled 77.32% sits above both bands, so dropping the near band does
   not raise the rest.
-- **Not tested**: a full-scan network sees an object's width in beams, which grows as the range falls (at 0.7 m a
-  0.1 m leg spans about 25 of JRDB's beams), while the cutout resamples every window to a fixed width in metres. That
-  would place the near band as an architecture limit, and no plug-in is proposed for it before phase 4.
+- **Read on every dataset 2026-11-28, finer bands**: the 0-1 m band trails the best band by 10-17 pp on FROG, DROW,
+  JRDB and Sixth-Sense alike, and DROW's cutout trails there too -- so the near range is hard for every detector, not
+  an architecture limit of the full scan. On DROW the whole detector beats the cutout in every band, by +21.4 pp under
+  1 m, where a person no longer fits one cutout; on JRDB the cutout leads in every band under 5 m, by 1.4-4.5 pp, and
+  loses by 22-24 pp beyond.
+- **On JRDB the near deficit is an over-report, not a miss**: at 0-1 m the whole detector misses fewer people than the
+  cutout (0.050 against 0.085 a frame) and reports 0.216 false positives against 0.019, 0.095 of them beside a person.
+  Wider median windows (33 deg, or 33, 66 and 132 deg) and drawing near scans more often were screened at stage 2 and
+  do not move the near band or its false positives (`memory/rejected-ideas.md`). The remaining lever is the decode: a
+  merge radius that widens near the robot. Circular padding, adopted for full circles, already gains +2.8 / +11.8 pp
+  under 1.5 m at stage 2.
 
 ### 6.4 FROG under the same stage-3 changes
 

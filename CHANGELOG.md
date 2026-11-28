@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## The near range diagnosed on every dataset: hard for every detector, and on JRDB an over-report, not a miss (2026-11-28)
+## The near range diagnosed on every dataset: hard for every detector, on JRDB an over-report, and neither wider windows nor near oversampling move it (2026-11-28)
 
-*keywords: item 168, near range, range_bands, near_range_frog_whole, near_range_drow_whole, near_range_jrdb_whole, near_range_sixth_sense_whole, near_range_cutout_drow, near_range_cutout_jrdb, metric_1m, circular, fp_beside_a_person, fp_on_no_one*
+*keywords: item 168, near range, range_bands, near_range_frog_whole, near_range_drow_whole, near_range_jrdb_whole, near_range_sixth_sense_whole, near_range_cutout_drow, near_range_cutout_jrdb, metric_1m, circular, fp_beside_a_person, fp_on_no_one, --extra-median-deg, median33, median33_66_132, --near-oversample, near4, F3 rejected again*
 
 **What ran**: the diagnosis half of `queue_near_range.py` (12 jobs, no training) -- AP by range band at 0.5 m for every
 dataset's adopted whole detector, the stored stage-2 variants, and DROW3's cutout retrained here on DROW and JRDB, each
@@ -75,6 +75,32 @@ under 1.5 m on DROW and loses 8.6 pp at 3-5 m, and on JRDB it loses 15.4 pp at 0
 already adopted for full circles and in phase 4's JRDB run, gains +2.8 / +11.8 pp under 1.5 m over the enclosed one these
 whole-detector rows were built on, so part of JRDB's near deficit is already closed by the phase-4 recipe. The JRDB arms carry
 `--circular` too, so they are read against that circular stage 2 (58.81 / 68.53 / 76.01 / 66.81 / 56.15 / 34.99 by band).
+
+**The arms** (the queue's second half, one seed, stage 2 alone against its own control, person AP at 0.5 m; DROW's arms
+through `average_checkpoints.py --val-chosen` as their control was, JRDB's through `best`; finished 13:42, the whole queue
+in 3 h 49 min):
+
+| stage 2 | whole | 0-1 | 1-1.5 | 1.5-3 | 3-5 | 5-10 | 10+ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DROW control | 60.64 | **65.90** | 59.09 | 65.16 | 47.77 | **19.52** | 10.16 |
+| DROW + 33 deg | 59.39 | 53.73 | 57.41 | 66.24 | **50.67** | 18.17 | 8.54 |
+| DROW + 33, 66, 132 deg | **60.97** | 63.57 | **59.60** | **68.86** | 42.69 | 18.19 | **10.57** |
+| JRDB control (circular) | 71.81 | 58.81 | 68.53 | **76.01** | 66.81 | **56.15** | 34.99 |
+| JRDB + 33 deg | **72.02** | 57.91 | 69.70 | 74.67 | **67.00** | 54.84 | **38.63** |
+| JRDB + 33, 66, 132 deg | 68.88 | 52.31 | 65.41 | 72.78 | 65.29 | 53.72 | 37.57 |
+| JRDB, near scans drawn 4x | 71.02 | **59.27** | **69.76** | 74.53 | 65.57 | 53.70 | 29.11 |
+
+**None of the three moves the near band past noise, and none is adopted.** The wider windows cost DROW's 0-1 m band
+(-12.2 pp at 33 deg, -2.3 with the ladder, over 132 people) and leave JRDB's within a point or lose it (-0.9, -6.5).
+Drawing near scans four times as often buys +0.5 / +1.2 pp under 1.5 m on JRDB for -0.79 pp whole and -5.9 at 10 m and
+beyond. **JRDB's near false positives do not fall** -- beside a person at 0-1 m, 0.059 a frame in the control against
+0.098, 0.075 and 0.055 in the arms -- which is what the diagnosis predicts: the deficit is a decode-side over-report, and
+an input channel or a sampling weight does not reach it. JRDB's ladder arm stopped early (best val at epoch 5.5, 0.17 h),
+so its -2.93 pp is a weak reading; DROW's ladder, which trained normally, does not help near either. The window in metres
+the plan held for "the wide windows help near and cost far" is not earned, and the stored metric field above is no fix.
+
+**What remains, the owner's call**: the near-range decode fix -- a merge radius for the vote clustering that widens near
+the robot, so a near person cannot split in two -- screened on JRDB; and the owner's near and far detectors after it.
 
 ## Jittered-odometry screen read: no phase-4 default, and the drift perturbation itself is mis-specified (2026-11-28)
 

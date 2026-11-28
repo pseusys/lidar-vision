@@ -393,7 +393,27 @@ would count.
 
 **Reopened 2026-11-27 (owner).** DROW meets the condition: 51-53% of its people are under 2 m.
 On JRDB TAKHeLiPeD trails the cutout by 4.8 pp under 1.5 m.
-Rebuilt as `--extra-median-deg`, with 33 deg and the ladder 33, 66 and 132 deg as one-seed stage-2 arms on DROW and JRDB, read band by band of range (`TODO.md`, the near-range row).
+Rebuilt as `--extra-median-deg`, with 33 deg and the ladder 33, 66 and 132 deg as one-seed stage-2 arms on DROW and JRDB, read band by band of range.
+
+**Rejected again 2026-11-28, on the condition it was waiting for.** Stage 2 alone, AP at 0.5 m, whole and 0-1 m:
+DROW 60.64 / 65.90 control, 59.39 / 53.73 at 33 deg, 60.97 / 63.57 with the ladder; JRDB 71.81 / 58.81 control,
+72.02 / 57.91 at 33 deg, 68.88 / 52.31 with the ladder (an early-stopped run). The near band does not improve on either
+dataset, DROW's falls, and JRDB's near false positives -- the band's actual deficit -- do not fall.
+**Reopen only if** a decode-side fix for the near over-report lands and a near deficit of misses, not false positives,
+is left behind it: that is the failure an input channel can reach.
+
+## Drawing near-range scans more often in stage-2 training
+
+*keywords: --near-oversample, --near-m, near_weights, epoch_order, near4, data starvation*
+
+**Idea.** JRDB's train split holds 2.1% of its people under 1.5 m, so the near band may be starved of examples; draw
+scans with a near person four times as often (`--near-oversample 4 --near-m 1.5`).
+
+**What was measured** (2026-11-28, one seed, JRDB circular stage 2): AP 71.02% against 71.81% whole; +0.5 / +1.2 pp at
+0-1 / 1-1.5 m, -1.2 to -2.5 pp from 1.5 to 10 m, -5.9 pp beyond 10 m; near false positives unchanged.
+
+**Why rejected**: a marginal near gain bought with a whole-scan loss, and the near deficit is an over-report that more
+examples do not remove. **Reopen if** a dataset's near band is short of examples *and* its near deficit is misses.
 
 ## A merge radius on the object memory's output
 
