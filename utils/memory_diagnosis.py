@@ -70,7 +70,8 @@ sys.path.insert(0, str(_HERE))
 from takheliped.detectors.takheliped import ObjectMemory, SlotRules, initial_slots, manage_slots, sensor_to_world, world_to_sensor  # noqa: E402
 from train_takheliped import (  # noqa: E402
     MATCH_RADIUS_M, MAX_DT_S, MIN_DT_S, MIN_REPORTED_SCORE, OPERATING_THRESHOLD, PROBABILITY_EPS, SequenceCandidates, Split, detect_device, evaluation_segments, gather,
-    laser_angles, load_split, mean_frame_period, object_memory, pack,
+    DATASETS, DEFAULT_DATASET, DEFAULT_MODE, FROG, PARTITIONS, DatasetSpec, dataset_spec, laser_angles, load_split, mean_frame_period,
+    object_memory, pack,
 )
 
 SPEED_WINDOW_S = 1.0
@@ -105,7 +106,8 @@ def pairs(cand_xy: np.ndarray, usable: np.ndarray, gt_xy: np.ndarray, radius: fl
 
 
 @torch.no_grad()
-def diagnose(model: ObjectMemory, split: Split, device, streams: int, threshold: float, stage3_threshold: float, slice_frames: int = 512) -> Dict[str, Dict[str, np.ndarray]]:
+def diagnose(model: ObjectMemory, split: Split, device, streams: int, threshold: float, stage3_threshold: float, slice_frames: int = 512,
+             spec: DatasetSpec = FROG) -> Dict[str, Dict[str, np.ndarray]]:
     """Per annotated person, what the memory did to the candidate covering them; per candidate, the rescoring delta and whether
     it covers anybody. Plays whole recordings from empty memory exactly as `train_takheliped.evaluate` does."""
     model.eval()
@@ -128,7 +130,7 @@ def diagnose(model: ObjectMemory, split: Split, device, streams: int, threshold:
                 i = t - t0
                 out = model.step(batch["xy"][:, i], batch["score"][:, i], batch["valid"][:, i], batch["pose"][:, i], batch["dt"][:, i], slots,
                                  reset=torch.full((len(group),), t == 0, dtype=torch.bool, device=device), cand_features=batch["features"][:, i],
-                                 free_range=batch["free_range"][:, i], angles=laser_angles(device))
+                                 free_range=batch["free_range"][:, i], angles=laser_angles(device, spec))
                 slots = out.slots
                 rows = np.nonzero(chosen[:, t])[0]
                 if not len(rows):
@@ -220,7 +222,8 @@ def retirement_gap(spawn_xy: np.ndarray, lost_xy: np.ndarray, lost_t: np.ndarray
 
 
 @torch.no_grad()
-def recovery(model: ObjectMemory, split: Split, device, streams: int, threshold: float, slice_frames: int = 512) -> Dict[str, object]:
+def recovery(model: ObjectMemory, split: Split, device, streams: int, threshold: float, slice_frames: int = 512,
+             spec: DatasetSpec = FROG) -> Dict[str, object]:
     """Per annotated person that no kept detection covers: does a live slot sit on them, and is it coasting? Plus every coasting
     report's score, split by whether it would recover such a person, and the slots actually in use.
 
@@ -249,7 +252,7 @@ def recovery(model: ObjectMemory, split: Split, device, streams: int, threshold:
                 i = t - t0
                 out = model.step(batch["xy"][:, i], batch["score"][:, i], batch["valid"][:, i], batch["pose"][:, i], batch["dt"][:, i], slots,
                                  reset=torch.full((len(group),), t == 0, dtype=torch.bool, device=device), cand_features=batch["features"][:, i],
-                                 free_range=batch["free_range"][:, i], angles=laser_angles(device))
+                                 free_range=batch["free_range"][:, i], angles=laser_angles(device, spec))
                 slots = out.slots
                 rows = np.nonzero(chosen[:, t])[0]
                 in_use.extend(out.slots.alive.sum(dim=1).cpu().numpy().tolist())
@@ -554,15 +557,18 @@ def main() -> None:
                                                             "reporting more coasting slots cost")
     ap.add_argument("--cache", type=Path, default=None, help="with --slot-speed: a candidate cache pickle to read directly instead of --stage2's")
     ap.add_argument("--window-s", type=float, default=SPEED_WINDOW_S, help="reference speed window, seconds")
+    ap.add_argument("--dataset", choices=tuple(DATASETS), default=DEFAULT_DATASET, help="the dataset whose test split is read")
+    ap.add_argument("--frog-mode", choices=PARTITIONS, default=DEFAULT_MODE, help="the partition, as the candidate cache was built")
     args = ap.parse_args()
+    spec = dataset_spec(args)
 
     device, _ = detect_device()
     if args.slot_speed or args.slot_rules:
         if args.cache:
             seqs = [SequenceCandidates(**fields_of) for fields_of in pickle.loads(args.cache.read_bytes())]
-            split = pack(seqs[:args.limit_recordings] if args.limit_recordings else seqs)
+            split = pack(seqs[:args.limit_recordings] if args.limit_recordings else seqs, spec)
         else:
-            split = load_split("test", args.limit_recordings, args.stage2, device)
+            split = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec)
         capacity = args.slots or SlotRules().capacity
         if args.slot_rules:
             rows = [replay_slot_rules(split, device, args.streams, SlotRules(capacity=capacity, gate_m=gate, fade_time_s=fade))
@@ -580,18 +586,18 @@ def main() -> None:
         return
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
     slots = args.slots or int(checkpoint["args"]["slots"])
-    split = load_split("test", args.limit_recordings, args.stage2, device)
+    split = load_split("test", args.limit_recordings, args.stage2, device, args.frog_mode, spec)
     rules = SlotRules(capacity=slots)
     model = object_memory(checkpoint, split.data.features.shape[-1], capacity=slots).to(device)
     print(f"memory: {args.memory.name}, {slots} slots, gate {rules.gate_m} m, fade {rules.fade_time_s} s", flush=True)
 
     stage3_threshold = args.threshold if args.stage3_threshold is None else args.stage3_threshold
     if args.recovery:
-        summary = summarise_recovery(recovery(model, split, device, args.streams, stage3_threshold), stage3_threshold)
+        summary = summarise_recovery(recovery(model, split, device, args.streams, stage3_threshold, spec=spec), stage3_threshold)
         args.out.write_text(json.dumps(summary, indent=1), encoding="utf-8")
         print(f"\nwrote {args.out}", flush=True)
         return
-    summary = summarise(diagnose(model, split, device, args.streams, args.threshold, stage3_threshold), rules.gate_m, args.threshold, stage3_threshold)
+    summary = summarise(diagnose(model, split, device, args.streams, args.threshold, stage3_threshold, spec=spec), rules.gate_m, args.threshold, stage3_threshold)
     args.out.write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(f"\nwrote {args.out}", flush=True)
 

@@ -326,6 +326,17 @@ authors' hardware and are quoted, never compared directly; a GPU number does not
 
 ---
 
+## Future work
+
+**Detectors specialised by range** (owner, 2026-11-28). On all four datasets the detector reads best between 1.5 and
+5 m and worst under 1 m, where the band trails the best one by 10-17 pp; beyond 5 m it degrades on DROW and JRDB, whose
+scans are sparsest there. The near and the far band fail differently -- on JRDB the near band over-reports (false
+positives beside and away from people) while the far band misses -- and an input sized in degrees sees a near person
+over a hundred beams and a far one over a handful. One network across the whole scan is the design argued for here;
+whether a near-range and a far-range detector, or a range-conditioned head, would serve each band better is left as
+a proposal. It was not pursued because the measured gaps are moderate, the near band beats the cutout baseline on
+DROW, and the input-side and decode-side repairs screened for the near band moved it by about a point at stage 2.
+
 ## Reproducing every number in this document
 
 Setup, once:

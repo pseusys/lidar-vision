@@ -1875,35 +1875,58 @@ def range_bands(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], edges: 
     and detections cut alike and scored by `score_detections`, beside its errors at `threshold` per frame -- people found
     and missed (one to one inside `radius`), and unmatched detections split into those within `BESIDE_M` of any label of
     the frame (a duplicate or a displaced vote) and those on no one. A band's AP is not a share of the whole's; a
-    detection and its person on opposite sides of an edge fall apart, which touches only the people within `radius` of it."""
+    detection and its person on opposite sides of an edge fall apart, which touches only the people within `radius` of it.
+
+    Each error is also given its cause. A missed person's detection was **taken** by a neighbour (one at or above
+    `threshold` lies within `radius`, matched to someone else), ranked **below the threshold** (only weaker ones lie
+    within `radius`), **displaced** (none within `radius`, one within `BESIDE_M`), or is **absent** (nothing within
+    `BESIDE_M` at any score). A false positive beside a person is a **duplicate** (within `radius` of someone found), the
+    **displaced** half of a miss (within `BESIDE_M` of someone missed), a second detection **beside someone found**, or
+    beside a label only **across the band's edge**."""
     bounds = [0.0, *map(float, edges), np.inf]
     out: Dict[str, Dict[str, float]] = {}
+    causes = ("fn_taken", "fn_below_threshold", "fn_displaced", "fn_absent",
+              "fp_duplicate", "fp_displaced", "fp_beside_found", "fp_beside_across_edge")
     for lo, hi in zip(bounds[:-1], bounds[1:]):
-        cut, count = [], dict(tp=0, fn=0, beside=0, no_one=0, kept=0)
+        cut, count = [], dict(tp=0, fn=0, beside=0, no_one=0, kept=0, **{c: 0 for c in causes})
         for scores, xy, gt in frames:
             scores, xy = np.asarray(scores, np.float64).reshape(-1), np.asarray(xy, np.float64).reshape(-1, 2)
             gt = np.asarray(gt, np.float64).reshape(-1, 2)
             d_in = (np.linalg.norm(xy, axis=1) >= lo) & (np.linalg.norm(xy, axis=1) < hi)
             g_in = (np.linalg.norm(gt, axis=1) >= lo) & (np.linalg.norm(gt, axis=1) < hi)
             cut.append((scores[d_in], xy[d_in], gt[g_in]))
-            det, people = xy[d_in & (scores >= threshold)], gt[g_in]
-            matched = np.zeros(len(det), bool)
+            kept = scores[d_in] >= threshold
+            det, people = xy[d_in][kept], gt[g_in]
+            matched, found = np.zeros(len(det), bool), np.zeros(len(people), bool)
             if len(det) and len(people):
                 distance = np.linalg.norm(det[:, None] - people[None], axis=-1)
                 rows, cols = linear_sum_assignment(np.where(distance <= radius, distance, 1e6))
                 hit = distance[rows, cols] <= radius
-                matched[rows[hit]] = True
+                matched[rows[hit]], found[cols[hit]] = True, True
             near_label = (np.linalg.norm(det[:, None] - gt[None], axis=-1).min(1) <= BESIDE_M) if len(gt) else np.zeros(len(det), bool)
             count["tp"] += int(matched.sum())
             count["fn"] += len(people) - int(matched.sum())
             count["beside"] += int((~matched & near_label).sum())
             count["no_one"] += int((~matched & ~near_label).sum())
             count["kept"] += len(det)
+            band_xy = xy[d_in]
+            to_band = np.linalg.norm(people[:, None] - band_xy[None], axis=-1) if len(band_xy) else np.full((len(people), 0), np.inf)
+            for p in np.nonzero(~found)[0]:
+                within = to_band[p] <= radius
+                cause = ("taken" if (within & kept).any() else "below_threshold" if within.any()
+                         else "displaced" if (to_band[p] <= BESIDE_M).any() else "absent")
+                count[f"fn_{cause}"] += 1
+            to_people = np.linalg.norm(det[:, None] - people[None], axis=-1) if len(people) else np.full((len(det), 0), np.inf)
+            for d in np.nonzero(~matched & near_label)[0]:
+                cause = ("duplicate" if (to_people[d][found] <= radius).any() else "displaced" if (to_people[d][~found] <= BESIDE_M).any()
+                         else "beside_found" if (to_people[d][found] <= BESIDE_M).any() else "beside_across_edge")
+                count[f"fp_{cause}"] += 1
         n = len(frames)
         row = score_detections(cut, radius) if sum(len(g) for _, _, g in cut) else dict(ap=float("nan"), people=0)
         out[f"{lo:g}-{hi:g}"] = dict(ap=float(row["ap"]), people=int(row["people"]), tp_per_frame=count["tp"] / n,
                                      fn_per_frame=count["fn"] / n, fp_beside_a_person_per_frame=count["beside"] / n,
-                                     fp_on_no_one_per_frame=count["no_one"] / n, detections_per_frame=count["kept"] / n)
+                                     fp_on_no_one_per_frame=count["no_one"] / n, detections_per_frame=count["kept"] / n,
+                                     **{f"{c}_per_frame": count[c] / n for c in causes})
     return out
 
 

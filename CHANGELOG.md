@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## No range-specific detector; every band's errors given a cause; the reopen conditions measured; the near merge's stage-2 sweeps read (2026-11-28)
+
+*keywords: item 168, item 170, item 171, range_bands causes, fn_taken fn_below_threshold fn_displaced fn_absent, fp_duplicate fp_displaced fp_beside_found fp_beside_across_edge, reopen_audit.py, floor_coverage, displaced_share, close_pair_share, stationary_share, memory_diagnosis --dataset, queue_reopen_audit.py, lidar_reopen_audit, humans_presence_sensor, near_merge_jrdb, merge-0.5-x0-near2-0.6, gate failed mid-edit*
+
+**The owner's calls**: the near range is not bad enough for drastic measures, so no range-specific detector, near or
+far; instead find each band's leading error under 1 m and beyond 3 m, and write range-specific architectures up as
+future work if nothing specific turns up (`docs/PAPER.md`, "Future work"). And measure the reopen conditions found met on
+paper, moving any that make sense into `TODO.md`.
+
+**The near merge's sweeps** (`queue_near_merge.py`): JRDB's val moved by **+0.17 pp** (65.20 against 65.03%, near 2 m at
+0.6 m), every wider radius losing 0.5-4 pp on val; on test, stage 2 alone, JRDB's enclosed network reads 71.11 -> 71.32%
+(0-1 m 56.05 -> 55.67, 1-1.5 m 56.73 -> 55.12) and the circular one 71.81 -> 71.81% (0-1 m 58.81 -> 60.08, 1-1.5 m
+68.53 -> 67.74). Duplicates beside a person at 0-1 m fall from 0.088 to 0.080 a frame. **The near false positives are
+mostly not one person decoded twice**: stage 2 alone already makes 0.088 beside and 0.129 on no one at 0-1 m, the whole
+detector's 0.095 and 0.121, so they come from stage 2, and a radius wide enough to remove them merges real neighbours.
+
+**The end-to-end read was blocked, and it was this session's doing.** `queue_near_merge_e2e.py`'s gate ran the full
+suite at 15:04 while `train_takheliped.py` was being edited for the next item; five source-reading tests
+(`inspect.getsource` against a file whose lines had moved since import) failed and the chain stopped with all four jobs
+blocked. The drift re-read's gate at 15:07 passed (2,899) and that queue runs. The end-to-end read is re-queued, ahead of
+the audit, in `lidar_reopen_audit`, which waits for `lidar_near_merge` to stop. The lesson is the worktree rule's:
+edit code beside a queue only in a worktree, since every queue's gate reads the tree.
+
+**Built, tests first**: `range_bands` gives every miss a cause -- **taken** by a neighbour, **below the threshold**,
+**displaced** past the match radius, **absent** -- and every false positive beside a person one -- **duplicate**, the
+**displaced** half of a miss, **beside someone found**, **across the band's edge** -- beside the existing counts, which
+do not move (`test_range_bands.py`, 3 new). `reopen_audit.py` reads floor coverage, people 0.5-0.8 m from their nearest
+candidate, close pairs under 0.6 m and the robot's stationary time from a test candidate split (`test_reopen_audit.py`, 6).
+`memory_diagnosis.py` takes `--dataset` and `--frog-mode`, and steps the memory over that dataset's beam grid, where it
+used FROG's everywhere (`test_memory_diagnosis_dataset.py`, 4). `queue_reopen_audit.py` (`test_reopen_audit_queue.py`,
+4): the audit on all four datasets, the slot-rules replay at 64 slots and the recovery reading on FROG, DROW and JRDB,
+and each whole detector and both cutouts band by band at 1, 3 and 10 m.
+
+**Answered without a run**: Sixth-Sense's test recording carries the head camera's body-tracker labels
+(`humans_presence_sensor`, `humans_distance_sensor`, 8,335 rows) beside OptiTrack's, so online adaptation's reopen
+condition -- a second sensor that sees people -- holds, and the experiment is proposed. Still open: the scan checker does
+not read Sixth-Sense's fused scan.
+
 ## A near-range merge and a rate-true drift perturbation, built and queued; drift training stays off; the rejected ideas' reopen conditions reviewed (2026-11-28)
 
 *keywords: item 168, item 169, item 170, item A51.E11 closed, DecodeSettings near_m near_radius_m, near_merge_m, nms_decode near, person_detections, calibration_frames settings, score_stage2 stamped, merge_radius_sweep --near-m --near-radii --apply-near --range-edges, sweep_near, person_frames, queue_near_merge.py, queue_near_merge_e2e.py, perturb_poses, DRIFT_TURN_S, queue_drift_rate.py, drift_rate, lidar_near_merge, reopen conditions*

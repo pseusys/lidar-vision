@@ -571,6 +571,11 @@ python merge_radius_sweep.py --stage2 <best> --dataset jrdb --radii 0.5 --cross 
     --range-edges 1 1.5 3 5 10 --stamp <fold0 best> <fold1 best> --out ../results/<name>.json
 #   (--apply 0.5 --apply-near 1.5 0.8 stamps a chosen near merge without sweeping; the sweeps, then the end-to-end reads
 #    where val moved: python queue_near_merge.py --list, then python queue_near_merge_e2e.py --list)
+# A rejected idea's reopen condition, read from one dataset's test candidates (floor coverage, people just past the match
+# radius, close pairs, the robot's stationary time); the memory's slot coverage and recovery now take --dataset too:
+python reopen_audit.py --dataset jrdb --stage2 <best> --out ../results/reopen_audit_jrdb.json
+python memory_diagnosis.py --slot-rules --slots 64 --dataset jrdb --stage2 <best> --out ../results/slot_rules_jrdb.json
+#   (all of them, and each whole detector's errors by cause at 1, 3 and 10 m: python queue_reopen_audit.py --list)
 # Any detector band by band of range (AP, and misses / duplicates / detections on no one at its peak F1), with or without --memory:
 python train_takheliped.py score --dataset drow --frog-mode official-densified --stage2 <val_chosen> --test-strides 1 --eval-range-edges 1 1.5 3 5 10 --out ../results/<name>.json
 # A train.py cutout read the same way on any dataset:

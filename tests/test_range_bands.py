@@ -74,3 +74,49 @@ class TestTheScoreFlag:
         assert build_parser().parse_args(["score", "--stage2", "s.pth"]).eval_range_edges is None
         args = build_parser().parse_args(["score", "--stage2", "s.pth", "--eval-range-edges", "1", "1.5", "3"])
         assert args.eval_range_edges == [1.0, 1.5, 3.0]
+
+
+def _taxonomy_frames():
+    """Seven frames at about 4 m, one error kind each (threshold 0.5, radius 0.5, `BESIDE_M` 1.0):
+    a duplicate beside a found person; a person whose only detection is below threshold; a person and its detection
+    0.7 m apart; a person with nothing near; two people 0.3 m apart sharing one detection; a found person with a second
+    detection 0.8 m away; a detection on no one."""
+    p = np.array([(0.0, 4.0)])
+    return [
+        (np.array([0.9, 0.8]), np.array([(0.0, 4.1), (0.2, 4.0)]), p),
+        (np.array([0.3]), np.array([(0.1, 4.0)]), p),
+        (np.array([0.9]), np.array([(0.7, 4.0)]), p),
+        (np.zeros(0), np.zeros((0, 2)), p),
+        (np.array([0.9]), np.array([(0.15, 4.0)]), np.array([(0.0, 4.0), (0.3, 4.0)])),
+        (np.array([0.9, 0.9]), np.array([(0.0, 4.0), (0.8, 4.0)]), p),
+        (np.array([0.9]), np.array([(4.5, 0.0)]), np.zeros((0, 2))),
+    ]
+
+
+class TestWhereTheErrorsComeFrom:
+    """Each band's misses and false positives split by their cause, so "what is the leading error under 1 m and beyond
+    3 m" has an answer: a miss is a person whose detection was taken by a neighbour, ranked under the threshold,
+    displaced past the match radius, or absent; a false positive is a duplicate, the displaced half of a miss, a second
+    detection beside someone found, near only a label across the band's edge, or on no one."""
+
+    def test_every_miss_has_one_cause(self):
+        band = range_bands(_taxonomy_frames(), edges=(1.0, 5.0), radius=0.5, threshold=0.5)["1-5"]
+        n = 7
+        assert band["fn_per_frame"] == pytest.approx(4 / n)
+        for cause in ("taken", "below_threshold", "displaced", "absent"):
+            assert band[f"fn_{cause}_per_frame"] == pytest.approx(1 / n), cause
+
+    def test_every_false_positive_beside_a_person_has_one_cause(self):
+        band = range_bands(_taxonomy_frames(), edges=(1.0, 5.0), radius=0.5, threshold=0.5)["1-5"]
+        n = 7
+        for cause in ("duplicate", "displaced", "beside_found"):
+            assert band[f"fp_{cause}_per_frame"] == pytest.approx(1 / n), cause
+        assert band["fp_beside_across_edge_per_frame"] == 0.0
+        parts = sum(band[f"fp_{c}_per_frame"] for c in ("duplicate", "displaced", "beside_found", "beside_across_edge"))
+        assert parts == pytest.approx(band["fp_beside_a_person_per_frame"])
+        assert band["fp_on_no_one_per_frame"] == pytest.approx(1 / n)
+
+    def test_a_detection_near_only_a_label_in_another_band_is_beside_across_the_edge(self):
+        frames = [(np.array([0.9]), np.array([(0.0, 1.2)]), np.array([(0.0, 0.6)]))]
+        band = range_bands(frames, edges=(1.0, 5.0), radius=0.5, threshold=0.5)["1-5"]
+        assert band["fp_beside_across_edge_per_frame"] == 1.0 and band["fp_beside_a_person_per_frame"] == 1.0

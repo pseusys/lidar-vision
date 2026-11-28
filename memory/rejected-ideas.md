@@ -16,7 +16,8 @@ carries its own dated status line. In short:
   Attention's update, the learned association rule) on JRDB's crowds and DROW's frame rate; the parallel decoders' pool
   coverage; the range-split decoder's close pairs on JRDB; position refinement on DROW and JRDB; world-location persistence
   on a platform that stands still;
-- **met in kind, the data unchecked**: online adaptation, given Sixth-Sense's camera body tracker as a source of positives;
+- **met, the data checked**: online adaptation, given Sixth-Sense's camera body tracker as a source of positives, whose
+  labels its test recording carries -- an experiment is proposed;
 - **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
   temporal window (its detector is retired).
 
@@ -45,11 +46,12 @@ frozen figure, drop it. Both held. The 13 unrun screen arms are not run.
 **What would reopen it.** A source of positive labels that needs no detector: a second sensor that sees people, or a
 user confirming the followed person. With only negatives every step lowers scores.
 
-**Status 2026-11-28: met in kind on Sixth-Sense, the data unchecked.** Sixth-Sense's training labels come from an RGB-D
-body tracker on the robot's head camera -- a second sensor that sees people. Its test recording is labelled by
-OptiTrack; whether it also carries the tracker's output, which a test of this would need as its only positives, is not
-checked. Two cautions: the positives exist only inside the camera's 64 degrees, the region where both detectors read
-41-45%, and they come from another detector, so its misses become negatives.
+**Status 2026-11-28: met on Sixth-Sense, and an experiment is proposed (`TODO.md`).** Sixth-Sense's training labels
+come from an RGB-D body tracker on the robot's head camera -- a second sensor that sees people -- and its test
+recording carries that tracker's output (`humans_presence_sensor`, `humans_distance_sensor`, 8,335 rows) beside
+OptiTrack's. Two cautions: the positives exist only inside the camera's 65 degrees, the region where both detectors read
+41-45%, and they come from another detector, so its misses become negatives -- which is why the proposal measures the
+tracker against OptiTrack first.
 
 ## An appearance embedding choosing the identity gallery's heir
 
