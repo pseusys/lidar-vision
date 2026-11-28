@@ -57,3 +57,5 @@ checkpoints_jrdb
 weights_archive/
 # Third-party papers (PDFs) kept for checking citations. They are copyrighted: kept locally, never committed.
 references/
+# Worktrees for model code beside a live queue (owner-approved), merged between queues.
+.worktrees/
