@@ -576,6 +576,11 @@ python merge_radius_sweep.py --stage2 <best> --dataset jrdb --radii 0.5 --cross 
 python reopen_audit.py --dataset jrdb --stage2 <best> --out ../results/reopen_audit_jrdb.json
 python memory_diagnosis.py --slot-rules --slots 64 --dataset jrdb --stage2 <best> --out ../results/slot_rules_jrdb.json
 #   (all of them, and each whole detector's errors by cause at 1, 3 and 10 m: python queue_reopen_audit.py --list)
+# Sixth-Sense's head-camera tracker against OptiTrack inside the camera window, and online adaptation on its labels:
+python sixth_sense_camera.py --out ../results/sixth_sense_camera_agreement.json
+python place_adaptation.py --memory <step3a best> --dataset sixth-sense-circle --stage2 <step2 best.circular> --adapt memory --labels camera --out <json>
+#   (--labels oracle-window is the bound; the agreement, the scan checker and six arms: python queue_sixth_sense_camera.py --list)
+python scan_anomalies.py --dataset sixth-sense      # the fused scan, the one dataset the checker had not read
 # Any detector band by band of range (AP, and misses / duplicates / detections on no one at its peak F1), with or without --memory:
 python train_takheliped.py score --dataset drow --frog-mode official-densified --stage2 <val_chosen> --test-strides 1 --eval-range-edges 1 1.5 3 5 10 --out ../results/<name>.json
 # A train.py cutout read the same way on any dataset:

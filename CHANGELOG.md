@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense's head camera as labels, and its fused scan through the scan checker: built in a worktree and queued (2026-11-28)
+
+*keywords: item 171, item 170 (g), sixth_sense_camera.py, agreement, in_window, window_people, camera_frames, SixthSense_Dataset labels camera_masks, place_adaptation WINDOW_LABELS camera oracle-window --dataset --stage2, scan_anomalies sixth-sense TiM561+TG15 sixth_sense_segments, queue_sixth_sense_camera.py, lidar_sixth_sense_camera, .worktrees*
+
+**The owner's call**: run online adaptation on the camera's labels and the scan checker on Sixth-Sense first, and decide
+on the data. No data existed for either: the val crop (the tracker's labels) and the test crop (OptiTrack's) differ by
+31-44 pp for both detectors, which says the two label sources disagree or the recording is harder, but the tracker was
+never scored against OptiTrack.
+
+**Built in `.worktrees/sixth-sense-camera`** (now ignored by git, the owner-approved place for code beside a live queue),
+fast-forwarded into `main` with no gate running, tests first:
+- `SixthSense_Dataset(labels=...)` reads either source on any split it reads, and keeps each row's camera window
+  (`camera_masks`);
+- `sixth_sense_camera.py`: the tracker's people against OptiTrack's inside each row's window, one to one within 0.5 m,
+  whole and per band; `camera_frames` gives the adaptation the same labels;
+- `place_adaptation.py`: two window arms -- `camera`, the tracker's people as people and the window's other beams as
+  background, every beam outside it out of the loss; `oracle-window`, OptiTrack's people under the same rule, the bound
+  -- with `--dataset` and `--stage2` to read Sixth-Sense's full circle through the wrapped stage 2, and a refusal when
+  the camera's rows and the split's do not line up;
+- `scan_anomalies.py --dataset sixth-sense`: the fused scan, an empty bin's 10.0 m as no return, the two lasers' error
+  figures left unchecked rather than invented.
+`test_sixth_sense_camera.py` (14) and `test_sixth_sense_camera_queue.py` (4); 140 tests across every touched and
+suite-wide script test pass, ruff clean. The full suite waits for the next gate, since it is not run beside a job.
+
+**Queued** in `lidar_sixth_sense_camera`, behind the audit: the agreement, the scan check, then six arms on the adopted
+memory -- frozen; the memory under Adam 1e-4 on `camera`, `oracle-window` and the full-circle `oracle`; stage 2 under SGD
+1e-2 on `camera` and `oracle-window`.
+
 ## No range-specific detector; every band's errors given a cause; the reopen conditions measured; the near merge's stage-2 sweeps read (2026-11-28)
 
 *keywords: item 168, item 170, item 171, range_bands causes, fn_taken fn_below_threshold fn_displaced fn_absent, fp_duplicate fp_displaced fp_beside_found fp_beside_across_edge, reopen_audit.py, floor_coverage, displaced_share, close_pair_share, stationary_share, memory_diagnosis --dataset, queue_reopen_audit.py, lidar_reopen_audit, humans_presence_sensor, near_merge_jrdb, merge-0.5-x0-near2-0.6, gate failed mid-edit*

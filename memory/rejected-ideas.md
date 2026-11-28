@@ -51,7 +51,7 @@ come from an RGB-D body tracker on the robot's head camera -- a second sensor th
 recording carries that tracker's output (`humans_presence_sensor`, `humans_distance_sensor`, 8,335 rows) beside
 OptiTrack's. Two cautions: the positives exist only inside the camera's 65 degrees, the region where both detectors read
 41-45%, and they come from another detector, so its misses become negatives -- which is why the proposal measures the
-tracker against OptiTrack first.
+tracker against OptiTrack first. Queued 2026-11-28 (`queue_sixth_sense_camera.py`).
 
 ## An appearance embedding choosing the identity gallery's heir
 
@@ -570,7 +570,7 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **What would reopen it.** A dataset whose checker report shows jitter comparable to the match radius, or spikes that are not motion, with a model trained on it that loses AP to that noise.
 
-**Status 2026-11-28: not met where checked.** JRDB's raw scans read clean (2026-11-27) and DROW's jitter is its 1 cm rounding; Sixth-Sense's fused two-laser scan is the one dataset the checker has not read.
+**Status 2026-11-28: not met where checked.** JRDB's raw scans read clean (2026-11-27) and DROW's jitter is its 1 cm rounding; Sixth-Sense's fused two-laser scan is the one dataset the checker had not read; it reads it now (`--dataset sixth-sense`), queued 2026-11-28.
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
 
