@@ -358,10 +358,13 @@ Four evaluation-only experiments and the first ablation of a learned mechanism. 
 measurement the project's thesis needed: the useful horizon is tens of seconds, far past a 5-frame window (0.15 s) or the coarse
 convolution (0.8 s). It also validates `fade_time_s = 10 s`, which is where the curve flattens.
 
-> **This section and the jittered-odometry section below rest on a mis-specified perturbation** (found 2026-11-28,
-> `CHANGELOG.md`): `perturb_poses` scales a fast wander by elapsed time, so the pose error's frame-to-frame rate grows with
-> how long the recording has run and exceeds its "m/s" label after ~2 s. Their curves, the crossover and the +1.75 / +4.34 pp
-> are not quoted until it is fixed and they are re-scored.
+> **Superseded 2026-11-28: there is no crossover.** This section and the jittered-odometry one below were read under a
+> perturbation whose rate grew with elapsed time (`CHANGELOG.md`). Re-read rate-true on the same checkpoints, the room
+> frame (`a51_b0_short_s2`) reads **83.99 / 83.79 / 83.88 / 84.01 / 84.01%** at 0 / 0.005 / 0.02 / 0.05 / 0.1 m/s with
+> 0.5 deg/s of heading, above the sensor frame's flat 82.57% at every rate, and its jittered twin (`a51_s3_drift_s0`)
+> **83.16 / 83.01 / 83.03 / 83.13 / 83.16%**: flat, and 0.83 pp below the control everywhere
+> (`results/a51_*_odometry_rate.json`). D1's advantage is not conditional on good odometry in the range measured, and
+> domain randomisation over drift has nothing to repair. The numbers below are kept as the record of the old reading.
 
 **What the room frame costs when odometry drifts (E2).** Drift is applied to the poses at evaluation; the sensor-frame arm (D1)
 never reads them, so it is flat by construction.
@@ -534,6 +537,8 @@ slot count. Never quote a timing taken beside other work.
 state sees the pattern of candidate matches over time, from which "currently occluded" is partly inferable, which would make the
 explicit feature redundant exactly as the feedback prior was. Or the question coasting actually fails is not "is this position
 occluded" but "was this remembered object ever a person", which free space cannot answer.
+
+> **Superseded 2026-11-28** (the drift section above): rate-true, the control has no collapse to flatten, and this twin reads 0.83 pp below it at every drift.
 
 **Training with jittered odometry flattens the room frame's collapse, but does not remove D1's caveat (S3 / E11, one seed,
 2026-10-02).** Drift was applied during training at a rate drawn **per stream and redrawn each chunk**, uniform over

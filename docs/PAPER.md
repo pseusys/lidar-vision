@@ -170,9 +170,11 @@ false-positive rate, **+1.22 is on people a better detector could also have foun
 occlusion-only prize is **0.32 pp**. The recall argument for memory is therefore nearly spent, and we do not rest the case on it.
 What survives is ranking — the +3.69 pp of AP against +1.33 of recall, and GOSPA at 0.454 against 0.492 — the phantom rate on
 empty scenes, and **identity**, which no single-frame detector provides at any quality and which a follow-me behaviour consumes
-directly. Room coordinates, the design's central claim, win only below roughly 0.015 m/s of
-odometry drift; training with jittered poses buys +1.75 pp at 0.05 m/s and +4.34 at 0.1 for nothing at zero drift, but does not
-move that crossover. And the coasting head, which reported a remembered person no candidate supports, fired **0.001 times per
+directly. Room coordinates, the design's central claim, hold under odometry drift: with the pose drifting at a fixed
+rate up to 0.1 m/s and 0.5 deg/s, the room-frame memory reads 83.79-84.01% against 83.99% on clean odometry, above the
+sensor-frame ablation's 82.57% at every rate, so there is no crossover in that range; the adopted memory moves by
+under 0.25 pp. Training with jittered poses costs 0.83 pp and buys nothing. (An earlier reading put a crossover at about
+0.015 m/s; its perturbation's rate grew with elapsed time, `../CHANGELOG.md` 2026-11-28.) And the coasting head, which reported a remembered person no candidate supports, fired **0.001 times per
 frame** on this recipe: it is described here because the architecture contains it, not because it acts.
 
 ## Model extensions: temporal reasoning on top of a frozen detector

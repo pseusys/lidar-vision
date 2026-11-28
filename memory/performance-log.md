@@ -817,10 +817,27 @@ larger than measured. Against FROG's **25 ms** period, median headroom goes 4.94
 2.3-2.8 -> **4.3-4.8 ms**. Accuracy ties: 86.12% against 86.20%, recall at matched false positives 96.5% against
 96.43%.
 
-> **Do not quote this table until the drift perturbation is fixed** (found 2026-11-28, `CHANGELOG.md`): `perturb_poses`
-> scales a fast wander by the time since the recording began, so the pose error's frame-to-frame rate grows with elapsed
-> time and the "m/s" column is not the drift a slot suffers. A curve read this way depends on the recordings' lengths --
-> DROW's ~760 s recordings collapse where JRDB's short ones degrade gently -- not on the rate alone.
+**Odometry drift on every dataset, rate-true (2026-11-28, `results/*_drift_rate_*.json`).** The pose drifts at exactly
+the labelled rate at every elapsed time, with 0.5 deg/s of heading beside every non-zero rate; memory AP at 0.5 m, one
+seed, the adopted memories and their jittered-odometry twins (trained under the old perturbation):
+
+| drift (m/s) | 0 | 0.005 | 0.020 | 0.050 | 0.100 | candidates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FROG, adopted | 87.54% | 87.75% | 87.75% | 87.77% | 87.63% | 82.76% |
+| JRDB, adopted | 77.32% | 77.20% | 77.05% | 76.19% | 74.20% | 71.01% |
+| JRDB, jittered twin | 75.08% | 75.02% | 74.96% | 74.98% | 74.53% | |
+| DROW, adopted | 75.48% | 70.88% | 71.24% | 71.23% | 71.98% | 60.64% |
+| DROW, jittered twin | 72.37% | 68.81% | 69.01% | 69.17% | 70.08% | |
+
+- **FROG does not feel drift up to 0.1 m/s; JRDB loses 3.1 pp only at 0.1 m/s.** DROW loses 4-5 pp at every rate,
+  flat from 0.005 to 0.1 m/s -- so not with translation, and not from the heading drift either, which JRDB tolerates at
+  the same 0.5 deg/s. What DROW is sensitive to is open; its memory still adds 10-11 pp over its candidates under drift.
+- **Jittered-odometry training buys nothing**: below its control at every rate on DROW and JRDB, except JRDB at 0.1 m/s
+  (+0.33 pp, a tie), for 2.24-3.11 pp at zero drift. It stays off.
+
+**The table below was read under the elapsed-time perturbation** (`CHANGELOG.md`, 2026-11-28): its rate grew with how
+long a recording had run. FROG's test is cut into 47 recordings, so its clock restarted often and its curve fell
+gently; the adopted architecture's rate-true curve is the FROG row above.
 
 **Odometry drift on the adopted architecture (2026-10-28, `results/odometry_adopted.json`).** The room frame is this
 design's central claim and it is bought from odometry, so its price matters. Replayed on `a74_fixed256_s0`:

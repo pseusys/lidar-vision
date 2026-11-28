@@ -38,6 +38,41 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Every drift reading re-made rate-true: no crossover, FROG and JRDB robust, DROW the exception; drift training buys nothing (2026-11-28)
+
+*keywords: item 169 closed, queue_drift_rate.py, drift_rate, a51_b0_short_s2_odometry_rate, a51_s3_drift_s0_odometry_rate, frog_control_drift_rate, crossover gone, D1 unconditional, DRIFT_TURN_S, 47 FROG test recordings, near_range_jrdb_near_merge_whole*
+
+**What ran** (`queue_drift_rate.py`, 27 jobs, 15:07-19:54): every drift reading under the rate-true perturbation, one
+seed, 0.5 deg/s of heading beside every non-zero rate. Memory AP at 0.5 m, the old perturbation's reading after the bar:
+
+| memory | 0 | 0.005 | 0.02 | 0.05 | 0.1 m/s | old, 0.005-0.1 | candidates |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| FROG adopted | 87.54 | 87.75 | 87.75 | 87.77 | 87.63 | -- | 82.76 |
+| FROG, October's room frame | 83.99 | 83.79 | 83.88 | 84.01 | 84.01 | 82.96 / 81.25 / 78.27 / 73.10 | |
+| FROG, October's jittered twin | 83.16 | 83.01 | 83.03 | 83.13 | 83.16 | -- | |
+| FROG, sensor frame (no odometry) | 82.57 | 82.57 | 82.57 | 82.57 | 82.57 | the same | |
+| JRDB adopted | 77.32 | 77.20 | 77.05 | 76.19 | 74.20 | 76.10 / 74.13 / 69.89 / 66.48 | 71.01 |
+| JRDB jittered twin | 75.08 | 75.02 | 74.96 | 74.98 | 74.53 | 74.64 / 73.71 / 71.80 / 70.35 | |
+| DROW adopted | 75.48 | 70.88 | 71.24 | 71.23 | 71.98 | 43.64 / 47.87 / 55.16 / 58.89 | 60.64 |
+| DROW jittered twin | 72.37 | 68.81 | 69.01 | 69.17 | 70.08 | 59.10 / 57.21 / 58.37 / 58.79 | |
+
+- **There is no crossover.** October's room frame stays above the sensor frame's 82.57% at every rate up to 0.1 m/s;
+  the "room coordinates win only below about 0.015 m/s" claim, and D1's "conditional on good odometry" caveat, were
+  the defect. `docs/PAPER.md`, `memory/slot-design-evidence.md` and `memory/performance-log.md` say so now.
+- **FROG does not feel drift in this range, JRDB loses 3.1 pp only at 0.1 m/s, DROW loses 4-5 pp at every rate**, flat
+  from 0.005 to 0.1 m/s. Not translation, then, and not the heading drift alone, which JRDB tolerates at the same 0.5
+  deg/s. What makes DROW sensitive is open; its memory still adds 10-11 pp over its candidates under any drift.
+- **Jittered-odometry training buys nothing anywhere**: 0.83 (FROG), 2.24 (JRDB) and 3.11 pp (DROW) at zero drift, and
+  below its control at every rate but JRDB's 0.1 m/s (+0.33, a tie). The October "+4.34 pp at 0.1 m/s" was a repair of
+  damage the defect did. It stays off, as decided this morning.
+- **Why FROG looked gentle under the old model**: its test is cut into 47 recordings (the rebuilt candidate cache's
+  count), so the elapsed-time clock restarted every recording and never ran far; DROW's five ~760 s recordings let it run.
+
+**The near merge end to end, first half** (`queue_near_merge_e2e.py`, its gate passing on the merged code): JRDB's
+77.32% memory read on stamped candidates without a retrain scores **77.41%**, a tie (+0.09); 0-1 m 62.73 -> 65.38%,
+1-1.5 m 68.25 -> 66.44%, 1.5-3 m 80.17 -> 79.77%; near false positives unchanged (beside 0.095 -> 0.090, on no one
+0.121 -> 0.124 a frame). The retrain runs.
+
 ## Sixth-Sense's head camera as labels, and its fused scan through the scan checker: built in a worktree and queued (2026-11-28)
 
 *keywords: item 171, item 170 (g), sixth_sense_camera.py, agreement, in_window, window_people, camera_frames, SixthSense_Dataset labels camera_masks, place_adaptation WINDOW_LABELS camera oracle-window --dataset --stage2, scan_anomalies sixth-sense TiM561+TG15 sixth_sense_segments, queue_sixth_sense_camera.py, lidar_sixth_sense_camera, .worktrees*
