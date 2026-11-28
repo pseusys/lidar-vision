@@ -358,6 +358,11 @@ Four evaluation-only experiments and the first ablation of a learned mechanism. 
 measurement the project's thesis needed: the useful horizon is tens of seconds, far past a 5-frame window (0.15 s) or the coarse
 convolution (0.8 s). It also validates `fade_time_s = 10 s`, which is where the curve flattens.
 
+> **This section and the jittered-odometry section below rest on a mis-specified perturbation** (found 2026-11-28,
+> `CHANGELOG.md`): `perturb_poses` scales a fast wander by elapsed time, so the pose error's frame-to-frame rate grows with
+> how long the recording has run and exceeds its "m/s" label after ~2 s. Their curves, the crossover and the +1.75 / +4.34 pp
+> are not quoted until it is fixed and they are re-scored.
+
 **What the room frame costs when odometry drifts (E2).** Drift is applied to the poses at evaluation; the sensor-frame arm (D1)
 never reads them, so it is flat by construction.
 

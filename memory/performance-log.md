@@ -817,6 +817,11 @@ larger than measured. Against FROG's **25 ms** period, median headroom goes 4.94
 2.3-2.8 -> **4.3-4.8 ms**. Accuracy ties: 86.12% against 86.20%, recall at matched false positives 96.5% against
 96.43%.
 
+> **Do not quote this table until the drift perturbation is fixed** (found 2026-11-28, `CHANGELOG.md`): `perturb_poses`
+> scales a fast wander by the time since the recording began, so the pose error's frame-to-frame rate grows with elapsed
+> time and the "m/s" column is not the drift a slot suffers. A curve read this way depends on the recordings' lengths --
+> DROW's ~760 s recordings collapse where JRDB's short ones degrade gently -- not on the rate alone.
+
 **Odometry drift on the adopted architecture (2026-10-28, `results/odometry_adopted.json`).** The room frame is this
 design's central claim and it is bought from odometry, so its price matters. Replayed on `a74_fixed256_s0`:
 

@@ -38,6 +38,47 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Jittered-odometry screen read: no phase-4 default, and the drift perturbation itself is mis-specified (2026-11-28)
+
+*keywords: item A51.E11, item 169, queue_drift.py, lidar_drift, drift_now.ps1, perturb_poses, sample_drift, --train-drift-m-per-s, --eval-drift-m-per-s, --eval-heading-deg-per-s, drow_control_drift_score, jrdb_trained_drift_score, elapsed time, since_start, EXIT_GRACE_SECONDS*
+
+**What ran**: DROW's and JRDB's adopted seed-0 memories retrained with odometry drift drawn per stream and redrawn each
+10 s chunk (`--train-drift-m-per-s 0.05 --train-heading-deg-per-s 2`), then both memories and their controls scored on every
+annotated test frame at 0 / 0.005 / 0.02 / 0.05 / 0.1 m/s of test drift with 0.5 deg/s of heading (0 at zero drift),
+through `train_takheliped.py score`. Paused by the owner 2026-11-27 21:45 with JRDB's memory at epoch 9, resumed
+2026-11-28 05:47 from its resume save; the near-range queue now follows in the same scheduled task (`drift_now.ps1`).
+
+**Results** -- person AP at 0.5 m, memory (candidates beside it, unchanged by drift), one seed:
+
+| test drift (m/s) | 0 | 0.005 | 0.02 | 0.05 | 0.1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DROW control | **75.48** | 43.64 | 47.87 | 55.16 | 58.89 |
+| DROW drift-trained | 72.37 | 59.10 | 57.21 | 58.37 | 58.79 |
+| DROW candidates | 60.64 | 60.64 | 60.64 | 60.64 | 60.64 |
+| JRDB control | **77.32** | 76.10 | 74.13 | 69.89 | 66.48 |
+| JRDB drift-trained | 75.08 | 74.64 | 73.71 | 71.80 | 70.35 |
+| JRDB candidates | 71.01 | 71.01 | 71.01 | 71.01 | 71.01 |
+
+Drift training costs **-3.11 pp (DROW) and -2.24 pp (JRDB) on clean odometry**, eight times the -0.38 pp the superseded
+architecture paid in October, and on JRDB pays back only from the 0.05 m/s column on. On DROW, under any drift, neither
+memory beats its own candidates.
+
+**The perturbation is mis-specified, which is the larger finding.** `perturb_poses` scales a fast wander by the time since
+the recording began -- translation `drift * t * (cos, sin)(2 pi sin t)`, heading `heading * t * sin(0.5 t)` -- and
+evaluation runs whole recordings without resetting that clock. The frame-to-frame pose inconsistency a room-frame slot
+suffers therefore peaks near `2 pi drift t` m/s and `0.25 t` deg/s at 0.5 deg/s: past ~2 s it exceeds the label, and 600 s
+into a DROW test recording (~760 s each) "0.005 m/s and 0.5 deg/s" is up to 19 m/s and 150 deg/s. That is what DROW's
+non-monotone control curve shows -- below its own candidates at the smallest drift, recovering as larger drift pushes the
+slots out of matching range -- while JRDB's short sequences give the same code a gentle, monotone curve. Training's 10 s
+chunks bound the damage but still reach ~3 m/s and ~10 deg/s at its settings, which likely explains the clean-odometry cost.
+
+**Decision proposed, the owner's call**: drift training does **not** join phase 4 as a default -- it stays a plug-in, off --
+and no drift number, these or October's, is quoted until the perturbation is fixed: an integrated-rate model whose
+per-frame inconsistency equals its label at every elapsed time (TODO item 169, which lists what it invalidates).
+
+**Also measured**: each DROW score writes its JSON in ~1.5 min and then waits the runner's 600 s exit grace for the ROCm
+teardown hang; JRDB's exit cleanly in ~3 min.
+
 ## The near range, queued on every dataset: band readings, wider median windows reopened, near oversampling (2026-11-27)
 
 *keywords: item 168, near range, range_bands, band_columns, peak_f1_threshold, score --eval-range-edges, cutout_range_split.py, frames_from_detections, jrdb_visibility --range-edges, --extra-median-deg, extra_median_deg, median_over, --near-oversample --near-m, near_weights, epoch_order, queue_near_range.py, lidar_near_range, F3 reopened, 51-53% under 2 m*
