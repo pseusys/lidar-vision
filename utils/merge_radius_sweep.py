@@ -46,7 +46,7 @@ sys.path.insert(0, str(_HERE))
 
 from takheliped.utils.drow_utils import project_cartesian_from_polar  # noqa: E402
 from train_takheliped import (DATASETS, DEFAULT_DATASET, EVAL_BATCH, NMS_DIST_M, PARTITIONS, DecodeSettings,  # noqa: E402
-                              FrameSplit, agnostic_decode, beam_frame_votes, calibration_network, class_probabilities,
+                              FrameSplit, agnostic_decode, band_columns, beam_frame_votes, calibration_network, class_probabilities,
                               dataset_spec, detect_device, joint_decode, load_frames, network_inputs, score_agnostic,
                               score_classes, stamp_decode, voting_beams)
 
@@ -82,6 +82,33 @@ def sweep(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angle
     chosen = tuple(choose_best(per_radius[c], NMS_DIST_M) for c in range(classes))
     per_cross = {x: scored(DecodeSettings(chosen, x))[0]["ap"] for x in cross} if classes > 1 else {}
     return DecodeSettings(chosen, choose_best(per_cross, 0.0) if per_cross else 0.0), per_radius, per_cross
+
+
+def sweep_near(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angles: np.ndarray, base: DecodeSettings,
+               near_m: Sequence[float], radii: Sequence[float]) -> Tuple[DecodeSettings, Dict[Tuple[float, float], float]]:
+    """`base` with the person's near-range merge chosen on person AP over every `(near_m, radius)`, and that AP at each,
+    `(0, 0)` being `base` itself, which wins a tie. Run after the per-class and cross-class choices, so it is one more
+    knob on the decode already chosen rather than a re-choice of it."""
+    def person_ap(settings: DecodeSettings) -> float:
+        return score_classes([joint_decode(scan, angles, probs, votes, settings) for scan, probs, votes in frames], labels)[0]["ap"]
+
+    table = {(0.0, 0.0): person_ap(base)}
+    for m in near_m:
+        for r in radii:
+            table[(m, r)] = person_ap(DecodeSettings(base.radii_m, base.cross_class_m, m, r))
+    m, r = choose_best(table, (0.0, 0.0))
+    return DecodeSettings(base.radii_m, base.cross_class_m, m, r), table
+
+
+def person_frames(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angles: np.ndarray,
+                  settings: DecodeSettings) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """The person's `(scores, xy, people)` per frame at `settings`, as `range_bands` reads them."""
+    out = []
+    for (scan, probs, votes), lab in zip(frames, labels, strict=True):
+        rows = joint_decode(scan, angles, probs, votes, settings)
+        person = rows[rows[:, 0] == 0]
+        out.append((person[:, 1], person[:, 2:], lab[0]))
+    return out
 
 
 def score_at(frames: Sequence[Frame], labels: Sequence[Sequence[np.ndarray]], angles: np.ndarray,
@@ -138,6 +165,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--score-at", type=float, nargs="+", default=None, metavar="R",
                     help="skip the sweep and read test alone at these radii: every class's metrics and DROW's 'any object' "
                          "ones, nothing stamped -- the per-class numbers of a seed whose radii seed 0's val already chose")
+    ap.add_argument("--near-m", type=float, nargs="*", default=[],
+                    help="after the per-class choice, also choose the person's near-range merge over these ranges (none: off)")
+    ap.add_argument("--near-radii", type=float, nargs="+", default=[0.6, 0.8, 1.0],
+                    help="with --near-m: the radii a person vote nearer than that range suppresses within")
+    ap.add_argument("--apply-near", type=float, nargs=2, default=(0.0, 0.0), metavar=("NEAR_M", "RADIUS"),
+                    help="with --apply or --score-at: the person's near-range merge")
+    ap.add_argument("--range-edges", type=float, nargs="*", default=[],
+                    help="also read the person's test detections band by band of range at these edges, default and chosen")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
@@ -145,7 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     if args.apply is not None:
-        settings = DecodeSettings(tuple(args.apply), args.apply_cross)
+        settings = DecodeSettings(tuple(args.apply), args.apply_cross, *args.apply_near)
         stamped = [] if settings.is_default else [str(stamp_decode(p, settings)) for p in [args.stage2, *args.stamp]]
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(dict(applied=settings.tag, stamped=stamped), indent=1), encoding="utf-8")
@@ -168,7 +203,7 @@ def main(argv=None) -> int:
         return frames, labels
 
     if args.score_at is not None:
-        settings = DecodeSettings(tuple(args.score_at), args.apply_cross)
+        settings = DecodeSettings(tuple(args.score_at), args.apply_cross, *args.apply_near)
         frames, labels = inputs_of("test", args.test_stride)
         per, agnostic = score_at(frames, labels, angles, settings)
         results.update(settings=settings.tag, test=per_class(per, names), any_object={k: float(v) for k, v in agnostic.items()})
@@ -184,7 +219,11 @@ def main(argv=None) -> int:
     chosen, per_radius, per_cross = sweep(frames, labels, angles, args.radii, args.cross)
     results["val"] = dict(per_radius={names[c]: {f"{r:g}": float(ap) for r, ap in table.items()} for c, table in per_radius.items()},
                           person_ap_across_classes={f"{x:g}": float(ap) for x, ap in per_cross.items()})
-    results["chosen"] = dict(radii_m=list(chosen.radii_m), cross_class_m=chosen.cross_class_m, tag=chosen.tag, default=chosen.is_default)
+    if args.near_m:
+        chosen, near_table = sweep_near(frames, labels, angles, chosen, args.near_m, args.near_radii)
+        results["val"]["person_ap_near"] = {f"{m:g}-{r:g}": float(ap) for (m, r), ap in near_table.items()}
+    results["chosen"] = dict(radii_m=list(chosen.radii_m), cross_class_m=chosen.cross_class_m, near_m=chosen.near_m,
+                             near_radius_m=chosen.near_radius_m, tag=chosen.tag, default=chosen.is_default)
     print(f"chosen on val: {chosen.tag}{' (the default)' if chosen.is_default else ''}", flush=True)
     del frames, labels
 
@@ -194,6 +233,9 @@ def main(argv=None) -> int:
     for name in names:
         print(f"test {name}: AP {results['test']['default'][name]['ap']:.2%} at the default, "
               f"{results['test']['chosen'][name]['ap']:.2%} as chosen", flush=True)
+    if args.range_edges:
+        results["test"]["by_range"] = band_columns({"default": person_frames(frames, labels, angles, DecodeSettings()),
+                                                    "chosen": person_frames(frames, labels, angles, chosen)}, args.range_edges)
     results["stamped"] = [] if chosen.is_default else [str(stamp_decode(p, chosen)) for p in [args.stage2, *args.stamp]]
     for path in results["stamped"]:
         print(f"stamped {path}", flush=True)

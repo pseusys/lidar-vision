@@ -565,6 +565,12 @@ python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a
 # The same memory scored on odometry that drifts (`perturb_poses`), slot_experiments.py odometry's sweep on any dataset:
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --eval-drift-m-per-s 0.05 --eval-heading-deg-per-s 0.5 --out ../results/<name>.json
 # DROW's and JRDB's adopted memories retrained on drifting odometry, then both swept at 0-0.1 m/s: python queue_drift.py --list
+#   (its sweep ran under the elapsed-time perturbation; the rate-true re-read of every drift reading: python queue_drift_rate.py --list)
+# The person's merge radius widened near the robot, chosen on val after the per-class radius, read on test band by band:
+python merge_radius_sweep.py --stage2 <best> --dataset jrdb --radii 0.5 --cross 0 --near-m 1 1.5 2 --near-radii 0.6 0.8 1 1.2 \
+    --range-edges 1 1.5 3 5 10 --stamp <fold0 best> <fold1 best> --out ../results/<name>.json
+#   (--apply 0.5 --apply-near 1.5 0.8 stamps a chosen near merge without sweeping; the sweeps, then the end-to-end reads
+#    where val moved: python queue_near_merge.py --list, then python queue_near_merge_e2e.py --list)
 # Any detector band by band of range (AP, and misses / duplicates / detections on no one at its peak F1), with or without --memory:
 python train_takheliped.py score --dataset drow --frog-mode official-densified --stage2 <val_chosen> --test-strides 1 --eval-range-edges 1 1.5 3 5 10 --out ../results/<name>.json
 # A train.py cutout read the same way on any dataset:

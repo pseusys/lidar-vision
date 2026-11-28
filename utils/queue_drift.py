@@ -45,14 +45,14 @@ def _arg(job: Job, flag: str) -> str:
     return job.cli[job.cli.index(flag) + 1]
 
 
-def sweep(dataset: str, flags: tuple, control: Job, trained: Job) -> List[Job]:
-    """Both memories scored on every annotated test frame at each test drift."""
+def sweep(dataset: str, flags: tuple, control: Job, trained: Job, tag: str = "drift_score") -> List[Job]:
+    """Both memories scored on every annotated test frame at each test drift, each result named by `tag`."""
     stage2 = _arg(control, "--stage2")
     jobs = []
     for arm, run, needs in (("control", control, ()), ("trained", trained, (trained.name,))):
         memory = Path(_arg(run, "--out-dir")) / MEMORY
         for drift in DRIFTS_M_PER_S:
-            name = f"{dataset}_{arm}_drift_score_{drift:g}"
+            name = f"{dataset}_{arm}_{tag}_{drift:g}"
             out = RESULTS / f"{name}.json"
             heading = HEADING_DEG_PER_S if drift else 0.0
             jobs.append(Job(name=name, outputs=(out,), needs=needs,

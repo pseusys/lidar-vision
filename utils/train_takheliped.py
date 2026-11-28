@@ -872,10 +872,18 @@ def chunk_elapsed(dt: np.ndarray, reset: np.ndarray, carry: np.ndarray):
     return elapsed, running
 
 
+DRIFT_TURN_S = 60.0     # the drift's slow wander: its direction turns, and the heading error's sign moves, a radian a minute
+
+
 def perturb_poses(pose: np.ndarray, elapsed_s: np.ndarray, drift_m_per_s, heading_deg_per_s) -> np.ndarray:
-    """Odometry as a drifting estimate rather than ground truth: a translation error growing at
-    `drift_m_per_s` and a heading error at `heading_deg_per_s`, both a deterministic function of how long each stream has been
-    running, so the error accumulates the way real odometry drifts instead of jittering frame to frame.
+    """Odometry as a drifting estimate rather than ground truth, a deterministic function of how long each stream has run.
+
+    The translation error moves at exactly `drift_m_per_s` along a direction turning a radian every `DRIFT_TURN_S`, and the
+    heading error turns at up to `heading_deg_per_s` with a sign that wanders on the same time constant. So the pose's
+    frame-to-frame inconsistency -- what a slot keyed on room coordinates suffers between the scans that wrote and read it
+    -- is the labelled rate at every elapsed time, and over a span short against a minute the error is the rate times the
+    time, as real odometry drifts. The model this replaces scaled a fast wander by the elapsed time, so its rate grew with
+    the clock and a sweep's severity followed the recordings' length (`CHANGELOG.md`, 2026-11-28).
 
     Either rate may be a scalar, as evaluation uses it, or one rate per stream `[B]`, as training does: domain
     randomisation needs every stream on its own rate, so the model sees the whole band rather than one point in it.
@@ -883,10 +891,10 @@ def perturb_poses(pose: np.ndarray, elapsed_s: np.ndarray, drift_m_per_s, headin
     if not np.any(drift_m_per_s) and not np.any(heading_deg_per_s):
         return pose
     out = np.array(pose, dtype=np.float32, copy=True)
-    angle = 2.0 * np.pi * np.sin(elapsed_s)                      # a slow wander, not a straight bias
-    out[:, 0] += (drift_m_per_s * elapsed_s * np.cos(angle)).astype(np.float32)
-    out[:, 1] += (drift_m_per_s * elapsed_s * np.sin(angle)).astype(np.float32)
-    out[:, 2] += np.radians(heading_deg_per_s * elapsed_s * np.sin(0.5 * elapsed_s)).astype(np.float32)
+    turn = np.asarray(elapsed_s, np.float64) / DRIFT_TURN_S
+    out[:, 0] += (drift_m_per_s * DRIFT_TURN_S * np.sin(turn)).astype(np.float32)
+    out[:, 1] += (drift_m_per_s * DRIFT_TURN_S * (1.0 - np.cos(turn))).astype(np.float32)
+    out[:, 2] += np.radians(heading_deg_per_s * DRIFT_TURN_S * np.sin(turn)).astype(np.float32)
     return out
 
 
@@ -950,10 +958,12 @@ def beam_frame_votes(votes: np.ndarray, angles: np.ndarray, frame: str) -> np.nd
     return votes if frame == "beam" else swap_vote_frame(votes, angles)
 
 
-def nms_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, min_dist: float = NMS_DIST_M, average: bool = False) -> np.ndarray:
+def nms_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, min_dist: float = NMS_DIST_M, average: bool = False,
+               near_m: float = 0.0, near_radius_m: float = 0.0) -> np.ndarray:
     """The official DR-SPAAM repository's `nms_predicted_center`: beams in order of probability, each kept beam's vote a detection
     scored by that beam alone, and every vote within `min_dist` of it suppressed. Beams under the vote grid's floor cast nothing.
-    `average` places each detection at the probability-weighted mean of the votes it suppresses, itself included."""
+    `average` places each detection at the probability-weighted mean of the votes it suppresses, itself included.
+    A kept vote nearer the sensor than `near_m` suppresses within `near_radius_m` instead (`DecodeSettings`); 0, off."""
     voters = np.nonzero(prob > VOTE_FLOOR)[0]
     voters = voters[np.argsort(-prob[voters], kind="stable")]
     p, xy = prob[voters], beam_votes(scan[voters], angles[voters], votes[voters])
@@ -965,7 +975,8 @@ def nms_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np
     kept, centres = [], []
     while len(alive):
         i = alive[0]
-        near = np.linalg.norm(xy[alive] - xy[i], axis=-1) < min_dist
+        radius = near_radius_m if near_m > 0 and np.linalg.norm(xy[i]) < near_m else min_dist
+        near = np.linalg.norm(xy[alive] - xy[i], axis=-1) < radius
         members = alive[near]
         kept.append(i)
         centres.append(np.average(xy[members], axis=0, weights=p[members]) if average else xy[i])
@@ -986,9 +997,15 @@ class DecodeSettings:
     classes, 0 for none. The default is the decoder every number on file was produced with.
 
     DROW's own detectors kept one detection per place across classes (DROW 2016, DROW3 2018); a person pushing a
-    wheelchair stands 0.5-0.8 m from it, so whether that helps is measured, not assumed (`merge_radius_sweep.py`)."""
+    wheelchair stands 0.5-0.8 m from it, so whether that helps is measured, not assumed (`merge_radius_sweep.py`).
+
+    `near_m` and `near_radius_m` widen the person's radius near the robot: a kept person vote nearer the sensor than
+    `near_m` suppresses within `near_radius_m`. On JRDB a near person was being decoded twice (`CHANGELOG.md`,
+    2026-11-28). The person alone, since that is the class the reading was made on; `near_m` 0 is off."""
     radii_m: Tuple[float, ...] = ()
     cross_class_m: float = 0.0
+    near_m: float = 0.0
+    near_radius_m: float = 0.0
 
     def radius(self, c: int) -> float:
         if not self.radii_m:
@@ -997,19 +1014,22 @@ class DecodeSettings:
 
     @property
     def is_default(self) -> bool:
-        return all(r == NMS_DIST_M for r in self.radii_m) and self.cross_class_m == 0.0
+        return all(r == NMS_DIST_M for r in self.radii_m) and self.cross_class_m == 0.0 and self.near_m <= 0
 
     @property
     def tag(self) -> str:
         radii = "-".join(f"{r:g}" for r in self.radii_m) or f"{NMS_DIST_M:g}"
-        return f"merge-{radii}-x{self.cross_class_m:g}"
+        near = f"-near{self.near_m:g}-{self.near_radius_m:g}" if self.near_m > 0 else ""
+        return f"merge-{radii}-x{self.cross_class_m:g}{near}"
 
 
 def decode_settings(args: Dict[str, str]) -> DecodeSettings:
     """A stage-2 checkpoint's decode, from its stored `args` (strings); a checkpoint stamped by none decodes as always."""
     radii = args.get("merge_radii_m")
+    near = args.get("near_merge_m")
+    near_m, near_radius_m = (0.0, 0.0) if near in (None, "None") else (float(v) for v in literal_eval(near))
     return DecodeSettings(() if radii in (None, "None") else tuple(float(r) for r in literal_eval(radii)),
-                          float(args.get("cross_class_m", 0.0)))
+                          float(args.get("cross_class_m", 0.0)), near_m, near_radius_m)
 
 
 def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
@@ -1020,7 +1040,8 @@ def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
     candidate cache. Weights and every other key are the source's."""
     checkpoint = torch.load(source, map_location="cpu", weights_only=False)
     checkpoint["args"] = {**checkpoint.get("args", {}), "merge_radii_m": str(list(settings.radii_m)),
-                          "cross_class_m": str(settings.cross_class_m)}
+                          "cross_class_m": str(settings.cross_class_m),
+                          "near_merge_m": str([settings.near_m, settings.near_radius_m])}
     target = source.with_name(f"{source.stem}.{settings.tag}.pth")
     torch.save(checkpoint, target)
     return target
@@ -1052,7 +1073,9 @@ def joint_decode(scan: np.ndarray, angles: np.ndarray, probs: np.ndarray, votes:
     `decode_frame`'s exactly -- and then, strongest first, a detection removes every weaker one of another class within
     `settings.cross_class_m`."""
     rows = [np.column_stack([np.full(len(d), c, np.float64), d]).reshape(-1, 4)
-            for c in range(probs.shape[1]) for d in [nms_decode(scan, angles, probs[:, c], votes, settings.radius(c), average=True)]]
+            for c in range(probs.shape[1])
+            for d in [nms_decode(scan, angles, probs[:, c], votes, settings.radius(c), average=True,
+                                 near_m=settings.near_m if c == 0 else 0.0, near_radius_m=settings.near_radius_m)]]
     rows = np.concatenate(rows) if rows else np.zeros((0, 4))
     rows = rows[np.argsort(-rows[:, 1], kind="stable")]
     if settings.cross_class_m <= 0 or probs.shape[1] < 2:
@@ -1126,17 +1149,25 @@ def union_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: 
     return np.asarray(kept).reshape(-1, 3)
 
 
+def person_detections(clean: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, max_range_m: float,
+                      probs: Optional[np.ndarray] = None, settings: DecodeSettings = DecodeSettings()) -> np.ndarray:
+    """Stage 2's person detections `(score, x, y)` from `voting_beams`' ranges and silenced probabilities: `decode_frame`'s at
+    the default settings, `joint_decode`'s person rows at stamped ones. Without class columns `probs`, the person's own
+    probability is the one column, so a binary head decodes at its stamped settings too."""
+    if settings.is_default:
+        return decode_frame(clean, angles, prob, votes)
+    probs = prob[:, None] if probs is None else np.where(clean[:, None] < max_range_m, probs, 0.0)
+    rows = joint_decode(clean, angles, probs, votes, settings)
+    return rows[rows[:, 0] == 0][:, 1:]
+
+
 def decode_candidates(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray, top_p: int, max_range_m: float,
                       probs: Optional[np.ndarray] = None, settings: DecodeSettings = DecodeSettings()) -> Tuple[np.ndarray, np.ndarray]:
     """One frame's best `top_p` candidates `(score, x, y)` `[K, 3]` from raw ranges `[N]`, per-beam probabilities and votes `[N, 2]`,
     through `decode_frame`, with each candidate's pooling weights over the beams `[K, N]`; beams at the range limit cast no votes.
     With every class's probabilities `probs` `[N, C]` and non-default `settings`, the candidates are `joint_decode`'s person rows."""
     clean, prob = voting_beams(scan, prob, max_range_m)
-    if settings.is_default or probs is None:
-        candidates = decode_frame(clean, angles, prob, votes)
-    else:
-        rows = joint_decode(clean, angles, np.where(clean[:, None] < max_range_m, probs, 0.0), votes, settings)
-        candidates = rows[rows[:, 0] == 0][:, 1:]
+    candidates = person_detections(clean, angles, prob, votes, max_range_m, probs, settings)
     candidates = candidates[np.argsort(-candidates[:, 0], kind="stable")[:top_p]]
     r, phi = _win2global(clean, angles, votes[:, 0], votes[:, 1])
     vote_xy = np.stack([r * -np.sin(phi), r * np.cos(phi)], axis=1)
@@ -2658,19 +2689,21 @@ def evaluate_calibration(net: CalibrationNetwork, split: FrameSplit, positions: 
 
 @torch.no_grad()
 def calibration_frames(net: CalibrationNetwork, split: FrameSplit, positions: np.ndarray, device,
-                       batch: int) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+                       batch: int, settings: DecodeSettings = DecodeSettings()) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """The `(scores, xy, people)` triples `evaluate_calibration` scores, kept so one pass can be scored twice --
-    once whole and once inside a range limit (`restricted_columns`) -- without running the network again."""
+    once whole and once inside a range limit (`restricted_columns`) -- without running the network again. `settings` is
+    the decode a stamped checkpoint carries; training's own passes keep the default."""
     net.eval()
     angles = net.angles.cpu().numpy()
     frames = []
     for chunk in np.array_split(positions, math.ceil(len(positions) / batch)):
         logit, votes, _ = net(*network_inputs(net, split, split.annotated[chunk], device))
         prob = torch.sigmoid(net.person_logit(logit)).cpu().numpy()
+        probs = None if settings.is_default else class_probabilities(net.head_kind, net.class_norm, logit).cpu().numpy()
         votes = beam_frame_votes(votes.cpu().numpy(), angles, net.vote_frame)
         for j, a in enumerate(chunk):
             scan, p = voting_beams(split.scans[split.annotated[a]], prob[j], net.max_range_m)
-            dets = decode_frame(scan, angles, p, votes[j])
+            dets = person_detections(scan, angles, p, votes[j], net.max_range_m, None if probs is None else probs[j], settings)
             frames.append((dets[:, 0], dets[:, 1:], split.people_xy[a]))
     net.train()
     return frames
@@ -3445,11 +3478,14 @@ def score_stage2(args, checkpoint: dict, device) -> None:
     refuse_open_circle(checkpoint, spec)
     print(parameter_table(spec), flush=True)
     net = calibration_network(checkpoint, spec.angles()).to(device)
+    settings = decode_settings(checkpoint.get("args", {}))
     split = first_recordings(load_frames(args.split, args.frog_mode, spec), args.limit_recordings)
-    print(f"stage 2 alone, {args.stage2}: {spec.name} {args.split}, {len(split.annotated)} annotated frames", flush=True)
-    results = dict(stage2=str(args.stage2), dataset=spec.name, split=args.split, strides={})
+    print(f"stage 2 alone, {args.stage2}: {spec.name} {args.split}, {len(split.annotated)} annotated frames"
+          f"{'' if settings.is_default else ', decoded as stamped: ' + settings.tag}", flush=True)
+    results = dict(stage2=str(args.stage2), dataset=spec.name, split=args.split, decode=settings.tag, strides={})
     for stride in args.test_strides:
-        played = calibration_frames(net, split, np.arange(0, len(split.annotated), stride), device, args.eval_batch)
+        played = calibration_frames(net, split, np.arange(0, len(split.annotated), stride), device, args.eval_batch,
+                                    settings=settings)
         r = results["strides"][f"stride_{stride}"] = score_detections(played)
         print(f"{args.split}, every {stride} annotated frame: AP {r['ap']:.2%}  P {r['precision']:.1%}  R {r['recall']:.1%}  "
               f"FP {r['fp_per_frame']:.3f}  FN {r['fn_per_frame']:.3f}", flush=True)

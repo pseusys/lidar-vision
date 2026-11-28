@@ -38,6 +38,64 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## A near-range merge and a rate-true drift perturbation, built and queued; drift training stays off; the rejected ideas' reopen conditions reviewed (2026-11-28)
+
+*keywords: item 168, item 169, item 170, item A51.E11 closed, DecodeSettings near_m near_radius_m, near_merge_m, nms_decode near, person_detections, calibration_frames settings, score_stage2 stamped, merge_radius_sweep --near-m --near-radii --apply-near --range-edges, sweep_near, person_frames, queue_near_merge.py, queue_near_merge_e2e.py, perturb_poses, DRIFT_TURN_S, queue_drift_rate.py, drift_rate, lidar_near_merge, reopen conditions*
+
+**The owner's calls**: the near-range decode fix and the drift-perturbation fix both to be tested; drift training does
+**not** join phase 4 as a default -- it stays a plug-in, off -- so the jittered-odometry screen is closed on the
+readings in its entry below.
+
+**The near-range merge** (`DecodeSettings.near_m`, `near_radius_m`). A kept person vote nearer the sensor than `near_m`
+suppresses within `near_radius_m` instead of the class's radius; the person alone, the class the over-report was read on.
+It is off unless a checkpoint is stamped with it, and then every tag, cache key and decoded number is what it was (an
+old setting keeps its tag). Chosen on val by `merge_radius_sweep.py --near-m 1 1.5 2 --near-radii 0.6 0.8 1 1.2`, after
+the per-class choice and with the default winning a tie, then read on test band by band (`--range-edges`).
+Two traps closed with it:
+- `decode_candidates` given a stamped setting but no class probabilities used to fall back to the default decoder in
+  silence; a binary head now decodes at its stamped settings (`person_detections`).
+- `score_stage2` decoded every checkpoint at the default, stamped or not; it now reads the decode the checkpoint carries,
+  as the candidates the memory reads always did. DROW's stamped per-class radii keep the person at 0.5 m, whose rows are
+  the unstamped decoder's bit for bit, so no stage-2 number on file moves.
+
+**The rate-true drift perturbation** (`perturb_poses`, `DRIFT_TURN_S` = 60 s). The translation error moves at exactly
+the labelled rate along a direction turning a radian a minute; the heading error turns at up to its labelled rate, its
+sign wandering on the same constant. So the frame-to-frame inconsistency equals the label at every elapsed time, and
+over a span short against a minute the error is the rate times the time. The function was the same since 2026-09-30,
+fed the whole-recording clock since then, so every drift reading on file was made under the defect.
+
+**Tests first**: `test_drift_rate.py` (9; 7 failed against the old model), `test_near_merge.py` (13),
+`test_near_merge_queue.py` (8, written before both queue modules); `test_drift_rate_queue.py` (5) was written after
+`queue_drift_rate.py`, not before. The full suite passes, 2,886, the flaky GPU test deselected as the gate does; ruff clean.
+
+**What the changes invalidate, and where each is taken**:
+- every drift reading -- the jittered-odometry screen's 20 scores, FROG's adopted-architecture curve of 2026-10-28
+  (its checkpoint is gone; FROG's adopted memory is read in its place), October's room-against-sensor-frame sweep and
+  its jittered twin: re-made under new names by `queue_drift_rate.py`, the old files kept as the defect's record;
+- the two drift-trained memories, trained under the old model: read, not retrained, drift training being off;
+- `docs/PAPER.md`'s drift sentence, `memory/slot-design-evidence.md`'s two drift sections and
+  `memory/performance-log.md`'s drift table: caveated now, rewritten from the re-read;
+- nothing from the merge: it is off by default.
+
+**Queued** in one scheduled task, `lidar_near_merge`: `queue_near_merge.py` (JRDB's enclosed stage 2 and its folds,
+JRDB's circular stage 2, DROW's adopted stage 2 and its folds), then `queue_near_merge_e2e.py`, which reads what val
+chose at launch -- where JRDB moved, its 77.32% memory on stamped candidates, then retrained once on them, then read;
+where DROW moved, its memory read alone -- then `queue_drift_rate.py`.
+
+**Sixth-Sense verified** (asked 2026-11-28): the near-range queue's re-score of the adopted detector on the full circle
+reads stage 2 60.91% and the whole detector 67.94%, the recorded figures exactly -- **the memory adds +7.03 pp**, and the
+whole leads the authors' released model (63.98%) by 3.96 pp at 17.64 against 4.35 ms a frame on the CPU. Inside the
+camera's window the memory loses 1.4 pp (42.79 to 41.39%).
+
+**The rejected ideas' reopen conditions reviewed against all four datasets** (`memory/rejected-ideas.md`, a summary at
+its top and a dated status line in each entry it touches): met and measured again, still rejected -- the wider
+depth-centring channel and the field in metres; met in the inverse direction and being screened -- the range-aware merge
+radius; met on paper and never measured -- the association entries on JRDB's 7.53 people a frame and DROW's 12.7 Hz, the
+parallel decoders' floor coverage, the range-split decoder's close pairs, position refinement, world-location
+persistence; met in kind -- online adaptation, given Sixth-Sense's camera body tracker; stale premises rewritten -- the
+full-scan attention / GRU entry and the wide temporal window. The no-training readings that would decide the met-on-paper
+ones are proposed as one row of `TODO.md`.
+
 ## The near range diagnosed on every dataset: hard for every detector, on JRDB an over-report, and neither wider windows nor near oversampling move it (2026-11-28)
 
 *keywords: item 168, near range, range_bands, near_range_frog_whole, near_range_drow_whole, near_range_jrdb_whole, near_range_sixth_sense_whole, near_range_cutout_drow, near_range_cutout_jrdb, metric_1m, circular, fp_beside_a_person, fp_on_no_one, --extra-median-deg, median33, median33_66_132, --near-oversample, near4, F3 rejected again*

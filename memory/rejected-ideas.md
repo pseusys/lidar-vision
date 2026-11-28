@@ -7,6 +7,19 @@ Open questions live in [`../TODO.md`](../TODO.md); this file is for settled ones
 
 Each entry states what was proposed, what was measured, and what new evidence would be needed to reopen it.
 
+**Reopen conditions reviewed 2026-11-28 against all four datasets** (FROG, DROW, JRDB, Sixth-Sense); each entry below
+carries its own dated status line. In short:
+- **met, and measured again -- still rejected**: the wider depth-centring channel, the field sized in metres;
+- **met in the inverse direction, being screened**: the range-aware merge radius, as a radius that widens *near* the
+  robot, where JRDB decodes a near person twice;
+- **met on paper, never measured, and cheap to check without training**: the association entries (a learned width, Slot
+  Attention's update, the learned association rule) on JRDB's crowds and DROW's frame rate; the parallel decoders' pool
+  coverage; the range-split decoder's close pairs on JRDB; position refinement on DROW and JRDB; world-location persistence
+  on a platform that stands still;
+- **met in kind, the data unchecked**: online adaptation, given Sixth-Sense's camera body tracker as a source of positives;
+- **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
+  temporal window (its detector is retired).
+
 ## Online adaptation to a place from the robot's own labels
 
 *keywords: item 165, place_adaptation.py, queue_adaptation.py, static structure, one-sided negatives, oracle labels, static-clean, L2-SP anchor, LoPF*
@@ -31,6 +44,12 @@ frozen figure, drop it. Both held. The 13 unrun screen arms are not run.
 
 **What would reopen it.** A source of positive labels that needs no detector: a second sensor that sees people, or a
 user confirming the followed person. With only negatives every step lowers scores.
+
+**Status 2026-11-28: met in kind on Sixth-Sense, the data unchecked.** Sixth-Sense's training labels come from an RGB-D
+body tracker on the robot's head camera -- a second sensor that sees people. Its test recording is labelled by
+OptiTrack; whether it also carries the tracker's output, which a test of this would need as its only positives, is not
+checked. Two cautions: the positives exist only inside the camera's 64 degrees, the region where both detectors read
+41-45%, and they come from another detector, so its misses become negatives.
 
 ## An appearance embedding choosing the identity gallery's heir
 
@@ -87,6 +106,13 @@ with every plug-in (`docs/ARCHITECTURE.md` section 4.1).
 **What would reopen it.** A stage 2 whose far-range recall, not its false positives, is the limit, or a gather that
 computes only the kept taps and so removes the CPU cost.
 
+**Status 2026-11-28: the first clause is met on JRDB and DROW, and the stored arms do not answer it.** At 5-10 m, at
+stage 2's peak-F1 threshold, misses outnumber false positives on both (JRDB's circular stage 2: 1.24 missed against 0.45
+false positives a frame; DROW's: 0.125 against 0.077). Read band by band, the stored 1 m arms against their controls:
+DROW 15.11 against 15.06% at 5-10 m and 14.08 against 10.64% beyond 10 m (159 people); JRDB 54.19 against 57.61% and
+38.13 against 38.16%. No far gain where the far band is short of recall, so it stays rejected. Only the CPU clause is
+left open.
+
 ## A learned association width
 
 *keywords: item 20, D5, association width, gate_m, SlotRules, S4, 99.2%, flat curve*
@@ -103,6 +129,12 @@ is not the limit -- it reaches essentially everybody, and the curve is flat acro
 **What would reopen it.** A dataset where association demonstrably fails: more crowding than FROG's 3.06 people per
 frame, or a frame rate low enough that a person moves further than the gate between scans (DROW at 12.5 Hz is 3.2x
 FROG's period, so DROW and JRDB are where to look).
+
+**Status 2026-11-28: both premises are met, the failure itself is unmeasured.** JRDB's test holds 7.53 people a frame
+(52,049 over 6,915 frames), 2.5 times FROG's, and DROW runs at 12.7 Hz. The measurement this entry rests on -- the share
+of annotated people with a live slot within 0.5 m at gates of 0.3, 0.6 and 1.0 m -- has been taken on FROG alone. It
+needs no training: take it on JRDB and DROW, and reopen only where it falls clearly below FROG's 99%. The same reading
+decides Slot Attention's update and the learned association rule below.
 
 ## The full voteless LFE head: a Gaussian heatmap with a peak decoder
 
@@ -131,6 +163,10 @@ existing measurements already reach from opposite directions.
 **What would reopen it.** A dataset where candidate *positions* are not the limiting factor, or a deployment that
 cannot afford the vote head's decode. Neither describes FROG, where stage 2 already places 98.1-98.5% of people inside
 the 0.5 m match radius.
+
+**Status 2026-11-28: not met, and moving the other way.** Positions weigh more on the newer datasets: the candidates
+lose 4.2 pp (DROW) and 4.8 pp (JRDB) of AP from a 0.5 m to a 0.3 m match radius, against FROG's 1.1 and Sixth-Sense's
+1.6. A head that gives up centre regression would lose most where the data now is.
 
 **What survives.** The soft Gaussian target's half -- `beam_heatmap` and `compute_loss(soft_labels=)` -- is independent of this and
 remains a live candidate on its own evidence.
@@ -211,6 +247,8 @@ off. The failing state is kept at `checkpoints_three_horizon/a70_slot_attention_
 people on FROG, which is part of why the arm was not worth a second night. DROW at 12.5 Hz, where a person moves 3.2x
 further between scans, is the place to look.
 
+**Status 2026-11-28**: waits on the same slot-coverage reading on JRDB and DROW as the learned association width above.
+
 ## Position refinement: slots regressing a correction to the candidate's position
 
 *keywords: item 46, O3, position refinement, --refine, candidate_xy, matched_person_xy, recall at matched FP, coverage*
@@ -237,6 +275,11 @@ FROG's stage 2 already places 98.1-98.5% of people inside the 0.5 m match radius
 position error for a correction to remove; DROW at 12.5 Hz, where a person moves 3.2x further between scans, is where
 to look.
 
+**Status 2026-11-28: partly met on DROW and JRDB.** Their candidates lose 4.2 and 4.8 pp of AP from a 0.5 m to a 0.3 m
+match radius, against FROG's 1.1, so position error weighs about four times as much there. That is a cost at 0.3 m; what
+would reopen a correction scored at 0.5 m is a share of people whose nearest candidate sits just outside 0.5 m (0.5-0.8
+m) with none inside. That share is unmeasured and needs no training.
+
 ## Hungarian association, and four stage-2 shape knobs
 
 *keywords: item 43, item 45, hungarian, linear_sum_assignment, mutual nearest-neighbour, kernel_size, expansion, blocks, bottleneck_blocks, batch 1*
@@ -262,6 +305,9 @@ and halving ConvNeXt's inverted bottleneck changes nothing.
 
 **Where they live.** `--association hungarian` in `SlotRules` with `_assign` in the detector; `--kernel-size`,
 `--expansion`, `--blocks`, `--bottleneck-blocks` on `step2`, all four in `network_shape`. Off by default.
+
+**Reopen Hungarian if** the slot-coverage reading on JRDB's crowds (the learned association width, above) shows the
+mutual-nearest rule leaving people unmatched: a global assignment differs from it most where people stand close.
 
 ## Ablating stage 2's whole-scan aggregator, and dropping stage 3's curriculum
 
@@ -446,6 +492,11 @@ doubles may rank higher), or a training change that makes the coasting slot besi
 for a fix inside the model, which would stop a slot coasting beside its own person, is the oracle's +0.26-0.41 pp on slots
 alone (`checkpoints_three_horizon/a56/merge_oracle.json`).
 
+**Status 2026-11-28: a near-range variant is the follow-up in waiting.** On JRDB the whole detector reports 0.095 false
+positives a frame beside a person at 0-1 m, at its peak-F1 threshold. The merge being screened now acts in stage 2's
+decode; if the whole detector's near duplicates survive it, they are the memory's own, and a merge on its output inside
+the near band alone -- where a second person is rarely 0.32 m away -- is the next arm.
+
 ## A hand-coded rescoring rule in place of the memory's learned head
 
 *keywords: A56, E14, E15, CBMOT, ByteTrack, rule scorer, track confidence, score update, value as score, saturation, decay*
@@ -480,11 +531,14 @@ All four were in the plan, all four were closed without a training run each, and
 of 256**, and a live slot already sits on **95.5%** of the people stage 3 fails to report, with a median value of 0.986. Spare
 capacity is not what is missing, so feeding more candidates fills a shortage that does not exist. **Reopen if** a dataset appears
 where the memory never learns about a meaningful share of people -- on FROG that is 4.5% of the misses and 0.7% of all people.
+*Status 2026-11-28*: unmeasured on DROW, JRDB and Sixth-Sense; the slot-coverage reading the association entries need
+answers it too.
 
 **A learned association rule (S4).** *Closed 2026-09-21.* A rule-only sweep over 3 association gates (0.3-1.0 m) x 3 fade times
 (2-30 s) moved coverage by 0.2 pp: **96.9-97.0%** of annotated people have a slot that matched a candidate, at every setting. There
 is nothing left for a learned association to recover, and the discrete spawn and eviction decisions have no gradient anyway.
 **Reopen if** a dataset or a denser scene pushes the matched share meaningfully below 97%.
+*Status 2026-11-28*: JRDB is that denser scene, at 7.53 people a frame; the matched share there is unmeasured.
 
 **Normalising the slot statistics fed to the learned update (T3).** *Demoted 2026-09-20.* The input that most needed clamping was
 slot speed, which read a median of 3.97 m/s while people walked at 0.56. That was the time step, not the scaling: with the running
@@ -513,6 +567,8 @@ will be asked for evidence you do not have", not "it is wrong".
 **What replaced it.** One normalisation rule (`sanitize_ranges`): a reading that is non-finite, non-positive or at or beyond `--max-range-m` reads as that limit.
 
 **What would reopen it.** A dataset whose checker report shows jitter comparable to the match radius, or spikes that are not motion, with a model trained on it that loses AP to that noise.
+
+**Status 2026-11-28: not met where checked.** JRDB's raw scans read clean (2026-11-27) and DROW's jitter is its 1 cm rounding; Sixth-Sense's fused two-laser scan is the one dataset the checker has not read.
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
 
@@ -580,6 +636,8 @@ The deeper reason is structural and shows directly in the background map's table
 
 **What would reopen it.**
 A **stationary or slowly-patrolling** platform, where per-location observation span is set by the scene rather than by the robot's path -- the premise fails on mobility, not on the physics.
+
+**Status 2026-11-28: possibly met, unmeasured.** DROW's train split holds a third of its annotated frames from a stationary robot, but every one of its test recordings drives (52-69 m of odometry extent). How much of JRDB's and Sixth-Sense's test time the base stands still is not measured, and both read their odometry -- a per-recording extent and stationary share is a no-training check. JRDB's false positives are structures (2026-11-27), the kind of phantom this filter is for, which makes JRDB the one to read first.
 The published case where place-keyed memory does pay is exactly that one: Luber, Tipaldi & Arras, *Place-dependent people tracking*, IJRR 2011, learns per-place priors over long deployments (`../docs/RESEARCH.md` §7.4.2). Or an **object-keyed** displacement feature rather than a location-keyed persistence one: that is the only variant measured above SORT, and it belongs to role B (`docs/PROPOSAL.md`).
 
 **What this does not reject.** The horizon argument itself. 786 frames is still the span over which the separating evidence exists; what is rejected is reaching it through location.
@@ -629,6 +687,10 @@ of error as `AGENTS.md` rule 3's cross-regime comparisons.
 which a second decoder would have people left to contribute. `union_decode` and `pool_coverage` stay in the tree, tested, so
 checking that costs one run.
 
+**Status 2026-11-28: unmeasured on DROW, JRDB and Sixth-Sense, and worth the run on DROW.** DROW's candidates recall
+80.7% at the operating threshold against JRDB's 92.7% and Sixth-Sense's 94.5%, so DROW is the dataset whose floor
+coverage could sit below 98%.
+
 ## A range-split candidate decoder, and the NMS radius with it
 
 *keywords: item 13, item 17, range_split_decode, split-6m, split-8m, nms-mean-0.4, nms-mean-0.6, decoder geometry, score scale, matched false positives*
@@ -672,6 +734,11 @@ that is better, only settings that are differently wrong, and the adopted 0.5 m 
 **Reopen if** a dataset is crowd-dominated rather than range-dominated. `nms-mean` at 0.4 m is the best close-pair decoder
 measured here, by 2-5 pp on all three seeds, and on data where most people have a neighbour under 0.6 m that trade reverses.
 FROG has 9%.
+
+**Status 2026-11-28: JRDB is the candidate, its close-pair share unmeasured.** It holds 7.53 people a frame. The
+per-class merge-radius sweep already read the radius on JRDB's val, and val chose 0.7 m, not 0.4 (a tie end to end,
+2026-11-25) -- evidence that JRDB is not close-pair-dominated at stage 2's operating point. The share of people with a
+neighbour under 0.6 m is a label-only count.
 
 ## Range-aware merge/NMS radius, `r(d) = a + b*d`
 
@@ -720,6 +787,12 @@ More sharply: **AP and the Tier 0 measurement disagree about the direction.** AP
 **What would reopen it.**
 A detector whose localisation error scales differently with range -- the premise is about localisation, and both detectors tested here share a backbone family. The code stays in place, defaulting to `slope = 0.0`, so that costs nothing to set up.
 
+**Status 2026-11-28: met in the inverse direction, and being screened.** TAKHeLiPeD on JRDB decodes a near person twice:
+at 0-1 m, 0.095 false positives a frame beside a person against the cutout's 0.012. The radius this entry grew with
+range is the wrong shape for that, so the screen is a step that widens it *near* the robot, on the person alone:
+`DecodeSettings.near_m` / `near_radius_m`, chosen on val by `merge_radius_sweep.py --near-m` on JRDB and DROW, then
+read end to end (`queue_near_merge.py`, `queue_near_merge_e2e.py`). The LFE wrappers' `slope` is untouched.
+
 **The constant 0.45 m is not adopted either (owner, 2026-11-27).** The LFE baselines are reported at their authors' published figures, FROG paper Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%.
 Their wrappers keep the 0.30 m that reproduces those figures, which the paper describes without a number.
 0.45 m is the AP optimum *on the test recording*, so adopting it would be tuning a baseline on test.
@@ -760,6 +833,10 @@ A second, independent test (the `SimpleTracker` invocation-rate sweep, next entr
 **What would reopen it.**
 FROG's real, official per-session odometry is now wired into the loading pipeline (`data-model.md`) — a `dtime=5`/`10`/`20` sweep retrained on real (not estimated) odometry, with ego-motion actually compensated, is the natural re-test and has not been run yet (`TODO.md`).
 
+**Status 2026-11-28: closed for want of a detector.** `FullScanTCNDetector` is retired, and the question it asked --
+does a longer odometry-compensated history help -- is what TAKHeLiPeD's object memory answers, in room coordinates and
+over tens of seconds; the coarse temporal convolution's entry is that question asked of stage 2, and it lost twice.
+
 ## `SimpleTracker` at wide invocation strides (FROG, stride=40, ~1s gap)
 
 *keywords: SimpleTracker, match_radius, min_hits, invocation rate, stride=40*
@@ -795,6 +872,12 @@ Rejected on design grounds, confirmed by measurement: a GRU or global self-atten
 
 **What would reopen it.**
 It would not reopen under the current research question; a project whose scope explicitly permitted recurrent or attention-based full-scan designs would need to restate the comparison from scratch, not resurrect these two classes as-is — both were deleted from `full_scan.py`.
+
+**Status 2026-11-28: the design ground has gone, the measured ground stands.** The non-recursive constraint was dropped
+when TAKHeLiPeD's object memory became a minGRU recurrence, so "violates the constraint" no longer rejects anything.
+What still does is the one benchmark: slowest and lowest-scoring of the four. Attention across a batch was screened on
+the current stage 2 and stays a plug-in, off (`docs/ARCHITECTURE.md` section 4.1). A recurrence or attention inside
+stage 2 would now be argued on measurement alone.
 
 ## Timing the authors' own Li2Former network under this project's CPU protocol
 
