@@ -38,6 +38,27 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The near merge is a tie end to end; the GPU stalls after a killed process; the run paused (2026-11-28)
+
+*keywords: item 168, item 170, item 171, jrdb_field_k5_enclose_merge-0.5-x0-near2-0.6_oof_nofeat_long_slots64_stage3_s0 77.65, near merge tie, GPU hang at start, Invoke-CimMethod return 2, unaccounted commit, paused for a reboot*
+
+**The near merge, end to end** (`queue_near_merge_e2e.py`, seed 0): JRDB's memory retrained once on the stamped stage 2
+and folds reads **77.65%** against the reference's 77.32% (+0.33 pp, inside JRDB's 3 pp seed spread), 72.53 against
+72.57% at 0.3 m, 11.15 false positives a frame at 0.3 against 8.74; unretrained it read 77.41%. **A tie, so under the
+agreed rule it is not adopted**: `DecodeSettings.near_m` stays a plug-in, off. The near false positives it was built for
+belong to stage 2 and do not fall with it. DROW's val also moved; its read and the retrained JRDB's band read went unrun.
+
+**The GPU stalled after 22:09.** The runner killed the retrain's lingering process at the end of its exit grace; the
+next job, DROW's band read, hung at start for 30 min (empty log, 3 s of CPU, 3.2 GB of commit). Terminated, its retry
+printed the GPU banner after 5 min, then stalled after loading the data and refused even `Invoke-CimMethod Terminate`
+(return 2). 5.6 GB of commit belonged to no process; commit stood at 20.5 of 21.3 GB. Steam was stopped (the owner's
+standing permission) to free commit. Recorded in `memory/gotchas.md`.
+
+**Paused by the owner at 23:20**: the camera waiter, the audit launcher, the e2e runner and the job stopped in that order
+so that no waiting stage could start; the one unkillable process stays until a reboot. Not started: the audit and error
+sources (`queue_reopen_audit.py`) and the camera experiments (`queue_sixth_sense_camera.py`). To resume after a reboot:
+`schtasks /run /tn lidar_reopen_audit`, then `schtasks /run /tn lidar_sixth_sense_camera`, which waits for it.
+
 ## Every drift reading re-made rate-true: no crossover, FROG and JRDB robust, DROW the exception; drift training buys nothing (2026-11-28)
 
 *keywords: item 169 closed, queue_drift_rate.py, drift_rate, a51_b0_short_s2_odometry_rate, a51_s3_drift_s0_odometry_rate, frog_control_drift_rate, crossover gone, D1 unconditional, DRIFT_TURN_S, 47 FROG test recordings, near_range_jrdb_near_merge_whole*

@@ -789,11 +789,11 @@ More sharply: **AP and the Tier 0 measurement disagree about the direction.** AP
 **What would reopen it.**
 A detector whose localisation error scales differently with range -- the premise is about localisation, and both detectors tested here share a backbone family. The code stays in place, defaulting to `slope = 0.0`, so that costs nothing to set up.
 
-**Status 2026-11-28: met in the inverse direction, and being screened.** TAKHeLiPeD on JRDB decodes a near person twice:
+**Status 2026-11-28: met in the inverse direction, screened, and a tie -- off.** TAKHeLiPeD on JRDB decodes a near person twice:
 at 0-1 m, 0.095 false positives a frame beside a person against the cutout's 0.012. The radius this entry grew with
 range is the wrong shape for that, so the screen is a step that widens it *near* the robot, on the person alone:
 `DecodeSettings.near_m` / `near_radius_m`, chosen on val by `merge_radius_sweep.py --near-m` on JRDB and DROW, then
-read end to end (`queue_near_merge.py`, `queue_near_merge_e2e.py`). The LFE wrappers' `slope` is untouched.
+read end to end (`queue_near_merge.py`, `queue_near_merge_e2e.py`). The LFE wrappers' `slope` is untouched. JRDB's val chose near 2 m at 0.6 m (+0.17 pp); end to end its memory read 77.41% unretrained and **77.65% retrained, against 77.32%**, a tie with nothing lost at 0.3 m (72.53 against 72.57%), and the near false positives did not fall -- they are stage 2's own, not one person decoded twice. Under the tie rule it stays a plug-in, off (`DecodeSettings.near_m`).
 
 **The constant 0.45 m is not adopted either (owner, 2026-11-27).** The LFE baselines are reported at their authors' published figures, FROG paper Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%.
 Their wrappers keep the 0.30 m that reproduces those figures, which the paper describes without a number.

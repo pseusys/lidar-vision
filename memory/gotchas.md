@@ -71,6 +71,7 @@ Platform and environment traps that have cost real debugging time.
   loading `DrowDetector`, and `deploy/conf.env`'s `DROW_DETECTOR_THRESHOLD=0.80` is **DROW's** threshold -- no deployed
   node reads a TAKHeLiPeD score (`AGENTS.md` rule 5, `../TODO.md`'s NOT DEPLOYED section).
 
+- **After a ROCm process is killed, the next GPU process can hang at start, and then not even `Invoke-CimMethod` clears it** (2026-11-28). The runner killed a finished stage-3 run at the end of its exit grace (22:09); the next job, a score, sat 30 min with an empty log and 3 s of CPU, holding 3.2 GB of commit and 116 MB resident. Terminated, its retry took 5 min to print the GPU banner, then stalled the same way after loading the data. The second one refused `Terminate` (return value 2) and `taskkill /F` ("no running instance") while Windows still listed it, one thread left. Meanwhile 5.6 GB of commit belonged to no process, and commit stood at 20.5 of 21.3 GB. Nothing held the GPU but `dwm.exe`. **Read it as the driver's state, not the job's: stop the queue and reboot** -- a third attempt would hang the same way, and every later GPU job with it. Finished jobs skip on relaunch, so the reboot loses nothing.
 - **A finished ROCm process can hang unkillably, and `taskkill /F /T` will not clear it -- `Invoke-CimMethod` will.**
   The teardown hang is already known (a finished process lingers past `os._exit`, which is why scripts here call it at all),
   but 2026-10-12 produced the stubborn form: two completed runs sat in an uninterruptible driver wait, and `taskkill /F /T`
