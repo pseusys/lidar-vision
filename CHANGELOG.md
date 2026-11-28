@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The near range diagnosed on every dataset: hard for every detector, and on JRDB an over-report, not a miss (2026-11-28)
+
+*keywords: item 168, near range, range_bands, near_range_frog_whole, near_range_drow_whole, near_range_jrdb_whole, near_range_sixth_sense_whole, near_range_cutout_drow, near_range_cutout_jrdb, metric_1m, circular, fp_beside_a_person, fp_on_no_one*
+
+**What ran**: the diagnosis half of `queue_near_range.py` (12 jobs, no training) -- AP by range band at 0.5 m for every
+dataset's adopted whole detector, the stored stage-2 variants, and DROW3's cutout retrained here on DROW and JRDB, each
+band's errors split at the detector's own peak-F1 threshold. The wide-median and near-oversampling arms follow in the same
+queue.
+
+**Results** -- person AP at 0.5 m by band (m), test set; the cutout beside the whole detector where one exists:
+
+| band | 0-1 | 1-1.5 | 1.5-3 | 3-5 | 5-10 | 10+ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FROG, whole | 77.68 | 81.38 | 87.66 | **87.85** | 83.12 | -- |
+| DROW, whole | **65.00** | 62.26 | **75.19** | 73.41 | 41.90 | 24.54 |
+| DROW, cutout | 43.61 | 61.92 | 67.20 | 56.59 | 36.14 | 19.58 |
+| JRDB, whole | 62.73 | 68.25 | 80.17 | 73.56 | **63.51** | **46.02** |
+| JRDB, cutout | **67.18** | **70.38** | **81.54** | **77.36** | 41.22 | 21.65 |
+| Sixth-Sense, whole | 50.91 | 65.10 | 67.78 | 53.93 | 0.72 | -- |
+
+**The near range is hard on every dataset, for every detector**: the 0-1 m band trails the best band by 10-17 pp on all
+four, and DROW's cutout trails there too. **It is not a limitation of the full-scan design**: on DROW the whole detector
+beats the cutout in every band and by the most under 1 m, +21.4 pp, which is the owner's intuition about people too close
+to fit one cutout. On JRDB the cutout leads in every band under 5 m, by 1.4-4.5 pp, not only close in, and loses by 22-24
+pp beyond 5 m.
+
+**On JRDB the near deficit is over-reporting.** At 0-1 m the whole detector misses fewer people than the cutout (0.050
+against 0.085 per frame) but reports 0.216 false positives per frame against 0.019 -- 0.095 beside a person, the shape of
+a near person split into two detections, and 0.121 on no one. 1-1.5 m repeats it (misses 0.077 against 0.124, false
+positives 0.251 against 0.048). So the decode fix the plan held back for "if the near over-reports are duplicates" is now
+earned, beside the wide windows.
+
+**Stage-2 variants**: the metric field (1 m window) is no near-range fix -- against its control it gains +4.2 / +7.4 pp
+under 1.5 m on DROW and loses 8.6 pp at 3-5 m, and on JRDB it loses 15.4 pp at 0-1 m. JRDB's circular-padding stage 2,
+already adopted for full circles and in phase 4's JRDB run, gains +2.8 / +11.8 pp under 1.5 m over the enclosed one these
+whole-detector rows were built on, so part of JRDB's near deficit is already closed by the phase-4 recipe. The JRDB arms carry
+`--circular` too, so they are read against that circular stage 2 (58.81 / 68.53 / 76.01 / 66.81 / 56.15 / 34.99 by band).
+
 ## Jittered-odometry screen read: no phase-4 default, and the drift perturbation itself is mis-specified (2026-11-28)
 
 *keywords: item A51.E11, item 169, queue_drift.py, lidar_drift, drift_now.ps1, perturb_poses, sample_drift, --train-drift-m-per-s, --eval-drift-m-per-s, --eval-heading-deg-per-s, drow_control_drift_score, jrdb_trained_drift_score, elapsed time, since_start, EXIT_GRACE_SECONDS*
