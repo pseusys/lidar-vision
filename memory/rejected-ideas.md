@@ -12,10 +12,11 @@ carries its own dated status line. In short:
 - **met, and measured again -- still rejected**: the wider depth-centring channel, the field sized in metres;
 - **met in the inverse direction, being screened**: the range-aware merge radius, as a radius that widens *near* the
   robot, where JRDB decodes a near person twice;
-- **met on paper, never measured, and cheap to check without training**: the association entries (a learned width, Slot
-  Attention's update, the learned association rule) on JRDB's crowds and DROW's frame rate; the parallel decoders' pool
-  coverage; the range-split decoder's close pairs on JRDB; position refinement on DROW and JRDB; world-location persistence
-  on a platform that stands still;
+- **met on paper, measured 2026-11-29 without training** (`reopen_audit.py`, `memory_diagnosis.py --dataset`): the
+  association entries, more candidates, position refinement and the range-split decoder **stay rejected** -- the measured
+  margins are 1-2% of people; the parallel decoders' condition **is met on Sixth-Sense** (95.95% floor coverage, a one-run
+  check proposed) and world-location persistence's **is met on JRDB** (its robot stands still 56.5% of the test, an
+  experiment proposed);
 - **met, the data checked**: online adaptation, given Sixth-Sense's camera body tracker as a source of positives, whose
   labels its test recording carries -- an experiment is proposed;
 - **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
@@ -138,6 +139,8 @@ of annotated people with a live slot within 0.5 m at gates of 0.3, 0.6 and 1.0 m
 needs no training: take it on JRDB and DROW, and reopen only where it falls clearly below FROG's 99%. The same reading
 decides Slot Attention's update and the learned association rule below.
 
+**Measured 2026-11-29 -- stays rejected** (`memory_diagnosis.py --slot-rules --slots 64`, `results/slot_rules_*.json`). A live slot within 0.5 m at the adopted gate (0.6 m, 10 s fade): FROG 99.5%, DROW 99.2%, **JRDB 98.1%**; matched, 98.8 / 97.1 / 96.4%. Flat across 0.3-1.0 m gates on all three (JRDB 98.1-98.4% covered), so the gate is not what loses JRDB's last 2%, and a learned width has at most 1.9% of JRDB's people to reach.
+
 ## The full voteless LFE head: a Gaussian heatmap with a peak decoder
 
 *keywords: item 44b, LFE head, peaks decoder, heatmap, no vote regression, dropped without an arm, fixed-weight decomposition*
@@ -251,6 +254,8 @@ further between scans, is the place to look.
 
 **Status 2026-11-28**: waits on the same slot-coverage reading on JRDB and DROW as the learned association width above.
 
+**Measured 2026-11-29 -- stays rejected**: the association reaches 98.1-99.5% of people on every dataset at every gate (the learned association width, above), so the hand-coded rule does not fail where Slot Attention was to repair it.
+
 ## Position refinement: slots regressing a correction to the candidate's position
 
 *keywords: item 46, O3, position refinement, --refine, candidate_xy, matched_person_xy, recall at matched FP, coverage*
@@ -282,6 +287,8 @@ match radius, against FROG's 1.1, so position error weighs about four times as m
 would reopen a correction scored at 0.5 m is a share of people whose nearest candidate sits just outside 0.5 m (0.5-0.8
 m) with none inside. That share is unmeasured and needs no training.
 
+**Measured 2026-11-29 -- stays rejected** (`reopen_audit.py`): people with no candidate within 0.5 m but one within 0.8 m are 0.10% on FROG, 0.51% on DROW, 0.47% on JRDB and 0.91% on Sixth-Sense. DROW's and JRDB's position cost lives between 0.3 and 0.5 m, where a 0.5 m score does not see it.
+
 ## Hungarian association, and four stage-2 shape knobs
 
 *keywords: item 43, item 45, hungarian, linear_sum_assignment, mutual nearest-neighbour, kernel_size, expansion, blocks, bottleneck_blocks, batch 1*
@@ -310,6 +317,8 @@ and halving ConvNeXt's inverted bottleneck changes nothing.
 
 **Reopen Hungarian if** the slot-coverage reading on JRDB's crowds (the learned association width, above) shows the
 mutual-nearest rule leaving people unmatched: a global assignment differs from it most where people stand close.
+
+*Measured 2026-11-29*: JRDB matches 96.4% of people at the adopted gate, flat across gates, and only 4.6% of its people have a neighbour within 0.6 m (`reopen_audit.py`) -- too few close pairs for a global assignment to differ from mutual-nearest.
 
 ## Ablating stage 2's whole-scan aggregator, and dropping stage 3's curriculum
 
@@ -536,11 +545,15 @@ where the memory never learns about a meaningful share of people -- on FROG that
 *Status 2026-11-28*: unmeasured on DROW, JRDB and Sixth-Sense; the slot-coverage reading the association entries need
 answers it too.
 
+*Measured 2026-11-29*: of the people the memory misses, a live slot holds 95.4% on FROG, 95.7% on DROW and **84.6% on JRDB** -- 1.9% of JRDB's people never reach a slot. JRDB's replay fills all 64 slots (median and 99th percentile 64), but 256 slots read 77.57% against 77.32% at 64 (2026-11-24), so capacity is not the limit. Stays closed.
+
 **A learned association rule (S4).** *Closed 2026-09-21.* A rule-only sweep over 3 association gates (0.3-1.0 m) x 3 fade times
 (2-30 s) moved coverage by 0.2 pp: **96.9-97.0%** of annotated people have a slot that matched a candidate, at every setting. There
 is nothing left for a learned association to recover, and the discrete spawn and eviction decisions have no gradient anyway.
 **Reopen if** a dataset or a denser scene pushes the matched share meaningfully below 97%.
 *Status 2026-11-28*: JRDB is that denser scene, at 7.53 people a frame; the matched share there is unmeasured.
+
+*Measured 2026-11-29*: JRDB matches 95.3-96.9% across the nine gate and fade settings (96.4% adopted), DROW 95.5-97.2%: just under 97%, but flat -- no setting the rule could learn moves it. Stays closed.
 
 **Normalising the slot statistics fed to the learned update (T3).** *Demoted 2026-09-20.* The input that most needed clamping was
 slot speed, which read a median of 3.97 m/s while people walked at 0.56. That was the time step, not the scaling: with the running
@@ -640,6 +653,8 @@ The deeper reason is structural and shows directly in the background map's table
 A **stationary or slowly-patrolling** platform, where per-location observation span is set by the scene rather than by the robot's path -- the premise fails on mobility, not on the physics.
 
 **Status 2026-11-28: possibly met, unmeasured.** DROW's train split holds a third of its annotated frames from a stationary robot, but every one of its test recordings drives (52-69 m of odometry extent). How much of JRDB's and Sixth-Sense's test time the base stands still is not measured, and both read their odometry -- a per-recording extent and stationary share is a no-training check. JRDB's false positives are structures (2026-11-27), the kind of phantom this filter is for, which makes JRDB the one to read first.
+
+**Measured 2026-11-29 -- condition met on JRDB, an experiment proposed (`TODO.md`).** Share of test time the robot moves under 0.05 m/s and turns under 2 deg/s over a second: FROG 1.5%, Sixth-Sense 7.1%, DROW 24.4%, **JRDB 56.5%**. On JRDB the scene, not the robot's path, sets how long a location is observed -- the platform this entry said the mechanism needs.
 The published case where place-keyed memory does pay is exactly that one: Luber, Tipaldi & Arras, *Place-dependent people tracking*, IJRR 2011, learns per-place priors over long deployments (`../docs/RESEARCH.md` §7.4.2). Or an **object-keyed** displacement feature rather than a location-keyed persistence one: that is the only variant measured above SORT, and it belongs to role B (`docs/PROPOSAL.md`).
 
 **What this does not reject.** The horizon argument itself. 786 frames is still the span over which the separating evidence exists; what is rejected is reaching it through location.
@@ -693,6 +708,8 @@ checking that costs one run.
 80.7% at the operating threshold against JRDB's 92.7% and Sixth-Sense's 94.5%, so DROW is the dataset whose floor
 coverage could sit below 98%.
 
+**Measured 2026-11-29 -- condition met on Sixth-Sense, a one-run check proposed (`TODO.md`).** People with any candidate within 0.5 m at the floor: FROG 99.33%, DROW 98.99%, JRDB 98.85%, **Sixth-Sense 95.95%** -- the full circle read through a stage 2 trained on the camera's 64 rays. Whether the vote grid reaches the 4% `nms-mean` misses there is `pool_coverage`'s one run.
+
 ## A range-split candidate decoder, and the NMS radius with it
 
 *keywords: item 13, item 17, range_split_decode, split-6m, split-8m, nms-mean-0.4, nms-mean-0.6, decoder geometry, score scale, matched false positives*
@@ -741,6 +758,8 @@ FROG has 9%.
 per-class merge-radius sweep already read the radius on JRDB's val, and val chose 0.7 m, not 0.4 (a tie end to end,
 2026-11-25) -- evidence that JRDB is not close-pair-dominated at stage 2's operating point. The share of people with a
 neighbour under 0.6 m is a label-only count.
+
+**Measured 2026-11-29 -- stays rejected** (`reopen_audit.py`): people with a neighbour within 0.6 m are 12.0% on FROG, 5.0% on DROW, **4.6% on JRDB** and 0.15% on Sixth-Sense. JRDB is dense, not close: 7.53 people a frame, rarely side by side. (FROG's 12.0% counts every label in a frame; the 9% above was measured differently.)
 
 ## Range-aware merge/NMS radius, `r(d) = a + b*d`
 

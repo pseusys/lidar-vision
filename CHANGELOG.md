@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The rejected ideas' reopen conditions measured: two met (Sixth-Sense's floor coverage, JRDB's standing robot), the rest stay rejected (2026-11-29)
+
+*keywords: item 170 (a)-(f), item 172, item 173, reopen_audit floor_coverage displaced close_pairs stationary_share, slot_rules_frog slot_rules_drow slot_rules_jrdb, recovery_jrdb 84.6%, JRDB 56.5% stationary, Sixth-Sense 95.95% floor coverage, near_range_drow_near_merge_whole 75.58, resumed after a reboot, Steam disk*
+
+**Resumed after the owner's reboot** at 02:46. The gate stalled nine minutes on page-ins: Steam, back at boot, read 475 MB/s
+from C:. Stopped under the owner's standing permission, the gate passed (03:00) and every job since ran.
+
+**The reopen readings** (`queue_reopen_audit.py`, no training; each dataset through its whole-detector reading's stage 2):
+
+| reading | FROG | DROW | JRDB | Sixth-Sense |
+| --- | ---: | ---: | ---: | ---: |
+| people a frame | 3.07 | 0.81 | 7.53 | 2.38 |
+| any candidate within 0.5 m at the floor | 99.33% | 98.99% | 98.85% | **95.95%** |
+| none within 0.5 m, one within 0.8 m | 0.10% | 0.51% | 0.47% | 0.91% |
+| a neighbour within 0.6 m | 12.05% | 4.96% | 4.59% | 0.15% |
+| test time the robot stands still | 1.5% | 24.4% | **56.5%** | 7.1% |
+| a live slot within 0.5 m, adopted gate (rule replay, 64 slots) | 99.5% | 99.2% | 98.1% | -- |
+| matched, adopted gate | 98.8% | 97.1% | 96.4% | -- |
+| misses a live slot holds | 95.4% | 95.7% | 84.6% | -- |
+
+- **Stay rejected, now on measurements**: the learned association width, Slot Attention's update, the learned association
+  rule and Hungarian (coverage 98.1-99.5% and flat across gates on all three); more candidates (JRDB's slots are full at
+  64, but 256 read 77.57 against 77.32%); position refinement (under 1% of people sit just past the match radius); the
+  range-split decoder (JRDB is dense but not close: 4.6% of its people have a neighbour within 0.6 m).
+- **Met**: the parallel decoders' condition on Sixth-Sense, whose floor coverage is 95.95%, and world-location
+  persistence's on JRDB, whose robot stands still for 56.5% of the test. Both are proposed (`TODO.md`, a one-run check and
+  a no-training experiment).
+
+**The near merge's last two reads**: DROW's memory on stamped candidates, unretrained, reads 75.58% against 75.48% (0-1 m
+65.00 -> 67.16% over 132 people, elsewhere within 0.4 pp), a tie like JRDB's; JRDB's retrained band read is on file
+(`near_range_jrdb_near_merge_retrained.json`). The merge stays off.
+
 ## The near merge is a tie end to end; the GPU stalls after a killed process; the run paused (2026-11-28)
 
 *keywords: item 168, item 170, item 171, jrdb_field_k5_enclose_merge-0.5-x0-near2-0.6_oof_nofeat_long_slots64_stage3_s0 77.65, near merge tie, GPU hang at start, Invoke-CimMethod return 2, unaccounted commit, paused for a reboot*
