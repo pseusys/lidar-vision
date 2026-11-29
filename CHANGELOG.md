@@ -38,6 +38,35 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The one-sided scan's circumstance tested: Sixth-Sense's flicker is uniform, and the gain does not follow it (2026-11-29)
+
+*keywords: item 176 (b), sixth_sense_flicker.py, queue_flicker.py, ray_flicker, FLICKER_GATE 0.06, one_sided_gated, sixth-sense-circle-one-sided-gated, sector_bands, spearman 0.25, the decoder confirmed (owner)*
+
+**The owner's calls**: `nms-mean` everywhere, no decoder opt-in (confirmed); run the check of the one-sided rule's
+circumstance before deciding on it.
+
+**What ran** (`queue_flicker.py`, 13:44-14:00, no training): on Sixth-Sense's test full circle, each ray's flicker (the
+share of its consecutive valid readings past 0.5 m), and the adopted whole detector on the raw scan, the one-sided scan
+and a gated one -- the rule only on rays past 6%, a gate fixed in advance above every band of FROG, DROW and JRDB -- read
+whole and by twelve 30-degree sectors of bearing:
+
+| sector (deg) | -180 | -150 | -120 | -90 | -60 | -30 | 0 | 30 | 60 | 90 | 120 | 150 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| flicker | 12.1% | 12.1% | 12.8% | 12.1% | 11.7% | 11.5% | 11.8% | 12.2% | 13.3% | 12.0% | 11.8% | 12.4% |
+| raw AP | 70.67 | 71.72 | 68.57 | 50.94 | 55.13 | 55.30 | 38.62 | 42.34 | 64.50 | 73.56 | 71.52 | 69.50 |
+| one-sided gain | -1.68 | +1.12 | +0.60 | +0.46 | -1.70 | -1.71 | +3.89 | -1.19 | +1.52 | +2.67 | +3.19 | +3.61 |
+
+- **The flicker is uniform** -- 11.5-13.3% in every sector, so not the rear laser's -- and every ray passes the gate: the
+  gated scan is the one-sided scan, 71.13% whole against 67.94% raw.
+- **The gain does not follow it**: rank correlation 0.25 (p 0.43) between a sector's flicker and its gain. The gain
+  leans to the robot's left and rear (90-180 deg, +2.7 to +3.6) and to 0-30 deg, and is negative ahead-right.
+- **So no measured circumstance keys the rule.** With val against it (-1.0 pp), the proposal is to close it, the rule
+  kept in the code, off, and the +3.2 pp test gain written up as unexplained.
+
+**Built, tests first** (`test_flicker_gate.py` 6, `test_flicker_queue.py` 1): `ray_flicker`, `FLICKER_GATE`,
+`one_sided_gated` and `SixthSense_Dataset(denoise="one-sided-gated")`, the gated circle view, `sector_bands`, and the
+script. The full suite passed before launch (2,962).
+
 ## The two val choices: `nms-mean` wins every val, and the one-sided scan loses on Sixth-Sense's val -- neither moves (2026-11-29)
 
 *keywords: items 175-176, queue_val_choices.py, queue_val_choices_e2e.py, decoder_val, DecodeSettings decoder vote-grid, --apply-decoder, sixth-sense-one-sided, sixth_sense_val_one_sided_whole 85.95, the owner's circumstance rule*

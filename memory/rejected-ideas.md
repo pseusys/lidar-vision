@@ -603,6 +603,8 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **Read on val 2026-11-29 -- val disagrees**: on Sixth-Sense's crop the one-sided scan reads 85.95% whole against 86.97% raw (stage 2 81.88 / 82.75). The crop is the camera's view, under the front laser; the circle's gain may sit where the scan flickers, which is unmeasured. Not adopted as it stands; keying it to a reading's own measured flicker is the one form the owner's rule would accept.
 
+**The circumstance tested 2026-11-29 -- not found** (`sixth_sense_flicker.py`, `results/sixth_sense_flicker.json`). Sixth-Sense's flicker is uniform round the circle, 11.5-13.3% of consecutive readings past 0.5 m on every 30-degree sector, so it is not the rear laser's and a gate at 6% passes all 360 rays. The one-sided gain by sector runs from -1.7 to +3.9 pp and does not follow the sector's flicker (rank correlation 0.25, p 0.43). With val against it and no measured property predicting where it helps, there is no "in these circumstances" to key it to; the rule stays in the code, off.
+
 **Measured 2026-11-29 -- half met on Sixth-Sense** (`results/scan_anomalies_*.json`). The share of consecutive-frame readings that move by more than the 0.5 m match radius, 2-5 / 5-10 m: FROG 2.0 / 3.6%, DROW 4.4 / 5.3%, JRDB 3.4 / 5.9%, **Sixth-Sense 11.7 / 14.5%** (p90 668 mm and the 1 m cap); spikes 0.0105 per valid triple against 0.0023-0.0063. The fused scan -- two lasers' nearest returns binned per degree at 10 Hz -- flickers, and medians stay at 4-31 mm. Whether that costs AP is the clause still unmeasured; a test-time check of the one-sided rule the median denoiser's entry left untested is proposed (`TODO.md`).
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
