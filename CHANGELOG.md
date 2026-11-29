@@ -54,7 +54,7 @@ whole and by twelve 30-degree sectors of bearing:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | flicker | 12.1% | 12.1% | 12.8% | 12.1% | 11.7% | 11.5% | 11.8% | 12.2% | 13.3% | 12.0% | 11.8% | 12.4% |
 | raw AP | 70.67 | 71.72 | 68.57 | 50.94 | 55.13 | 55.30 | 38.62 | 42.34 | 64.50 | 73.56 | 71.52 | 69.50 |
-| one-sided gain | -1.68 | +1.12 | +0.60 | +0.46 | -1.70 | -1.71 | +3.89 | -1.19 | +1.52 | +2.67 | +3.19 | +3.61 |
+| one-sided gain | -1.68 | +1.12 | +0.60 | +0.47 | -1.70 | -1.71 | +3.89 | -1.19 | +1.52 | +2.67 | +3.18 | +3.61 |
 
 - **The flicker is uniform** -- 11.5-13.3% in every sector, so not the rear laser's -- and every ray passes the gate: the
   gated scan is the one-sided scan, 71.13% whole against 67.94% raw.
