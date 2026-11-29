@@ -130,6 +130,15 @@ def ray_people(presence: NDArray, distance: NDArray) -> NDArray:
     return np.asarray(people, np.float64).reshape(-1, 2)
 
 
+def one_sided(history: NDArray) -> NDArray:
+    """Each row's own scan `[R, N]` from its newest scans `[R, H, N]` (index 0 its own, each older one already in its
+    pose, as `scan_virtual_history` stores them): every reading farther than the median of the newest three becomes that
+    median, and every nearer one stays. A far spike or a dropout is repaired; a near return -- a leg that has just
+    appeared -- is never erased, which is how the symmetric median denoiser failed (`memory/rejected-ideas.md`)."""
+    history = np.asarray(history, np.float32)
+    return np.minimum(history[:, 0], np.median(history[:, :3], axis=1)).astype(np.float32)
+
+
 def crop_angles(n_rays: int = CROP_RAYS) -> NDArray:
     """The crop's bearings in its own frame, symmetric about the camera: -31.5 to +31.5 deg for its 64 rays."""
     return np.radians(np.arange(n_rays) - (n_rays - 1) / 2).astype(np.float32)
@@ -163,10 +172,11 @@ class SixthSense_Dataset(Logging):
     labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on the test split and the
                tracker elsewhere. The tracker's people exist inside the camera's view alone, which `camera_masks` keeps
                per row `[R, 360]` for either view
+    denoise  : None, the row's own scan; or `one-sided`, `one_sided` over its newest three
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
-                 verbose: bool = True, labels: Optional[str] = None):
+                 verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None):
         Logging.__init__(self, verbose)
         if view not in ("crop", "circle"):
             raise ValueError(f"view is 'crop' or 'circle', not {view!r}")
@@ -179,6 +189,8 @@ class SixthSense_Dataset(Logging):
         if missing:
             raise FileNotFoundError(f"Sixth-Sense recordings missing: {missing[:3]}... -- download and unpack Zenodo "
                                     "10.5281/zenodo.14936069 there (memory/commands.md)")
+        if denoise not in (None, "one-sided"):
+            raise ValueError(f"denoise is None or 'one-sided', not {denoise!r}")
         if labels not in (None, "optitrack", "sensor"):
             raise ValueError(f"labels is 'optitrack' or 'sensor', not {labels!r}")
         source = labels or ("optitrack" if split == "test" else "sensor")
@@ -186,7 +198,8 @@ class SixthSense_Dataset(Logging):
         self.det_id, self.det_wp, self.idet2iscan = [], [], []
         for path in self.filenames:
             with h5py.File(path, "r") as f:
-                fused = np.asarray(f["scan_virtual_history"][:, 0, :], np.float32)       # the row's own scan
+                fused = (np.asarray(f["scan_virtual_history"][:, 0, :], np.float32) if denoise is None    # the row's own scan
+                         else one_sided(f["scan_virtual_history"][:, :3, :]))
                 mask = np.asarray(f["camera_fov_mask"][:])
                 offset = label_offset(mask, f["tf_azure_kinect_depth_camera_link_wrt_base_link"][:])
                 base = np.asarray(f["tf_base_link_wrt_odom"][:], np.float64)

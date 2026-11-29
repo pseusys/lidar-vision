@@ -343,6 +343,12 @@ def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mo
     return SixthSense_Dataset(split=split, view="circle", verbose=False)
 
 
+def _sixth_sense_circle_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The same full circle, each scan through `one_sided` over its newest three: whether the fused scan's
+    frame-to-frame flicker costs accuracy, read with no training."""
+    return SixthSense_Dataset(split=split, view="circle", verbose=False, denoise="one-sided")
+
+
 #: FROG, whose `rate_hz` is the corrected 40.01 Hz, not the 26.2 Hz median of its bunched stamps.
 FROG = DatasetSpec(name="frog", source_beams=720, fov_deg=180.0, source_spacing_deg=0.25, rate_hz=40.01,
                    max_range_m=MAX_RANGE_M, rated_range_m=61.0, annotated_share=1.0, people_per_annotated_frame=3.06,
@@ -373,7 +379,8 @@ SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, sou
                           dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader)
 SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
-DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE)}
+SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)
+DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged

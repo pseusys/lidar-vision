@@ -47,13 +47,13 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
-from takheliped.datasets.frog_dataset import frog_laser_angles  # noqa: E402
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector  # noqa: E402
 from takheliped.detectors.lfe_detector import _merge_nearby  # noqa: E402
 from train_takheliped import (  # noqa: E402
     MATCH_RADIUS_M, NMS_DIST_M, OPERATING_THRESHOLD, FrameSplit, beam_frame_votes, beam_votes, calibration_network,
     candidate_targets, decode_votes,
-    CANDIDATE_FLOOR, detect_device, frame_batch, load_frames, nms_decode, score_detections, union_decode,
+    CANDIDATE_FLOOR, DATASETS, DEFAULT_DATASET, DEFAULT_MODE, PARTITIONS, dataset_spec, detect_device, frame_batch, load_frames,
+    nms_decode, score_detections, union_decode,
     voting_beams,
 )
 
@@ -268,15 +268,19 @@ def main() -> None:
     ap.add_argument("--stride", type=int, default=5, help="score every Nth annotated frame")
     ap.add_argument("--out", type=Path, default=_HERE.parent / "results" / "stage2_probe.json")
     ap.add_argument("--decoders", nargs="+", default=list(DECODERS), help="decode only these, to keep a targeted run short")
+    ap.add_argument("--dataset", choices=tuple(DATASETS), default=DEFAULT_DATASET,
+                    help="the dataset read; LFE's references are FROG-trained, so they run on FROG alone")
+    ap.add_argument("--frog-mode", choices=PARTITIONS, default=DEFAULT_MODE)
     args = ap.parse_args()
 
     device, _ = detect_device()
-    angles = frog_laser_angles(720)
-    split = load_frames(args.split)
+    spec = dataset_spec(args)
+    angles = spec.angles()
+    split = load_frames(args.split, args.frog_mode, spec)
     positions = np.arange(0, len(split.annotated), args.stride)
     print(f"{args.split}: {len(positions)} of {len(split.annotated)} annotated frames (every {args.stride})", flush=True)
 
-    lfe = {} if args.split == "val" else {"LFE-Peaks": lfe_frames(LFEPeaksDetector(), split, positions, angles),
+    lfe = {} if args.split == "val" or spec.name != "frog" else {"LFE-Peaks": lfe_frames(LFEPeaksDetector(), split, positions, angles),
                                           "LFE-PPN": lfe_frames(LFEPPNDetector(score_thresh=LFE_PPN_FLOOR), split, positions, angles)}
     results = dict(split=args.split, stride=args.stride, frames=len(positions), lfe={n: ap_row(f) for n, f in lfe.items()}, stage2={})
     for name, row in results["lfe"].items():

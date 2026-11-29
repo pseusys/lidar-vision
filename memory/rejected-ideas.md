@@ -613,6 +613,8 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **What would reopen it.** A dataset where limit beams are rare enough that the class balance is not affected, or a variant that keeps them as negatives for classification and drops only their vote loss.
 
+**Status 2026-11-29: not met anywhere** (`results/scan_anomalies_*.json`): readings at the range limit are 9.5% of FROG's and of Sixth-Sense's, 12.0% of DROW's and 35.7% of JRDB's -- nowhere rare, and JRDB the opposite of rare.
+
 ## Median-based temporal denoising of range scans, replacing the fine convolution
 
 *keywords: A50, denoise_ranges, --fine-denoise, project_ranges, most recent non-outlier, median outlier rejection, fine convolution, temporal denoising, thin moving objects, legs*
