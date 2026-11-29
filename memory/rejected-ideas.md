@@ -599,6 +599,8 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **Status 2026-11-28: not met where checked.** JRDB's raw scans read clean (2026-11-27) and DROW's jitter is its 1 cm rounding; Sixth-Sense's fused two-laser scan is the one dataset the checker had not read; it reads it now (`--dataset sixth-sense`), queued 2026-11-28.
 
+**Run 2026-11-29 -- the AP cost is real on Sixth-Sense, and the one-sided rule repairs it.** The adopted detector scored on its fused scan through the one-sided median of the file's newest three (already in the current pose) reads **71.13% against 67.94%** whole (+3.19 pp), stage 2 62.96 against 60.91% (+2.05); by band, 1-3 m +3.9, 3-10 m flat, 0-1 m -1.0 (`results/{raw,one_sided}_sixth_sense_*.json`). No knob was set on test -- the rule has none -- but using it was. Proposed as a drop-in keyed to the measured condition, a fused scan that flickers and ships its own pose-aligned history: read on val, then trained with in phase 4's Sixth-Sense run (`TODO.md`). The temporal convolution itself stays rejected: a parameter-free rule took the gain first.
+
 **Measured 2026-11-29 -- half met on Sixth-Sense** (`results/scan_anomalies_*.json`). The share of consecutive-frame readings that move by more than the 0.5 m match radius, 2-5 / 5-10 m: FROG 2.0 / 3.6%, DROW 4.4 / 5.3%, JRDB 3.4 / 5.9%, **Sixth-Sense 11.7 / 14.5%** (p90 668 mm and the 1 m cap); spikes 0.0105 per valid triple against 0.0023-0.0063. The fused scan -- two lasers' nearest returns binned per degree at 10 Hz -- flickers, and medians stay at 4-31 mm. Whether that costs AP is the clause still unmeasured; a test-time check of the one-sided rule the median denoiser's entry left untested is proposed (`TODO.md`).
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
@@ -639,6 +641,8 @@ It is the rule, not the implementation. Projection was checked on the same frame
 **What would reopen it.**
 A rule that cannot erase a near return: **never replace a reading nearer than the window median**. Real objects read near, while spikes and dropouts read far, so a one-sided rule should keep legs and still repair dropouts. That variant is untested. The denoiser code was removed 2026-09-17, so reopening means rebuilding it. One point to keep: the past scans must be *re-measured* from the current pose, not carried unchanged, which `align_beams` does and is why a dedicated `project_ranges` was needed.
 
+**Tested 2026-11-29 on Sixth-Sense, at test time, and it gains.** Sixth-Sense's files store each row's newest scans already moved into the current pose, so the one-sided rule needed no re-projection (`sixth_sense_dataset.one_sided`, the `sixth-sense-circle-one-sided` view): +3.19 pp end to end, 71.13 against 67.94%, on the one dataset whose scan flickers (the fine temporal convolution's entry has the numbers). On FROG, DROW and JRDB it would need `project_ranges` rebuilt, and their scans do not flicker; the proposal is Sixth-Sense's alone (`TODO.md`).
+
 **What this does not reject.** Temporal denoising as such, or the reading that the fine horizon's job is denoising. What is rejected is *symmetric* median outlier rejection on a detector whose targets are thin and moving.
 
 ## World-location persistence as the false-positive filter (role C)
@@ -673,6 +677,8 @@ A **stationary or slowly-patrolling** platform, where per-location observation s
 **Status 2026-11-28: possibly met, unmeasured.** DROW's train split holds a third of its annotated frames from a stationary robot, but every one of its test recordings drives (52-69 m of odometry extent). How much of JRDB's and Sixth-Sense's test time the base stands still is not measured, and both read their odometry -- a per-recording extent and stationary share is a no-training check. JRDB's false positives are structures (2026-11-27), the kind of phantom this filter is for, which makes JRDB the one to read first.
 
 **Measured 2026-11-29 -- condition met on JRDB, an experiment proposed (`TODO.md`).** Share of test time the robot moves under 0.05 m/s and turns under 2 deg/s over a second: FROG 1.5%, Sixth-Sense 7.1%, DROW 24.4%, **JRDB 56.5%**. On JRDB the scene, not the robot's path, sets how long a location is observed -- the platform this entry said the mechanism needs.
+
+**Run 2026-11-29 -- rejected again on JRDB** (`persistence_jrdb.py`, `results/persistence_jrdb.json`; settings swept on test, as FROG's were). On the adopted memory's output at its peak-F1 threshold (0.489), the detection-frequency map never removes more than 1.02 false positives per person lost, stationary or moving. The background from raw returns does best at a 0.9 hit rate: **2.18 FP per FN over 10 s and 2.74 over 30 s on stationary frames** (2,857 false positives removed for 1,041 people), F1 67.74 -> 68.57% there, and 6.47 on moving frames, over 34 people, F1 75.34 -> 75.72%. Standing still did not make the filter markedly better: the moving frames' rate is higher, and every rate stays near FROG's 1.90 and under SORT's 4.06 there. A memory that already integrates time leaves a location filter little to add.
 The published case where place-keyed memory does pay is exactly that one: Luber, Tipaldi & Arras, *Place-dependent people tracking*, IJRR 2011, learns per-place priors over long deployments (`../docs/RESEARCH.md` §7.4.2). Or an **object-keyed** displacement feature rather than a location-keyed persistence one: that is the only variant measured above SORT, and it belongs to role B (`docs/PROPOSAL.md`).
 
 **What this does not reject.** The horizon argument itself. 786 frames is still the span over which the separating evidence exists; what is rejected is reaching it through location.
@@ -727,6 +733,8 @@ checking that costs one run.
 coverage could sit below 98%.
 
 **Measured 2026-11-29 -- condition met on Sixth-Sense, a one-run check proposed (`TODO.md`).** People with any candidate within 0.5 m at the floor: FROG 99.33%, DROW 98.99%, JRDB 98.85%, **Sixth-Sense 95.95%** -- the full circle read through a stage 2 trained on the camera's 64 rays. Whether the vote grid reaches the 4% `nms-mean` misses there is `pool_coverage`'s one run.
+
+**Run 2026-11-29 -- the union stays rejected, and the vote grid alone is a finding** (`results/stage2_probe_sixth_sense.json`). At the floor the union reaches 19,009 of 19,861 people against `nms-mean`'s 19,008: one person. But on Sixth-Sense's full circle the vote grid **alone** reads **66.82% against `nms-mean`'s 60.91%** at stage 2 (64.53 against 59.27% at 0.3 m), though it reaches fewer people at the floor (94.87%) -- it ranks better rather than reaching further. `nms-mean` was chosen on FROG's six checkpoints in October and never on DROW's, JRDB's or Sixth-Sense's own val; choosing the decoder per dataset on val is proposed (`TODO.md`). Test-read, so not a choice.
 
 ## A range-split candidate decoder, and the NMS radius with it
 

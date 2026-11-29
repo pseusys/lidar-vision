@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The last three reopen checks: Sixth-Sense's one-sided scan +3.2 pp, its vote grid +5.9 at stage 2; JRDB's location filters rejected again (2026-11-29)
+
+*keywords: items 172-174 closed, items 175-176, stage2_probe --dataset, stage2_probe_sixth_sense, vote-grid 66.82, union 19009, one_sided, sixth-sense-circle-one-sided, one_sided_sixth_sense_whole 71.13, persistence_jrdb.py, background rate 0.9 2.74 FP per FN, limit beams 9.5-35.7%*
+
+**What ran** (`queue_last_reopen_checks.py`, the owner's "172-174 only", 10:15-10:46, no training, all on test):
+
+| check | reading | decision proposed |
+| --- | --- | --- |
+| Sixth-Sense, both decoders at the floor (172) | union 19,009 of 19,861 people, `nms-mean` 19,008, vote grid 18,843 | the union **stays rejected** |
+| Sixth-Sense, stage-2 AP by decoder | **vote grid 66.82%**, `nms-mean` 60.91%, union 60.92% | the decoder chosen per dataset on val (175) |
+| Sixth-Sense, one-sided scan (174), whole / stage 2 | **71.13% / 62.96%** against 67.94% / 60.91% | a Sixth-Sense drop-in, read on val, then trained with (176) |
+| JRDB, location filters on a standing robot (173) | best 2.18-2.74 FP per FN on stationary frames, 6.47 moving | **rejected again** |
+
+- **The one-sided scan** (each reading the median of the file's newest three pose-aligned scans where farther than it):
+  +3.19 pp end to end, by band 0-1 m 50.91 -> 49.90, 1-3 m 71.06 -> 74.94, 3-10 m 49.37 -> 49.30. A rule with no knob,
+  applied at test time to a memory trained on raw scans; Sixth-Sense's flicker (11.7-14.5% of consecutive readings past
+  0.5 m at 2-10 m) is the condition it is keyed to.
+- **The vote grid's lead** on Sixth-Sense is ranking, not reach: it covers fewer people at the floor (94.87 against 95.71%)
+  and scores 5.9 pp more AP. `nms-mean` was chosen on FROG alone in October.
+- **JRDB's filters** (settings swept on test): the detection-frequency map never beats 1.02 FP per FN; the background
+  from raw returns at a 0.9 hit rate removes 2,857 false positives for 1,041 people over 30 s on stationary frames (F1
+  67.74 -> 68.57%) and 220 for 34 on moving ones (75.34 -> 75.72%). Standing still did not make it markedly better, and
+  every rate sits near FROG's 1.90.
+- **Also closed from data on file**: readings at the range limit are 9.5% (FROG, Sixth-Sense), 12.0% (DROW) and 35.7%
+  (JRDB) -- nowhere rare, so excluding them from the loss stays rejected.
+
+**Built, tests first**: `one_sided` and `SixthSense_Dataset(denoise=)`, the `sixth-sense-circle-one-sided` view,
+`stage2_probe.py --dataset` (LFE's FROG-trained references on FROG alone), `persistence_jrdb.py`, and the queue
+(`test_last_reopen_checks.py` 9, `test_last_reopen_queue.py` 5); the dataset registry's test now lists the new view. The
+full suite passed before launch (2,940). The owner's deleted `email-data-request-plozza-et-al.md` is removed from the repo.
+
 ## Every band's errors by cause: ranking, not geometry; online adaptation on the camera rejected again; Sixth-Sense's scan flickers (2026-11-29)
 
 *keywords: item 168 closed, item 170 closed, item 171 closed, item 174, error_sources_frog error_sources_drow error_sources_jrdb error_sources_sixth_sense error_sources_cutout_drow error_sources_cutout_jrdb, fn_below_threshold, fp_on_no_one, sixth_sense_camera_agreement 85.4% 66.0%, adapt_sixth_sense, oracle-window, scan_anomalies_sixth-sense 14.5%, one-sided denoise*
