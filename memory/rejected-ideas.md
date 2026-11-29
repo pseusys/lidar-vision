@@ -601,6 +601,8 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **Run 2026-11-29 -- the AP cost is real on Sixth-Sense, and the one-sided rule repairs it.** The adopted detector scored on its fused scan through the one-sided median of the file's newest three (already in the current pose) reads **71.13% against 67.94%** whole (+3.19 pp), stage 2 62.96 against 60.91% (+2.05); by band, 1-3 m +3.9, 3-10 m flat, 0-1 m -1.0 (`results/{raw,one_sided}_sixth_sense_*.json`). No knob was set on test -- the rule has none -- but using it was. Proposed as a drop-in keyed to the measured condition, a fused scan that flickers and ships its own pose-aligned history: read on val, then trained with in phase 4's Sixth-Sense run (`TODO.md`). The temporal convolution itself stays rejected: a parameter-free rule took the gain first.
 
+**Read on val 2026-11-29 -- val disagrees**: on Sixth-Sense's crop the one-sided scan reads 85.95% whole against 86.97% raw (stage 2 81.88 / 82.75). The crop is the camera's view, under the front laser; the circle's gain may sit where the scan flickers, which is unmeasured. Not adopted as it stands; keying it to a reading's own measured flicker is the one form the owner's rule would accept.
+
 **Measured 2026-11-29 -- half met on Sixth-Sense** (`results/scan_anomalies_*.json`). The share of consecutive-frame readings that move by more than the 0.5 m match radius, 2-5 / 5-10 m: FROG 2.0 / 3.6%, DROW 4.4 / 5.3%, JRDB 3.4 / 5.9%, **Sixth-Sense 11.7 / 14.5%** (p90 668 mm and the 1 m cap); spikes 0.0105 per valid triple against 0.0023-0.0063. The fused scan -- two lasers' nearest returns binned per degree at 10 Hz -- flickers, and medians stay at 4-31 mm. Whether that costs AP is the clause still unmeasured; a test-time check of the one-sided rule the median denoiser's entry left untested is proposed (`TODO.md`).
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
@@ -735,6 +737,8 @@ coverage could sit below 98%.
 **Measured 2026-11-29 -- condition met on Sixth-Sense, a one-run check proposed (`TODO.md`).** People with any candidate within 0.5 m at the floor: FROG 99.33%, DROW 98.99%, JRDB 98.85%, **Sixth-Sense 95.95%** -- the full circle read through a stage 2 trained on the camera's 64 rays. Whether the vote grid reaches the 4% `nms-mean` misses there is `pool_coverage`'s one run.
 
 **Run 2026-11-29 -- the union stays rejected, and the vote grid alone is a finding** (`results/stage2_probe_sixth_sense.json`). At the floor the union reaches 19,009 of 19,861 people against `nms-mean`'s 19,008: one person. But on Sixth-Sense's full circle the vote grid **alone** reads **66.82% against `nms-mean`'s 60.91%** at stage 2 (64.53 against 59.27% at 0.3 m), though it reaches fewer people at the floor (94.87%) -- it ranks better rather than reaching further. `nms-mean` was chosen on FROG's six checkpoints in October and never on DROW's, JRDB's or Sixth-Sense's own val; choosing the decoder per dataset on val is proposed (`TODO.md`). Test-read, so not a choice.
+
+**Read on val 2026-11-29 -- `nms-mean` wins on all four** (FROG 77.33 against 74.43%, DROW 48.52 / 44.66, JRDB 65.03 / 57.54, Sixth-Sense's crop 82.75 / 79.72), at every beam spacing from 0.25 to 1 deg. The vote grid led only on Sixth-Sense's wrapped circle, a stage 2 read outside its training view -- one point, with no val. No opt-in proposed.
 
 ## A range-split candidate decoder, and the NMS radius with it
 

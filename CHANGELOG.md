@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The two val choices: `nms-mean` wins every val, and the one-sided scan loses on Sixth-Sense's val -- neither moves (2026-11-29)
+
+*keywords: items 175-176, queue_val_choices.py, queue_val_choices_e2e.py, decoder_val, DecodeSettings decoder vote-grid, --apply-decoder, sixth-sense-one-sided, sixth_sense_val_one_sided_whole 85.95, the owner's circumstance rule*
+
+**The owner's rule for the outcome** (2026-11-29): an opt-in component is argued as "in these circumstances use that",
+never "on this dataset this worked best" -- the detector is general-purpose -- and results go to the owner for a joint
+decision.
+
+**The decoder on every dataset's val** (`stage2_probe.py --split val`, stage 2 alone, person AP at 0.5 m):
+
+| val | beam spacing | `nms-mean` | vote grid | floor coverage, `nms-mean` / grid |
+| --- | ---: | ---: | ---: | --- |
+| FROG (every 25th frame) | 0.25 deg | **77.33%** | 74.43% | 95.04 / 91.58% |
+| DROW | 0.5 deg | **48.52%** | 44.66% | 94.65 / 87.56% |
+| JRDB | 0.33 deg | **65.03%** | 57.54% | 98.03 / 87.81% |
+| Sixth-Sense (the crop) | 1.0 deg | **82.75%** | 79.72% | 97.60 / 95.97% |
+
+`nms-mean` wins on all four, by 2.9-7.5 pp, at every beam spacing, so the end-to-end half ran nothing. The vote grid's
++5.9 pp on Sixth-Sense's test appears only on the wrapped full circle, where the crop-trained network reads 296 deg it
+never saw: the one circumstance in which it led is a stage 2 read outside its training view, which has no val to choose
+on and is one data point.
+
+**Sixth-Sense's one-sided scan on its val** (the crop): 85.95% whole against 86.97% raw, 81.88 against 82.75% at stage 2.
+Val disagrees with the full circle's test (+3.19), so the seed-0 retrain did not run. The crop is the camera's view, which
+the front laser covers; whether the circle's gain sits where the scan flickers is unmeasured.
+
+**Built, tests first** (`test_val_choices.py`, 9): `DecodeSettings.decoder` (`nms-mean` or `vote-grid`, stamped on a
+checkpoint as the merge radius is, off unless stamped, no old tag or number moved), `merge_radius_sweep.py
+--apply-decoder`, the `sixth-sense-one-sided` crop view, and the Sixth-Sense queue builders' `flags` / `circle`
+parameters (phase 4's defaults unchanged). The full suite passed before launch (2,953).
+
 ## The last three reopen checks: Sixth-Sense's one-sided scan +3.2 pp, its vote grid +5.9 at stage 2; JRDB's location filters rejected again (2026-11-29)
 
 *keywords: items 172-174 closed, items 175-176, stage2_probe --dataset, stage2_probe_sixth_sense, vote-grid 66.82, union 19009, one_sided, sixth-sense-circle-one-sided, one_sided_sixth_sense_whole 71.13, persistence_jrdb.py, background rate 0.9 2.74 FP per FN, limit beams 9.5-35.7%*
