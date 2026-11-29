@@ -17,8 +17,9 @@ carries its own dated status line. In short:
   margins are 1-2% of people; the parallel decoders' condition **is met on Sixth-Sense** (95.95% floor coverage, a one-run
   check proposed) and world-location persistence's **is met on JRDB** (its robot stands still 56.5% of the test, an
   experiment proposed);
-- **met, the data checked**: online adaptation, given Sixth-Sense's camera body tracker as a source of positives, whose
-  labels its test recording carries -- an experiment is proposed;
+- **met, measured, rejected again**: online adaptation on Sixth-Sense's camera tracker -- labels confined to the
+  camera's window hurt the memory even when correct (2026-11-29); the fine temporal convolution's jitter clause is
+  half met on Sixth-Sense's fused scan, its AP cost unmeasured;
 - **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
   temporal window (its detector is retired).
 
@@ -53,6 +54,19 @@ recording carries that tracker's output (`humans_presence_sensor`, `humans_dista
 OptiTrack's. Two cautions: the positives exist only inside the camera's 65 degrees, the region where both detectors read
 41-45%, and they come from another detector, so its misses become negatives -- which is why the proposal measures the
 tracker against OptiTrack first. Queued 2026-11-28 (`queue_sixth_sense_camera.py`).
+
+**Measured 2026-11-29 -- rejected again, on the window** (`results/sixth_sense_camera_agreement.json`, `results/adaptation/adapt_sixth_sense_*.json`, seed 0, the full circle against OptiTrack). Inside the camera's window the tracker finds 85.4% of OptiTrack's people, and 66.0% of its own are OptiTrack's (OptiTrack marks three people, so some of the rest may be real). Adapting from the frozen 68.32% (61.24% at stage 2), through this script's own live path:
+
+| arm | whole | stage 2 |
+| --- | ---: | ---: |
+| frozen | 68.32% | 61.24% |
+| memory, Adam 1e-4, the camera's labels | 62.87% (-5.45) | -- |
+| memory, the annotation cut to the window | 65.30% (-3.02) | -- |
+| memory, the annotation over the full circle | 69.19% (+0.87) | -- |
+| stage 2, SGD 1e-2, the camera's labels | 68.77% (+0.45) | 56.76% (-4.48) |
+| stage 2, the annotation cut to the window | 69.80% (+1.48) | 55.88% (-5.36) |
+
+**The window is the limit, not the tracker.** Correct labels confined to the camera's 65 deg cost the memory 3.0 pp and give stage 2's path at most +1.5 whole while stage 2 alone falls 5.4; the camera's own labels give +0.45, a tie, at -4.5 at stage 2. Even the full-circle annotation lifts the memory by 0.9 pp (JRDB's: 3.9). **Reopen only with labels over the whole scan** -- a 360-degree camera, or a person-tracking second laser -- and then on a dataset where the full oracle gains more than a point.
 
 ## An appearance embedding choosing the identity gallery's heir
 
@@ -584,6 +598,8 @@ will be asked for evidence you do not have", not "it is wrong".
 **What would reopen it.** A dataset whose checker report shows jitter comparable to the match radius, or spikes that are not motion, with a model trained on it that loses AP to that noise.
 
 **Status 2026-11-28: not met where checked.** JRDB's raw scans read clean (2026-11-27) and DROW's jitter is its 1 cm rounding; Sixth-Sense's fused two-laser scan is the one dataset the checker had not read; it reads it now (`--dataset sixth-sense`), queued 2026-11-28.
+
+**Measured 2026-11-29 -- half met on Sixth-Sense** (`results/scan_anomalies_*.json`). The share of consecutive-frame readings that move by more than the 0.5 m match radius, 2-5 / 5-10 m: FROG 2.0 / 3.6%, DROW 4.4 / 5.3%, JRDB 3.4 / 5.9%, **Sixth-Sense 11.7 / 14.5%** (p90 668 mm and the 1 m cap); spikes 0.0105 per valid triple against 0.0023-0.0063. The fused scan -- two lasers' nearest returns binned per degree at 10 Hz -- flickers, and medians stay at 4-31 mm. Whether that costs AP is the clause still unmeasured; a test-time check of the one-sided rule the median denoiser's entry left untested is proposed (`TODO.md`).
 
 ## Excluding beams at the range limit from stage 2's training loss: a tie, not needed
 

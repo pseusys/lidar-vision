@@ -337,7 +337,10 @@ positives beside and away from people) while the far band misses -- and an input
 over a hundred beams and a far one over a handful. One network across the whole scan is the design argued for here;
 whether a near-range and a far-range detector, or a range-conditioned head, would serve each band better is left as
 a proposal. It was not pursued because the measured gaps are moderate, the near band beats the cutout baseline on
-DROW, and the input-side and decode-side repairs screened for the near band moved it by about a point at stage 2.
+DROW, and the input-side and decode-side repairs screened for the near band moved it by about a point at stage 2 and
+tied end to end. Split by cause, the errors are the same in every band: people whose candidate scored below the
+threshold, and confident detections on no one, a ranking failure rather than a geometric one; only where the scan is
+thinnest -- under 1 m on DROW, beyond 3 m on Sixth-Sense -- do people go missing for want of any candidate.
 
 ## Reproducing every number in this document
 

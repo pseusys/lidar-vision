@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Every band's errors by cause: ranking, not geometry; online adaptation on the camera rejected again; Sixth-Sense's scan flickers (2026-11-29)
+
+*keywords: item 168 closed, item 170 closed, item 171 closed, item 174, error_sources_frog error_sources_drow error_sources_jrdb error_sources_sixth_sense error_sources_cutout_drow error_sources_cutout_jrdb, fn_below_threshold, fp_on_no_one, sixth_sense_camera_agreement 85.4% 66.0%, adapt_sixth_sense, oracle-window, scan_anomalies_sixth-sense 14.5%, one-sided denoise*
+
+**Every band's errors by cause** (`queue_reopen_audit.py`'s `error_sources_*`, whole detectors and the two cutouts, each at
+its own peak-F1 threshold, misses and false positives a frame):
+
+| detector, band | misses | of which scored below the threshold | absent | false positives | of which on no one |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FROG, 0-1 / 1-3 / 3-10 m | 0.009 / 0.099 / 0.378 | 0.001 / 0.066 / 0.308 | 0.003 / 0.002 / 0.023 | 0.014 / 0.172 / 0.677 | 0.009 / 0.111 / 0.558 |
+| DROW, 0-1 / 1-3 / 3-10 / 10+ m | 0.015 / 0.103 / 0.145 / 0.054 | 0.005 / 0.082 / 0.137 / 0.051 | 0.010 / 0.013 / 0.003 / 0.001 | 0.011 / 0.063 / 0.072 / 0.013 | 0.005 / 0.036 / 0.041 / 0.013 |
+| JRDB, 0-1 / 1-3 / 3-10 / 10+ m | 0.050 / 0.438 / 1.684 / 0.164 | 0.017 / 0.382 / 1.499 / 0.145 | 0.017 / 0.017 / 0.082 / 0.015 | 0.216 / 1.066 / 1.126 / 0.027 | 0.121 / 0.607 / 0.874 / 0.026 |
+| Sixth-Sense, 0-1 / 1-3 / 3-10 m | 0.017 / 0.346 / 0.318 | 0.016 / 0.294 / 0.200 | 0.001 / 0.034 / 0.092 | 0.007 / 0.660 / 0.296 | 0.000 / 0.556 / 0.292 |
+| cutout, DROW, 0-1 / 1-3 / 3-10 / 10+ m | 0.023 / 0.132 / 0.161 / 0.052 | 0.007 / 0.111 / 0.131 / 0.047 | 0.015 / 0.012 / 0.007 / 0.000 | 0.022 / 0.075 / 0.111 / 0.030 | 0.017 / 0.057 / 0.099 / 0.028 |
+| cutout, JRDB, 0-1 / 1-3 / 3-10 / 10+ m | 0.085 / 0.608 / 1.783 / 0.162 | 0.044 / 0.466 / 0.713 / 0.076 | 0.033 / 0.038 / 0.888 / 0.082 | 0.018 / 0.569 / 1.142 / 0.332 | 0.007 / 0.328 / 0.958 / 0.324 |
+
+- **The answer to the owner's question: the same two causes lead in every band, near and far, on every dataset** -- a
+  person whose candidate inside 0.5 m scored below the threshold (63-94% of the misses past 1 m) and a confident
+  detection on no one (56-99% of the false positives). Displaced detections and duplicates are a few percent each. Range
+  changes how many errors there are, not their kind, so nothing range-specific is indicated; range-specialised
+  detectors are written up as future work (`docs/PAPER.md`), as the owner set.
+- **The exceptions are the scan's, not the model's**: under 1 m on DROW both detectors miss mostly for want of any
+  candidate (ours 0.010 of 0.015, the cutout 0.015 of 0.023), and beyond 3 m on Sixth-Sense 29% of the misses are absent.
+- **The far lead over the cutout, explained**: beyond 3 m on JRDB the cutout proposes nothing for half its misses (0.888 of
+  1.783 a frame), where TAKHeLiPeD has the candidate and ranks it low (1.499 of 1.684).
+
+**Online adaptation on Sixth-Sense's camera** (`queue_sixth_sense_camera.py`, seed 0, the full circle against OptiTrack):
+the tracker finds 85.4% of OptiTrack's people inside the window (0-1 / 1-3 / 3+ m: 83.9 / 89.9 / 64.5%), and 66.0% of its
+own are OptiTrack's (OptiTrack marks three people). From the frozen 68.32% (stage 2 61.24%): the memory on the camera's
+labels 62.87%, on the window-cut annotation 65.30%, on the full-circle annotation 69.19%; stage 2 on the camera's labels
+68.77% (stage 2 56.76%), on the window-cut annotation 69.80% (55.88%). **Rejected again**: labels confined to the
+camera's window hurt the memory even when correct, and give stage 2's path at most +1.5 whole while stage 2 falls 5.4;
+the camera's own labels tie. Reopen only with labels over the whole scan (`memory/rejected-ideas.md`).
+
+**The scan checker on Sixth-Sense**: consecutive-frame readings that move by more than 0.5 m, at 2-5 / 5-10 m, are 11.7 /
+14.5% of the fused scan's against 2.0-4.4 / 3.6-5.9% on FROG, DROW and JRDB, with 2-4 times their spikes; medians stay at
+4-31 mm. The fine temporal convolution's jitter clause is half met; whether the flicker costs AP is proposed as a
+test-time check (`TODO.md`).
+
 ## The rejected ideas' reopen conditions measured: two met (Sixth-Sense's floor coverage, JRDB's standing robot), the rest stay rejected (2026-11-29)
 
 *keywords: item 170 (a)-(f), item 172, item 173, reopen_audit floor_coverage displaced close_pairs stationary_share, slot_rules_frog slot_rules_drow slot_rules_jrdb, recovery_jrdb 84.6%, JRDB 56.5% stationary, Sixth-Sense 95.95% floor coverage, near_range_drow_near_merge_whole 75.58, resumed after a reboot, Steam disk*

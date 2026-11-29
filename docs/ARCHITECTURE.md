@@ -762,6 +762,18 @@ cut, 2026-11-27). AP at 0.5 m, seed 0:
   do not move the near band or its false positives (`memory/rejected-ideas.md`). The remaining lever is the decode: a
   merge radius that widens near the robot. Circular padding, adopted for full circles, already gains +2.8 / +11.8 pp
   under 1.5 m at stage 2.
+- **That merge was screened and ties** (2026-11-28): JRDB 77.65% retrained against 77.32%, DROW 75.58% against 75.48%;
+  it stays a plug-in, off (`DecodeSettings.near_m`). The near false positives belong to stage 2 and do not fall with it.
+- **Every band's errors by cause** (2026-11-29, `range_bands`, each detector at its own peak-F1 threshold): the same two
+  causes lead under 1 m, between 1 and 3 m and beyond 3 m, on all four datasets -- **a person with a candidate inside
+  0.5 m that scored below the threshold** (63-94% of the misses past 1 m) and **a confident detection on no one** (56-99%
+  of the false positives). Displaced detections, duplicates and people with no candidate at all are each a few percent.
+  The exceptions are where the scan gives too little: under 1 m on DROW, where both detectors miss mostly by having no
+  candidate, and beyond 3 m on Sixth-Sense (29% absent). So the near and the far band fail by the detector's ranking,
+  not by its grouping or its reach -- no range-specific mechanism is indicated, which is why range-specialised detectors
+  are written up as future work (`PAPER.md`). **The far band's lead over the cutout has a cause too**: beyond 3 m on JRDB
+  the cutout misses mostly by proposing nothing (0.89 of its 1.78 misses a frame are absent), where TAKHeLiPeD has a
+  candidate and ranks it low (1.50 of 1.68).
 
 ### 6.4 FROG under the same stage-3 changes
 
