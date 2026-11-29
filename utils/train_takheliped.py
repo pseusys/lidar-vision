@@ -343,6 +343,11 @@ def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mo
     return SixthSense_Dataset(split=split, view="circle", verbose=False)
 
 
+def _sixth_sense_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The camera's crop through `one_sided`, every split: training and val read the same rule as the circle's test."""
+    return SixthSense_Dataset(split=split, view="crop", verbose=False, denoise="one-sided")
+
+
 def _sixth_sense_circle_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The same full circle, each scan through `one_sided` over its newest three: whether the fused scan's
     frame-to-frame flicker costs accuracy, read with no training."""
@@ -380,7 +385,9 @@ SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, sou
 SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)
-DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED)}
+SIXTH_SENSE_ONE_SIDED = replace(SIXTH_SENSE, name="sixth-sense-one-sided", loader=_sixth_sense_one_sided_loader)
+DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED,
+                                         SIXTH_SENSE_ONE_SIDED)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged
@@ -1008,11 +1015,15 @@ class DecodeSettings:
 
     `near_m` and `near_radius_m` widen the person's radius near the robot: a kept person vote nearer the sensor than
     `near_m` suppresses within `near_radius_m`. On JRDB a near person was being decoded twice (`CHANGELOG.md`,
-    2026-11-28). The person alone, since that is the class the reading was made on; `near_m` 0 is off."""
+    2026-11-28). The person alone, since that is the class the reading was made on; `near_m` 0 is off.
+
+    `decoder` is the person's decoder: `nms-mean`, or DROW's `vote-grid`, which read 5.9 pp more AP at stage 2 on
+    Sixth-Sense's full circle (2026-11-29) and is chosen per dataset on val."""
     radii_m: Tuple[float, ...] = ()
     cross_class_m: float = 0.0
     near_m: float = 0.0
     near_radius_m: float = 0.0
+    decoder: str = "nms-mean"
 
     def radius(self, c: int) -> float:
         if not self.radii_m:
@@ -1021,13 +1032,14 @@ class DecodeSettings:
 
     @property
     def is_default(self) -> bool:
-        return all(r == NMS_DIST_M for r in self.radii_m) and self.cross_class_m == 0.0 and self.near_m <= 0
+        return all(r == NMS_DIST_M for r in self.radii_m) and self.cross_class_m == 0.0 and self.near_m <= 0 and self.decoder == "nms-mean"
 
     @property
     def tag(self) -> str:
         radii = "-".join(f"{r:g}" for r in self.radii_m) or f"{NMS_DIST_M:g}"
         near = f"-near{self.near_m:g}-{self.near_radius_m:g}" if self.near_m > 0 else ""
-        return f"merge-{radii}-x{self.cross_class_m:g}{near}"
+        grid = "-grid" if self.decoder == "vote-grid" else ""
+        return f"merge-{radii}-x{self.cross_class_m:g}{near}{grid}"
 
 
 def decode_settings(args: Dict[str, str]) -> DecodeSettings:
@@ -1036,7 +1048,7 @@ def decode_settings(args: Dict[str, str]) -> DecodeSettings:
     near = args.get("near_merge_m")
     near_m, near_radius_m = (0.0, 0.0) if near in (None, "None") else (float(v) for v in literal_eval(near))
     return DecodeSettings(() if radii in (None, "None") else tuple(float(r) for r in literal_eval(radii)),
-                          float(args.get("cross_class_m", 0.0)), near_m, near_radius_m)
+                          float(args.get("cross_class_m", 0.0)), near_m, near_radius_m, args.get("decoder", "nms-mean"))
 
 
 def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
@@ -1048,7 +1060,7 @@ def stamp_decode(source: Path, settings: DecodeSettings) -> Path:
     checkpoint = torch.load(source, map_location="cpu", weights_only=False)
     checkpoint["args"] = {**checkpoint.get("args", {}), "merge_radii_m": str(list(settings.radii_m)),
                           "cross_class_m": str(settings.cross_class_m),
-                          "near_merge_m": str([settings.near_m, settings.near_radius_m])}
+                          "near_merge_m": str([settings.near_m, settings.near_radius_m]), "decoder": settings.decoder}
     target = source.with_name(f"{source.stem}.{settings.tag}.pth")
     torch.save(checkpoint, target)
     return target
@@ -1163,6 +1175,8 @@ def person_detections(clean: np.ndarray, angles: np.ndarray, prob: np.ndarray, v
     probability is the one column, so a binary head decodes at its stamped settings too."""
     if settings.is_default:
         return decode_frame(clean, angles, prob, votes)
+    if settings.decoder == "vote-grid":
+        return np.asarray(decode_votes(clean, angles, prob, votes), np.float64).reshape(-1, 3)
     probs = prob[:, None] if probs is None else np.where(clean[:, None] < max_range_m, probs, 0.0)
     rows = joint_decode(clean, angles, probs, votes, settings)
     return rows[rows[:, 0] == 0][:, 1:]

@@ -171,6 +171,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="with --near-m: the radii a person vote nearer than that range suppresses within")
     ap.add_argument("--apply-near", type=float, nargs=2, default=(0.0, 0.0), metavar=("NEAR_M", "RADIUS"),
                     help="with --apply or --score-at: the person's near-range merge")
+    ap.add_argument("--apply-decoder", choices=("nms-mean", "vote-grid"), default="nms-mean",
+                    help="with --apply or --score-at: the person's decoder")
     ap.add_argument("--range-edges", type=float, nargs="*", default=[],
                     help="also read the person's test detections band by band of range at these edges, default and chosen")
     ap.add_argument("--out", type=Path, required=True)
@@ -180,7 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     if args.apply is not None:
-        settings = DecodeSettings(tuple(args.apply), args.apply_cross, *args.apply_near)
+        settings = DecodeSettings(tuple(args.apply), args.apply_cross, *args.apply_near, args.apply_decoder)
         stamped = [] if settings.is_default else [str(stamp_decode(p, settings)) for p in [args.stage2, *args.stamp]]
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(dict(applied=settings.tag, stamped=stamped), indent=1), encoding="utf-8")

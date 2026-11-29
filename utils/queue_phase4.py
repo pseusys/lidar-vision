@@ -169,15 +169,16 @@ def _sixth_sense_runs(seed: int, name: str = SIXTH_SENSE_NAME) -> Tuple[Path, Li
     return CHECKPOINTS / f"{name}_s{seed}", [CHECKPOINTS / f"{name}_fold{k}_s{seed}" for k in range(2)]
 
 
-def sixth_sense(seed: int, name: str = SIXTH_SENSE_NAME, plug_ins: Tuple[str, ...] = ENCLOSED) -> Tuple[List[Job], Job]:
+def sixth_sense(seed: int, name: str = SIXTH_SENSE_NAME, plug_ins: Tuple[str, ...] = ENCLOSED,
+                flags: Tuple[str, ...] = SIXTH_SENSE) -> Tuple[List[Job], Job]:
     """One seed's stage 2, its two fold networks and its memory. `name` and `plug_ins` give another stage-2 recipe its
-    own runs: the frozen FROG stage 2 is `plug_ins=()`."""
+    own runs: the frozen FROG stage 2 is `plug_ins=()`; `flags` reads another view of the crop, the one-sided one."""
     full, folds = _sixth_sense_runs(seed, name)
     jobs = [Job(name=run.name, outputs=(run / "step2_results.json",),
-                cli=("train_takheliped.py", "step2", *SIXTH_SENSE, *SIXTH_SENSE_RECIPE, *plug_ins, *fold, "--seed", str(seed),
+                cli=("train_takheliped.py", "step2", *flags, *SIXTH_SENSE_RECIPE, *plug_ins, *fold, "--seed", str(seed),
                      "--out-dir", str(run), "--resume"))
             for run, fold in [(full, ()), *((run, ("--fold", str(k), "--folds", "2")) for k, run in enumerate(folds))]]
-    memory = stage3(sixth_sense_stage3_name(seed, name), full / BEST, [run / BEST for run in folds], *SIXTH_SENSE, *FLOOR, *JRDB_FROZEN,
+    memory = stage3(sixth_sense_stage3_name(seed, name), full / BEST, [run / BEST for run in folds], *flags, *FLOOR, *JRDB_FROZEN,
                     "--chunk-s", "10", seed=seed, needs=tuple(run.name for run in (full, *folds)))
     return jobs, memory
 
@@ -194,7 +195,8 @@ def sixth_sense_score(seed: int, view: str, flags: Tuple[str, ...], memory: bool
                     "--test-strides", "1", "5", "--out", str(out)))
 
 
-def sixth_sense_readings(seed: int, trained: bool = True, name: str = SIXTH_SENSE_NAME, tag: str = "") -> Tuple[Job, Job, List[Job], Job]:
+def sixth_sense_readings(seed: int, trained: bool = True, name: str = SIXTH_SENSE_NAME, tag: str = "",
+                         flags: Tuple[str, ...] = SIXTH_SENSE, circle: Tuple[str, ...] = SIXTH_SENSE_CIRCLE) -> Tuple[Job, Job, List[Job], Job]:
     """One seed's calibration, its wrap stamp, its four scores (crop and wrapped circle, whole and stage 2) and its window
     reading. `trained` says whether this queue trains the seed, which is what the first two wait on; `name` and `tag`
     read another recipe's runs into files of its own."""
@@ -208,8 +210,8 @@ def sixth_sense_readings(seed: int, trained: bool = True, name: str = SIXTH_SENS
     stamp_job = Job(name=f"{full.name}_circular", outputs=(full / WRAPPED,), needs=(full.name,) if trained else (),
                     cli=("stamp_circular.py", str(full / BEST)))
     both = (calibration.name, stamp_job.name)
-    scores = [sixth_sense_score(seed, "crop", SIXTH_SENSE, memory, full / BEST, (calibration.name,), run, tag) for memory in (True, False)] + \
-             [sixth_sense_score(seed, "circle_wrapped", SIXTH_SENSE_CIRCLE, memory, full / WRAPPED, both, run, tag) for memory in (True, False)]
+    scores = [sixth_sense_score(seed, "crop", flags, memory, full / BEST, (calibration.name,), run, tag) for memory in (True, False)] + \
+             [sixth_sense_score(seed, "circle_wrapped", circle, memory, full / WRAPPED, both, run, tag) for memory in (True, False)]
     out = RESULTS / f"sixth_sense_{tag}window_s{seed}.json"
     window = Job(name=f"sixth_sense_{tag}window_s{seed}", outputs=(out,), needs=both,
                  cli=("sixth_sense_window.py", "--stage2", str(full / WRAPPED), "--memory", str(memory_of(name)), "--out", str(out)))
