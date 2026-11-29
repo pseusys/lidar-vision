@@ -139,6 +139,27 @@ def one_sided(history: NDArray) -> NDArray:
     return np.minimum(history[:, 0], np.median(history[:, :3], axis=1)).astype(np.float32)
 
 
+#: A ray is smoothed by `one_sided_gated` only past this flicker: above every range band of FROG, DROW and JRDB (2-6% of
+#: consecutive readings past 0.5 m), fixed before the gated rule was read (2026-11-29).
+FLICKER_GATE = 0.06
+
+
+def ray_flicker(scans: NDArray, no_return_m: float = 9.999, jump_m: float = 0.5) -> NDArray:
+    """Each ray's share `[N]` of consecutive valid readings `[R, N]` that move by more than `jump_m` -- the scan checker's
+    measure, per ray. A sensor property a robot can read off its own scan as it runs."""
+    scans = np.asarray(scans, np.float64)
+    valid = (scans[1:] < no_return_m) & (scans[:-1] < no_return_m)
+    jumps = (np.abs(np.diff(scans, axis=0)) > jump_m) & valid
+    return jumps.sum(axis=0) / np.maximum(valid.sum(axis=0), 1)
+
+
+def one_sided_gated(history: NDArray, flicker: NDArray, gate: float = FLICKER_GATE) -> NDArray:
+    """`one_sided` on the rays whose `flicker` exceeds `gate`, every other ray its own reading: the rule keyed to the
+    circumstance it is for, not to a dataset."""
+    history = np.asarray(history, np.float32)
+    return np.where(np.asarray(flicker)[None] > gate, one_sided(history), history[:, 0]).astype(np.float32)
+
+
 def crop_angles(n_rays: int = CROP_RAYS) -> NDArray:
     """The crop's bearings in its own frame, symmetric about the camera: -31.5 to +31.5 deg for its 64 rays."""
     return np.radians(np.arange(n_rays) - (n_rays - 1) / 2).astype(np.float32)
@@ -172,7 +193,8 @@ class SixthSense_Dataset(Logging):
     labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on the test split and the
                tracker elsewhere. The tracker's people exist inside the camera's view alone, which `camera_masks` keeps
                per row `[R, 360]` for either view
-    denoise  : None, the row's own scan; or `one-sided`, `one_sided` over its newest three
+    denoise  : None, the row's own scan; `one-sided`, `one_sided` over its newest three; or `one-sided-gated`, that rule
+               on the rays whose flicker over the recording exceeds `FLICKER_GATE` (`one_sided_gated`)
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
@@ -189,8 +211,8 @@ class SixthSense_Dataset(Logging):
         if missing:
             raise FileNotFoundError(f"Sixth-Sense recordings missing: {missing[:3]}... -- download and unpack Zenodo "
                                     "10.5281/zenodo.14936069 there (memory/commands.md)")
-        if denoise not in (None, "one-sided"):
-            raise ValueError(f"denoise is None or 'one-sided', not {denoise!r}")
+        if denoise not in (None, "one-sided", "one-sided-gated"):
+            raise ValueError(f"denoise is None, 'one-sided' or 'one-sided-gated', not {denoise!r}")
         if labels not in (None, "optitrack", "sensor"):
             raise ValueError(f"labels is 'optitrack' or 'sensor', not {labels!r}")
         source = labels or ("optitrack" if split == "test" else "sensor")
@@ -198,8 +220,13 @@ class SixthSense_Dataset(Logging):
         self.det_id, self.det_wp, self.idet2iscan = [], [], []
         for path in self.filenames:
             with h5py.File(path, "r") as f:
-                fused = (np.asarray(f["scan_virtual_history"][:, 0, :], np.float32) if denoise is None    # the row's own scan
-                         else one_sided(f["scan_virtual_history"][:, :3, :]))
+                history = f["scan_virtual_history"]
+                if denoise is None:
+                    fused = np.asarray(history[:, 0, :], np.float32)       # the row's own scan
+                elif denoise == "one-sided":
+                    fused = one_sided(history[:, :3, :])
+                else:
+                    fused = one_sided_gated(history[:, :3, :], ray_flicker(np.asarray(history[:, 0, :], np.float32)))
                 mask = np.asarray(f["camera_fov_mask"][:])
                 offset = label_offset(mask, f["tf_azure_kinect_depth_camera_link_wrt_base_link"][:])
                 base = np.asarray(f["tf_base_link_wrt_odom"][:], np.float64)

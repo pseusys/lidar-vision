@@ -343,6 +343,11 @@ def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mo
     return SixthSense_Dataset(split=split, view="circle", verbose=False)
 
 
+def _sixth_sense_circle_gated_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The full circle with `one_sided` on the rays whose flicker over the recording exceeds `FLICKER_GATE` alone."""
+    return SixthSense_Dataset(split=split, view="circle", verbose=False, denoise="one-sided-gated")
+
+
 def _sixth_sense_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The camera's crop through `one_sided`, every split: training and val read the same rule as the circle's test."""
     return SixthSense_Dataset(split=split, view="crop", verbose=False, denoise="one-sided")
@@ -386,8 +391,9 @@ SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beam
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)
 SIXTH_SENSE_ONE_SIDED = replace(SIXTH_SENSE, name="sixth-sense-one-sided", loader=_sixth_sense_one_sided_loader)
+SIXTH_SENSE_CIRCLE_GATED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided-gated", loader=_sixth_sense_circle_gated_loader)
 DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED,
-                                         SIXTH_SENSE_ONE_SIDED)}
+                                         SIXTH_SENSE_ONE_SIDED, SIXTH_SENSE_CIRCLE_GATED)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged
@@ -1948,6 +1954,25 @@ def range_bands(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], edges: 
                                      fn_per_frame=count["fn"] / n, fp_beside_a_person_per_frame=count["beside"] / n,
                                      fp_on_no_one_per_frame=count["no_one"] / n, detections_per_frame=count["kept"] / n,
                                      **{f"{c}_per_frame": count[c] / n for c in causes})
+    return out
+
+
+def sector_bands(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], n_sectors: int = 12,
+                 radius: float = MATCH_RADIUS_M) -> Dict[str, Dict[str, float]]:
+    """`frames` scored sector by sector of bearing (phi = atan2(-x, y)), `n_sectors` equal ones from -180 deg: each
+    sector's labels and detections cut alike and scored by `score_detections`, as `range_bands` cuts by range."""
+    edges = np.linspace(-np.pi, np.pi, n_sectors + 1)
+    out: Dict[str, Dict[str, float]] = {}
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        cut = []
+        for scores, xy, gt in frames:
+            scores, xy = np.asarray(scores, np.float64).reshape(-1), np.asarray(xy, np.float64).reshape(-1, 2)
+            gt = np.asarray(gt, np.float64).reshape(-1, 2)
+            d_phi, g_phi = np.arctan2(-xy[:, 0], xy[:, 1]), np.arctan2(-gt[:, 0], gt[:, 1])
+            d_in, g_in = (d_phi >= lo) & (d_phi < hi), (g_phi >= lo) & (g_phi < hi)
+            cut.append((scores[d_in], xy[d_in], gt[g_in]))
+        row = score_detections(cut, radius) if sum(len(g) for _, _, g in cut) else dict(ap=float("nan"), people=0)
+        out[f"{np.degrees(lo):g}-{np.degrees(hi):g}"] = dict(ap=float(row["ap"]), people=int(row["people"]))
     return out
 
 
