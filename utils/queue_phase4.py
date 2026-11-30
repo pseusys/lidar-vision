@@ -44,6 +44,7 @@ from queue_jrdb import BEST, FROZEN as JRDB_FROZEN, JRDB, LIMIT, RECIPE as JRDB_
 from queue_phase2 import ENCLOSED
 from queue_position_norm_k5 import FROZEN as DROW_FROZEN, VAL_CHOSEN, val_chosen
 from queue_pre_phase3 import drow_stage2
+from queue_stage2_screens import FLAKY_GPU_TEST
 from run_queue import CHECKPOINTS, REPO, Job, main
 
 #: The two settings the last checks decide (2026-11-25): JRDB's merge radius if its end-to-end check adopts one, and
@@ -63,7 +64,9 @@ FEATURELESS = ("--no-candidate-features",)
 FLOOR = ("--min-epochs", "45")
 FROG_STAGE2 = ("--checkpoint-every", "0.25", "--no-aggregator", "--label-sigma-m", "0.3")
 RESULTS = REPO / "results"
-GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)
+#: The full suite but the one GPU test that segfaults on a busy device, as every queue since the screens deselects it
+#: (`queue_stage2_screens.FLAKY_GPU_TEST`): a gate that failed on it would stop the whole phase before its first job.
+GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider", "--deselect", FLAKY_GPU_TEST), cwd=REPO)
 
 
 def _tag(values: Tuple[str, ...], cross: str = "0") -> str:

@@ -38,6 +38,17 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Items 175 and 176 closed by the owner: `nms-mean` everywhere, the one-sided scan off (2026-11-30)
+
+*keywords: item 175 closed, item 176 closed, nms-mean, vote-grid, one_sided, FLICKER_GATE, the owner's circumstance rule*
+
+**The owner's decisions**: the decoder stays `nms-mean` on every dataset, with no opt-in -- it won every dataset's val at
+every beam spacing, and the vote grid's one lead (Sixth-Sense's wrapped circle) is a network read outside its training
+view, which no val can choose on. The one-sided scan is closed: val is against it and no measured circumstance -- the
+scan's flicker included -- predicts where it helps. Both stay in the code, off (`DecodeSettings.decoder`,
+`SixthSense_Dataset(denoise=)`), and the write-up reports the one-sided rule's +3.2 pp on Sixth-Sense's test circle as a
+gain val does not reproduce and nothing measured explains.
+
 ## The one-sided scan's circumstance tested: Sixth-Sense's flicker is uniform, and the gain does not follow it (2026-11-29)
 
 *keywords: item 176 (b), sixth_sense_flicker.py, queue_flicker.py, ray_flicker, FLICKER_GATE 0.06, one_sided_gated, sixth-sense-circle-one-sided-gated, sector_bands, spearman 0.25, the decoder confirmed (owner)*

@@ -219,3 +219,10 @@ class TestTheIdentityReadings:
     def test_they_run_before_the_latency_sweep(self):
         first_timed = min(i for i, j in enumerate(q.JOBS) if j.cli[:2] == ("tracking_baselines.py", "latency"))
         assert all(q.JOBS.index(j) < first_timed for j in self.replays())
+
+
+def test_the_gate_leaves_out_the_one_flaky_gpu_test_as_every_other_queue_does():
+    """Phase 4 is ~80 h behind one gate; the DR-SPAAM-on-JRDB training test segfaults on a busy GPU (2026-11-28), and a
+    gate that failed on it would stop the whole phase before its first job."""
+    from queue_stage2_screens import FLAKY_GPU_TEST
+    assert "--deselect" in q.GATE.cli and q.GATE.cli[q.GATE.cli.index("--deselect") + 1] == FLAKY_GPU_TEST
