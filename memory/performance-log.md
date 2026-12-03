@@ -38,8 +38,8 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | Li2Former | published | 76.4% *(paper, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
-| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **28.9%**¹⁶ *(DROW drop-in 42.8%¹⁶; one seed 2026-11-05 29.5%¹⁴)* | **82.8%**¹² *(superseded recipe 82.2%⁹; old recipe 77.7%⁴)* | **59.7%**¹⁵ |
-| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **43.8%**¹⁶ *(DROW drop-in **62.3%**¹⁶; one seed 2026-11-05 46.0%¹⁴)* | **86.3%**¹² *(superseded architecture 86.0%¹¹; with the coasting head 85.9%⁹; old recipe 83.3%⁵)* | **59.3%**¹⁵ |
+| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **57.96 +- 2.10%**¹⁷ *(five seeds; before phases 1-3: 28.9%¹⁶)* | **82.79 +- 0.10%**¹⁷ *(three seeds; the freeze 82.8%¹²)* | **71.25 +- 1.08%**¹⁷ *(three seeds; one seed 2026-11-14: 59.7%¹⁵)* |
+| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **73.48 +- 2.61%**¹⁷ *(five seeds; phase 3's seed 0 alone 75.48%; before phases 1-3: 43.8%¹⁶)* | **87.56 +- 0.11%**¹⁷ *(three seeds; the freeze 86.3%¹²)* | **76.03 +- 1.01%**¹⁷ *(three seeds; one seed 2026-11-14: 59.3%¹⁵)* |
 
 **DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the frozen detector clears it by 10.7 pp.**
 That margin was **7.7 pp** while this file still led with the old recipe's 83.3%, and the sentence outlived the number by three weeks -- which is the failure the stale-number audit existed to fix and the reason each cell here now carries the configuration it was measured on.
@@ -92,6 +92,11 @@ When quoting FROG, always say which `d`.
 ⁰ **The algorithm is not this project's**: `AlgorithmicDetector` is the two-tier leg+chest clustering-and-tracking detector written by **prof. O. Aycard**, ported here from his C++ (`library/cpp_core/sources/detector.cpp`, "Written by O. Aycard").
 Credit it as his in anything published from this repo; only the pybind11 binding, the Python wrapper and the evaluation harness around it are ours.
 It is a classical reference point, not a baseline taken from any of the papers compared here (`../docs/RESEARCH.md` §2.1), and the formal reference to cite is `../TODO.md` §A.
+
+¹⁷ **Phase 4, the final architecture at its final seeds, 2026-12-03** (`CHANGELOG.md`): mean +- sd over seeds (FROG
+`official` 3, DROW `official` 5, JRDB 3), each seed's calibrated memory and its own stage 2, every annotated test frame,
+person AP at 0.5 m; JRDB with circular padding. Every seed, the second partitions, Sixth-Sense, the phantoms, identity and
+the matched speed sweep are in [Phase 4](#phase-4-the-final-architecture-at-its-final-seeds-2026-12-03) below.
 
 ¹⁶ **DROW-native, 2026-11-16/17** (`CHANGELOG.md`), at DROW's own radii (0.35 / 0.6 / 0.4 m) and its 29.99 m limit, every annotated test frame.
 The plain cells are the frozen architecture: stage 2 at five seeds, 28.92%; the whole detector at seeds 0-1, each on its stage 2's val-chosen weights (`average_checkpoints.py --val-chosen`), 43.82%.
@@ -506,6 +511,65 @@ Three by-products worth keeping:
 
 Their metric also reports **peak F1 52.5% and EER 52.3%** at `d = 0.5` (48.9% and 48.5% at `d = 0.3`), which are the first
 such figures for any detector in this project and have no published counterpart: their paper quotes AP alone.
+
+## Phase 4: the final architecture at its final seeds (2026-12-03)
+
+*keywords: phase 4, mean sd over seeds, every seed, calibrated operating point, phantoms, IDF1, matched latency sweep, Sixth-Sense crop circle tracker*
+
+`queue_phase4.py`, 229 jobs, 2026-11-30 to 2026-12-03 (`CHANGELOG.md`). Every annotated test frame, person AP at 0.5 m,
+mean +- sd over seeds; the whole detector is each seed's calibrated memory on its own stage 2, and calibration moves the
+operating point, never AP. Peak F1 and EER are the whole detector's; the operating point is the calibrated threshold's.
+
+| dataset (seeds) | whole, AP 0.5 m | AP 0.3 m | peak F1 | EER | stage 2 alone | precision / recall | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| FROG `official` (3) | **87.56 +- 0.11** | 86.44 +- 0.09 | 79.87 | 79.56 | 82.79 +- 0.10 | 77.3 / 82.5 | 0.744 |
+| DROW `official` (5) | **73.48 +- 2.61** | 66.76 +- 2.33 | 69.36 | 68.49 | 57.96 +- 2.10 | 71.2 / 66.8 | 0.222 |
+| JRDB, circular padding (3) | **76.03 +- 1.01** | 71.22 +- 0.76 | 69.87 | 69.72 | 71.25 +- 1.09 | 72.8 / 66.9 | 1.885 |
+| Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 +- 4.75 | 66.15 | 64.18 | 62.35 +- 1.51 | 33.1 / 93.5 | 4.526 |
+| Sixth-Sense, camera crop vs OptiTrack (3) | 29.62 +- 3.82 | 26.41 +- 3.84 | 43.48 | 39.17 | 40.07 +- 1.71 | 23.7 / 77.2 | 0.867 |
+| FROG `balanced` (1) | **84.14** | 83.04 | 77.82 | 77.75 | 77.89 | 78.1 / 77.3 | 0.560 |
+| DROW `geometry-balanced` (1) | **71.66** | 65.53 | 69.37 | 68.31 | 60.03 | 74.0 / 64.9 | 0.290 |
+
+Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.90; DROW 75.48 / 75.93 / 71.81 / 74.41 /
+69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
+67.94 / 58.87 / 65.06 and 60.91 / 63.93 / 62.21, its crop 25.92 / 29.41 / 33.54 and 38.44 / 41.84 / 39.94.
+
+- **Phase 3's single-seed figures were high draws on two datasets.** DROW's 75.48% was seed 0, second best of five; the
+  spread is mostly stage 2's, whose ranking the whole detector follows across seeds 1-4. Sixth-Sense's memory gain of
+  +7.03 pp on the circle was seed 0's; over three seeds it is +1.6 pp (+7.03 / -5.06 / +2.85), inside the spread.
+- **Sixth-Sense's test is not yet read in its training setup.** Its crop is cut like train's and val's but scored
+  against OptiTrack (three marked people) where they carry the head camera's tracker labels, and it reads ~30% whole
+  against ~87% on val; the matched read is queued as `queue_sixth_sense_tracker.py` with its condition in `TODO.md`. Until
+  it runs, neither Sixth-Sense row is the dataset's figure.
+- **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
+  walker 45.83, any object 67.83%. `geometry-balanced`'s walker reads 4.72% (one seed), every other class in line.
+
+**Phantoms**, false detections per person-free frame at the calibrated threshold 0.5 (FROG `official` on `transferred`'s
+72,533 person-free frames, `balanced` on its own test's 21,149): stage 2 1.639, the whole detector **0.353 +- 0.022**
+(0.328 / 0.367 / 0.365), frames with any 22.0%; `balanced` 1.297 against 0.193.
+
+**Identity** (JRDB, three seeds, the identity gallery each tracker's val chose): the memory with the gallery IDF1
+**51.08 +- 1.49%**, SORT with the gallery 50.84 +- 0.36% -- a tie -- against 46.65 and 37.04% without it; MOTA 42.83
+against 34.69%. The gallery closes SORT's identity gap; the memory keeps its lead on detection.
+
+**Speed, one matched interleaved sweep** (3 rounds, the CPU then the GPU, alone on the host, 2026-12-03 21:45-22:51;
+`tracking_baselines.py latency`, 2,000 consecutive test scans at batch 1, 4 CPU threads; medians of the runs' medians and
+p99s). **Comparable within this table only** -- the third-party rows of the speed table below were timed in another
+session (`interpreting-evaluation.md`), and their re-timing on DROW's and JRDB's scans is phase 5's.
+
+| CPU | median ms | p99 ms | scan period | p99 / period | stage 2 | decode | memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| FROG `official` (720 beams) | **15.90** | 18.71 | 25.0 ms | **74.9%** | 9.76 | 1.78 | 4.44 |
+| FROG `balanced` | 14.98 | 16.92 | 25.0 ms | 67.7% | 9.72 | 0.85 | 4.39 |
+| DROW `official` (450 beams) | **19.37** | 21.06 | 78.7 ms | **26.7%** | 13.69 | 1.26 | 4.43 |
+| DROW `geometry-balanced` | 19.10 | 20.61 | 78.7 ms | 26.2% | 13.65 | 1.03 | 4.43 |
+| JRDB (1,091 beams) | **22.66** | 25.19 | 66.7 ms | **37.8%** | 12.68 | 5.68 | 4.47 |
+| Sixth-Sense, wrapped circle (360 rays) | **21.01** | 22.43 | 100 ms | **22.4%** | 13.20 | 3.41 | 4.48 |
+| Sixth-Sense's released model (same session) | 5.49 | 7.70 | 100 ms | 7.7% | network 4.21, suppression 1.28 | | |
+
+The GPU (`--device auto`) is barely faster at batch 1 -- 14.67 ms on FROG, 14.25 on DROW, 19.31 on JRDB, 16.81 on
+Sixth-Sense -- because a single scan leaves it waiting on launch overhead; the CPU decides (owner, 2026-10-19). The memory
+costs ~4.4 ms on every dataset; stage 2 and the decode are what scale with the beam count.
 
 ## FROG `balanced`: the published pair, and the two retracted numbers that turn out to have been right
 
@@ -1089,7 +1153,7 @@ every budget 1.53x too generous.
 | TemporalUNet *(retired)* | 0.13 | 5.27 | 0.07 | -- | **5.48 ms** | 7.21 | **29%** |
 | FullScanTCN *(retired)* | 0.13 | 3.71 | 1.66 | -- | **5.52 ms** | 7.91 | **32%** |
 | SpaceTimeCNN | 0.13 | 14.36 | 1.75 | -- | **16.29 ms** | 25.93 | **104%** |
-| **TAKHeLiPeD**, whole detector | -- | 8.44 | 1.51 | 9.14 | **19.15 ms** | 22.07 | **88%** |
+| **TAKHeLiPeD**, whole detector *(the 2026-10-11 architecture; the final one reads 15.90 ms, p99 18.71, 75% in [phase 4's matched sweep](#phase-4-the-final-architecture-at-its-final-seeds-2026-12-03), another session)* | -- | 8.44 | 1.51 | 9.14 | **19.15 ms** | 22.07 | **88%** |
 | DrowDetector (DROW3) | 2.25 | 317.33 | 1.34 | -- | **320.93 ms** | 339.86 | **1359%** |
 | DrSpaamDetector (DR-SPAAM) | 2.52 | 1191.46 | 1.89 | -- | **1195.88 ms** | 1316.46 | **5266%** |
 | Li2FormerDetector | 2.86 | 1670.19 | 1.98 | -- | **1675.24 ms** | 1758.21 | **7033%** |

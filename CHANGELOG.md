@@ -38,6 +38,43 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 4's chain done: every dataset at its final seeds, and one matched speed sweep (2026-12-03)
+
+*keywords: item 134, item 177 closed, phase 4 done, mean sd over seeds, FROG 87.56, DROW 73.48, JRDB 76.03, Sixth-Sense 63.95 circle 29.62 crop, phantoms 0.353, IDF1 51.08 50.84, latency_cpu_t4 15.90 19.37 22.66 21.01, sixth_sense_released 5.49, weights export open*
+
+**What ran**: the relaunched chain from 05:36 to 22:51, `chain DONE`, nothing failed or blocked -- the DROW
+`geometry-balanced` memory, every calibration, score, phantom count, identity replay, per-class reading and Sixth-Sense
+reading, and last, alone on the host, the matched latency sweep (99 jobs, 21:45-22:51), which closes item 177.
+
+| dataset (seeds) | whole, AP 0.5 m | AP 0.3 m | peak F1 | stage 2 alone | FP / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FROG `official` (3) | **87.56 +- 0.11** | 86.44 | 79.87 | 82.79 +- 0.10 | 0.744 |
+| DROW `official` (5) | **73.48 +- 2.61** | 66.76 | 69.36 | 57.96 +- 2.10 | 0.222 |
+| JRDB, circular padding (3) | **76.03 +- 1.01** | 71.22 | 69.87 | 71.25 +- 1.09 | 1.885 |
+| Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 | 66.15 | 62.35 +- 1.51 | 4.526 |
+| Sixth-Sense, camera crop vs OptiTrack (3) | 29.62 +- 3.82 | 26.41 | 43.48 | 40.07 +- 1.71 | 0.867 |
+| FROG `balanced` (1) | **84.14** | 83.04 | 77.82 | 77.89 | 0.560 |
+| DROW `geometry-balanced` (1) | **71.66** | 65.53 | 69.37 | 60.03 | 0.290 |
+
+| CPU, 4 threads, batch 1 | median ms | p99 ms | p99 / scan period |
+| --- | ---: | ---: | ---: |
+| FROG (720 beams, 25 ms) | **15.90** | 18.71 | 74.9% |
+| DROW (450 beams, 78.7 ms) | **19.37** | 21.06 | 26.7% |
+| JRDB (1,091 beams, 66.7 ms) | **22.66** | 25.19 | 37.8% |
+| Sixth-Sense, wrapped circle (360 rays, 100 ms) | **21.01** | 22.43 | 22.4% |
+| Sixth-Sense's released model, same session | 5.49 | 7.70 | 7.7% |
+
+Phantoms per person-free FROG frame at the calibrated 0.5: stage 2 1.639, the whole detector 0.353 +- 0.022. JRDB
+identity with the gallery: the memory IDF1 51.08 +- 1.49%, SORT 50.84 +- 0.36% (46.65 / 37.04% without it). DROW per
+class at stage 2: pedestrian 57.96, wheelchair 77.63, walker 45.83, any object 67.83%. Every seed, the GPU column and the
+phase split are in `memory/performance-log.md`'s Phase 4 section, which now carries these as the headline rows.
+
+**What it changes**: phase 3's single-seed DROW figure (75.48%) and Sixth-Sense memory gain (+7.03 pp) were high
+draws -- the means are 73.48% and +1.6 pp. Sixth-Sense's crop reads ~30% on test against ~87% on val, scored against
+other labels; item 178 reads it in val's setup before either Sixth-Sense row stands. **Still open in item 134**: the
+weights export (each seed's pair as `safetensors` with a loader, licences checked first), which no job in the queue
+produced. Paused for the owner's review before anything else runs (owner, 2026-12-03: "pause after the chain is done").
+
 ## Phase 4 stopped on commit exhaustion and was relaunched; the latency sweep now runs last (2026-12-03)
 
 *keywords: item 134, item 177, 0xC0000142, 3221225794, STATUS_DLL_INIT_FAILED, commit limit 25.9 GB, queue_phase4.py BEFORE_SWEEP, run_queue.ordered, results/phase4_latency_early, c355e98*
