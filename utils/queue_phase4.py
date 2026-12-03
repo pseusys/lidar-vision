@@ -35,6 +35,7 @@ partition changes the sensor of, so it times DROW on `--dataset drow` alone.
 
 Launch detached through the Task Scheduler, behind `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -345,7 +346,11 @@ CLASSES = [Job(name=f"{run}_classes", outputs=(RESULTS / f"phase4_classes_{run}.
                     "--score-at", *DROW_DECODE, "--out", str(RESULTS / f"phase4_classes_{run}.json")))
            for run, mode in DROW_STAGE2S]
 
-JOBS = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *IDENTITY, *SIXTH_SENSE_JOBS, *CLASSES, *LATENCY]
+#: The sweep waits on every other job, so it runs last and every memory it times exists. The runner orders by
+#: dependency, not by declaration: a sweep that declared no needs ran first (2026-11-30), before most memories were
+#: trained. A job that fails anywhere therefore blocks the sweep until it is re-run.
+BEFORE_SWEEP = [*TRAINING, *CALIBRATION, *PHANTOMS, *SCORES, *IDENTITY, *SIXTH_SENSE_JOBS, *CLASSES]
+JOBS = [*BEFORE_SWEEP, *(replace(job, needs=tuple(j.name for j in BEFORE_SWEEP)) for job in LATENCY)]
 
 
 if __name__ == "__main__":

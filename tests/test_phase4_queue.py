@@ -17,6 +17,7 @@ import queue_out_of_fold as out_of_fold  # noqa: E402
 import queue_phase2 as phase2  # noqa: E402
 import queue_phase4 as q  # noqa: E402
 import queue_slots64 as slots64  # noqa: E402
+from run_queue import ordered  # noqa: E402
 from train_takheliped import build_parser  # noqa: E402
 
 IGNORED = ("out_dir",)
@@ -148,12 +149,20 @@ class TestTheReadings:
         theirs = [j for j in q.JOBS if j.cli[0] == "sixth_sense_baseline.py"]
         assert len(timed) == 2 * q.ROUNDS * (self.MEMORIES + 3)          # Sixth-Sense's three seeds on the circle
         assert {j.cli[j.cli.index("--device") + 1] for j in timed} == {"cpu", "auto"}
-        assert q.JOBS[-len(timed) - len(theirs):] == [j for j in q.JOBS if j in timed or j in theirs]   # nothing else beside them
+        # Last in the order the runner runs them, which is by dependency, not declaration: a sweep that declared no
+        # needs ran first (2026-11-30), before most of the memories it times were trained.
+        run = ordered(q.JOBS)
+        assert run[-len(timed) - len(theirs):] == [j for j in run if j in timed or j in theirs]   # nothing else beside them
+
+    def test_the_sweep_waits_on_every_other_job(self):
+        sweep = [j for j in q.JOBS if j.cli[:2] == ("tracking_baselines.py", "latency") or j.cli[0] == "sixth_sense_baseline.py"]
+        others = {j.name for j in q.JOBS if j not in sweep}
+        assert all(set(j.needs) == others for j in sweep)
 
     def test_sixth_sense_s_released_model_is_timed_on_the_cpu_in_every_cpu_round_beside_ours(self):
         theirs = [j for j in q.JOBS if j.cli[0] == "sixth_sense_baseline.py"]
         assert len(theirs) == q.ROUNDS and all("--latency" in j.cli and j.cli[j.cli.index("--threads") + 1] == "4" for j in theirs)
-        cpu = [j for j in q.JOBS if j in theirs or (j.cli[:2] == ("tracking_baselines.py", "latency") and "cpu" in j.cli)]
+        cpu = [j for j in ordered(q.JOBS) if j in theirs or (j.cli[:2] == ("tracking_baselines.py", "latency") and "cpu" in j.cli)]
         rounds = [cpu[k * len(cpu) // q.ROUNDS:(k + 1) * len(cpu) // q.ROUNDS] for k in range(q.ROUNDS)]
         assert all(sum(j in theirs for j in r) == 1 for r in rounds)     # interleaved, one per round
 
@@ -217,8 +226,9 @@ class TestTheIdentityReadings:
             assert j.cli[j.cli.index("--dataset") + 1] == "jrdb" and "--appearance" not in j.cli
 
     def test_they_run_before_the_latency_sweep(self):
-        first_timed = min(i for i, j in enumerate(q.JOBS) if j.cli[:2] == ("tracking_baselines.py", "latency"))
-        assert all(q.JOBS.index(j) < first_timed for j in self.replays())
+        run = ordered(q.JOBS)
+        first_timed = min(i for i, j in enumerate(run) if j.cli[:2] == ("tracking_baselines.py", "latency"))
+        assert all(run.index(j) < first_timed for j in self.replays())
 
 
 def test_the_gate_leaves_out_the_one_flaky_gpu_test_as_every_other_queue_does():
