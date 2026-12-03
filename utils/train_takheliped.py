@@ -338,6 +338,12 @@ def _sixth_sense_loader(split: str, missing_return_m: Optional[float], mode: str
     return SixthSense_Dataset(split=split, view="crop", verbose=False)
 
 
+def _sixth_sense_tracker_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The camera crop on the head camera's tracker labels on every split, test included: train's and val's own setup,
+    where the test is otherwise scored against OptiTrack (owner, 2026-12-03)."""
+    return SixthSense_Dataset(split=split, view="crop", verbose=False, labels="sensor")
+
+
 def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mode: str):
     """Sixth-Sense's full circle against OptiTrack: the test recording only, the scope of the authors' figures."""
     return SixthSense_Dataset(split=split, view="circle", verbose=False)
@@ -392,8 +398,9 @@ SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beam
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)
 SIXTH_SENSE_ONE_SIDED = replace(SIXTH_SENSE, name="sixth-sense-one-sided", loader=_sixth_sense_one_sided_loader)
 SIXTH_SENSE_CIRCLE_GATED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided-gated", loader=_sixth_sense_circle_gated_loader)
+SIXTH_SENSE_TRACKER = replace(SIXTH_SENSE, name="sixth-sense-tracker", loader=_sixth_sense_tracker_loader)
 DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED,
-                                         SIXTH_SENSE_ONE_SIDED, SIXTH_SENSE_CIRCLE_GATED)}
+                                         SIXTH_SENSE_ONE_SIDED, SIXTH_SENSE_CIRCLE_GATED, SIXTH_SENSE_TRACKER)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged
