@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 4 stopped on commit exhaustion and was relaunched; the latency sweep now runs last (2026-12-03)
+
+*keywords: item 134, item 177, 0xC0000142, 3221225794, STATUS_DLL_INIT_FAILED, commit limit 25.9 GB, queue_phase4.py BEFORE_SWEEP, run_queue.ordered, results/phase4_latency_early, c355e98*
+
+**The stop.** At 05:14:57 the runner killed the FROG `balanced` memory after its exit grace (outputs written, the ROCm
+teardown hang), and while that process was still giving back its memory no new process could start: every job after it
+died at once with `0xC0000142`, and the runner went through the remaining 146 jobs in one second (18 failed, 28 blocked).
+No reboot, nothing lost; the host sat at 21.1 GB of a 25.9 GB commit limit with none of this project's jobs running
+(`memory/gotchas.md`).
+
+**Item 177's fix, merged** (`c355e98`): phase 4's CPU/GPU latency sweep declared no dependencies, and the runner orders
+by dependency, not by declaration, so it had run in the first wave on 2026-11-30, timing seed 0's FROG, DROW and
+Sixth-Sense memories and failing on every memory not yet trained. The sweep now waits on every other job. The order tests
+read the runner's own `ordered()` instead of list position -- which is why the old ones passed -- and three of them fail
+without the fix. `tests/test_phase4_queue.py` 26 passed, ruff clean; the early timings were moved to
+`results/phase4_latency_early/`, so the whole sweep is timed together at the end. Relaunched 05:36; the gate passed
+(2964 passed, 1 deselected) and the chain resumed at the DROW `geometry-balanced` memory with 84 of 229 jobs done.
+
+**Seed spreads so far** (training-time test reads, every annotated frame; the chain's own scores follow, and
+calibration does not move AP):
+
+| dataset | person AP at 0.5 m, whole detector | stage 2 only | seeds |
+| --- | ---: | ---: | --- |
+| FROG `official` | 87.56 +- 0.11% | 82.79 +- 0.10% | 87.54 / 87.68 / 87.47 |
+| JRDB, circular padding | 76.03 +- 1.01% | 71.25 +- 1.08% | 75.58 / 75.32 / 77.19 |
+| DROW `official` | 73.48 +- 2.61% | 57.96 +- 2.10% | 75.48 / 75.93 / 71.81 / 74.41 / 69.79 |
+| FROG `balanced`, one seed | 84.14% | 77.89% | -- |
+
+DROW's 75.48% quoted since phase 3 was seed 0, the second best of five; stage 2's ranking follows the whole detector's
+across seeds 1-4, so the spread is mostly stage 2's. JRDB's phase-3 non-circular seed 0 (77.32%) sits 1.3 sd above the
+circular mean and inside the circular seeds' range.
+
 ## Items 175 and 176 closed by the owner: `nms-mean` everywhere, the one-sided scan off (2026-11-30)
 
 *keywords: item 175 closed, item 176 closed, nms-mean, vote-grid, one_sided, FLICKER_GATE, the owner's circumstance rule*
