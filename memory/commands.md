@@ -123,7 +123,7 @@ python measure_prior_share.py --runs a51_e12b_oracle a51_e12a_norescore        #
 python judge_arms.py --control a51_b0_short --json ../results/a51_arms.json      # the same against the older control, written out as data
 python memory_diagnosis.py --slot-speed --cache .takheliped_cache/<test cache>.pkl   # slot velocity against a >= 1 s displacement reference, stamped dt vs the trainer's running average; no model
 python memory_diagnosis.py --recovery --stage2 ... --memory ... --out <json>     # who stage 3 misses, whether a slot holds them, and whether a candidate exists at all (feedback's headroom)
-python takheliped_oracle.py             # the interpolation bound on OUR candidates: recall headroom above stage 2, and how much of it stage 3 takes
+python takheliped_oracle.py             # the interpolation bound on OUR candidates: recall headroom above stage 2, and how much of it stage 3 takes (FROG by default; --dataset, --frog-mode, --split, --threshold 0 0.3)
 python duration_curve.py --dir ../checkpoints_three_horizon/step2_control ../checkpoints_three_horizon/step2_dropout01   # test AP against training duration, from `step2 --checkpoint-every`'s checkpoints; pass --out, or it overwrites duration_curve.json; ~3.5 min per checkpoint
 python stage2_probe.py --stage2 <step2 ckpts> --stride 5                        # the same stage-2 outputs through 7 decoders (vote grid, DR-SPAAM's NMS, LFE's peaks...), and recall by range and crowding against LFE at matched FP (~5 min per checkpoint)
 python stage2_probe.py --stage2 <step2 ckpts> --split val --stride 25 --out ../results/stage2_probe_val.json   # the decoders' AP on val, where a decoder is chosen
@@ -353,7 +353,7 @@ python horizon_sweep.py --discrimination --merge-radius 0.4   # the same at LFE-
 python range_probe.py                                   # recall vs range, and the sub-threshold miss budget
 python repr_probe.py                                    # scale vs capacity, 1-NN over four window parameterisations
 python odometry_alignment.py --dataset jrdb              # do the scans and the odometry agree? static structure across moving pairs, against yaw / mirror / heading alternatives and clock shifts
-python trajectory_predictability.py --dataset jrdb       # how predictable people's paths are: a constant-velocity oracle at 0.5 / 1 / 2 s, and how long each stays in view (JRDB's own identities; DROW, FROG linked greedily)
+python trajectory_predictability.py --dataset jrdb       # how predictable people's paths are: a constant-velocity oracle at 0.5 / 1 / 2 s, and how long each stays in view (JRDB's own identities; DROW, FROG linked greedily, Sixth-Sense's crop and circle too: --dataset sixth-sense --split train)
 python enclose_check.py --shape corridor                 # the corridor draw against the enclosed test scans it imitates (loads DROW)
 python nms_sweep.py --skip lfe_ppn         # range-aware merge radius r(d) = a + b*d
 python nms_sweep.py --skip lfe_ppn --score-by operating-point   # the same radius, scored on recall/duplicates/close-pairs instead of AP
@@ -470,6 +470,18 @@ python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/<dir>
 # if the window keeps a label count other than the crop view's. --window-only-input hands the memory only the
 # window's candidates (the moving-field-of-view diagnosis):
 python sixth_sense_window.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --out ../results/sixth_sense_window_s0.json
+# Why the memory loses on the crop (2026-12-04): both scores of every candidate, precision at the head of each ranking,
+# what moves there and the AP gap split by person and by false positive (slot age, range, window, label gaps, the
+# other label source). A replay writes its table beside --out as .npz; --from-table re-reads it in seconds.
+# --dataset sixth-sense-circle is the control: the same room with nothing leaving view (test, no --other-labels).
+python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_optitrack_s0.json
+python sixth_sense_ranking.py --from-table ../results/sixth_sense_ranking_test_optitrack_s0.npz --out ../results/sixth_sense_ranking_test_optitrack_s0.json
+# The labels against OptiTrack's markers, the one source with identity (test only): each source's support in the scan,
+# OptiTrack's per-ray labels against its markers, the tracker against the markers in its own view, and the marked
+# people's paths (loads every split's crop; no network):
+python sixth_sense_labels.py --out ../results/sixth_sense_labels.json
+# The interpolation bound and the candidate ceiling (--threshold 0) on any dataset, read off evaluate's own frames:
+python takheliped_oracle.py --dataset sixth-sense --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --threshold 0 0.3 --streams 32 --out ../results/oracle_sixth_sense_test_s0.json
 
 # FROG read at DROW's 0.5 deg spacing: every second beam, 360 of them, 45 sectors. Unlike the range limit
 # this one **is** every stage's flag, because `dataset_spec` reads it from the command line rather than

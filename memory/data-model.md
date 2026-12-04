@@ -384,7 +384,10 @@ only, the test read twice.
   - `humans_*_optitrack`, `lab` only: from motion capture, for up to three marked people, over the full circle.
     On the test recording 19,861 people decode from 20,776 marker-frames (96%); the rest are markers close enough to
     merge.
-  - The raw OptiTrack poses (`optitrack__person_marker_1..3`, `optitrack__base_footprint_optitrack`) are there too.
+  - The raw OptiTrack poses (`optitrack__person_marker_1..3`, `optitrack__base_footprint_optitrack`) are there too,
+    `[x y z qx qy qz qw]` in OptiTrack's room, on the label rows; **a lost marker is a row of zeros** (10.5%, 37.9%
+    and 2.3% of the test rows), and its person then has no label. The per-ray labels are these markers, placed in the
+    robot's frame by its own pose, at lag 0 to a median 1.0 cm (`sixth_sense_labels.py`, `dataset-properties.md`).
 - **Six recordings hold fewer label rows than raw rows**, by 1-66. The gap is **one constant offset per recording**,
   and two independent checks find the same one:
   - each row's camera-mask centre against the camera's transform: 0.25-0.42 deg at the offset, 0.9-20 deg off it;

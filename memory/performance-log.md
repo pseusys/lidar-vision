@@ -514,7 +514,7 @@ such figures for any detector in this project and have no published counterpart:
 
 ## Phase 4: the final architecture at its final seeds (2026-12-03)
 
-*keywords: phase 4, mean sd over seeds, every seed, calibrated operating point, phantoms, IDF1, matched latency sweep, Sixth-Sense crop circle tracker*
+*keywords: phase 4, mean sd over seeds, every seed, calibrated operating point, phantoms, IDF1, matched latency sweep, Sixth-Sense crop circle tracker, old slots, sixth_sense_ranking, candidate ceiling*
 
 `queue_phase4.py`, 229 jobs, 2026-11-30 to 2026-12-03 (`CHANGELOG.md`). Every annotated test frame, person AP at 0.5 m,
 mean +- sd over seeds; the whole detector is each seed's calibrated memory on its own stage 2, and calibration moves the
@@ -556,6 +556,16 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   and `balanced` -- so balancing the geometry repaired the val/test mismatch for the detector; **the memory still
   loses 16.0 pp on test** while gaining 3.9 on val, as on every split. The memory's loss on Sixth-Sense is therefore
   neither the leak nor the geometry: it is the memory's own, on this sensor's test.
+- **Why the memory loses on the crop: it reads an old slot as a person, and on the crop old slots are seldom people**
+  (measured 2026-12-04, no training, `utils/sixth_sense_ranking.py`; the tables are in `CHANGELOG.md`). The head
+  pans, so a person stays in the crop a median 1-1.5 s and 18% of test's people sit on slots 5 s or older (71-72% on
+  the full circle), while a fixed object is found where its slot left it: at 1-3 m test's old-slot candidates are
+  16-18% people (full circle 46-50%, val 36%), and stage 2 scores their false positives 0.71 on average (val 0.255).
+  Taking the false positives on slots of 5 s and over out of both rankings closes the crop's loss on every seed
+  (-12.3 / -12.0 / -6.1 pp to -0.9 / -3.9 / +0.6; tracker -17.3 to -2.2; `balanced` -13.3 to -2.9) and the full
+  circle's seed-1 loss (-4.9 to +2.3). It is not the people's motion: the marked people are the most predictable of
+  the four datasets (`dataset-properties.md`). On the test crop stage 2 has a candidate on 84.7% of the people -- the
+  ceiling a perfect ranking of them reaches, against 38.44 / 25.92% -- so everything below it is ranking.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. `geometry-balanced` read the walker at 4.72% on 179 test walkers, and `balanced`
   -- built to hold every class's share, 681 val and 390 test walkers -- at **7.64%** (precision 20.2%, recall 10.8%;

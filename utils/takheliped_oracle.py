@@ -36,10 +36,19 @@ time with a gated Hungarian assignment at `MATCH_RADIUS_M`. The two agree
 closely but not exactly, and the printed header reports both so the difference
 stays visible.
 
+**The replay is `train_takheliped.evaluate`'s** (`frames_out`), the frames AP is
+scored on, so every memory is played as its own evaluation plays it; this
+script's own copy of that loop stopped passing what later memories read (the
+free range, the beam angles) and was retired on 2026-12-04, when the bound was
+first read on another dataset. `--threshold 0` counts every candidate: stage 2's
+coverage there is the ceiling a perfect rescoring of its candidates reaches.
+
 Usage
 -----
-    python takheliped_oracle.py                      # whole test split
+    python takheliped_oracle.py                      # FROG's whole test split
     python takheliped_oracle.py --limit-recordings 2 # a smoke run
+    python takheliped_oracle.py --dataset sixth-sense --stage2 <run>/step2_calibration.best.pth \\
+        --memory <run>/step3a_object_memory.best.pth --threshold 0 0.3 --out ../results/oracle_sixth_sense_test_s0.json
 """
 
 import argparse
@@ -57,11 +66,11 @@ _HERE = Path(__file__).parent
 sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
-from takheliped.detectors.takheliped import ObjectMemory  # noqa: E402
 from takheliped.utils.drow_utils import frame_period_s  # noqa: E402
 from motion_analysis import build_tracks, to_world  # noqa: E402
 from train_takheliped import (  # noqa: E402
-    MATCH_RADIUS_M, MIN_REPORTED_SCORE, OPERATING_THRESHOLD, Split, candidate_targets, detect_device, evaluation_segments, gather, load_split, object_memory,
+    DATASETS, DEFAULT_MODE, FROG, MATCH_RADIUS_M, OPERATING_THRESHOLD, PARTITIONS, Split, candidate_targets, detect_device, evaluate,
+    evaluation_segments, is_inclusive, load_split, object_memory, reads_candidate_features, without_features,
 )
 
 BRIDGES_S = (0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 60.0)
@@ -70,46 +79,59 @@ Coverage = Dict[Tuple[int, int], np.ndarray]     # (recording, frame) -> which o
 Track = Tuple[List[Tuple[int, bool, bool]], float]   # one trajectory's (frame, covered by stage 2, covered by stage 3) points, and its rate
 
 
-@torch.no_grad()
-def coverage(model: ObjectMemory, split: Split, device, streams: int, threshold: float, slice_frames: int = 512) -> Tuple[Coverage, Coverage]:
-    """Which annotated people each detector covers, per annotated frame: `(recording, frame) -> bool array` over that frame's
-    people, once for the candidates alone and once for the memory's report. Plays whole recordings from empty memory, `streams`
-    at a time in slices of `slice_frames`, exactly as `train_takheliped.evaluate` does."""
-    model.eval()
+def coverage_from_frames(frames: Dict[str, list], offsets: np.ndarray, threshold: float) -> Tuple[Coverage, Coverage]:
+    """Which annotated people each detector covers at `threshold`, per scored frame `(recording, frame)`: stage 2's
+    candidates, and the memory's report (its rescored candidates and its coasting slots). Read off the frames
+    `train_takheliped.evaluate` scores AP on (`frames_out`), so the bound and the AP come from one replay."""
+    offsets = np.asarray(offsets)
     cand_cov, mem_cov = {}, {}
-    segments = sorted(evaluation_segments(split, 0, 0, 0), key=lambda seg: -seg[2])
-    for group in [segments[i:i + streams] for i in range(0, len(segments), streams)]:
-        length = max(seg[2] for seg in group)
-        recording = np.array([seg[0] for seg in group])[:, None]
-        frame = np.array([seg[1] for seg in group])[:, None] + np.minimum(np.arange(length)[None], np.array([seg[2] for seg in group])[:, None] - 1)
-        chosen = np.zeros(frame.shape, dtype=bool)
-        for b, (s, first, frames, _) in enumerate(group):
-            chosen[b, np.nonzero(split.data.annotated[split.offsets[s] + first:split.offsets[s] + first + frames])[0]] = True
-        slots = model.initial_state(len(group), device)
-        for t0 in range(0, length, slice_frames):
-            t1 = min(t0 + slice_frames, length)
-            batch = gather(split, recording.repeat(t1 - t0, 1), frame[:, t0:t1], device)
-            for t in range(t0, t1):
-                i = t - t0
-                out = model.step(batch["xy"][:, i], batch["score"][:, i], batch["valid"][:, i], batch["pose"][:, i], batch["dt"][:, i], slots,
-                                 reset=torch.full((len(group),), t == 0, dtype=torch.bool, device=device), cand_features=batch["features"][:, i])
-                slots = out.slots
-                rows = np.nonzero(chosen[:, t])[0]
-                if not len(rows):
-                    continue
-                cand_p = torch.sigmoid(out.candidate_logit)[rows].cpu().numpy()
-                slot_p = torch.sigmoid(out.slot_logit)[rows].cpu().numpy()
-                coasting, slot_xy = out.coasting[rows].cpu().numpy(), out.slot_xy[rows].cpu().numpy()
-                valid, xy, score = batch["valid"][rows, i].cpu().numpy(), batch["xy"][rows, i].cpu().numpy(), batch["score"][rows, i].cpu().numpy()
-                gt_xy, gt_valid = batch["gt_xy"][rows, i].cpu().numpy(), batch["gt_valid"][rows, i].cpu().numpy()
-                for j, r in enumerate(rows):
-                    gt = gt_xy[j][gt_valid[j]].astype(np.float64)
-                    _, c2 = candidate_targets(xy[j], valid[j] & (score[j] >= threshold), gt, MATCH_RADIUS_M)
-                    report = coasting[j] & (slot_p[j] >= max(threshold, MIN_REPORTED_SCORE))
-                    _, c3 = candidate_targets(np.concatenate([xy[j], slot_xy[j]]),
-                                              np.concatenate([valid[j] & (cand_p[j] >= threshold), report]), gt, MATCH_RADIUS_M)
-                    cand_cov[(int(group[r][0]), int(frame[r, t]))], mem_cov[(int(group[r][0]), int(frame[r, t]))] = c2, c3
+    for (s2, xy2, gt), (sm, xym, _), g in zip(frames["candidates"], frames["memory"], frames["index"]):
+        s = int(np.searchsorted(offsets, g, side="right") - 1)
+        gt = np.asarray(gt, np.float64).reshape(-1, 2)
+        key = (s, int(g - offsets[s]))
+        cand_cov[key] = candidate_targets(np.asarray(xy2, np.float64).reshape(-1, 2), np.asarray(s2) >= threshold, gt, MATCH_RADIUS_M)[1]
+        mem_cov[key] = candidate_targets(np.asarray(xym, np.float64).reshape(-1, 2), np.asarray(sm) >= threshold, gt, MATCH_RADIUS_M)[1]
     return cand_cov, mem_cov
+
+
+def reading(tracks: List[Track], cand_cov: Coverage, collisions: int, threshold: float, gate: float) -> Dict[str, object]:
+    """The coverage, the trajectory classes and the interpolation bound at one threshold, printed and returned."""
+    n = sum(len(p) for p, _ in tracks)
+    c2 = sum(a for p, _ in tracks for _, a, _ in p)
+    c3 = sum(b for p, _ in tracks for _, _, b in p)
+    lost = sum(a and not b for p, _ in tracks for _, a, b in p)
+    gained = sum(b and not a for p, _ in tracks for _, a, b in p)
+    print(f"\n=== ORACLE ON OUR OWN CANDIDATES: threshold {threshold:g}, match {MATCH_RADIUS_M} m, gate {gate} m ===")
+    print(f"{len(tracks)} ground-truth trajectories, {n} person-observations over {len(cand_cov)} annotated frames"
+          f"{f', {collisions} position-key collisions' if collisions else ''}")
+    print(f"  covered by stage 2 (candidates): {c2}/{n} = {c2 / n:.1%}   (miss rate {1 - c2 / n:.1%})")
+    print(f"  covered by stage 3 (memory):     {c3}/{n} = {c3 / n:.1%}   (miss rate {1 - c3 / n:.1%})")
+    print(f"  stage 3 against stage 2: +{gained} recovered, -{lost} lost, net {c3 - c2:+d}")
+
+    coverage_of = np.array([sum(a for _, a, _ in p) / len(p) for p, _ in tracks])
+    weight = np.array([len(p) for p, _ in tracks], dtype=float)
+    print("\n  trajectory coverage by stage 2 (MT/PT/ML, Li-Huang-Nevatia):")
+    for label, mask in (("Mostly Tracked  (>=80% covered)", coverage_of >= 0.8),
+                        ("Partially Tracked (20-80%)", (coverage_of >= 0.2) & (coverage_of < 0.8)),
+                        ("Mostly Lost     (<20% covered)", coverage_of < 0.2)):
+        print(f"    {label:<34} {mask.sum():>5} trajectories ({mask.sum() / len(coverage_of):>5.1%})  "
+              f"{weight[mask].sum() / weight.sum():>5.1%} of observations")
+
+    print("\n  INTERPOLATION bound -- a stage-2 miss counts as recoverable only if its own trajectory was detected both before")
+    print("  and after it, within the bridge; 'taken' is how many of those stage 3 actually covered:")
+    print(f"  {'bridge':>8} {'recoverable':>12} {'ceiling':>9} {'taken':>8} {'of ceiling':>11}")
+    per_bridge = {}
+    for bridge_s in BRIDGES_S:
+        recoverable, recovered = bounds(tracks, bridge_s)
+        per_bridge[bridge_s] = dict(recoverable=recoverable, recovered=recovered)
+        print(f"  {bridge_s:>6.1f} s {recoverable:>12} {(c2 + recoverable) / n:>8.1%} {recovered:>8} "
+              f"{recovered / recoverable if recoverable else float('nan'):>10.1%}")
+
+    never = sum(len(p) for p, _ in tracks if not any(a for _, a, _ in p))
+    print(f"\n  Irreducible for interpolation: people on trajectories stage 2 never detected at all -- {never}/{n} = {never / n:.1%}.")
+    return dict(trajectories=len(tracks), observations=n, annotated_frames=len(cand_cov), collisions=collisions,
+                covered_stage2=c2, covered_stage3=c3, recovered=gained, lost=lost, never_detected=never,
+                bridges={f"{k:g}": v for k, v in per_bridge.items()})
 
 
 def trajectories(split: Split, cand_cov: Coverage, mem_cov: Coverage, gate: float) -> Tuple[List[Track], int]:
@@ -168,63 +190,40 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--memory", type=Path, default=_HERE.parent / "checkpoints_three_horizon" / "step3a_object_memory.best.pth")
     ap.add_argument("--stage2", type=Path, default=_HERE.parent / "checkpoints_three_horizon" / "step2_calibration.best.pth")
+    ap.add_argument("--dataset", choices=sorted(DATASETS), default=FROG.name)
+    ap.add_argument("--frog-mode", choices=PARTITIONS, default=DEFAULT_MODE, help="the partition")
+    ap.add_argument("--split", choices=("val", "test"), default="test")
     ap.add_argument("--out", type=Path, default=_HERE.parent / "checkpoints_three_horizon" / "oracle_ours.json")
     ap.add_argument("--slots", type=int, default=0, help="Slot capacity; 0 takes the trained checkpoint's own (default: 0)")
     ap.add_argument("--streams", type=int, default=8)
-    ap.add_argument("--threshold", type=float, default=OPERATING_THRESHOLD)
+    ap.add_argument("--threshold", type=float, nargs="+", default=[OPERATING_THRESHOLD],
+                    help="one reading each; 0 counts every candidate, the ceiling a perfect rescoring of them reaches")
     ap.add_argument("--gate", type=float, default=0.6, help="Trajectory association gate, metres (default: 0.6)")
     ap.add_argument("--limit-recordings", type=int, default=0)
     args = ap.parse_args()
 
     device, _ = detect_device()
+    spec = DATASETS[args.dataset]
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
-    slots = args.slots or int(checkpoint["args"]["slots"])
-    split = load_split("test", args.limit_recordings, args.stage2, device)
+    stored = checkpoint.get("args", {})
+    slots = args.slots or int(stored["slots"])
+    split = load_split(args.split, args.limit_recordings, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
+    if not reads_candidate_features(stored):
+        split = without_features(split)
     model = object_memory(checkpoint, split.data.features.shape[-1], capacity=slots).to(device)
-    print(f"memory: {args.memory.name}, {slots} slots, epoch {checkpoint['epoch']}, chunks of {checkpoint['chunk_s']:g} s", flush=True)
+    print(f"memory: {args.memory.name}, {slots} slots, epoch {checkpoint.get('epoch')}; {args.dataset} {args.frog_mode} {args.split}", flush=True)
 
-    cand_cov, mem_cov = coverage(model, split, device, args.streams, args.threshold)
-    tracks, collisions = trajectories(split, cand_cov, mem_cov, args.gate)
-
-    n = sum(len(p) for p, _ in tracks)
-    c2 = sum(a for p, _ in tracks for _, a, _ in p)
-    c3 = sum(b for p, _ in tracks for _, _, b in p)
-    lost = sum(a and not b for p, _ in tracks for _, a, b in p)
-    gained = sum(b and not a for p, _ in tracks for _, a, b in p)
-    print(f"\n=== ORACLE ON OUR OWN CANDIDATES: threshold {args.threshold}, match {MATCH_RADIUS_M} m, gate {args.gate} m ===")
-    print(f"{len(tracks)} ground-truth trajectories, {n} person-observations over {len(cand_cov)} annotated frames"
-          f"{f', {collisions} position-key collisions' if collisions else ''}")
-    print(f"  covered by stage 2 (candidates): {c2}/{n} = {c2 / n:.1%}   (miss rate {1 - c2 / n:.1%})")
-    print(f"  covered by stage 3 (memory):     {c3}/{n} = {c3 / n:.1%}   (miss rate {1 - c3 / n:.1%})")
-    print(f"  stage 3 against stage 2: +{gained} recovered, -{lost} lost, net {c3 - c2:+d}")
-
-    coverage_of = np.array([sum(a for _, a, _ in p) / len(p) for p, _ in tracks])
-    weight = np.array([len(p) for p, _ in tracks], dtype=float)
-    print("\n  trajectory coverage by stage 2 (MT/PT/ML, Li-Huang-Nevatia):")
-    for label, mask in (("Mostly Tracked  (>=80% covered)", coverage_of >= 0.8),
-                        ("Partially Tracked (20-80%)", (coverage_of >= 0.2) & (coverage_of < 0.8)),
-                        ("Mostly Lost     (<20% covered)", coverage_of < 0.2)):
-        print(f"    {label:<34} {mask.sum():>5} trajectories ({mask.sum() / len(coverage_of):>5.1%})  "
-              f"{weight[mask].sum() / weight.sum():>5.1%} of observations")
-
-    print("\n  INTERPOLATION bound -- a stage-2 miss counts as recoverable only if its own trajectory was detected both before")
-    print("  and after it, within the bridge; 'taken' is how many of those stage 3 actually covered:")
-    print(f"  {'bridge':>8} {'recoverable':>12} {'ceiling':>9} {'taken':>8} {'of ceiling':>11}")
-    per_bridge = {}
-    for bridge_s in BRIDGES_S:
-        recoverable, recovered = bounds(tracks, bridge_s)
-        per_bridge[bridge_s] = dict(recoverable=recoverable, recovered=recovered)
-        print(f"  {bridge_s:>6.1f} s {recoverable:>12} {(c2 + recoverable) / n:>8.1%} {recovered:>8} "
-              f"{recovered / recoverable if recoverable else float('nan'):>10.1%}")
-
-    never = sum(len(p) for p, _ in tracks if not any(a for _, a, _ in p))
-    print(f"\n  Irreducible for interpolation: people on trajectories stage 2 never detected at all -- {never}/{n} = {never / n:.1%}.")
-    args.out.write_text(json.dumps(dict(
-        memory=str(args.memory), slots=slots, threshold=args.threshold, gate=args.gate, match_radius=MATCH_RADIUS_M,
-        trajectories=len(tracks), observations=n, annotated_frames=len(cand_cov), collisions=collisions,
-        covered_stage2=c2, covered_stage3=c3, recovered=gained, lost=lost, never_detected=never,
-        bridges={f"{k:g}": v for k, v in per_bridge.items()},
-    ), indent=1), encoding="utf-8")
+    frames: dict = {}
+    evaluate(model, split, device, 1, args.streams, evaluation_segments(split, 0, 0, 0), frames_out=frames, compute_metrics=False, spec=spec)
+    readings = {}
+    for threshold in args.threshold:
+        cand_cov, mem_cov = coverage_from_frames(frames, split.offsets, threshold)
+        tracks, collisions = trajectories(split, cand_cov, mem_cov, args.gate)
+        readings[f"{threshold:g}"] = reading(tracks, cand_cov, collisions, threshold, args.gate)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(dict(memory=str(args.memory), stage2=str(args.stage2), dataset=args.dataset, partition=args.frog_mode,
+                                        split=args.split, slots=slots, gate=args.gate, match_radius=MATCH_RADIUS_M, thresholds=readings),
+                                   indent=1), encoding="utf-8")
     print(f"wrote {args.out}", flush=True)
 
 

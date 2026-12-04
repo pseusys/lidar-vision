@@ -38,6 +38,106 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Why the memory loses on Sixth-Sense's crop: it reads an old slot as a person, and on the crop old slots are not people (2026-12-04)
+
+*keywords: item 184 (a), sixth_sense_ranking.py, sixth_sense_labels.py, takheliped_oracle.py --dataset, coverage_from_frames, gap_split, ranked_ap, person_precision, --from-table, sixth_sense_ranking_*.npz, slot age, old slots, fixed objects, room cells, panning head, in-view spans, OptiTrack markers, optitrack__person_marker, lost marker, tracker against markers, label support, trajectory_predictability sixth-sense, circle control, wrapped circle, candidate ceiling, interpolation bound*
+
+**The question** (owner, 2026-12-04: "we will have to dig into these results and understand why is memory losing";
+"IMO memory failure might come from people moving inconsistently or unpredictably"): on the crop the memory gains
+3.9-4.7 pp on val and loses 6-17 pp on test, on every seed and partition, never coasting and holding peak F1. Four
+readings, no training: the ranking, the labels, the people's paths, the bounds.
+
+**1. The loss is in the memory's ranking, and it is the false positives on old slots** (`utils/sixth_sense_ranking.py`,
+28 tests). Both scores of every candidate, one fixed pairing to the labels, and the AP gap split exactly -- by the
+people who lose precision and by the false positives that cost it, each category taken out of both rankings in turn
+(`ranked_ap` reads within 0.2-1.9 pp of `score`'s AP; the circle is read with the wrapped stage 2, as phase 4 read
+it, and reproduces its 60.91 / 67.94%). Ranked AP gap, memory against stage 2, in pp:
+
+| test unless said | gap | without the FPs on slots >= 5 s | without the FPs at 1-3 m | without the 3 room cells heading its ranking |
+| --- | ---: | ---: | ---: | ---: |
+| crop, OptiTrack, seed 0 / 1 / 2 | -12.28 / -12.01 / -6.08 | **-0.89 / -3.92 / +0.56** | +0.19 / -8.58 / -2.35 | -9.14 / -11.44 / -6.22 |
+| crop, tracker, seed 0 | -17.33 | **-2.22** | +0.52 | -12.96 |
+| crop, `balanced`, seed 0 | -13.25 | **-2.89** | -2.16 | -10.26 |
+| crop, val, seed 0 (control) | +4.74 | +4.28 | +3.14 | +4.75 |
+| full circle, seed 0 / 1 / 2 (control) | +7.22 / -4.93 / +3.02 | **+7.86 / +2.33 / +5.79** | +7.38 / -7.77 / +2.00 | +7.93 / -3.51 / +3.33 |
+
+- **Every test loss closes, or nearly, without the false positives on slots 5 s old or older** -- the crop's on all
+  three seeds and partitions, and the full circle's seed 1 (-4.93 pp, phase 4's one negative circle). Where those
+  false positives lie changes by seed: seed 0's are at 1-3 m, seed 1's mostly past 3 m.
+- **Seed 0's are partly a few fixed objects.** 238 of its top 290 candidates are false positives, 97% on old slots,
+  228 in three 0.5 m room cells. The main one, 2.46 m off the robot at +23 deg, stays put (sd 0.15 m) over 361 frames
+  from frame 531 to 7,006 and no label from either source is on it; stage 2 scores it 0.983 and the memory 0.998, on a
+  slot a median 22 s old. The three cells cost 3.1 pp of the 12.3; seeds 1 and 2 have no such cluster (0.6 and
+  0 pp). Precision in seed 0's top 10% falls 63.1 -> 17.9%; seed 2's top 10% holds (67.6 -> 69.0%) and it loses in
+  its top quarter to half (66.5 -> 48.8%, 61.0 -> 40.1%).
+- **The people lose at every slot age** (seed 0: -6.1 / -3.5 / -2.5 pp at 1-5 s / under 1 s / 5 s and over), each
+  sinking under the old-slot false positives, not falling on its own.
+
+**2. Why: the memory reads an old slot as a person, and on the crop old slots are seldom people.**
+
+| at 1-3 m, slots >= 5 s old | test crop, seeds 0 / 1 / 2 | test full circle, seeds 0 / 1 / 2 | val crop, seed 0 |
+| --- | ---: | ---: | ---: |
+| candidates that are people | 16 / 18 / 18% | 46 / 47 / 50% | 36% |
+| stage 2's mean score on the false positives | 0.705 / 0.716 / 0.711 | 0.672 / 0.682 / 0.708 | 0.255 |
+| people on slots >= 5 s, any range | 18 / 18 / 18% | 72 / 71 / 71% | 28% |
+
+The head pans, so on the crop a person stays in view a median 1.0-1.5 s and only 5-15% of spans pass 5 s, against
+37-61% on the full circle and on DROW, FROG and JRDB. A person who walked on while the head was away starts a new
+slot; a fixed object is found where its slot left it. On the full circle nothing leaves view, 71-72% of the people
+sit on old slots, and on two seeds of three the same memory gains. Val's room has few objects
+stage 2 takes for people -- its old-slot false positives score 0.255 against test's 0.71 -- and the lab is 2.9% of
+training. Both conditions meet only on the test crop.
+
+**3. The labels, against OptiTrack's markers** (`utils/sixth_sense_labels.py`, 15 tests). The markers
+(`optitrack__person_marker_1..3`) carry identity, which the per-ray labels do not; a lost marker is a row of zeros.
+
+- **OptiTrack's labels are its markers**: at lag 0, a median 1.0 cm and p90 2.3 cm apart, no label without one.
+  **A lost marker is a person with no label**: the markers are lost on 10.5%, 37.9% and 2.3% of rows.
+- **The tracker labels the lost markers' people**: 1,041 of its labels sit on no marker on rows where one is lost
+  (0.27 a row), 211 where all three are present (0.05 a row). Under OptiTrack a detection on them is a false
+  positive: 80% of stage 2's top-10% false positives (seed 0) are on a tracker person. It costs stage 2's AP, not the
+  memory's gap -- the memory sinks them, and taking them out widens its gap to -18.6 pp.
+- **The tracker finds 81% of the marked people in its own view** (87% at 1-3 m, 60% past 3 m), 5.5 cm off; 39% of
+  its missed frames are in runs over 1 s.
+- **About a seventh of the test crop's people have nothing the laser shows near them**: a return within 0.4 m for
+  84.2% (OptiTrack) and 87.0% (tracker), against 99.7% on val, 97.9% on train and 95.8% on test's full circle; past
+  3 m, 59-70%. The crop does not cut them off -- read in the full scan they were cut from, the same 84.3 / 87.2%.
+
+**4. The people are not the problem.** The marked people as their own tracks: a constant-velocity forecast beats
+standing still 82% of the time at 1 s and 74% at 2 s (people the laser shows), against DROW's 61 / 64%, FROG's 69 /
+67% and JRDB's 70 / 59%. The linked labels say the same: test crop 70 / 59%, val 67 / 55%, train 54 / 48% (training's
+people stand more).
+
+**5. The bounds** (`utils/takheliped_oracle.py`, now on any dataset), seed 0: the share of people stage 2 has a
+candidate on (`--threshold 0`, the ceiling a perfect rescoring of its candidates reaches), and what perfect
+interpolation adds.
+
+| | labels with a return within 0.4 m | the candidate ceiling | + interpolation, 1 s | on trajectories never found |
+| --- | ---: | ---: | ---: | ---: |
+| val crop | 99.7% | 99.3% | +0.3 | 0.0% |
+| test crop, OptiTrack | 84.2% | **84.7%** | +1.0 | 7.2% |
+| test crop, tracker | 87.0% | 86.9% | +0.5 | 7.4% |
+| test full circle | 95.8% | 95.9% | +0.8 | 0.5% |
+
+**The Sixth-Sense oracle the owner asked for**: on the test crop a perfect ranking of stage 2's own candidates reaches
+about 85% against the memory's 25.92% and stage 2's 38.44%; a perfect temporal model adds 1 pp more. The ceiling sits
+on the support -- stage 2 finds nearly every person the laser shows and nearly none it does not -- so above it only
+a different sensor helps, and below it everything lost is ranking. At the scorer's 0.3 the memory covers 77.1%
+against stage 2's 82.5% (+9 recovered, -166 lost).
+
+**The oracle's replay was stale.** Its own copy of `evaluate`'s loop passed neither the free range nor the beam angles
+the phase-4 memories read, and kept non-person candidates; it now reads `evaluate`'s `frames_out`
+(`coverage_from_frames`, 3 tests), and `--threshold` takes several values. FROG's bound in
+`memory/dataset-properties.md` was measured with the old loop and has not been re-read.
+
+**What it does not say**: what the objects are -- no images exist; and whether a memory that can tell a standing
+person from a fixed object would gain. That is (b), for the owner to choose.
+
+**Docs**: `memory/performance-log.md` (phase 4's Sixth-Sense bullets now carry the cause), `memory/dataset-properties.md`
+(a new section: the labels against the markers, the paths, the bounds), `memory/data-model.md` (the lost marker),
+`memory/commands.md`. `docs/ARCHITECTURE.md` section 6.5 is held and left as it was. **TODO**: row 184's (a) closed
+into this entry; (b) waits on the owner.
+
 ## DROW's walkers: one recording's score on every split, and on the others called wheelchairs or missed (2026-12-04)
 
 *keywords: item 183 closed, class_confusion.py, --places, confusion table both ways, own class first, walker 7.64 40.26 47.46, within 4 m 60.04 54.54 18.65 13.51, run_t_2015-11-26-11-22-03, run_2015-11-25-12-52-36, walkers called wheelchairs, beam mass walker 0.051 0.250, walker double label 0.8 m, walker_places_*.json, class_confusion_*.json*

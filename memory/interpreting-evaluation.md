@@ -325,11 +325,12 @@ Sixth-Sense trains on the head camera's 64-ray crop, since its training labels e
 - **The full circle**, OptiTrack's people on all 360 rays, with the wrap on: the headline, and the scope of the authors' figures.
 - **The full circle scored inside the camera's window**: how the authors' released model is read on the crop (44.94%), so this is the crop comparison that holds.
   The labels kept must number the crop view's 2,902, which `sixth_sense_window.py` checks.
-- **The crop as input**: the training view. The memory loses 12.5 pp here because people cross the window's edges as the head pans, which a fixed laser never does; fed only the window's candidates in the plain room frame it loses the same (26.35%).
+- **The crop as input**: the training view. The memory loses 6-17 pp here because the head pans, which a fixed laser never does: a person who left the window starts a new slot when they come back, a fixed object comes back to its own, and the memory reads an old slot as a person. Taking the false positives on slots of 5 s and over out of both rankings closes the loss on every seed (`performance-log.md`, phase 4, 2026-12-04); fed only the window's candidates in the plain room frame it loses the same (26.35%).
   Quote it only with that reason beside it.
 
 Val and test are labelled by different systems, the body tracker and OptiTrack, and both models drop between them: the authors' model from 76.01% to 44.94% on the crop, this project's stage 2 from 82.44% to 38.44%.
 So a Sixth-Sense val number says little about its test, for either detector.
+OptiTrack's test labels also leave a person unlabelled whenever their marker is lost -- one of the three on 37.9% of rows -- and the head camera's tracker labels them, so a detection on them is a false positive under OptiTrack (`dataset-properties.md`, 2026-12-04).
 
 ## A tracker must be fed every frame, not the frames you happen to score
 

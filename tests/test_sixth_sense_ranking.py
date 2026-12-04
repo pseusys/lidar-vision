@@ -1,0 +1,184 @@
+"""`utils/sixth_sense_ranking.py`: where the memory's ranking goes wrong on Sixth-Sense's crop.
+
+The rules it must keep: a candidate is on a person by a one-to-one pairing within the match radius that ignores scores,
+so both rankings are judged against the same truth; the head of a ranking is its top k, ties kept in candidate order;
+a label gap needs the same source to have labelled someone at that room position both before and after, within the
+motion gate, in the same recording; and a profile counts each candidate once in every category it is read by.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+UTILS = Path(__file__).resolve().parents[1] / "utils"
+if str(UTILS) not in sys.path:
+    sys.path.insert(0, str(UTILS))
+
+from sixth_sense_ranking import (band, by_category, columns, gap_split, head, head_precision, label_gap, load_table,  # noqa: E402
+                                 match_candidates, moved, person_precision, profile, ranked_ap, room_cells, save_table,
+                                 share_k, window_bearing_deg)
+
+
+class TestMatchCandidates:
+    def test_a_label_takes_its_nearest_candidate_and_the_other_is_beside_it(self):
+        matched, beside = match_candidates(np.array([[0.0, 2.0], [0.0, 2.6]]), np.array([[0.0, 2.05]]))
+        assert matched.tolist() == [True, False] and beside.tolist() == [False, True]
+
+    def test_a_candidate_far_from_every_label_is_on_no_one(self):
+        matched, beside = match_candidates(np.array([[3.0, 3.0]]), np.array([[0.0, 2.0]]))
+        assert matched.tolist() == [False] and beside.tolist() == [False]
+
+    def test_no_labels(self):
+        matched, beside = match_candidates(np.array([[0.0, 2.0]]), np.zeros((0, 2)))
+        assert matched.tolist() == [False] and beside.tolist() == [False]
+
+
+class TestHead:
+    def test_a_share_of_the_labels_is_a_whole_number_of_candidates(self):
+        assert [share_k(s, 2902) for s in (0.1, 0.25, 1.0)] == [290, 726, 2902]
+
+    def test_the_top_k_by_score_ties_in_candidate_order(self):
+        assert head(np.array([0.2, 0.9, 0.5, 0.5]), 2).tolist() == [False, True, True, False]
+
+    def test_precision_among_the_top_share_of_the_labels(self):
+        scores = np.array([0.9, 0.8, 0.7, 0.6])
+        matched = np.array([True, False, True, True])
+        assert head_precision(scores, matched, n_labels=4, shares=(0.5, 1.0)) == {0.5: 0.5, 1.0: 0.75}
+
+    def test_what_moves_between_two_heads(self):
+        before, after = np.array([0.9, 0.8, 0.1, 0.2]), np.array([0.1, 0.8, 0.9, 0.2])
+        matched = np.array([True, True, False, False])
+        lifted_fp, dropped_tp = moved(before, after, matched, k=2)
+        assert lifted_fp.tolist() == [False, False, True, False] and dropped_tp.tolist() == [True, False, False, False]
+
+
+class TestLabelGap:
+    PERIOD = 0.1
+
+    def gap(self, label_frames, label_xy, frame=10, xy=(0.0, 2.0), recordings=None, window=10):
+        labels_rec = np.zeros(len(label_frames), int) if recordings is None else np.asarray(recordings)
+        return label_gap(np.array([xy]), np.array([frame]), np.array([0]), np.asarray(label_xy, float).reshape(-1, 2),
+                         np.asarray(label_frames), labels_rec, window, self.PERIOD)[0]
+
+    def test_labelled_before_and_after_is_a_gap(self):
+        assert self.gap([8, 12], [(0.0, 2.0), (0.1, 2.0)])
+
+    def test_labelled_only_before_is_not(self):
+        assert not self.gap([7, 8], [(0.0, 2.0), (0.0, 2.0)])
+
+    def test_a_label_beyond_the_motion_gate_does_not_count(self):
+        # One frame away at 0.1 s: the gate is 0.5 m plus 1.5 m/s over 0.1 s, 0.65 m.
+        assert not self.gap([9, 11], [(0.0, 2.0), (0.0, 3.0)])
+
+    def test_the_gate_widens_with_the_frames_between(self):
+        # Ten frames, 1 s: the gate is 2.0 m.
+        assert self.gap([0, 20], [(0.0, 2.0), (0.0, 3.8)], window=10)
+
+    def test_another_recording_does_not_bracket(self):
+        assert not self.gap([8, 12], [(0.0, 2.0), (0.0, 2.0)], recordings=[0, 1])
+
+    def test_outside_the_window_does_not_bracket(self):
+        assert not self.gap([8, 25], [(0.0, 2.0), (0.0, 2.0)], window=10)
+
+
+class TestBands:
+    def test_bands_by_edges(self):
+        assert [band(v, (1.0, 3.0)) for v in (0.5, 1.0, 2.0, 7.0)] == ["<1", "1-3", "1-3", ">=3"]
+
+    def test_window_bearing_is_the_angle_off_the_crop_axis(self):
+        np.testing.assert_allclose(window_bearing_deg(np.array([[0.0, 2.0], [-2.0, 2.0], [2.0, 2.0]])), [0.0, 45.0, 45.0])
+
+
+class TestRoomCells:
+    def test_points_are_counted_by_room_cell_largest_first_per_recording(self):
+        world = np.array([[0.1, 0.1], [0.2, 0.3], [2.1, 2.2], [0.1, 0.1]])
+        out = room_cells(world, np.array([0, 0, 0, 1]), cell_m=0.5, top=2)
+        assert out["cells"] == 3 and out["top"][0] == dict(recording=0, x=0.25, y=0.25, n=2)
+        assert out["top_share"] == 0.75
+
+
+class TestProfile:
+    def test_each_category_is_a_share_of_the_set_beside_the_base_rate(self):
+        table = {"window": np.array(["edge", "centre", "edge", "centre"]), "range": np.array(["<1", "<1", ">=3", ">=3"])}
+        chosen, base = np.array([True, True, False, False]), np.ones(4, bool)
+        out = profile(table, chosen, base)
+        assert out["n"] == 2 and out["base_n"] == 4
+        assert out["window"]["edge"] == {"share": 0.5, "base": 0.5}
+        assert out["range"]["<1"] == {"share": 1.0, "base": 0.5} and out["range"][">=3"] == {"share": 0.0, "base": 0.5}
+
+    def test_an_empty_set_has_no_shares(self):
+        out = profile({"window": np.array(["edge"])}, np.array([False]), np.array([True]))
+        assert out["n"] == 0 and np.isnan(out["window"]["edge"]["share"])
+
+
+class TestByCategory:
+    def test_each_category_gets_its_precision_and_each_ranking_s_mean_score_of_its_people_and_false_positives(self):
+        values = np.array(["old", "old", "young", "young", "young"])
+        matched = np.array([True, False, False, True, True])
+        out = by_category(values, matched, dict(stage2=np.array([0.9, 0.7, 0.2, 0.4, 0.6]),
+                                                whole=np.array([0.5, 0.8, 0.1, 0.3, 0.3])))
+        assert out["old"]["n"] == 2 and out["old"]["precision"] == 0.5
+        assert out["old"]["stage2"] == dict(person=0.9, false_positive=0.7)
+        assert out["old"]["whole"] == dict(person=0.5, false_positive=0.8)
+        assert out["young"]["n"] == 3 and out["young"]["precision"] == pytest.approx(2 / 3)
+        assert out["young"]["stage2"]["person"] == pytest.approx(0.5)
+
+    def test_a_category_without_false_positives_has_no_mean_for_them(self):
+        out = by_category(np.array(["a"]), np.array([True]), dict(stage2=np.array([0.4])))
+        assert out["a"]["stage2"]["person"] == 0.4 and np.isnan(out["a"]["stage2"]["false_positive"])
+
+
+class TestGapSplit:
+    S2 = np.array([0.9, 0.8, 0.7, 0.6])
+    SM = np.array([0.85, 0.9, 0.8, 0.7])
+    MATCHED = np.array([True, False, True, False])
+
+    def test_each_person_s_precision_at_its_own_rank(self):
+        prec = person_precision(np.array([0.9, 0.8, 0.7]), np.array([True, False, True]))
+        np.testing.assert_allclose(prec[[0, 2]], [1.0, 2 / 3])
+        assert ranked_ap(np.array([0.9, 0.8, 0.7]), np.array([True, False, True]), n_labels=3) == pytest.approx((1 + 2 / 3) / 3)
+
+    def test_the_people_s_parts_add_up_to_the_gap(self):
+        table = {"slot_age": np.array(["old", "old", "young", "young"])}
+        out = gap_split(self.S2, self.SM, self.MATCHED, 2, table)
+        total = ranked_ap(self.SM, self.MATCHED, 2) - ranked_ap(self.S2, self.MATCHED, 2)
+        assert out["gap"] == pytest.approx(total)
+        assert sum(v["gap"] for v in out["people"]["slot_age"].values()) == pytest.approx(total)
+
+    def test_without_the_false_positive_the_memory_lifted_the_gap_closes(self):
+        # The memory lifts candidate 1, a false positive, above both people; without it the two rankings agree on order.
+        table = {"slot_age": np.array(["old", "old", "young", "young"])}
+        out = gap_split(self.S2, self.SM, self.MATCHED, 2, table)
+        assert out["without_false_positives"]["slot_age"]["old"]["gap"] == pytest.approx(0.0)
+        assert out["without_false_positives"]["slot_age"]["old"]["n"] == 1
+
+
+class TestColumns:
+    def cand(self):
+        return dict(xy=np.array([[0.0, 2.0], [-2.0, 2.0]]), matched=np.array([True, False]), beside=np.array([False, False]),
+                    age=np.array([0.5, np.nan]), gap=np.array([False, True]))
+
+    def test_the_crop_is_read_by_its_window(self):
+        table = columns(self.cand(), dict(dataset="sixth-sense"))
+        assert table["window"].tolist() == ["<16", ">=24"] and table["label_gap"].tolist() == ["n/a", "in a gap"]
+
+    def test_the_circle_has_no_window(self):
+        assert "window" not in columns(self.cand(), dict(dataset="sixth-sense-circle"))
+
+
+class TestTable:
+    def test_the_candidate_table_and_its_reading_s_facts_round_trip(self, tmp_path):
+        cand = dict(s2=np.array([0.1, 0.2]), world=np.zeros((2, 2)), matched=np.array([True, False]))
+        meta = dict(labels=3, ap=dict(stage2=0.4, whole=0.3), other_labels=None)
+        save_table(tmp_path / "t.npz", cand, meta)
+        back, meta_back = load_table(tmp_path / "t.npz")
+        assert set(back) == set(cand) and meta_back == meta
+        for name in cand:
+            np.testing.assert_array_equal(back[name], cand[name])
+            assert back[name].dtype == cand[name].dtype
+
+
+@pytest.mark.parametrize("k", [0, 3])
+def test_head_handles_the_edges(k):
+    assert head(np.array([0.1, 0.2, 0.3]), k).sum() == k

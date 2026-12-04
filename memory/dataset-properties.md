@@ -711,11 +711,63 @@ both read on the same frames by this project's AP at 0.5 m (`sixth_sense_window.
 - The fused scan's odometry (`tf_base_link_wrt_odom`) errs by a median 9 mm and 0.25 deg over a second against
   OptiTrack's robot pose (`data-model.md`).
 
+## Sixth-Sense's labels against OptiTrack's markers, and its people's paths (2026-12-04)
+
+*keywords: sixth_sense_labels.py, optitrack__person_marker, lost marker, tracker against markers, label support, candidate ceiling, in-view spans, panning head, trajectory_predictability sixth-sense*
+
+No camera images exist to check a Sixth-Sense label by eye. The test recording carries the motion-capture pose of
+each of its three marked people (`optitrack__person_marker_1..3`, a row of zeros where the marker is lost) and of the
+robot, which carry identity where the per-ray labels do not (`sixth_sense_labels.py`,
+`results/sixth_sense_labels.json`).
+
+- **OptiTrack's per-ray labels are its markers**: at lag 0, a median 1.0 cm and a p90 2.3 cm apart, no label on no
+  marker; 915 marker-rows merge into a neighbour's label (the 96% `data-model.md` records).
+- **A lost marker is a person with no label.** The three are lost on **10.5%, 37.9% and 2.3%** of rows.
+- **The head camera's tracker labels them**: 1,041 of its 3,715 test labels sit on no marker on rows where a marker is
+  lost (0.27 a row), 211 where all three are present (0.05 a row). Under OptiTrack a detection on such a person is a
+  false positive: 80% of stage 2's false positives in its top 10% are on a tracker person (seed 0).
+- **The tracker finds 81% of the marked people inside its own view** (87% at 1-3 m, 60% past 3 m, 84% under 1 m),
+  5.5 cm off at the median; 39% of its missed frames come in runs over 1 s.
+- **About a seventh of the people inside the camera's view have nothing the laser shows near them**:
+
+  | labels with a return within 0.4 m | all | 1-3 m | 3 m and past | a stage-2 candidate within 0.5 m |
+  | --- | ---: | ---: | ---: | ---: |
+  | train crop, tracker | 97.9% | 99.6% | 96.2% | -- |
+  | val crop, tracker | 99.7% | 99.8% | 99.4% | 99.3% |
+  | test crop, tracker | 87.0% | 91.9% | 69.9% | 86.9% |
+  | test crop, OptiTrack | 84.2% | 90.8% | 58.9% | 84.7% |
+  | test full circle, OptiTrack | 95.8% | 97.5% | 91.7% | 95.9% |
+
+  The crop does not cut them off -- read in the full scan they were cut from, the test crop's labels have the same
+  support (84.3%, 87.2%), and the crop's edge has the most. Stage 2 finds nearly every person the laser shows and
+  nearly none it does not: the last column (`takheliped_oracle.py --threshold 0`, seed 0) is the ceiling a perfect
+  rescoring of its candidates reaches, and it sits on the support.
+
+**The people are easy to follow; the crop shows them in short pieces.** A constant-velocity forecast from the last
+0.5 s against standing still (`trajectory_predictability.py`, people the laser shows; the markers as their own
+tracks, the rest linked greedily):
+
+| | forecast beats still, 1 s / 2 s | in view, median | spans over 5 s |
+| --- | --- | ---: | ---: |
+| Sixth-Sense test, the markers (identities) | **82% / 74%** | 2.5 s | 39% |
+| ... and in the camera's crop | 77% / 66% | 1.85 s | 12% |
+| Sixth-Sense crop, linked: train / val / test | 54 / 67 / 70% at 1 s | 1.0 / 1.5 / 1.5 s | 12 / 15 / 5% |
+| Sixth-Sense test, full circle, linked | 79% / 74% | 2.2 s | 39% |
+| DROW / FROG / JRDB test | 61 / 69 / 70% at 1 s | 5.9 / 4.1 / 2.7 s | 61 / 43 / 37% |
+
+The head pans, so on the crop a person stays in view a median 1-1.5 s and rarely 5 s. A person who walked on while
+the head was away comes back elsewhere; an object that does not move comes back where it was. What that does to the
+memory is in `performance-log.md` (phase 4, "Why the memory loses on the crop").
+
+Temporal filling has almost nothing to add on either view: the interpolation bound over stage 2's candidates adds
+1.0 pp on the test crop (84.7 to 85.7% at 1 s), 0.3 on val and 0.8 on the full circle (1.7 at 10 s); 7.2% of the
+test crop's people are on trajectories stage 2 never finds at all, against 0.5% on the full circle.
+
 ## What is not measured yet
 
 - **Whether temporal *ordering* carries information about the label at all**, model-free. The 0.5pp shuffle result tested one architecture with a known-weak spatial backbone; it is not evidence about the data.
 - **Whether missed people leave sub-threshold evidence.** If the 21% of people a detector misses mostly produce weak-but-persistent responses, a temporal model has recall headroom that a tracker which only filters cannot reach. A tracker that *rescores* from track confidence can (CBMOT, `../docs/RESEARCH.md` §7.4.1), so that part of the headroom is not exclusive to an architecture, and E14-E15 measure how much of it a rule reaches.
 - **JRDB's displacement horizons and phantoms**: only its forecast, its in-view spans and its stage-2 fit are measured
   (the section above); `motion_analysis.py` and `phantom_analysis.py` have not been run on it.
-- **The horizon questions on any venue but FROG's and DROW's.** JRDB and Sixth-Sense have their detector readings
-  (the two sections above), not these model-free analyses.
+- **The horizon questions on any venue but FROG's and DROW's.** JRDB and Sixth-Sense have their detector readings,
+  their forecasts and their in-view spans (the sections above), not the displacement horizons.

@@ -19,10 +19,12 @@ same frame gap counts differently at 10 Hz and at 26.2 Hz.
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "library"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
-from takheliped_oracle import bounds
+from takheliped_oracle import bounds, coverage_from_frames
 
 HZ = 10.0
 
@@ -79,3 +81,27 @@ class TestSeveralTrajectories:
 
     def test_no_trajectories_is_zero_rather_than_an_error(self):
         assert bounds([], 2.0) == (0, 0)
+
+
+class TestCoverageFromFrames:
+    """The coverage is read off `train_takheliped.evaluate`'s own frames, so the bound and the AP read one replay."""
+
+    def frames(self):
+        gt = np.array([[0.0, 2.0], [3.0, 3.0]])
+        return dict(candidates=[(np.array([0.9, 0.2]), np.array([[0.0, 2.1], [3.0, 3.1]]), gt),
+                                (np.array([0.8]), np.array([[1.0, 1.0]]), np.array([[1.0, 1.05]]))],
+                    memory=[(np.array([0.1, 0.7, 0.9]), np.array([[0.0, 2.1], [3.0, 3.1], [6.0, 6.0]]), gt),
+                            (np.array([0.8]), np.array([[1.0, 1.0]]), np.array([[1.0, 1.05]]))],
+                    index=[3, 12])
+
+    def test_each_detector_covers_the_people_its_detections_at_the_threshold_reach(self):
+        stage2, memory = coverage_from_frames(self.frames(), np.array([0, 10]), threshold=0.5)
+        assert stage2[(0, 3)].tolist() == [True, False] and memory[(0, 3)].tolist() == [False, True]
+
+    def test_frames_are_keyed_by_recording_and_frame_within_it(self):
+        stage2, memory = coverage_from_frames(self.frames(), np.array([0, 10]), threshold=0.5)
+        assert set(stage2) == set(memory) == {(0, 3), (1, 2)} and stage2[(1, 2)].tolist() == [True]
+
+    def test_at_threshold_zero_every_candidate_counts(self):
+        stage2, _ = coverage_from_frames(self.frames(), np.array([0, 10]), threshold=0.0)
+        assert stage2[(0, 3)].tolist() == [True, True]
