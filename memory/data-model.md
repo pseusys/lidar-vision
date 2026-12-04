@@ -21,8 +21,17 @@ built for `TODO.md` row 106 to ask whether DROW's train/test geometry shift is w
 | `official` | 17,665 scans, 9.9% enclosed | 3,919, 54.2% | 2,428, 72.3% | 0 |
 | `geometry-balanced` | 17,916, 22.8% | 3,759, 25.4% | 2,337, 25.2% | 6,418 |
 | `geometry-shifted` (the control) | 17,564, 11.8% | 4,020, 44.5% | 2,428 (the official test), 72.3% | 1,735 |
+| **`balanced`** (geometry and labels) | 17,659, 23.2% | 4,045, 24.1% | 2,308, 24.2% | 7,396 |
 
 "Enclosed" is a median return range within 10 m under 2.08 m, official train's 10th percentile.
+
+**`balanced` (owner, 2026-12-04) is `geometry-balanced` balanced in its labels too**: every split's share of each class
+within walker +-2 pp and person / wheelchair +-3 pp of DROW's overall 53.8 / 40.9 / 5.3% of 53,855 labels
+(`CLASS_TOLERANCES`, counted per place from `.wp` / `.wc` / `.wa`). `geometry-balanced` balanced the geometry alone and
+left walkers at 1.0% of val's labels (94) and 3.3% of test's (179, in three recordings); `balanced` holds them at 5.6%
+(681) and 6.4% (390), with person / wheelchair at 52.1 / 42.2% in val and 55.2 / 38.4% in test. It takes 9 val and 5
+test recordings, against `geometry-balanced`'s 28 and 7. `geometry-balanced` stays generated, unchanged, so every
+number read on it can be reproduced; `balanced-densified` is its densified-burst twin.
 
 - **A place never crosses a split** in either table: a recording's lettered segments (`-a`, `-b`, ...) go together. The
   official partition does not do this -- 26% of its val's people sit in a sister segment of a train recording -- which
