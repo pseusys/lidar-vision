@@ -336,34 +336,34 @@ def _sixth_sense_loader(split: str, missing_return_m: Optional[float], mode: str
     """Sixth-Sense's camera crop, every split (owner, 2026-11-26): the 64 rays around the head camera's view, where its
     labels are, in the camera's frame. `missing_return_m` is not consulted: an empty ray reads the fused scan's 10 m,
     which is the model's range, so `sanitize_ranges` reads it as nothing within range."""
-    return SixthSense_Dataset(split=split, view="crop", verbose=False)
+    return SixthSense_Dataset(split=split, partition=mode, view="crop", verbose=False)
 
 
 def _sixth_sense_tracker_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The camera crop on the head camera's tracker labels on every split, test included: train's and val's own setup,
     where the test is otherwise scored against OptiTrack (owner, 2026-12-03)."""
-    return SixthSense_Dataset(split=split, view="crop", verbose=False, labels="sensor")
+    return SixthSense_Dataset(split=split, partition=mode, view="crop", verbose=False, labels="sensor")
 
 
 def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mode: str):
     """Sixth-Sense's full circle against OptiTrack: the test recording only, the scope of the authors' figures."""
-    return SixthSense_Dataset(split=split, view="circle", verbose=False)
+    return SixthSense_Dataset(split=split, partition=mode, view="circle", verbose=False)
 
 
 def _sixth_sense_circle_gated_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The full circle with `one_sided` on the rays whose flicker over the recording exceeds `FLICKER_GATE` alone."""
-    return SixthSense_Dataset(split=split, view="circle", verbose=False, denoise="one-sided-gated")
+    return SixthSense_Dataset(split=split, partition=mode, view="circle", verbose=False, denoise="one-sided-gated")
 
 
 def _sixth_sense_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The camera's crop through `one_sided`, every split: training and val read the same rule as the circle's test."""
-    return SixthSense_Dataset(split=split, view="crop", verbose=False, denoise="one-sided")
+    return SixthSense_Dataset(split=split, partition=mode, view="crop", verbose=False, denoise="one-sided")
 
 
 def _sixth_sense_circle_one_sided_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The same full circle, each scan through `one_sided` over its newest three: whether the fused scan's
     frame-to-frame flicker costs accuracy, read with no training."""
-    return SixthSense_Dataset(split=split, view="circle", verbose=False, denoise="one-sided")
+    return SixthSense_Dataset(split=split, partition=mode, view="circle", verbose=False, denoise="one-sided")
 
 
 #: FROG, whose `rate_hz` is the corrected 40.01 Hz, not the 26.2 Hz median of its bunched stamps.
@@ -389,11 +389,13 @@ JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing
 #: Sixth-Sense (Arreghini et al., ARSO 2026): the fused 360-ray scan of a 95 mm and a 329 mm laser, read as the camera's
 #: 64-ray crop -- training, val and the headline test -- and, as a second dataset for scoring only, as the full circle
 #: of its OptiTrack test recording. People per frame are the test's: 0.35 inside the camera's view, 2.38 round the circle.
-#: The label radius is JRDB's 0.4 m, its recipe being JRDB's (owner, 2026-11-26).
+#: The label radius is JRDB's 0.4 m, its recipe being JRDB's (owner, 2026-11-26). Its partitions are `official`, the
+#: released model's, and `balanced`, where no session -- a room on a day -- crosses a split (owner, 2026-12-04).
 SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, source_spacing_deg=1.0, rate_hz=10.0,
                           max_range_m=10.0, rated_range_m=10.0, annotated_share=1.0, people_per_annotated_frame=0.35,
                           classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,),
-                          dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader)
+                          dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader,
+                          partitions=("official", "balanced"))
 SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)

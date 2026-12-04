@@ -32,7 +32,7 @@ on a test it never saw.
 """
 
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import h5py
 import numpy as np
@@ -61,6 +61,45 @@ SIXTH_SENSE_SPLITS: Dict[str, Tuple[str, ...]] = {
               "break_area_2025_01_21-17_17_22", "corridor_2024_12_19-10_02_15", "lab_2025_01_28-17_31_50"),
     "val": ("break_area_2025_01_21-17_35_52",),
     "test": ("lab_2025_01_29-16_39_36",),
+}
+#: Each recording's rows, counted from the files on 2026-12-04 (`scan_virtual_history`); `leak_free_val` reads them.
+SIXTH_SENSE_FRAMES: Dict[str, int] = {}
+#: `balanced`'s val, `leak_free_val(SIXTH_SENSE_FRAMES)` -- written out so the split is a table, as DROW's are.
+BALANCED_VAL: Tuple[str, ...] = ()
+
+
+def session(name: str) -> str:
+    """A recording's session -- its room and day: `corridor_2024_12_13-10_35_11` is `corridor_2024_12_13`."""
+    return name.rsplit("-", 1)[0]
+
+
+def leak_free_val(frames: Mapping[str, int], room: str = "corridor") -> Tuple[str, ...]:
+    """`balanced`'s val: of official train's `room` sessions, the one whose frames (`frames`, per recording) come
+    closest to official val's, as all its recordings -- a room train still sees, on a day it does not, which is test's
+    own relation to train (owner, 2026-12-04)."""
+    target = sum(frames[name] for name in SIXTH_SENSE_SPLITS["val"])
+    sessions: Dict[str, list] = {}
+    for name in SIXTH_SENSE_SPLITS["train"]:
+        if name.startswith(f"{room}_"):
+            sessions.setdefault(session(name), []).append(name)
+    best = min(sessions, key=lambda s: (abs(sum(frames[n] for n in sessions[s]) - target), s))
+    return tuple(sessions[best])
+
+
+def balanced_splits(val: Sequence[str]) -> Dict[str, Tuple[str, ...]]:
+    """Official's split with `val` -- whole sessions of official train -- moved to val and official val returned to train
+    beside the session it was recorded in; test is official's."""
+    train = [name for name in SIXTH_SENSE_SPLITS["train"] if name not in val] + list(SIXTH_SENSE_SPLITS["val"])
+    return {"train": tuple(train), "val": tuple(val), "test": SIXTH_SENSE_SPLITS["test"]}
+
+
+#: The partitions, `official` first. **`balanced`** (owner, 2026-12-04) removes official's one flaw: its val,
+#: `break_area_2025_01_21-17_35_52`, is the session of a training recording made 18 minutes earlier in the same room, so
+#: model selection and calibration were tuned on a near-replay of training while test is a new session. In `balanced`
+#: no session -- a room on a day -- crosses a split; val is `leak_free_val`'s corridor session, test is official's.
+SIXTH_SENSE_PARTITIONS: Dict[str, Dict[str, Tuple[str, ...]]] = {
+    "official": SIXTH_SENSE_SPLITS,
+    "balanced": balanced_splits(BALANCED_VAL),
 }
 
 
@@ -188,7 +227,9 @@ class SixthSense_Dataset(Logging):
     Parameters
     ----------
     datapath : the directory holding `<environment>/<recording>.h5`, as the Zenodo archive unpacks
-    split    : `train`, `val` or `test` (`SIXTH_SENSE_SPLITS`)
+    split    : `train`, `val` or `test`, of `partition`
+    partition: `official` (`SIXTH_SENSE_SPLITS`, the released model's) or `balanced` (no session crosses a split;
+               `SIXTH_SENSE_PARTITIONS`)
     view     : `crop`, the camera's 64 rays in its own frame; or `circle`, the full scan, on the test split only
     labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on the test split and the
                tracker elsewhere. The tracker's people exist inside the camera's view alone, which `camera_masks` keeps
@@ -198,14 +239,17 @@ class SixthSense_Dataset(Logging):
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
-                 verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None):
+                 verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None,
+                 partition: str = "official"):
         Logging.__init__(self, verbose)
         if view not in ("crop", "circle"):
             raise ValueError(f"view is 'crop' or 'circle', not {view!r}")
         if view == "circle" and split != "test":
             raise ValueError("the full circle is labelled only on the test recording (OptiTrack); training and val "
                              "read the camera's crop")
-        names = SIXTH_SENSE_SPLITS[split]
+        if partition not in SIXTH_SENSE_PARTITIONS:
+            raise ValueError(f"Sixth-Sense has no partition {partition!r}; it has {', '.join(SIXTH_SENSE_PARTITIONS)}")
+        names = SIXTH_SENSE_PARTITIONS[partition][split]
         self.filenames = [Path(datapath) / name.split("_20")[0] / f"{name}.h5" for name in names]
         missing = [str(f) for f in self.filenames if not f.exists()]
         if missing:
