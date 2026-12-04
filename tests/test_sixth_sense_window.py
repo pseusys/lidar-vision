@@ -14,7 +14,7 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 sys.path.insert(0, str(UTILS))
 sys.path.insert(0, str(UTILS.parent / "library"))
 
-from sixth_sense_window import HALF, bearing, split_by_window, window_valid  # noqa: E402
+from sixth_sense_window import HALF, as_the_memory_reads, bearing, split_by_window, window_valid  # noqa: E402
 
 
 def _xy(r, phi):
@@ -63,3 +63,25 @@ class TestTheWindowOnlyInput:
     def test_an_invalid_candidate_stays_invalid(self):
         xy = np.array([[_xy(2.0, 0.0)]], np.float32)
         assert not window_valid(xy, np.zeros((1, 1), bool), np.array([0.0]))[0, 0]
+
+
+class TestTheMemorysInput:
+    """The window reading hands the memory the candidates it was trained on: stage 2's decoder features for a memory that
+    reads them, none for the featureless one -- before 2026-12-04 it dropped them for both, which refused the first."""
+
+    @staticmethod
+    def split(width):
+        from train_takheliped import SequenceCandidates, Split
+        t, p, g = 2, 3, 1
+        data = SequenceCandidates(xy=np.zeros((t, p, 2), np.float32), score=np.zeros((t, p), np.float32), valid=np.ones((t, p), bool),
+                                  target=np.zeros((t, p), bool), pose=np.zeros((t, 3), np.float32), time=np.arange(t, dtype=np.float64),
+                                  annotated=np.ones(t, bool), gt_xy=np.zeros((t, g, 2), np.float32), gt_valid=np.zeros((t, g), bool),
+                                  gt_covered=np.zeros((t, g), bool), features=np.ones((t, p, width), np.float32),
+                                  free_range=np.zeros((t, 8), np.float32))
+        return Split(data=data, offsets=np.array([0]), lengths=np.array([t]), dt=np.full(t, 0.1))
+
+    def test_a_memory_trained_on_the_features_keeps_them(self):
+        assert as_the_memory_reads(self.split(5), {"candidate_features": "True"}).data.features.shape[-1] == 5
+
+    def test_the_featureless_memory_reads_none(self):
+        assert as_the_memory_reads(self.split(5), {"candidate_features": "False"}).data.features.shape[-1] == 0

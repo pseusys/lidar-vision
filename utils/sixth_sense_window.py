@@ -67,10 +67,16 @@ def window_centres() -> np.ndarray:
     return np.array([crop_window(c)[1] for c in mask_centre(mask)])
 
 
+def as_the_memory_reads(split, stored):
+    """`split` as the memory with stored `args` was trained to read it: stage 2's decoder features kept for a memory that
+    reads them, dropped for the featureless one, which serves any stage 2."""
+    from train_takheliped import reads_candidate_features, without_features
+    return split if reads_candidate_features(stored) else without_features(split)
+
+
 def main() -> None:
     import torch
-    from train_takheliped import (DATASETS, DEFAULT_MODE, detect_device, evaluate, evaluation_segments, load_split,
-                                  object_memory, score_detections, without_features)
+    from train_takheliped import DATASETS, DEFAULT_MODE, detect_device, evaluate, evaluation_segments, load_split, object_memory, score_detections
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--stage2", type=Path, required=True, help="the stage 2 the circle reads, wrapped where adopted")
@@ -84,11 +90,11 @@ def main() -> None:
     device, _ = detect_device()
     spec = DATASETS["sixth-sense-circle"]
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
-    split = without_features(load_split("test", 0, args.stage2, device, DEFAULT_MODE, spec))
+    split = as_the_memory_reads(load_split("test", 0, args.stage2, device, DEFAULT_MODE, spec), checkpoint.get("args", {}))
     if args.window_only_input:
         split.data.valid = window_valid(split.data.xy, split.data.valid, centre)
     frames: dict = {}
-    evaluate(object_memory(checkpoint, 0).to(device), split, device, 1, 32, evaluation_segments(split, 0, 0, 0),
+    evaluate(object_memory(checkpoint, split.data.features.shape[-1]).to(device), split, device, 1, 32, evaluation_segments(split, 0, 0, 0),
              frames_out=frames, compute_metrics=False, spec=spec)
     result = dict(stage2=str(args.stage2), memory=str(args.memory), window_only_input=args.window_only_input)
     for name in ("candidates", "memory"):
