@@ -9,6 +9,7 @@ the official composition: the staged, lunch and turning recordings in train, val
 """
 import itertools
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,7 +19,7 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
-from drow_geometry_partition import Group, place, places_for, solve_partition  # noqa: E402
+from drow_geometry_partition import CLASS_TOLERANCES, CLASSES, Group, place, places_for, solve_partition  # noqa: E402
 from drow_locality_property import recording_type  # noqa: E402
 from takheliped.datasets.drow_dataset import partition_files  # noqa: E402
 from takheliped.datasets.drow_partitions import DROW_PARTITIONS, SUMMARY  # noqa: E402
@@ -98,6 +99,71 @@ class TestTheSolver:
             solve_partition(groups, allowed, targets, size_tolerance=0.0, enclosed_share=0.5, share_tolerance=0.0)
 
 
+class TestTheClassBounds:
+    """`balanced` (owner, 2026-12-04): every split's share of each class held near DROW's overall share, as its share of
+    enclosed scans is. `geometry-balanced` left walkers at 1.0% of val's labels and 3.3% of test's against 5.3% overall."""
+
+    TOLERANCES = {"person": 0.05, "wheelchair": 0.05, "walker": 0.005}
+
+    @staticmethod
+    def toy():
+        """The solver's toy with labels: a person per scan, a wheelchair per two, and walkers in three places only --
+        none in the place the cheapest unconstrained answer moves into val, so the walker bound has to bite."""
+        groups, allowed, targets = TestTheSolver.toy()
+        walkers = {"open_b": 2, "shut_a": 2, "staged": 6}
+        labelled = [replace(g, labels=dict(person=g.annotated, wheelchair=g.annotated // 2, walker=walkers.get(g.name, 0)))
+                    for g in groups]
+        totals = {c: sum(g.labels[c] for g in labelled) for c in CLASSES}
+        shares = {c: totals[c] / sum(totals.values()) for c in CLASSES}
+        return labelled, allowed, targets, shares
+
+    @staticmethod
+    def split_shares(groups, assignment):
+        out = {}
+        for s in SPLITS:
+            counts = {c: sum(g.labels[c] for g in groups if assignment[g.name] == s) for c in CLASSES}
+            out[s] = {c: counts[c] / sum(counts.values()) for c in CLASSES}
+        return out
+
+    def brute_force(self, groups, allowed, targets, shares):
+        best = None
+        for choice in itertools.product(*(allowed[g.name] for g in groups)):
+            assignment = {g.name: c for g, c in zip(groups, choice)}
+            sizes = {s: sum(g.annotated for g in groups if assignment[g.name] == s) for s in SPLITS}
+            if any(abs(sizes[s] - targets[s]) > 0.1 * targets[s] for s in SPLITS) or any(sizes[s] == 0 for s in SPLITS):
+                continue
+            got = self.split_shares(groups, assignment)
+            if any(abs(got[s][c] - shares[c]) > self.TOLERANCES[c] for s in SPLITS for c in CLASSES):
+                continue
+            cost = sum(g.annotated - g.official.get(assignment[g.name], 0) for g in groups)
+            best = cost if best is None else min(best, cost)
+        return best
+
+    def test_the_bounds_are_the_owner_s(self):
+        assert CLASS_TOLERANCES == {"person": 0.03, "wheelchair": 0.03, "walker": 0.02}
+
+    def test_every_split_holds_every_class_within_its_bound_at_the_fewest_scans_moved(self):
+        groups, allowed, targets, shares = self.toy()
+        assignment = solve_partition(groups, allowed, targets, size_tolerance=0.1, enclosed_share=None, share_tolerance=0.0,
+                                     class_shares=shares, class_tolerances=self.TOLERANCES)
+        got = self.split_shares(groups, assignment)
+        assert all(abs(got[s][c] - shares[c]) <= self.TOLERANCES[c] + 1e-9 for s in SPLITS for c in CLASSES)
+        moved = sum(g.annotated - g.official.get(assignment[g.name], 0) for g in groups)
+        reference = self.brute_force(groups, allowed, targets, shares)
+        assert reference is not None and moved == reference
+
+    def test_the_bound_bites_where_the_unconstrained_answer_breaks_it(self):
+        groups, allowed, targets, shares = self.toy()
+        free = solve_partition(groups, allowed, targets, size_tolerance=0.1, enclosed_share=None, share_tolerance=0.0)
+        assert self.split_shares(groups, free)["val"]["walker"] < shares["walker"] - self.TOLERANCES["walker"]
+
+    def test_class_bounds_nothing_can_meet_are_refused(self):
+        groups, allowed, targets, shares = self.toy()
+        with pytest.raises(ValueError):
+            solve_partition(groups, allowed, targets, size_tolerance=0.1, enclosed_share=None, share_tolerance=0.0,
+                            class_shares=shares, class_tolerances={c: 0.0 for c in CLASSES})
+
+
 class TestTheLoader:
     @staticmethod
     def tree(root: Path) -> Path:
@@ -128,14 +194,14 @@ class TestTheLoader:
 
 
 class TestTheCommittedTables:
-    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted"])
+    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted", "balanced"])
     def test_every_recording_is_in_exactly_one_split_and_none_is_lost(self, mode):
         table = DROW_PARTITIONS[mode]
         stems = [s for split in SPLITS for s in table[split]]
         assert len(stems) == len(set(stems))
         assert set(stems) == {s for split in SPLITS for s in DROW_PARTITIONS["official"][split]}
 
-    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted"])
+    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted", "balanced"])
     def test_no_place_is_in_two_splits(self, mode):
         """Sister segments of one recording stay together -- the official val's leak is not carried over."""
         home = {}
@@ -143,7 +209,7 @@ class TestTheCommittedTables:
             for stem in DROW_PARTITIONS[mode][split]:
                 assert home.setdefault(place(stem), split) == split, stem
 
-    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted"])
+    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted", "balanced"])
     def test_the_official_composition_is_kept(self, mode):
         table = DROW_PARTITIONS[mode]
         assert all(s in table["train"] for s in DROW_PARTITIONS["official"]["train"] if recording_type(s) != "driving")
@@ -152,17 +218,31 @@ class TestTheCommittedTables:
     def test_the_control_keeps_the_official_test(self):
         assert sorted(DROW_PARTITIONS["geometry-shifted"]["test"]) == sorted(DROW_PARTITIONS["official"]["test"])
 
-    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted"])
+    @pytest.mark.parametrize("mode", ["geometry-balanced", "geometry-shifted", "balanced"])
     def test_every_split_is_within_five_percent_of_the_official_size(self, mode):
         for split in SPLITS:
             official = SUMMARY["official"][split]["annotated"]
             assert abs(SUMMARY[mode][split]["annotated"] - official) <= 0.05 * official
 
-    def test_the_balanced_splits_carry_the_overall_enclosed_share(self):
+    @pytest.mark.parametrize("mode", ["geometry-balanced", "balanced"])
+    def test_the_balanced_splits_carry_the_overall_enclosed_share(self, mode):
         overall = sum(SUMMARY["official"][s]["enclosed"] for s in SPLITS) / sum(SUMMARY["official"][s]["annotated"] for s in SPLITS)
         for split in SPLITS:
-            row = SUMMARY["geometry-balanced"][split]
+            row = SUMMARY[mode][split]
             assert abs(row["enclosed"] / row["annotated"] - overall) <= 0.02 + 1e-9
+
+    def test_balanced_carries_every_class_within_the_owner_s_bounds(self):
+        overall = {c: sum(SUMMARY["official"][s]["labels"][c] for s in SPLITS) for c in CLASSES}
+        shares = {c: overall[c] / sum(overall.values()) for c in CLASSES}
+        for split in SPLITS:
+            labels = SUMMARY["balanced"][split]["labels"]
+            for c in CLASSES:
+                assert abs(labels[c] / sum(labels.values()) - shares[c]) <= CLASS_TOLERANCES[c] + 1e-9, (split, c)
+
+    def test_the_label_counts_are_drows_own(self):
+        """Measured from the `.wp` / `.wc` / `.wa` files on 2026-12-04: 28,988 people, 22,020 wheelchairs, 2,847 walkers."""
+        assert {c: sum(SUMMARY["official"][s]["labels"][c] for s in SPLITS) for c in CLASSES} == \
+            {"person": 28988, "wheelchair": 22020, "walker": 2847}
 
     def test_the_control_stays_shifted(self):
         rows = SUMMARY["geometry-shifted"]

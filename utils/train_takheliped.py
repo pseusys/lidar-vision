@@ -293,7 +293,7 @@ def _frog_loader(split: str, missing_return_m: Optional[float], mode: str):
 DENSIFIED = "official-densified"
 #: Each densified partition and the partition whose files it is: the training split's bursts densified, val and test
 #: the source's own. `geometry-balanced` carries the same recipe as `official` (owner, 2026-11-25).
-DENSIFIED_FROM = {DENSIFIED: "official", "geometry-balanced-densified": "geometry-balanced"}
+DENSIFIED_FROM = {DENSIFIED: "official", "geometry-balanced-densified": "geometry-balanced", "balanced-densified": "balanced"}
 
 
 def source_partition(mode: str) -> str:
@@ -312,7 +312,8 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
 
     `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
     the unannotated scans between them (`utils/densify_bursts.py`); val and test are left as they are.
-    `geometry-balanced-densified` is the same for `geometry-balanced`.
+    `geometry-balanced-densified` is the same for `geometry-balanced`, and `balanced-densified` for `balanced`, the
+    partition balanced in its classes as well as its geometry (owner, 2026-12-04).
     """
     ds = DROW_Dataset(split=split, verbose=False, mode=source_partition(mode))
     if mode in DENSIFIED_FROM and split == "train":
@@ -375,8 +376,8 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
                    max_range_m=29.99, rated_range_m=30.0, annotated_share=0.05, people_per_annotated_frame=0.81,
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
-                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "official-places-50", "official-places-25",
-                               *DENSIFIED_FROM))
+                   loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "balanced", "official-places-50",
+                               "official-places-25", *DENSIFIED_FROM))
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
@@ -3631,7 +3632,7 @@ def build_parser() -> argparse.ArgumentParser:
         # on, so it is never mixed with an `official` run -- `evaluate.py` enforces that from the checkpoints.
         p.add_argument("--frog-mode", choices=PARTITIONS, default="official",
                        help="the partition to train on -- FROG's official, transferred or balanced, DROW's official, "
-                            "geometry-balanced or geometry-shifted; stored in the checkpoint, which is how evaluate.py "
+                            "geometry-balanced, geometry-shifted or balanced; stored in the checkpoint, which is how evaluate.py "
                             "knows which partition to score on and refuses to mix two in one pass")
         p.add_argument("--dataset", choices=tuple(DATASETS), default=DEFAULT_DATASET,
                        help="which recording source to train on; stored in the checkpoint beside the partition, "

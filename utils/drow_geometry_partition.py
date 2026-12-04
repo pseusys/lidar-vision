@@ -21,6 +21,12 @@ official train's 10th percentile -- within 2 points of DROW's overall share. `ge
 official test exactly, and train and val made leak-free by the same rule, so it differs from `geometry-balanced` in the
 geometry and from the official split in the leak alone.
 
+**`balanced`** (owner, 2026-12-04): `geometry-balanced`'s conditions, and every split's share of each class's labels --
+person, wheelchair, walker, counted from the `.wp` / `.wc` / `.wa` files -- within `CLASS_TOLERANCES` of DROW's overall
+share. `geometry-balanced` balanced the geometry alone and left walkers at 1.0% of val's labels and 3.3% of test's
+against 5.3% overall, so its walker AP rested on 179 test labels. `geometry-balanced` stays generated, so every number
+read on it can still be reproduced.
+
 **And the learning curve's two** (item 107): `official-places-50` and `official-places-25`, official DROW with its
 training recordings cut to that share of their places, kind by kind, a place kept whole or not at all, the smaller
 inside the larger; val and test are official.
@@ -31,7 +37,7 @@ inside the larger; val and test are official.
 import re
 from argparse import ArgumentParser, RawDescriptionHelpFormatter
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from pprint import pformat
 from typing import Dict, Mapping, Optional, Sequence
@@ -45,6 +51,11 @@ from train_takheliped import DROW, frames_from_dataset
 SPLITS = ("train", "val", "test")
 SIZE_TOLERANCE = 0.05
 SHARE_TOLERANCE = 0.02
+#: DROW's three classes and the loader's field holding each one's labels.
+CLASSES = ("person", "wheelchair", "walker")
+CLASS_FIELDS = {"person": "det_wp", "wheelchair": "det_wc", "walker": "det_wa"}
+#: `balanced`'s bound on every split's share of each class's labels, around DROW's overall share (owner, 2026-12-04).
+CLASS_TOLERANCES = {"person": 0.03, "wheelchair": 0.03, "walker": 0.02}
 #: The learning curve's shares of official train's places, and the seed of the order they are taken in (item 107).
 PLACE_FRACTIONS = (0.5, 0.25)
 PLACES_SEED = 0
@@ -55,20 +66,24 @@ OUT = Path(__file__).resolve().parents[1] / "library" / "takheliped" / "datasets
 
 @dataclass(frozen=True)
 class Group:
-    """One place: every segment of one recording, its kind, its annotated and enclosed scans, and where the official
-    partition put its annotated scans."""
+    """One place: every segment of one recording, its kind, its annotated and enclosed scans, where the official
+    partition put its annotated scans, and its labels of each class."""
     name: str
     kind: str
     annotated: int
     enclosed: int
     official: Mapping[str, int]
+    labels: Mapping[str, int] = field(default_factory=dict)
 
 
 def solve_partition(groups: Sequence[Group], allowed: Mapping[str, Sequence[str]], targets: Mapping[str, int], *,
-                    size_tolerance: float, enclosed_share: Optional[float], share_tolerance: float) -> Dict[str, str]:
+                    size_tolerance: float, enclosed_share: Optional[float], share_tolerance: float,
+                    class_shares: Optional[Mapping[str, float]] = None,
+                    class_tolerances: Optional[Mapping[str, float]] = None) -> Dict[str, str]:
     """Each group's split, moving the fewest annotated scans from where the official partition put them, with every
-    split's size within `size_tolerance` of `targets` and, given `enclosed_share`, its share of enclosed scans within
-    `share_tolerance` of it. A group goes only to a split `allowed` names for it. Raises if nothing satisfies all that."""
+    split's size within `size_tolerance` of `targets`; given `enclosed_share`, its share of enclosed scans within
+    `share_tolerance` of it; and given `class_shares`, its share of each class's labels within that class's
+    `class_tolerances` of it. A group goes only to a split `allowed` names for it. Raises if nothing satisfies all that."""
     cells = [(g, s) for g in groups for s in allowed[g.name]]
     cost = np.array([g.annotated - g.official.get(s, 0) for g, s in cells], np.float64)
     rows, lower, upper = [], [], []
@@ -86,6 +101,15 @@ def solve_partition(groups: Sequence[Group], allowed: Mapping[str, Sequence[str]
             lower.append(0.0)
             upper.append(np.inf)
             rows.append([g.enclosed - (enclosed_share + share_tolerance) * g.annotated if t == s else 0.0 for g, t in cells])
+            lower.append(-np.inf)
+            upper.append(0.0)
+        for c, share in (class_shares or {}).items():
+            # the same bound on a class's share of the split's labels
+            tol = class_tolerances[c]
+            rows.append([g.labels[c] - (share - tol) * sum(g.labels.values()) if t == s else 0.0 for g, t in cells])
+            lower.append(0.0)
+            upper.append(np.inf)
+            rows.append([g.labels[c] - (share + tol) * sum(g.labels.values()) if t == s else 0.0 for g, t in cells])
             lower.append(-np.inf)
             upper.append(0.0)
     result = milp(cost, constraints=LinearConstraint(np.array(rows), lower, upper), integrality=np.ones(len(cells)), bounds=Bounds(0, 1))
@@ -130,7 +154,9 @@ def measure() -> tuple:
         rec = annotated_recordings(split)
         people = np.array([len(p) for p in split.people_xy])
         for r, f in enumerate(ds.filenames):
-            rows.append(dict(stem=Path(f).name, split=split_name, medians=medians[rec == r], people=int(people[rec == r].sum())))
+            labels = {c: int(sum(len(frame) for frame in getattr(ds, attr)[r])) for c, attr in CLASS_FIELDS.items()}
+            rows.append(dict(stem=Path(f).name, split=split_name, medians=medians[rec == r], people=int(people[rec == r].sum()),
+                             labels=labels))
     threshold = float(np.nanpercentile(train_medians, ENCLOSED_PERCENTILE))
     by_place = defaultdict(list)
     for row in rows:
@@ -142,12 +168,13 @@ def measure() -> tuple:
         for m in members:
             official[m["split"]] += len(m["medians"])
         groups.append(Group(name, recording_type(members[0]["stem"]), sum(len(m["medians"]) for m in members),
-                            sum(m["enclosed"] for m in members), dict(official)))
+                            sum(m["enclosed"] for m in members), dict(official),
+                            {c: sum(m["labels"][c] for m in members) for c in CLASSES}))
     return rows, groups, threshold
 
 
 def summary(rows, split_of_stem: Mapping[str, str]) -> Dict[str, Dict[str, int]]:
-    out = {s: dict(recordings=0, annotated=0, enclosed=0, people=0) for s in SPLITS}
+    out = {s: dict(recordings=0, annotated=0, enclosed=0, people=0, labels=dict.fromkeys(CLASSES, 0)) for s in SPLITS}
     for row in rows:
         if split_of_stem.get(row["stem"]) is None:      # a recording the partition leaves out
             continue
@@ -156,6 +183,8 @@ def summary(rows, split_of_stem: Mapping[str, str]) -> Dict[str, Dict[str, int]]
         cell["annotated"] += len(row["medians"])
         cell["enclosed"] += row["enclosed"]
         cell["people"] += row["people"]
+        for c in CLASSES:
+            cell["labels"][c] += row["labels"][c]
     return out
 
 
@@ -168,16 +197,21 @@ def main() -> int:
     targets = {s: sum(len(r["medians"]) for r in rows if r["split"] == s) for s in SPLITS}
     share = sum(g.enclosed for g in groups) / sum(g.annotated for g in groups)
     official_test = {place(r["stem"]) for r in rows if r["split"] == "test"}
+    totals = {c: sum(g.labels[c] for g in groups) for c in CLASSES}
+    class_shares = {c: totals[c] / sum(totals.values()) for c in CLASSES}
+    anywhere = {g.name: SPLITS if g.kind == "driving" else ("train",) for g in groups}
     designs = {
-        "geometry-balanced": ({g.name: SPLITS if g.kind == "driving" else ("train",) for g in groups}, share),
+        "geometry-balanced": (anywhere, share, None),
         "geometry-shifted": ({g.name: ("test",) if g.name in official_test else ("train", "val") if g.kind == "driving" else ("train",)
-                              for g in groups}, None),
+                              for g in groups}, None, None),
+        "balanced": (anywhere, share, class_shares),
     }
     tables = {"official": {s: sorted(r["stem"] for r in rows if r["split"] == s) for s in SPLITS}}
     summaries = {"official": summary(rows, official)}
-    for mode, (allowed, enclosed_share) in designs.items():
+    for mode, (allowed, enclosed_share, shares) in designs.items():
         assignment = solve_partition(groups, allowed, targets, size_tolerance=SIZE_TOLERANCE, enclosed_share=enclosed_share,
-                                     share_tolerance=SHARE_TOLERANCE)
+                                     share_tolerance=SHARE_TOLERANCE, class_shares=shares,
+                                     class_tolerances=CLASS_TOLERANCES if shares else None)
         split_of_stem = {r["stem"]: assignment[place(r["stem"])] for r in rows}
         tables[mode] = {s: sorted(stem for stem, t in split_of_stem.items() if t == s) for s in SPLITS}
         summaries[mode] = summary(rows, split_of_stem)
@@ -202,8 +236,10 @@ def main() -> int:
         print(f"\n{mode}: {moved} annotated scans moved from the official split", flush=True)
         for s in SPLITS:
             c = rows_[s]
+            labels = c["labels"]
             print(f"  {s:<6} {c['recordings']:>3} recordings  {c['annotated']:>6} annotated scans  {c['people']:>6} people  "
-                  f"{c['enclosed'] / c['annotated']:.1%} enclosed", flush=True)
+                  f"{c['enclosed'] / c['annotated']:.1%} enclosed  "
+                  + "  ".join(f"{k} {labels[k]} ({labels[k] / max(1, sum(labels.values())):.1%})" for k in CLASSES), flush=True)
     header = ('"""DROW\'s partitions, as recording stems per split, and what each split holds. **Generated by\n'
               '`utils/drow_geometry_partition.py` -- do not edit by hand**; that script\'s docstring says how they are built.\n\n'
               f'`official` is the three directories as published. A scan is enclosed when its median return range within 10 m is\n'

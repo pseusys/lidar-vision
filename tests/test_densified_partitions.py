@@ -19,17 +19,17 @@ import train_takheliped  # noqa: E402
 from train_takheliped import DROW, PARTITIONS, source_partition  # noqa: E402
 
 
-@pytest.mark.parametrize("mode, source", [("official-densified", "official"), ("geometry-balanced-densified", "geometry-balanced"),
+@pytest.mark.parametrize("mode, source", [("official-densified", "official"), ("geometry-balanced-densified", "geometry-balanced"), ("balanced-densified", "balanced"),
                                           ("geometry-balanced", "geometry-balanced"), ("official", "official")])
 def test_a_densified_partition_reads_its_sources_files(mode, source):
     assert source_partition(mode) == source
 
 
 def test_both_densified_partitions_are_drows_and_trainable():
-    assert {"official-densified", "geometry-balanced-densified"} <= set(DROW.partitions) <= set(PARTITIONS)
+    assert {"official-densified", "geometry-balanced-densified", "balanced-densified", "balanced"} <= set(DROW.partitions) <= set(PARTITIONS)
 
 
-@pytest.mark.parametrize("mode", ["official-densified", "geometry-balanced-densified"])
+@pytest.mark.parametrize("mode", ["official-densified", "geometry-balanced-densified", "balanced-densified"])
 @pytest.mark.parametrize("split, densified", [("train", True), ("val", False), ("test", False)])
 def test_only_the_training_split_is_densified(monkeypatch, mode, split, densified):
     opened, touched = [], []
