@@ -528,7 +528,8 @@ operating point, never AP. Peak F1 and EER are the whole detector's; the operati
 | Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 +- 4.75 | 66.15 | 64.18 | 62.35 +- 1.51 | 33.1 / 93.5 | 4.526 |
 | Sixth-Sense, camera crop vs OptiTrack (3) | 29.62 +- 3.82 | 26.41 +- 3.84 | 43.48 | 39.17 | 40.07 +- 1.71 | 23.7 / 77.2 | 0.867 |
 | FROG `balanced` (1) | **84.14** | 83.04 | 77.82 | 77.75 | 77.89 | 78.1 / 77.3 | 0.560 |
-| DROW `geometry-balanced` (1) | **71.66** | 65.53 | 69.37 | 68.31 | 60.03 | 74.0 / 64.9 | 0.290 |
+| DROW `balanced` (1; geometry and labels, 2026-12-04) | **75.91** | 66.94 | 72.41 | 72.31 | 60.27 | 69.3 / 74.6 | 0.480 |
+| *DROW `geometry-balanced` (1; superseded by `balanced`)* | *71.66* | *65.53* | *69.37* | *68.31* | *60.03* | *74.0 / 64.9* | *0.290* |
 
 Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.90; DROW 75.48 / 75.93 / 71.81 / 74.41 /
 69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
@@ -544,7 +545,11 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   earlier, while test's `lab` recording is a day after its training one. How Sixth-Sense is reported -- this split, a
   leak-free val retrained, or a secondary transfer study -- is the owner's to decide (`TODO.md` row 178).
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
-  walker 45.83, any object 67.83%. `geometry-balanced`'s walker reads 4.72% (one seed), every other class in line.
+  walker 45.83, any object 67.83%. **The walker does not carry across places**: `geometry-balanced` read it at 4.72% on
+  179 test walkers, and `balanced` -- built to hold every class's share, 681 val and 390 test walkers -- still reads
+  **7.64%** (precision 20.2%, recall 10.8%; one seed), with pedestrian 60.27, wheelchair 69.55 and any object 67.99%.
+  So the 4.72% was not the label count: `official`'s 45.83% rests on two test recordings, and on place-disjoint
+  splits that hold walkers fairly the class collapses.
 
 **Phantoms**, false detections per person-free frame at the calibrated threshold 0.5 (FROG `official` on `transferred`'s
 72,533 person-free frames, `balanced` on its own test's 21,149): stage 2 1.639, the whole detector **0.353 +- 0.022**

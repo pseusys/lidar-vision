@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW `balanced`, one seed: the detector holds, the walker class still collapses (2026-12-04)
+
+*keywords: item 180, queue_drow_balanced.py, DROW balanced, 75.91 60.27, walker 7.64 4.72 45.83, wheelchair 69.55, any_object 67.99, geometry-balanced superseded*
+
+**What ran** (`queue_drow_balanced.py`, 03:12-12:32, `chain DONE`): `balanced` -- `geometry-balanced`'s conditions plus
+every class's share held per split -- trained and read exactly as phase 4 trained `geometry-balanced`, one seed.
+
+| DROW (seeds) | whole, AP 0.5 m | AP 0.3 m | stage 2 | pedestrian | wheelchair | **walker** | any object |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `balanced` (1) | **75.91** | 66.94 | 60.27 | 60.27 | 69.55 | **7.64** (390 labels) | 67.99 |
+| `geometry-balanced` (1) | 71.66 | 65.53 | 60.03 | 60.03 | 74.80 | 4.72 (179) | 69.95 |
+| `official` (5) | 73.48 +- 2.61 | 66.76 | 57.96 +- 2.10 | 57.96 | 77.63 | 45.83 (581) | 67.83 |
+
+The detector holds: `balanced`'s whole and stage-2 AP sit inside `official`'s five-seed range, the memory adding
++15.6 pp. **The walker does not**: with 681 walkers in val and 390 in test it reads 7.64% (precision 20.2%, recall
+10.8%), so `geometry-balanced`'s 4.72% was not the label count. On both place-disjoint splits that hold walkers the
+class collapses, and `official`'s 45.83% rests on two test recordings. `balanced` replaces `geometry-balanced` as DROW's
+second-partition row in `memory/performance-log.md`. Proposed to the owner: where `balanced`'s test walkers go -- the
+class the detector gives each, and whether a pedestrian is found where a walker was labelled.
+
 ## Sixth-Sense in val's own setup: the gap is real and the memory loses; val is a near-replay of training (2026-12-04)
 
 *keywords: item 178, sixth-sense-tracker, labels="sensor", queue_sixth_sense_tracker.py, 41.57 55.45, break_area 17_17_22 17_35_52, lab 2025_01_28 2025_01_29, val leak; item 179 merged, START_FAILURE; item 180 balanced partition built, drow_partitions.py, queue_drow_balanced.py, CLASS_TOLERANCES*
