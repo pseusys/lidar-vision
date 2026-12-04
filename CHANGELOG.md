@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense `balanced`, one seed: a leak-free val changes nothing on test (2026-12-04)
+
+*keywords: item 181, Sixth-Sense balanced, SIXTH_SENSE_PARTITIONS, session(), leak_free_val, corridor_2024_12_19-10_02_15, queue_sixth_sense_balanced.py, one seed (owner), 39.11 56.43, val 89.31 87.42, lab 2.9% of training*
+
+**The flaw it removes**: official val (`break_area_2025_01_21-17_35_52`) is the session of a training recording made 18
+minutes earlier in the same room. **The split**: no session -- a room on a day -- crosses a split; test is official's;
+val is the corridor session closest to official val in rows, `corridor_2024_12_19-10_02_15` (6,039 against 6,180);
+official val returns to train beside its session (train 9 recordings, 42,842 rows). Built with 50 tests and checked
+on the files. **Queued at three seeds by mistake and cut to one at 13:00** (owner: a new split is a screen, one seed,
+read before anything more); the fold network running then was let finish, nothing was lost.
+
+| Sixth-Sense test, AP at 0.5 m, whole / stage 2 | `balanced` s0 | official s0 | official, three seeds |
+| --- | --- | --- | --- |
+| crop vs the tracker (val's setup) | **39.11 / 56.43** | 36.28 / 53.91 | 41.57 / 55.45 |
+| crop vs OptiTrack | 27.43 / 40.93 | 25.92 / 38.44 | 29.62 / 40.07 |
+| wrapped circle vs OptiTrack | 60.24 / 60.01 | 67.94 / 60.91 | 63.95 / 62.35 |
+| **val** (its own) | **89.31 / 87.42** | ~87 / ~82.7 | |
+
+The leak-free val changes nothing that matters: every view inside official's three-seed spread, the memory still
+-13 to -17 pp on the crop and +0.2 on the circle, val still 30-60 pp over test. So the leak, a real flaw, was not the
+gap's cause. The likelier cause is test's room: the lab is 2.9% of training rows (one 1,228-row recording), val's
+corridor ~90%. Next, the owner's: the split made geometry-balanced as well, one seed.
+
 ## DROW `balanced`, one seed: the detector holds, the walker class still collapses (2026-12-04)
 
 *keywords: item 180, queue_drow_balanced.py, DROW balanced, 75.91 60.27, walker 7.64 4.72 45.83, wheelchair 69.55, any_object 67.99, geometry-balanced superseded*

@@ -542,8 +542,14 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   2026-12-04): whole **41.57 +- 4.76%** (36.28 / 42.93 / 45.50), stage 2 **55.45 +- 1.66%** (53.91 / 57.21 / 55.24), the
   memory **-13.9 pp** on every seed. The tracker's labels lift test 12-15 pp over OptiTrack's, but it stays 27-45 pp
   under val's ~82.7 / ~87%, and val is near-seen: its `break_area` recording is the session of a training one 18 min
-  earlier, while test's `lab` recording is a day after its training one. How Sixth-Sense is reported -- this split, a
-  leak-free val retrained, or a secondary transfer study -- is the owner's to decide (`TODO.md` row 178).
+  earlier, while test's `lab` recording is a day after its training one.
+- **Sixth-Sense `balanced`** (one seed, 2026-12-04; no session crosses a split, val `corridor_2024_12_19`, test
+  official's), against official seed 0, whole / stage 2: tracker crop **39.11 / 56.43** (36.28 / 53.91), OptiTrack crop
+  27.43 / 40.93 (25.92 / 38.44), wrapped circle 60.24 / 60.01 (67.94 / 60.91); its val reads 89.31 / 87.42%. **The
+  leak-free val changes nothing that matters**: every view lies inside official's three-seed spread, the memory still
+  loses 13-17 pp on the crop, and val still sits 30-60 pp over test. The 18-minute leak was a real flaw but not the
+  gap's cause; test's room is the likelier one -- the lab is 2.9% of training (one 1,228-row recording) where val's
+  corridor is ~90%.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. **The walker does not carry across places**: `geometry-balanced` read it at 4.72% on
   179 test walkers, and `balanced` -- built to hold every class's share, 681 val and 390 test walkers -- still reads
