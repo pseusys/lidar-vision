@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense in val's own setup: the gap is real and the memory loses; val is a near-replay of training (2026-12-04)
+
+*keywords: item 178, sixth-sense-tracker, labels="sensor", queue_sixth_sense_tracker.py, 41.57 55.45, break_area 17_17_22 17_35_52, lab 2025_01_28 2025_01_29, val leak; item 179 merged, START_FAILURE; item 180 balanced partition built, drow_partitions.py, queue_drow_balanced.py, CLASS_TOLERANCES*
+
+**Item 178** (`queue_sixth_sense_tracker.py`, 02:18-03:06): every seed's calibrated memory and its stage 2 on the test
+crop scored against the head camera's tracker -- the labels and the field of view train and val carry. The loader was
+checked on the files first: 3,715 tracker people against OptiTrack's 2,902 in the same 8,335 test frames.
+
+| test crop, AP at 0.5 m | whole | stage 2 | memory |
+| --- | ---: | ---: | ---: |
+| against OptiTrack (phase 4) | 29.62 +- 3.82 | 40.07 +- 1.71 | -10.5 |
+| **against the tracker (val's setup)** | **41.57 +- 4.76** (36.28 / 42.93 / 45.50) | **55.45 +- 1.66** (53.91 / 57.21 / 55.24) | **-13.9** (-17.6 / -14.3 / -9.7) |
+| val, the same setup | ~87 | ~82.7 | ~+4.7 |
+
+The condition fixed in advance: (1) still 27-45 pp under val, so the gap is real, not OptiTrack's scope; (2) the memory
+still behind, so not a transfer issue -- an honest negative on Sixth-Sense. **What the split shows**: val
+(`break_area_2025_01_21-17_35_52`) is the session of a training recording made 18 minutes earlier
+(`break_area_2025_01_21-17_17_22`); test (`lab_2025_01_29`) is a day after its training one (`lab_2025_01_28`). Val is
+near-seen and test is not, which fits val's 82-87% against test's 42-55%, and the memory gaining on val while losing on
+test, its epoch and calibration having been chosen on that val. Proposed to the owner: a leak-free val and the three
+seeds retrained before deciding how Sixth-Sense is reported (`TODO.md` row 178).
+
+**Item 179 merged**: `run_queue.py` starts a job again after 120 s when its process could not start (`0xC0000142`),
+spending no attempt, and stops the chain after ten such waits instead of failing every job behind it; 48 tests pass,
+ruff clean (`memory/gotchas.md`).
+
+**Item 180 built and running** (the owner chose to re-assemble, and the name and bounds): DROW's `balanced` partition,
+`geometry-balanced`'s conditions plus every split's class shares within walker +-2 pp and person / wheelchair +-3 pp of
+DROW's 53.8 / 40.9 / 5.3% -- walkers val 681 (5.6%) and test 390 (6.4%), against `geometry-balanced`'s 94 and 179; the
+other tables regenerate unchanged; 103 tests pass, the loader checked on the files. `queue_drow_balanced.py` trains it
+at one seed exactly as phase 4 trained `geometry-balanced`, from 03:12.
+
 ## Phase 4's chain done: every dataset at its final seeds, and one matched speed sweep (2026-12-03)
 
 *keywords: item 134, item 177 closed, phase 4 done, mean sd over seeds, FROG 87.56, DROW 73.48, JRDB 76.03, Sixth-Sense 63.95 circle 29.62 crop, phantoms 0.353, IDF1 51.08 50.84, latency_cpu_t4 15.90 19.37 22.66 21.01, sixth_sense_released 5.49, weights export open*

@@ -537,10 +537,12 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
 - **Phase 3's single-seed figures were high draws on two datasets.** DROW's 75.48% was seed 0, second best of five; the
   spread is mostly stage 2's, whose ranking the whole detector follows across seeds 1-4. Sixth-Sense's memory gain of
   +7.03 pp on the circle was seed 0's; over three seeds it is +1.6 pp (+7.03 / -5.06 / +2.85), inside the spread.
-- **Sixth-Sense's test is not yet read in its training setup.** Its crop is cut like train's and val's but scored
-  against OptiTrack (three marked people) where they carry the head camera's tracker labels, and it reads ~30% whole
-  against ~87% on val; the matched read is queued as `queue_sixth_sense_tracker.py` with its condition in `TODO.md`. Until
-  it runs, neither Sixth-Sense row is the dataset's figure.
+- **Sixth-Sense in its training setup** (the crop on the head camera's tracker labels, `sixth-sense-tracker`, read
+  2026-12-04): whole **41.57 +- 4.76%** (36.28 / 42.93 / 45.50), stage 2 **55.45 +- 1.66%** (53.91 / 57.21 / 55.24), the
+  memory **-13.9 pp** on every seed. The tracker's labels lift test 12-15 pp over OptiTrack's, but it stays 27-45 pp
+  under val's ~82.7 / ~87%, and val is near-seen: its `break_area` recording is the session of a training one 18 min
+  earlier, while test's `lab` recording is a day after its training one. How Sixth-Sense is reported -- this split, a
+  leak-free val retrained, or a secondary transfer study -- is the owner's to decide (`TODO.md` row 178).
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. `geometry-balanced`'s walker reads 4.72% (one seed), every other class in line.
 
