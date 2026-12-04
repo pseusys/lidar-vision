@@ -30,7 +30,12 @@ def test_every_network_and_memory_is_phase_4_s_but_for_its_partition():
             assert mine in q.JOBS
 
 
-def test_three_seeds_each_read_on_the_crop_the_circle_the_window_and_the_tracker():
+def test_one_seed_as_every_second_partition():
+    """A new split is a screen: one seed, read and decided on before anything more runs (owner, 2026-12-04)."""
+    assert q.ALL_SEEDS == (0,)
+
+
+def test_the_seed_is_read_on_the_crop_the_circle_the_window_and_the_tracker():
     scores = [j for j in q.JOBS if j.cli[:2] == ("train_takheliped.py", "score")]
     assert len(scores) == 6 * len(q.ALL_SEEDS)                  # crop and circle as phase 4, plus the tracker; whole and stage 2
     datasets = {j.cli[j.cli.index("--dataset") + 1] for j in scores}

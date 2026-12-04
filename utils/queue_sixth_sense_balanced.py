@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's `balanced` partition trained and read at three seeds, as phase 4 read the official one (owner, 2026-12-04).
+"""Sixth-Sense's `balanced` partition trained and read at one seed, as phase 4 read the official one (owner, 2026-12-04).
+
+One seed, as every second partition is: a new split is a screen, read and decided on before anything more runs (owner,
+2026-12-04: "we normally only test one seed... let's run one seed, then check the results").
 
 `balanced` removes official's one flaw: its val is the session of a training recording made 18 minutes earlier in the
 same room, so model selection and calibration were tuned on a near-replay of training (`sixth_sense_dataset.py`,
@@ -13,13 +16,13 @@ reading compares with phase 4's.
 
 Launch detached through the Task Scheduler, behind `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """
-from queue_phase4 import BEST, GATE, SEEDS, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, _sixth_sense_runs, sixth_sense, sixth_sense_readings, sixth_sense_score
+from queue_phase4 import BEST, GATE, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, _sixth_sense_runs, sixth_sense, sixth_sense_readings, sixth_sense_score
 from run_queue import main
 
 NAME = "sixth_sense_balanced_field_k5_enclose"
 BAL = ("--frog-mode", "balanced")
 FLAGS, CIRCLE, TRACKER = (*SIXTH_SENSE, *BAL), (*SIXTH_SENSE_CIRCLE, *BAL), ("--dataset", "sixth-sense-tracker", *BAL)
-ALL_SEEDS = (0, *SEEDS["sixth-sense"])
+ALL_SEEDS = (0,)
 
 TRAINING, READINGS = [], []
 for seed in ALL_SEEDS:
