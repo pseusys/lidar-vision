@@ -420,7 +420,16 @@ only, the test read twice.
 
   The test's labels lie within 7.6 m; a few training labels reach 11.4 m, beyond the model's 10 m.
 - `train_takheliped.py` names the views `sixth-sense` (64 beams, 64 deg) and `sixth-sense-circle` (360 beams, a full
-  circle); the second is for `score` only.
+  circle); the second is for `score` only. `sixth-sense-tracker` is the crop on the head camera's tracker labels on
+  every split, test included -- train's and val's own setup (2026-12-04).
+- **Two partitions** (`partition=`, `--frog-mode`): `official`, the released model's split, and **`balanced`** (owner,
+  2026-12-04), which removes official's one flaw: its val, `break_area_2025_01_21-17_35_52`, is the session of a
+  training recording made 18 minutes earlier in the same room, so model selection and calibration were tuned on a
+  near-replay of training while test is a new session a day after its training one. In `balanced` **no session -- a
+  room on a day (`session()`) -- crosses a split**; test is official's (the OptiTrack recording); val is the corridor
+  session closest to official val in rows (`leak_free_val` over `SIXTH_SENSE_FRAMES`): `corridor_2024_12_19-10_02_15`,
+  6,039 rows and 5,342 tracker people, a room train sees on a day it does not, which is test's own relation to train.
+  Official val returns to train beside its session: train 9 recordings, 42,842 rows.
 
 ## `LiveDataset` (ROS deployment only)
 
