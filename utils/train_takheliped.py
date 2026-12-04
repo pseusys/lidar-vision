@@ -395,7 +395,7 @@ SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, sou
                           max_range_m=10.0, rated_range_m=10.0, annotated_share=1.0, people_per_annotated_frame=0.35,
                           classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,),
                           dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader,
-                          partitions=("official", "balanced"))
+                          partitions=("official", "balanced", "geometry-balanced"))
 SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)

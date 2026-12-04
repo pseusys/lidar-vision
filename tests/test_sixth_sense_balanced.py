@@ -70,6 +70,6 @@ def test_every_sixth_sense_dataset_reads_both_partitions_and_passes_the_mode(mon
     monkeypatch.setattr(tak, "SixthSense_Dataset", lambda **kw: seen.append(kw) or kw)
     for name, spec in tak.DATASETS.items():
         if name.startswith("sixth-sense"):
-            assert spec.partitions == ("official", "balanced"), name
+            assert spec.partitions[:2] == ("official", "balanced"), name
             spec.loader("test", None, "balanced")
     assert seen and all(kw["partition"] == "balanced" for kw in seen)
