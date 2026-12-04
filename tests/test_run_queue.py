@@ -12,8 +12,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
-from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, MAX_ATTEMPTS, Job, Outcome, guard_fired, main, report, run,
-                       spawn_process, stay_awake, validate)
+from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, MAX_ATTEMPTS, START_FAILURE, START_RETRIES, START_WAIT_SECONDS, Job,
+                       Outcome, guard_fired, main, report, run, spawn_process, stay_awake, validate)
 
 TIMESTAMP_LENGTH = len("2026-10-09T13:30:00")
 
@@ -166,6 +166,57 @@ class TestSkipping:
         assert machine.calls == ["second"]
         assert results["first"].outcome is Outcome.SKIPPED
         assert results["second"].outcome is Outcome.DONE
+
+
+class Scripted(FakeMachine):
+    """Plays one scripted exit code per spawn of a job, in order; the last code repeats. Outputs appear on a zero."""
+
+    def __init__(self, codes: dict[str, list[int]]) -> None:
+        super().__init__()
+        self.codes = codes
+
+    def __call__(self, job: Job, log: Path) -> int:
+        played = self.calls.count(job.name)
+        script = self.codes.get(job.name, [0])
+        code = script[min(played, len(script) - 1)]
+        self.replies[job.name] = Reply(outputs=code == 0, code=code)
+        return super().__call__(job, log)
+
+
+class TestStartFailures:
+    """2026-12-03 05:14: a job handover ran out of commit memory, every new process died at once with `0xC0000142`
+    (`STATUS_DLL_INIT_FAILED`), and the runner went through all 146 remaining jobs in one second. A job that could not
+    even start has not been tried: the runner waits and starts it again, and if the machine still cannot start
+    processes, it stops the chain rather than fail every job after it (`memory/gotchas.md`)."""
+
+    def test_a_job_that_could_not_start_is_started_again_after_a_wait_without_spending_an_attempt(self, tmp_path):
+        waits = []
+        machine = Scripted({"trains": [START_FAILURE, START_FAILURE, 0]})
+
+        results = _run([_job("trains", tmp_path)], tmp_path, machine, sleep=waits.append)
+
+        assert machine.calls == ["trains"] * 3 and waits == [START_WAIT_SECONDS] * 2
+        assert results["trains"].outcome is Outcome.DONE and results["trains"].attempts == 1
+        assert "trains could not start" in (tmp_path / "progress.txt").read_text(encoding="utf-8")
+
+    def test_a_machine_that_cannot_start_anything_stops_the_chain_and_spawns_nothing_more(self, tmp_path):
+        machine = Scripted({"first": [START_FAILURE]})
+        jobs = [_job("first", tmp_path), _job("second", tmp_path)]
+
+        results = _run(jobs, tmp_path, machine, sleep=lambda seconds: None)
+
+        assert machine.calls == ["first"] * (START_RETRIES + 1)
+        assert results["first"].outcome is Outcome.FAILED and results["second"].outcome is Outcome.BLOCKED
+        assert "chain STOPPED" in (tmp_path / "progress.txt").read_text(encoding="utf-8").splitlines()[-1]
+
+    def test_an_ordinary_failure_still_spends_its_attempts_and_never_waits(self, tmp_path):
+        waits = []
+        machine = Scripted({"trains": [1]})
+
+        results = _run([_job("trains", tmp_path)], tmp_path, machine, sleep=waits.append)
+
+        assert machine.calls == ["trains"] * MAX_ATTEMPTS and waits == []
+        assert results["trains"].outcome is Outcome.FAILED
 
 
 class TestRetries:

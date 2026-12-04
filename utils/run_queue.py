@@ -25,10 +25,19 @@ from pathlib import Path
 from re import MULTILINE, search
 from subprocess import STDOUT, Popen, TimeoutExpired
 from sys import executable
+from time import sleep as _sleep
 
 MAX_ATTEMPTS = 3
 POLL_SECONDS = 30
 EXIT_GRACE_SECONDS = 600
+#: Windows' `STATUS_DLL_INIT_FAILED`: the process died before it ran, because no commit memory was left to load its DLLs
+#: -- seen at a job handover while the previous job was still giving its memory back (`memory/gotchas.md`). Such a job
+#: has not been tried, so it is started again after a wait, without spending an attempt; a machine that still cannot
+#: start processes after `START_RETRIES` waits stops the chain.
+START_FAILURE = 0xC0000142
+START_WAIT_SECONDS = 120
+START_RETRIES = 10
+UNSTARTABLE = "the machine could not start its process"
 NUMBER_WORDS = {1: "one attempt", 2: "two attempts", 3: "three attempts"}
 TRAINING_GUARDS = ("not finite at chunk", "candidates' val AP moved", "the training loss is")
 FINISH_MARKERS = (r"^wrote", "Traceback")
@@ -134,16 +143,18 @@ def spawn_process(job: Job, log: Path) -> int:
 
 
 def run(jobs: Sequence[Job], *, spawn: Spawn = spawn_process, progress: Path = PROGRESS, log_root: Path = QUEUE_LOGS,
-        gate: Job | None = None, steps: Sequence[str] = ()) -> dict[str, Result]:
+        gate: Job | None = None, steps: Sequence[str] = (), sleep: Callable[[float], None] = _sleep) -> dict[str, Result]:
     """Run every job whose dependencies are met and whose outputs are missing, in dependency order, and record each outcome."""
     validate(jobs)
     note = _notes(progress)
     note("chain START" + (f" steps {','.join(steps)}" if steps else ""))
     results: dict[str, Result] = {}
+    halted: str | None = None
     if gate is not None:
-        results[gate.name] = _attempt(gate, spawn, log_root, note, attempts=1)
+        results[gate.name] = _attempt(gate, spawn, log_root, note, attempts=1, sleep=sleep)
+        halted = gate.name if results[gate.name].reason == UNSTARTABLE else None
     for job in ordered(jobs):
-        blocker = _blocker(job, results, gate)
+        blocker = halted or _blocker(job, results, gate)
         if blocker is not None:
             results[job.name] = Result(Outcome.BLOCKED, reason=f"{blocker} did not finish")
             note(f"{job.name} BLOCKED, {blocker} did not finish")
@@ -153,7 +164,8 @@ def run(jobs: Sequence[Job], *, spawn: Spawn = spawn_process, progress: Path = P
             results[job.name] = Result(Outcome.SKIPPED, reason="already done")
             note(f"{job.name} SKIP, already done")
         else:
-            results[job.name] = _attempt(job, spawn, log_root, note, attempts=MAX_ATTEMPTS)
+            results[job.name] = _attempt(job, spawn, log_root, note, attempts=MAX_ATTEMPTS, sleep=sleep)
+            halted = job.name if results[job.name].reason == UNSTARTABLE else None
     note(_closing_line(results))
     return results
 
@@ -228,14 +240,25 @@ def _notes(progress: Path) -> Note:
     return note
 
 
-def _attempt(job: Job, spawn: Spawn, log_root: Path, note: Note, *, attempts: int) -> Result:
-    """Run one job up to `attempts` times, stopping early when it succeeds or when a training guard fires."""
+def _attempt(job: Job, spawn: Spawn, log_root: Path, note: Note, *, attempts: int,
+             sleep: Callable[[float], None] = _sleep) -> Result:
+    """Run one job up to `attempts` times, stopping early when it succeeds or when a training guard fires. A process that
+    could not start (`START_FAILURE`) is started again after a wait and spends no attempt; one that still cannot start
+    after `START_RETRIES` waits ends the job as `UNSTARTABLE`, which stops the chain."""
     log_root.mkdir(parents=True, exist_ok=True)
     for attempt in range(1, attempts + 1):
-        log = log_root / f"{job.name}.{datetime.now().strftime(LOG_STAMP)}.attempt{attempt}.log"
-        note(f"{job.name} attempt {attempt} START")
-        code = spawn(job, log)
-        note(f"{job.name} attempt {attempt} END exit {code}")
+        for start in range(START_RETRIES + 1):
+            log = log_root / f"{job.name}.{datetime.now().strftime(LOG_STAMP)}.attempt{attempt}.log"
+            note(f"{job.name} attempt {attempt} START")
+            code = spawn(job, log)
+            note(f"{job.name} attempt {attempt} END exit {code}")
+            if code != START_FAILURE or (finished(job) if job.outputs else False):
+                break
+            if start == START_RETRIES:
+                note(f"{job.name} STOPPED, the machine could not start it {START_RETRIES + 1} times")
+                return Result(Outcome.FAILED, attempts=attempt, reason=UNSTARTABLE)
+            note(f"{job.name} could not start (exit {code}), starting it again in {START_WAIT_SECONDS} s")
+            sleep(START_WAIT_SECONDS)
         if finished(job) if job.outputs else code == 0:
             return Result(Outcome.DONE, attempts=attempt)
         guard = guard_fired(log.read_text(encoding="utf-8", errors="replace") if log.exists() else "")
