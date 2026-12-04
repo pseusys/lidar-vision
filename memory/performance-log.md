@@ -550,6 +550,12 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   loses 13-17 pp on the crop, and val still sits 30-60 pp over test. The 18-minute leak was a real flaw but not the
   gap's cause; test's room is the likelier one -- the lab is 2.9% of training (one 1,228-row recording) where val's
   corridor is ~90%.
+- **Sixth-Sense `geometry-balanced`** (one seed, 2026-12-04; sessions whole, every split 6.5-8.1% enclosed against
+  7.8% overall; test corridor 12-19 + the OptiTrack lab 01-29, so read on the tracker crop): val 76.07 / 72.19, **test
+  48.58 / 64.62** (whole / stage 2). **Stage 2's val now predicts its test** -- 7.6 pp apart, against 27-31 on official
+  and `balanced` -- so balancing the geometry repaired the val/test mismatch for the detector; **the memory still
+  loses 16.0 pp on test** while gaining 3.9 on val, as on every split. The memory's loss on Sixth-Sense is therefore
+  neither the leak nor the geometry: it is the memory's own, on this sensor's test.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. **The walker does not carry across places**: `geometry-balanced` read it at 4.72% on
   179 test walkers, and `balanced` -- built to hold every class's share, 681 val and 390 test walkers -- still reads
