@@ -63,9 +63,15 @@ SIXTH_SENSE_SPLITS: Dict[str, Tuple[str, ...]] = {
     "test": ("lab_2025_01_29-16_39_36",),
 }
 #: Each recording's rows, counted from the files on 2026-12-04 (`scan_virtual_history`); `leak_free_val` reads them.
-SIXTH_SENSE_FRAMES: Dict[str, int] = {}
-#: `balanced`'s val, `leak_free_val(SIXTH_SENSE_FRAMES)` -- written out so the split is a table, as DROW's are.
-BALANCED_VAL: Tuple[str, ...] = ()
+SIXTH_SENSE_FRAMES: Dict[str, int] = {
+    "break_area_2025_01_21-17_17_22": 6261, "break_area_2025_01_21-17_35_52": 6180, "corridor_2024_12_12-16_36_58": 4234,
+    "corridor_2024_12_13-10_35_11": 6734, "corridor_2024_12_13-10_53_19": 1030, "corridor_2024_12_17-09_56_33": 7230,
+    "corridor_2024_12_17-10_08_56": 2943, "corridor_2024_12_19-10_02_15": 6039, "corridor_2025_01_17-14_10_06": 7002,
+    "lab_2025_01_28-17_31_50": 1228, "lab_2025_01_29-16_39_36": 8335,
+}
+#: `balanced`'s val, `leak_free_val(SIXTH_SENSE_FRAMES)` -- written out so the split is a table, as DROW's are: 6,039 rows
+#: against official val's 6,180; the next corridor session, 2025-01-17, holds 7,002.
+BALANCED_VAL: Tuple[str, ...] = ("corridor_2024_12_19-10_02_15",)
 
 
 def session(name: str) -> str:
