@@ -38,6 +38,59 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's walkers: one recording's score on every split, and on the others called wheelchairs or missed (2026-12-04)
+
+*keywords: item 183 closed, class_confusion.py, --places, confusion table both ways, own class first, walker 7.64 40.26 47.46, within 4 m 60.04 54.54 18.65 13.51, run_t_2015-11-26-11-22-03, run_2015-11-25-12-52-36, walkers called wheelchairs, beam mass walker 0.051 0.250, walker double label 0.8 m, walker_places_*.json, class_confusion_*.json*
+
+**The question** (owner, 2026-12-04: "schedule walker confusion check on DROW"): on `balanced` the walker read 7.64% AP
+at one seed against 45.83% on `official`, the other classes in line. Missed walkers and walkers called pedestrians
+need different fixes, so: where do they go?
+
+**The instrument**, `utils/class_confusion.py` (21 tests, `tests/test_class_confusion.py`): stage 2 decoded per class
+as the per-class AP decodes it (0.5 / 1.0 / 1.2 m), then on test (and on val, as a second held-out set) a confusion
+table both ways -- each label paired to a kept detection of **its own class first**, then across classes, one to one
+within 0.5 m. That order matters because DROW labels a walker's user as a person too, and the user's pedestrian
+detection belongs to that label. It also reads the softmax on each labelled object's beams (no threshold), the walker
+by range band, and every class's AP within 4 and 7 m. `--places` reads, with no network, in which places and at
+what range one class's labels lie per split. **Checked on the real files**: the decode recomputes every stage-2 AP
+exactly (`balanced` 60.27 / 69.55 / 7.64, `official` 60.64 / 77.53 / 47.46, `geometry-balanced` 60.03 / 74.80 /
+4.72%), each walker row sums to the label count (390 / 581 / 179), and the walker column gives back the scorer's
+precision (42 / 208 = 20.2%, 273 / 666 = 41.0%, 35 / 442 = 7.9%) and recall (10.8%).
+
+**The answer: neither missed nor called pedestrians, mostly -- wheelchairs, and one recording.**
+
+| walkers read, by a model that never trained on them | walker AP | within 4 m |
+| --- | ---: | ---: |
+| `official` test (97% `run_t_2015-11-26-11-22-03`) | 47.46% | 60.04%, 484 |
+| `balanced` val (83% the same recording) | 40.26% | 54.54%, 533 |
+| `balanced` test (78% `run_2015-11-25-12-52-36`) | 7.64% | 18.65%, 116 |
+| `geometry-balanced` test (two other recordings) | 4.72% | 13.51%, 45 |
+| `geometry-balanced` val (two other recordings) | 0.40% | 0.46%, 15 |
+
+- **Every split's walker test is mostly one recording.** 25 places hold walkers; each test draws them from two or
+  three, one carrying 62-97%. The class carries to `official`'s recording, from either side, and reads 0.4-7.6% on the
+  six other recordings the repartitions hold out. `geometry-balanced` trained on that recording's 564 walkers and still
+  reads 4.72%. The published 45.83% measures one recording.
+- **Where `balanced`'s test walkers go**, at the scorer's 0.3: found 11%, **wheelchair 37%**, pedestrian 17%, nothing
+  35% (`official` 47 / 28 / 10 / 15%). Within 4 m the wheelchair takes the most (43%); past 4 m nothing does for 46%
+  and the wheelchair for 35%. On a walker's beams the softmax puts 5.1% on walker (`official` 25.0%), the rest split
+  between pedestrian (33.7%), wheelchair (32.1%) and background (29.1%). At val's peak-F1 thresholds (0.85 / 0.80 /
+  0.70) nothing takes 62%, and the wheelchair is still the class that takes the most (23%, found 7%).
+- **Range adds, and does not explain.** 70-75% of the repartitions' test walkers lie past 4 m, against 17% of
+  `official`'s; past 7 m no split finds one at 0.3 (0 of 209), at 4-7 m 10 of 296, though 32-42% of every training
+  split's walkers lie past 4 m. Within 4 m `balanced` still trails `official` by 41 pp. Persons are untouched
+  (within 4 m 80.99% against 76.28%).
+- **The double label holds at 0.8 m.** 77-97% of walkers have a person label within 0.8 m, 0-12% within 0.3 m -- the
+  0.3 m figure `memory/dataset-properties.md` had was too tight to see it.
+
+**What it does not say**: why `run_t_2015-11-26-11-22-03`'s walkers are readable and six others' are not -- a
+different walking aid, or a different labelling. That needs the scans looked at; proposed to the owner, not queued.
+
+**Docs**: `docs/PAPER.md` (the DROW `balanced` paragraph now carries the table and the one-recording finding; "the
+class does not carry across places" replaced; the status bullet now asks why the one recording differs),
+`docs/ARCHITECTURE.md` section 6.2, `memory/performance-log.md`, `memory/dataset-properties.md` (the double label and
+the walkers' places and range), `memory/commands.md`. **TODO**: row 183 deleted; row 184 is next.
+
 ## The write-up at phase 4's numbers: FROG, DROW and JRDB each on its published split and its fixed one (2026-12-04)
 
 *keywords: item 105 closed, PAPER.md, ARCHITECTURE.md, RESEARCH.md, The same detector on DROW and JRDB, published split fixed split flaw, DROW walkers 12.8% test 2.5% val 5.1% train, Wolpert stacked generalization, out-of-fold, 43,714 parameters, Sixth-Sense held; items 183 and 184 agreed*

@@ -1,6 +1,6 @@
 # Dataset properties — what the data itself constrains
 
-*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background, jrdb_false_positives.py, false positives on no one, stitched panorama, Velodyne height, near-range structure*
+*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background, jrdb_false_positives.py, false positives on no one, stitched panorama, Velodyne height, near-range structure, walker double label 0.8 m, walker places, run_t_2015-11-26-11-22-03, walker range by split, class_confusion.py --places*
 
 **Measured behaviour of the recordings, not their file formats** — the formats are in [`data-model.md`](data-model.md), model scores in [`performance-log.md`](performance-log.md).
 
@@ -561,7 +561,8 @@ Measured read-only from DROW's `.wp` / `.wc` / `.wa` and `.odom2` files, by reco
 
 - **No loader defect.** Every split scores best exactly as loaded, and nearly every person sits on a return.
 - **The 0.6 m disk reaches into the other classes.** An eighth to a sixth of the beams a 0.6 m person disk trains as person are nearer a wheelchair or walker annotation; at DROW's own 0.35 m it is 1-3%.
-- **"A walker user is labelled twice" is not what the files show at 0.3 m.** If walker users carry a person label too, it sits more than 0.3 m from the walker's centre -- plausible, since the frame is held in front of the body -- and the share at a wider radius is not measured yet. The wheelchair rule holds as written.
+- **"A walker user is labelled twice" holds, 0.3-0.8 m apart** (measured 2026-12-04, `utils/class_confusion.py`): 77-97% of walkers have a person label within 0.8 m, depending on the split, against 0-12% within 0.3 m and 18-56% within 0.5 m -- the frame is held in front of the body. So a pedestrian detection beside a walker is usually the user's own label, and anything pairing walkers to detections has to give each label its own class first. The wheelchair rule holds as written.
+- **Walkers are few places' labels.** 25 places hold walkers, but every split of every partition draws its test walkers from two or three, one of them carrying 62-97% (`class_confusion.py --places`, `results/walker_places_*.json`): DROW's per-class walker AP is in effect one recording's, and the class reads 40-47% on `run_t_2015-11-26-11-22-03` and 0.4-7.6% on the six others held out so far (`memory/performance-log.md`). The partitions also move the walkers' range: past 4 m lie 42 / 33 / 17% of `official`'s train / val / test walkers, 34 / 22 / 70% of `balanced`'s, 32 / 84 / 75% of `geometry-balanced`'s.
 
 **The scan geometry of each split, measured 2026-11-09** (`utils/drow_locality_property.py --readings geometry`,
 model-free, every annotated scan, `results/drow_geometry.json`):

@@ -1,6 +1,6 @@
 # Performance log
 
-*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DROW3, state of the art, Aycard, AlgorithmicDetector, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here
+*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DROW3, state of the art, Aycard, AlgorithmicDetector, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here, DROW walker one recording, class_confusion.py, walker confusion, walkers called wheelchairs, walker AP within 4 m
 
 The standing comparison: published state of the art against this project's own architectures, **one row per model, latest measurement only**.
 
@@ -557,11 +557,33 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   loses 16.0 pp on test** while gaining 3.9 on val, as on every split. The memory's loss on Sixth-Sense is therefore
   neither the leak nor the geometry: it is the memory's own, on this sensor's test.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
-  walker 45.83, any object 67.83%. **The walker does not carry across places**: `geometry-balanced` read it at 4.72% on
-  179 test walkers, and `balanced` -- built to hold every class's share, 681 val and 390 test walkers -- still reads
-  **7.64%** (precision 20.2%, recall 10.8%; one seed), with pedestrian 60.27, wheelchair 69.55 and any object 67.99%.
-  So the 4.72% was not the label count: `official`'s 45.83% rests on two test recordings, and on place-disjoint
-  splits that hold walkers fairly the class collapses.
+  walker 45.83, any object 67.83%. `geometry-balanced` read the walker at 4.72% on 179 test walkers, and `balanced`
+  -- built to hold every class's share, 681 val and 390 test walkers -- at **7.64%** (precision 20.2%, recall 10.8%;
+  one seed), with pedestrian 60.27, wheelchair 69.55 and any object 67.99%.
+- **DROW's walker AP is one recording's, on every split** (measured 2026-12-04, `utils/class_confusion.py`, stage 2
+  at seed 0, `results/class_confusion_*.json`, `results/walker_places_*.json`). The 25 places holding walkers are
+  spread so that each split's test draws them from two or three, and one recording carries most: 564 of `official`'s
+  581 test walkers (`run_t_2015-11-26-11-22-03`), 305 of `balanced`'s 390 (`run_2015-11-25-12-52-36`, a training
+  recording on `official`), 111 of `geometry-balanced`'s 179. The class carries to `official`'s recording and to no
+  other read so far -- each row is a model that never trained on those walkers:
+
+  | walkers read | walker AP | within 4 m (labels and detections) |
+  | --- | ---: | ---: |
+  | `official` test, 97% `run_t_...11-22-03` | 47.46% | 60.04%, 484 |
+  | `balanced` val, 83% `run_t_...11-22-03` | 40.26% | 54.54%, 533 |
+  | `balanced` test, 78% `run_...25-12-52-36` | 7.64% | 18.65%, 116 |
+  | `geometry-balanced` test, two other recordings | 4.72% | 13.51%, 45 |
+  | `geometry-balanced` val, two other recordings | 0.40% | 0.46%, 15 |
+
+  **Where `balanced`'s test walkers go**, each label paired to its own class first, then across classes, at the
+  scorer's 0.3: found 11%, **wheelchair 37%**, pedestrian 17%, nothing 35% (`official`: 47 / 28 / 10 / 15%). Within
+  4 m the wheelchair takes the most (43%); past 4 m nothing takes 46% and the wheelchair 35%. On a labelled walker's
+  beams the softmax puts 5.1% on walker (`official` 25.0%), 33.7% pedestrian, 32.1% wheelchair, 29.1% background.
+  **Range adds to it but does not explain it**: 70-75% of the repartitions' test walkers lie past 4 m against 17% of
+  `official`'s; past 7 m no split finds one at 0.3 (0 of 209), at 4-7 m 10 of 296, although 32-42% of every training
+  split's walkers lie past 4 m; and within 4 m `balanced` still trails by 41 pp. Persons are untouched: within 4 m
+  `balanced` reads pedestrians at 80.99% against `official`'s 76.28%. What differs about the one readable recording --
+  the walking aid, or how its walkers were labelled -- is not measured; it needs the scans looked at.
 
 **Phantoms**, false detections per person-free frame at the calibrated threshold 0.5 (FROG `official` on `transferred`'s
 72,533 person-free frames, `balanced` on its own test's 21,149): stage 2 1.639, the whole detector **0.353 +- 0.022**

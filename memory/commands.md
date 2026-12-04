@@ -537,6 +537,13 @@ cd utils && ../.venv/Scripts/python.exe dataset_properties.py --out ../results/d
 # Where DROW's labels sit on its scans, what a 0.6 m and a 0.35 m person disk take in, and how often a walker or a
 # wheelchair has a person on top of it. Model-free, minutes.
 cd utils && ../.venv/Scripts/python.exe drow_label_geometry.py   # not -I: it imports its sibling scripts
+# Where a multi-class stage 2's labels go and where its detections land, both ways: a confusion table at 0.3 and at
+# val's peak-F1 thresholds, the softmax on each labelled object's beams, the walker by range, every class's AP within
+# 4 and 7 m, on test and on val. Read on the annotations (official / balanced), never a densified partition. Minutes.
+cd utils && ../.venv/Scripts/python.exe class_confusion.py --stage2 ../checkpoints_three_horizon/<run>/step2_calibration.val_chosen.pth \
+    --dataset drow --frog-mode balanced --decode 0.5 1.0 1.2 --out ../results/class_confusion_<run>.json
+# No network: in which places and at what range one class's labels lie on each split of a DROW partition.
+cd utils && ../.venv/Scripts/python.exe class_confusion.py --dataset drow --frog-mode balanced --places --out ../results/walker_places_balanced.json
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)
