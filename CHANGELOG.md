@@ -38,6 +38,51 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The write-up at phase 4's numbers: FROG, DROW and JRDB each on its published split and its fixed one (2026-12-04)
+
+*keywords: item 105 closed, PAPER.md, ARCHITECTURE.md, RESEARCH.md, The same detector on DROW and JRDB, published split fixed split flaw, DROW walkers 12.8% test 2.5% val 5.1% train, Wolpert stacked generalization, out-of-fold, 43,714 parameters, Sixth-Sense held; items 183 and 184 agreed*
+
+**The plan** (owner, 2026-12-04): the write-up now, without Sixth-Sense, then where DROW `balanced`'s walkers go (item
+183), then why the memory loses on Sixth-Sense's test (item 184), with no decision and nothing written on Sixth-Sense
+until its memory gain is positive and explained.
+
+**`docs/PAPER.md`** now leads with phase 4: FROG 87.56 +- 0.11% over stage 2's 82.79%, 0.353 phantoms per person-free
+frame at the calibrated threshold (stage 2 1.64; 22.0% of empty frames hold one, against LFE's 51.0 / 64.0%), and
+15.90 ms median / 18.71 ms p99 on the CPU, 75% of FROG's period at p99 -- so argument 3 now reads "real-time on a CPU",
+where the freeze's text said marginal. A new section, "The same detector on DROW and JRDB", reports every dataset as
+the owner asked: its published split, then the fixed one, with the flaw named in the dataset section.
+
+| flaw the fixed split removes | measured on the files |
+| --- | --- |
+| FROG: three of six recordings, picked at peak attendance, person-free scans dropped | (already in the paper) |
+| DROW: sister segments across train / val | 26% of val's people |
+| DROW: train open, test enclosed (median return within 10 m under 2.08 m) | 9.9 / 54.2 / 72.3% enclosed |
+| DROW: walkers not shared out | 5.1 / 2.5 / **12.8%** of train / val / test labels, re-counted today |
+| JRDB: DR-SPAAM validates on its test | test kept, three of 17 training recordings held out as val |
+
+What the paper keeps for the freeze, and says so: the tracker comparison (argument 2; phase 4 reads the same stage-2
+checkpoints, so only the memory's row and its strata need replaying), the analysis of which phantoms survive, and the
+ablations. It names the in-fold memories' shrinking-gain line as in-fold: the out-of-fold memory's +4.77 pp sits above
+it. Sixth-Sense is one line in Scope, held. Also removed: a duplicated LFE bullet in Limitations.
+The DROW part also carries how DROW got there, which was item 105's original brief (the "honest DROW section", owner
+2026-11-09): from 28.92% at stage 2 with the frozen FROG architecture, through the train/test ratio of 2.16 against the
+cutout's 1.05 and its climb to 15.5 past 10 m, the scan-wide norm as the cause, the per-position norm and the geometry
+shift, to the levers -- and every repair that did not hold, with its number, including context dropout (26.0%), the
+flat learning curve over training places (31.3% at half, 29.0% at all) and the context probe that failed as an
+instrument. Both item-105 rows are deleted from `TODO.md`; Sixth-Sense's flaw (val a near-replay of a training session)
+moved into item 184's row, for when Sixth-Sense is written.
+
+**`docs/ARCHITECTURE.md`**: the status is FINAL on FROG, DROW and JRDB; sections 6.1-6.4 carry phase 4's seeds, DROW's
+`balanced` and its walkers, JRDB's identity and why its split is already the fixed one; section 5.1 has 64 slots and
+out-of-fold candidates; section 6.5, Sixth-Sense, is marked held. **`docs/RESEARCH.md`** section 5: the tracker margin
+at the frozen re-run (+2.16 pp), 64 slots and **43,714** parameters (read from a phase-4 checkpoint: the freeze's
+45,762 less the 2,048 that read decoder features), out-of-fold training described as out-of-fold prediction in
+stacking (Wolpert 1992), the class-agnostic paragraph corrected (the final memory reads no decoder features), and a
+table of the plug-in parts' mechanisms and sources. **`memory/performance-log.md`**: the headline margin over DR-SPAAM
+at 11.96 pp, and its two same-file anchor links, which `verify_memory.py` cannot resolve, made plain text.
+
+Checked: markdownlint reports no issue the HEAD versions did not already have; `verify_memory.py` 0 errors.
+
 ## Sixth-Sense `geometry-balanced`, one seed: stage 2's val predicts its test, the memory still loses (2026-12-04)
 
 *keywords: item 182, sixth_sense_partition.py, sixth_sense_partitions.py, GEOMETRY_BALANCED, default_labels, ENCLOSED_M 2.28, SIZE_TOLERANCE 0.75, queue_sixth_sense_geometry.py, 48.58 64.62, val 76.07 72.19*

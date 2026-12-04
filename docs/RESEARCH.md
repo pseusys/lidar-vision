@@ -574,13 +574,13 @@ track but a set of slots the network reads and writes, and there is no post-hoc 
 
 That makes it the standing exception to this project's own shared-pipeline structure, and it is a deliberate one. The
 argument is in Section 7.4 and rests on one measurement: a frozen detector plus a *tuned published tracker* --
-ByteTrack with CBMOT confidence, swept on validation -- gains **+1.32 pp** over its own candidates, while the memory gains
-**+3.82 pp**, with every seed's bootstrap interval above zero. If a tracker could do this, the memory would not be worth
-its parameters.
+ByteTrack with CBMOT confidence, swept on validation -- gains **+1.33 pp** over its own candidates, while the memory gains
+**+3.49 pp**, a margin of **+2.16 pp** with every seed's bootstrap interval above zero (the frozen stage 2's three seeds,
+re-run 2026-10-31). If a tracker could do this, the memory would not be worth its parameters.
 
-Both figures are the **superseded** stage 2's, and the comparison has not been repeated on the frozen one. On the frozen candidates the memory gains **+3.49 pp** (86.29% over 82.80%, three seeds, 2026-10-30), but the
-tracker's share of the better candidates is unmeasured, so the *margin* stated above may be quoted only for the line of
-work it was measured on.
+The final memory (2026-12-03), trained on out-of-fold candidates, gains **+4.77 pp** over the same three stage-2
+checkpoints (87.56% over 82.79%); the trackers were not replayed against it, so the matched margin is still the
+freeze's.
 
 **Three stages, one of which is not learned:**
 
@@ -628,8 +628,8 @@ encoder already took their parameters:
 
 | head | class columns | what the forward pass returns |
 | --- | --- | --- |
-| `binary` (the default, and every number in this document) | 1 | a person logit `[B, N]` and a vote `[B, N, 2]` |
-| `multiclass`, `softmax` | 1 + classes, background first | class logits `[B, N, 1 + C]` and the same vote |
+| `binary` (the default; FROG and JRDB) | 1 | a person logit `[B, N]` and a vote `[B, N, 2]` |
+| `multiclass`, `softmax` (DROW) | 1 + classes, background first | class logits `[B, N, 1 + C]` and the same vote |
 | `multiclass`, `sigmoid` | classes, no background column | class logits `[B, N, C]` and the same vote |
 
 Three properties make this a generalisation rather than a second architecture. **The vote regression is
@@ -643,11 +643,12 @@ Gaussian softens the person column and leaves the other classes their published 
 multi-class arm one variable away from the chain it is compared with.
 
 **The object memory stays class-agnostic**, on the owner's call (2026-11-06), and the reason is that
-persistence is a property of an object rather than of its label. It is not a shortfall for lack of information:
-each candidate reaches the memory as a pool of **stage 2's own decoder features** over the beams that voted for
-it, which under a multi-class head are exactly the features the class logits are computed from, so the class
-signal is present in a slot's input by construction. What a class-agnostic memory cannot do is temporally
-smooth a *label*: two objects at one place share one persistence score and the class is decided by the head on
+persistence is a property of an object rather than of its label. Until 2026-11-25 each candidate reached the memory
+with a pool of **stage 2's own decoder features**, which under a multi-class head carry the class signal; the final
+memory reads score and place only (Section 5.3), and on DROW it is fed the person candidates and rescores persons. An
+*inclusive* memory that reads every class's candidates with their class beside score and place was measured and is
+off by default: it lifts wheelchairs and walkers and costs persons 2.9 pp (`ARCHITECTURE.md` section 4.1). What a
+class-agnostic memory cannot do is temporally smooth a *label*: two objects at one place share one persistence score and the class is decided by the head on
 the current frame alone, so a label flickering between wheelchair and pedestrian stays flickering. That is
 invisible to `wp-AUC`, which scores one class at a time, and would show up only in a label-stability or
 confusion measure. Per-class slot state is the fix if it ever matters.
@@ -659,13 +660,37 @@ and measured: it scored **1.42 pp worse**. The probe measured what a *capacity-f
 from scale normalisation; a trained network of a million parameters evidently learns it, and paying a resample to hand it
 over costs. **The honest statement is that the fixed window is not a simplification we are defending but a result.**
 
+**Parts switched on by the data, not by default.**
+The architecture above is FROG's, and every part below is off unless a measured property of a dataset calls for it.
+When each is on, and the evidence for it, is `ARCHITECTURE.md` section 4.1; this table is the mechanism and its source.
+
+| part | mechanism | borrowed from |
+| --- | --- | --- |
+| per-position normalisation | each block normalises every beam over its own channels, ConvNeXt's LayerNorm, in place of the scan-wide `GroupNorm(1, C)` | Liu et al., CVPR 2022, as published |
+| depthwise kernel 5 | the blocks' kernel shrinks from 7 to 5 beams, which sets the receptive field once the norm no longer spans the scan | -- |
+| synthetic room | a training scan, with probability 0.5, reads at each beam the nearer of its own return and a random rectangle about the sensor, every side pushed behind every label | no source claimed |
+| background transplant | the same, with the wall a real annotated training scan holding nobody, laid under the scan by `min` | no source claimed; the inverse of copy-paste augmentation (Ghiasi et al., CVPR 2021), which pastes objects into scenes |
+| beam roll | half the training scans yawed by up to 30 deg, labels with them | standard rotation augmentation |
+| densified bursts | the scans between two annotated ones labelled by interpolating the labels at both ends, where they pair one to one | no source claimed |
+| circular padding | every padded convolution, and stage 1's neighbours, wrap from the last beam to the first on a full-circle scan | Arreghini et al., 2026, circular convolutions |
+| training floor | stage 3 trains at least 45 epochs before early stopping may stop it, where val is one or a few recordings | -- |
+
 ### 5.3 Stage 3 -- an object memory of slots, in room coordinates
 
-256 slots. Each carries a world position and velocity, where it started, its age, the time since it last matched, a recent
+64 slots (256 until 2026-11-25; the two tie). Each carries a world position and velocity, where it started, its age, the time since it last matched, a recent
 match rate, an accumulated **value**, and a learned state vector. Per call: the robot's pose puts the candidates into room
 coordinates, rule-based bookkeeping decides which slot each candidate belongs to and which slots live or die, a
 minGRU updates each surviving slot's state, and a rescoring head adjusts every candidate's score
-using the slot matched to it. 173,442 parameters.
+using the slot matched to it. 43,714 parameters at a 64-wide state; the slots are state, not parameters.
+
+**It learns from candidates its stage 2 did not fit.** Stage 2 fits its training recordings much harder than it fits
+recordings it never saw, so a memory trained on stage 2's training candidates learns to rescore detections better than
+the ones it will meet. Each training recording's candidates therefore come from one of two **fold** networks, each a
+stage 2 trained without that recording, while test reads the full stage 2. This is out-of-fold prediction as used to
+train the second level of a stacked model (Wolpert, *Stacked generalization*, Neural Networks 1992), applied to a
+recurrent rescorer rather than a combiner. It has one consequence for the input: a fold network's decoder features are
+not the full network's, so the memory reads each candidate's **score and place only**, and nothing of stage 2's
+features. The folds split by recording on FROG, by calendar day on DROW and by index on JRDB.
 
 **`dt` reaches the bookkeeping, not the state update.** The recurrence was a `dt`-aware selective cell until
 2026-10-23 and is now minGRU, which takes a *step*. Elapsed seconds still drive the rule-based half -- slot

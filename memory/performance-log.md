@@ -41,7 +41,7 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **57.96 +- 2.10%**¹⁷ *(five seeds; before phases 1-3: 28.9%¹⁶)* | **82.79 +- 0.10%**¹⁷ *(three seeds; the freeze 82.8%¹²)* | **71.25 +- 1.08%**¹⁷ *(three seeds; one seed 2026-11-14: 59.7%¹⁵)* |
 | **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **73.48 +- 2.61%**¹⁷ *(five seeds; phase 3's seed 0 alone 75.48%; before phases 1-3: 43.8%¹⁶)* | **87.56 +- 0.11%**¹⁷ *(three seeds; the freeze 86.3%¹²)* | **76.03 +- 1.01%**¹⁷ *(three seeds; one seed 2026-11-14: 59.3%¹⁵)* |
 
-**DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the frozen detector clears it by 10.7 pp.**
+**DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the final detector clears it by 11.96 pp** (87.56%, phase 4, three seeds; the freeze cleared it by 10.7).
 That margin was **7.7 pp** while this file still led with the old recipe's 83.3%, and the sentence outlived the number by three weeks -- which is the failure the stale-number audit existed to fix and the reason each cell here now carries the configuration it was measured on.
 That is ours measured here, three seeds, against theirs published, one paper figure — read footnote 11 and [`interpreting-evaluation.md`](interpreting-evaluation.md) before quoting it.
 
@@ -96,7 +96,7 @@ It is a classical reference point, not a baseline taken from any of the papers c
 ¹⁷ **Phase 4, the final architecture at its final seeds, 2026-12-03** (`CHANGELOG.md`): mean +- sd over seeds (FROG
 `official` 3, DROW `official` 5, JRDB 3), each seed's calibrated memory and its own stage 2, every annotated test frame,
 person AP at 0.5 m; JRDB with circular padding. Every seed, the second partitions, Sixth-Sense, the phantoms, identity and
-the matched speed sweep are in [Phase 4](#phase-4-the-final-architecture-at-its-final-seeds-2026-12-03) below.
+the matched speed sweep are in section "Phase 4" below.
 
 ¹⁶ **DROW-native, 2026-11-16/17** (`CHANGELOG.md`), at DROW's own radii (0.35 / 0.6 / 0.4 m) and its 29.99 m limit, every annotated test frame.
 The plain cells are the frozen architecture: stage 2 at five seeds, 28.92%; the whole detector at seeds 0-1, each on its stage 2's val-chosen weights (`average_checkpoints.py --val-chosen`), 43.82%.
@@ -1172,7 +1172,7 @@ every budget 1.53x too generous.
 | TemporalUNet *(retired)* | 0.13 | 5.27 | 0.07 | -- | **5.48 ms** | 7.21 | **29%** |
 | FullScanTCN *(retired)* | 0.13 | 3.71 | 1.66 | -- | **5.52 ms** | 7.91 | **32%** |
 | SpaceTimeCNN | 0.13 | 14.36 | 1.75 | -- | **16.29 ms** | 25.93 | **104%** |
-| **TAKHeLiPeD**, whole detector *(the 2026-10-11 architecture; the final one reads 15.90 ms, p99 18.71, 75% in [phase 4's matched sweep](#phase-4-the-final-architecture-at-its-final-seeds-2026-12-03), another session)* | -- | 8.44 | 1.51 | 9.14 | **19.15 ms** | 22.07 | **88%** |
+| **TAKHeLiPeD**, whole detector *(the 2026-10-11 architecture; the final one reads 15.90 ms, p99 18.71, 75% in phase 4's matched sweep, section "Phase 4" above, another session)* | -- | 8.44 | 1.51 | 9.14 | **19.15 ms** | 22.07 | **88%** |
 | DrowDetector (DROW3) | 2.25 | 317.33 | 1.34 | -- | **320.93 ms** | 339.86 | **1359%** |
 | DrSpaamDetector (DR-SPAAM) | 2.52 | 1191.46 | 1.89 | -- | **1195.88 ms** | 1316.46 | **5266%** |
 | Li2FormerDetector | 2.86 | 1670.19 | 1.98 | -- | **1675.24 ms** | 1758.21 | **7033%** |

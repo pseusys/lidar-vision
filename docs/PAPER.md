@@ -21,6 +21,21 @@ Stated this way the problem is measurable on a quantity the field's benchmark do
 
 The FROG dataset comprises six ~30-minute recordings from one venue, of which the published benchmark uses only three: two chosen, in the authors' own words, "around the time of greatest attendance (around noon, maximizing the number of person annotations)" for training and validation, and one for test. The benchmark files are additionally pre-filtered — "scans with empty lists of person annotations are excluded" — so every scored frame contains at least one person, while the three unused recordings are the raw, unfiltered originals and are 34.8–39.2% person-free. That filtering is a defensible choice for a detection benchmark, and it trades environment diversity for annotation density -- a trade the paper makes by its criterion rather than acknowledges, since it never says which of its six annotated sequences the benchmark uses, nor why the other three are left out ([`PROPOSAL.md`](PROPOSAL.md) section 2.1 sources this). Either way it is exactly what makes the dominant error invisible. We therefore reorganised the same six recordings into two partitions plus one additional evaluation split, selectable at load time. **`official`** reproduces the published protocol frame-for-frame (the paper's own `split == 0` half for training, `frog_16-41` for test) and exists so our numbers stay comparable to theirs. **`balanced`** is our own partition, pairing one populated-only recording with one raw recording in each of train, val and test so that all three see crowded, sparse and empty scenes in near-identical proportion (20.6 / 19.8 / 19.1% person-free); it assigns whole recordings rather than interleaved blocks, so no temporal window can bridge a split, and it places `frog_16-41` and `frog_15-53` in test specifically because neither appears in any published baseline's training data. **`transferred`** is not a third dataset but an extra *evaluation* split on the `official`-trained model — its train and validation halves are bit-identical to `official`'s by construction, so one checkpoint serves both — consisting of the 72,533 person-free frames of the three unused recordings. On it, average precision is not merely low but *undefined*: with no true positives, precision is zero at every threshold and recall has no denominator, so the metric there is a false-positive count, which is well-defined precisely because every detection is a false positive. The experiments below evaluate the two published single-frame FROG detectors, LFE-Peaks and LFE-PPN, using their authors' own released ONNX weights and their own operating threshold of 0.3, reporting average precision, false positives per frame, false negatives per frame and their ratio — the same quantities on both splits, so that the only thing differing between the columns is whether the scene contains people.
 
+**DROW and JRDB are reported the same way: the published split first, so that a number compares with published ones, then a fixed split, with the flaw it removes.**
+The detector's results on both are in section "The same detector on DROW and JRDB".
+
+**DROW** (Beyer et al.) publishes train, val and test as three directories of recordings, and measured on its files that partition has three flaws.
+*Places cross splits*: some recordings are cut into lettered segments, and sister segments of one recording sit in train and in val, so that 26% of val's people stand in a scene training has seen and the split that chooses every checkpoint partly measures recall of the training data.
+*Train and test see different rooms*: calling a scan *enclosed* when its median return within 10 m is under 2.08 m, the training split's 10th percentile, 9.9% of training scans are enclosed, 54.2% of val's and 72.3% of test's.
+*The classes are not shared out*: walkers are 5.1% of training labels, 2.5% of val's and 12.8% of test's, so the class test weighs most heavily against the published average is the one val barely holds.
+**`balanced`** is our repartition of the same recordings, solved as an exact integer program.
+A recording's segments never cross a split; every split is 23-24% enclosed; every split's share of persons, wheelchairs and walkers lies within 3, 3 and 2 percentage points of DROW's overall 53.8 / 40.9 / 5.3%; the published composition is kept, the staged, lunch and turning recordings in train and driving runs alone in val and test; every split is within 5% of its published size; and among the partitions meeting all of that, the program takes the one moving the fewest annotated scans, 7,396 of 24,012.
+
+**JRDB** (Martín-Martín et al.) releases its 2D lasers with its 2019 training split only, so every published 2D-laser figure on it, DROW3's and DR-SPAAM's (Jia et al.), is read on 10 of those recordings held out as test.
+Its flaw is in model selection rather than in the split: DR-SPAAM's released code uses the same 10 recordings as validation and as test, so its checkpoint is chosen on the data it is scored on.
+**We keep that test exactly and hold three of the 17 training recordings out as val**, so that no checkpoint is chosen on test, at the price of training on 14 recordings rather than 17.
+Ground truth is DR-SPAAM's: the labels the laser sees, those with more than five returns within 0.4 m of their centre.
+
 ## Results
 
 Published FROG detectors, authors' own ONNX weights, objectness threshold 0.3, AP at an association distance of 0.5 m.
@@ -54,77 +69,62 @@ Published FROG detectors, authors' own ONNX weights, objectness threshold 0.3, A
 
 ## The detector this argument leads to
 
-Every row below is FROG `official` test, every 5th annotated frame, three training seeds, on the recipe adopted 2026-10-08;
+Every row below is FROG `official` test, three training seeds, the final architecture measured on 2026-12-03 ("phase 4");
 `wp-AUC` is the person-class curve at a 0.5 m association distance, which is the column the published figures above also use.
-The architecture is [`PROPOSAL.md`](PROPOSAL.md): per-beam features, a single-frame ConvNeXt U-Net with a whole-scan aggregator
-and a DROW-style vote head (**stage 2**), and an object memory of 256 slots in room coordinates carrying a learned per-slot
-state (**stage 3**). **Stage 2 reads one scan per call** — it has no temporal input of any kind — so every temporal claim below
-belongs to the memory.
+The architecture is [`PROPOSAL.md`](PROPOSAL.md) as [`ARCHITECTURE.md`](ARCHITECTURE.md) finalised it: per-beam features, a
+single-frame ConvNeXt U-Net with a DROW-style vote head (**stage 2**), and an object memory of 64 slots in room coordinates
+carrying a learned per-slot state (**stage 3**). **Stage 2 reads one scan per call** — it has no temporal input of any kind —
+so every temporal claim below belongs to the memory.
 
-> **FROZEN AND MEASURED 2026-10-30, three seeds** (full entry in `CHANGELOG.md`). The architecture
-> this table describes is the one the project proposes: an aggregator-free stage 2 trained against a **soft Gaussian**
-> per-beam target (σ = 0.3 m), and a memory of 256 slots with a **64-wide** state, **4** heads and a **minGRU**
-> recurrence, with no slot exchange, no learned matching, no coasting head and **no chunk curriculum**. Our wp-AUC is
-> its three-seed mean, **86.29%** (86.11 / 86.33 / 86.43), sample sd **0.17 pp**.
+> **FINAL, measured 2026-12-03, three seeds** (`CHANGELOG.md`, phase 4).
+> Stage 2 is the network frozen on 2026-10-30, and its three seeds are the freeze's own checkpoints: aggregator-free, trained against a **soft Gaussian** per-beam target (σ = 0.3 m).
+> The memory keeps the freeze's structure, a **64-wide** state, **4** heads and a **minGRU** recurrence, with no slot exchange, no learned matching, no coasting head and no chunk curriculum.
+> Three things about it changed on 2026-11-25.
+> It trains on **out-of-fold** candidates, each training recording's from a stage 2 that never saw that recording, so that it learns to rescore candidates as good as the ones it meets on test rather than ones stage 2 has fitted.
+> It reads each candidate's score and place but not stage 2's decoder features, which a fold network does not share with the full one.
+> And it holds **64** slots where the freeze held 256, which tie.
+> Our wp-AUC is **87.56%** (87.54 / 87.68 / 87.47), sample sd **0.11 pp**, over its own stage 2's **82.79%** (82.76 / 82.70 / 82.90), every annotated test frame; the memory's score is calibrated on val, which moves the operating point and never AP.
 >
-> **Two older figures are superseded, not wrong.** The **86.01%** quoted here before this date measured the
-> *selective* recurrence on an aggregator-ful stage 2 with the 1 s curriculum, and the **85.87%** before 2026-10-19
-> the same model with a coasting head. Every change between them tied inside the 1.32 pp three-sigma bar, so the
-> freeze **confirms** the architecture rather than improving on it -- which is how it should be reported. The
-> architecture sentence above the table has been brought in line with what is now measured.
->
-> **Argument 2's tracking comparison was re-run on the frozen candidates on 2026-10-31** (`CHANGELOG.md`), so no
-> row below is the superseded line's any more. The margin over the tuned tracker moved from +2.36 pp to **+2.16 pp**:
-> the better stage 2 did help the tracker slightly more than it helped the memory, but by 0.20 pp, not by enough to
-> change the argument.
+> **The 86.29% this section quoted before is the freeze's, superseded rather than wrong**: the same stage 2 under an in-fold, 256-slot memory that read the decoder features.
+> Out-of-fold training moved the memory's gain over identical candidates from +3.49 to **+4.77 pp**.
+> **Argument 2's tracking comparison and the analysis of which phantoms survive were measured on the freeze**, and are quoted below for it.
 
-| | wp-AUC | phantoms per person-free frame | ms/frame, CPU (4 threads) | ms/frame, GPU |
+| | wp-AUC | phantoms per person-free frame | frames holding a phantom | ms/frame, CPU (4 threads) |
 | --- | --- | --- | --- | --- |
-| LFE-Peaks, authors' weights | 65.1% | 1.39 | 1.14 | — |
-| LFE-PPN, authors' weights | 69.6% | 3.17 | 2.06 | — |
-| DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | 1195.88 ² | — |
-| **stage 2 alone**, one scan per call | **82.80%** | 2.13 | 12.23 | not re-measured ⁴ |
-| **stage 2 + object memory** | **86.29%** | **0.675** ³ | **19.32** *(p99 21.67)* ⁵ | not re-measured ⁴ |
+| LFE-Peaks, authors' weights | 65.1% | 1.39 | 51.0% | 1.14 |
+| LFE-PPN, authors' weights | 69.6% | 3.17 | 64.0% | 2.06 |
+| DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 1195.88 ² |
+| **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 9.76 + 1.78 ⁴ |
+| **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **15.90** *(p99 18.71)* ⁵ |
 
-*¹ Cited, not measured here: these are the authors' FROG numbers. ² Measured here, and **every row in this column was
+*¹ Cited, not measured here: these are the authors' FROG numbers. ² Measured here: **the three baseline rows were
 re-measured together on 2026-10-11 under one protocol** — the same 2,000 consecutive FROG test scans, in order, batch 1, at the
-four threads the header states. That had not been true before: the three baseline rows previously came from a harness that ran
+four threads the header states. That had not been true before: they previously came from a harness that ran
 at torch's default eight threads on synthetic input and timed the forward pass alone, which is why they were lower. DR-SPAAM
 runs one forward pass **per beam** — 7,200 cutouts per frame at the `T=10` its released config specifies — and that is where
 the two orders of magnitude go; its released **streaming** form encodes one scan against a carried template, so this row
-overstates what the published detector costs while our accuracy rows understate it by 1.24 pp. Our CPU column is the whole
-pipeline — network, candidate decoding and the memory — streamed one scan at a time.*
+overstates what the published detector costs while our accuracy rows understate it by 1.24 pp.*
 
-*³ Three seeds at the 0.3 operating threshold, 2026-10-30, over all 72,533 person-free frames: 0.706 / 0.591 / 0.727,
-from candidates of 2.106 / 2.156 / 2.139. The superseded model's figures were 2.62 and 0.740 — **fewer phantoms here
-from fewer candidates**, so the *relative* cut (68.4% against 72%) is not a like-for-like comparison and the absolute
-count is the one that matters to a robot. At threshold 0.9 the whole detector emits **0.0015** per frame — 298, 0 and
-20 detections across 72,533 frames — against the superseded model's 0.010. ⁴ The freeze's
-sweep was CPU-only, which is the axis that decides deployment here (owner, 2026-10-19). The superseded architecture's
-GPU figures were 7.59 and 12.32 ms and are not carried over, because they timed a different stage 2 and a
-128-wide slot state. **Our two CPU rows are not comparable with the three baseline rows above them**, which were timed
-in the 2026-10-11 session; within the freeze's own session the `stage2` phase — byte-identical across arms — spreads
-0.084 ms, and that is the only noise figure these two rows support. ⁵ **Measured twice in two independent sessions and
-reproducing to 0.4%**: 19.32 ms on a host idle 63 minutes and 19.39 ms on one two minutes past a 7-hour GPU
-job. The cold run is quoted, its floor being four times tighter. The `dim 128` control, interleaved in both,
-costs 22.34 ms median and 24.65 ms at p99 — inside the 25 ms period, with 0.35 ms to spare against the frozen
-architecture's 3.33.*
+*³ Each detector at its own operating threshold, over all 72,533 person-free frames: the LFE rows at their authors' 0.3,
+ours at the threshold its calibration fixes, 0.5. The whole detector's three seeds read 0.328 / 0.367 / 0.365 (sd 0.022).
+The freeze, uncalibrated, read 0.675 at 0.3 from 2.13 candidates. ⁴ The stage-2 and decoding phases of the whole
+detector's run, medians of each, not a separately timed run. ⁵ **Phase 4's matched sweep**: every dataset's whole
+detector, three interleaved rounds on an otherwise idle host, 2,000 consecutive scans at batch 1 — network, candidate
+decoding and the memory, streamed one scan at a time. **Our two CPU rows are not comparable with the three baseline rows
+above them**, which were timed in another session; a CPU total is compared only inside the session that measured it.*
 
 **Three results carry the argument.**
 
-**1. The memory removes phantoms, which is what the problem statement asked for.** On the 72,533 person-free frames stage 2
-alone emits **2.13** detections per frame — worse than LFE-Peaks, because it is tuned for recall where people exist — and the
-memory takes that to **0.675**, a **68.4%** cut and **below LFE-Peaks' 1.39**, which no published detector on this split
-reaches. At a 0.9 confidence threshold the contrast is categorical: the published detectors still hallucinate in a third to a
-half of empty frames, and the whole detector does so in **0.15%** of them — 318 detections across three seeds and 217,599
-scored frames, one of the three emitting **none at all**. It is not an artefact of remembering people who have just left:
-42.4% of those frames fall within the slots' 10 s fade of someone in view, and restricted to the 41,797 frames beyond that
-horizon the cut is **larger** (−73.5%, to 0.524 per frame). What survives is furniture, as the theory says it must — the
-memory's remaining phantoms recur in the next frame **93.6%** of the time, against **85.8%** for the candidates it filtered
-and 99.8% for real people (that last figure is the 2026-10-09 measurement and has not been repeated).
+**1. The memory removes phantoms, which is what the problem statement asked for.**
+On the 72,533 person-free frames stage 2 alone emits **1.64** detections per frame at its operating threshold — worse than LFE-Peaks, because it is tuned for recall where people exist — and the memory takes that to **0.353**, a **78.5%** cut, a quarter of LFE-Peaks' 1.39 and a ninth of LFE-PPN's 3.17.
+A phantom appears in **22.0%** of empty frames, against the published detectors' 51.0% and 64.0%.
+What survives was characterised on the freeze, uncalibrated, which cut 2.13 candidates to 0.675 at 0.3, and it holds for that model.
+At a 0.9 confidence threshold the contrast was categorical: the published detectors still hallucinate in a third to a half of empty frames, and the freeze did so in **0.15%** of them — 318 detections across three seeds and 217,599 scored frames, one of the three emitting **none at all**.
+It is not an artefact of remembering people who have just left: 42.4% of those frames fall within the slots' 10 s fade of someone in view, and restricted to the 41,797 frames beyond that horizon the cut is **larger** (−73.5%, to 0.524 per frame).
+What survives is furniture, as the theory says it must — the memory's remaining phantoms recur in the next frame **93.6%** of the time, against **85.8%** for the candidates it filtered and 99.8% for real people (that last figure is the 2026-10-09 measurement and has not been repeated).
 
-**2. The gain is the learned memory, not association.** Every row shares one detector's candidates, so the only difference is
-what reads them.
+**2. The gain is the learned memory, not association.** Every row shares one detector's candidates — the freeze's stage 2,
+three seeds, every 5th annotated frame, re-run on 2026-10-31 — so the only difference is what reads them.
 
 | what reads stage 2's candidates | wp-AUC, 3 seeds | against the candidates |
 | --- | --- | --- |
@@ -149,21 +149,29 @@ where the tracker never finds 34 — so the tracker's AP is bought partly with l
 column does *not* favour the memory: at a matched false-positive rate the tuned tracker recalls 95.39% against the
 memory's 95.17%, so the AP lead is curve shape and operating point, not uniform dominance.
 
+**Phase 4's memory reads the same three stage-2 checkpoints**, so every row of that table but the last still stands.
+Its own row would read 87.56%, +4.77 pp over the candidates and +3.43 over the tuned tracker, but scored on every annotated frame where the table scores every fifth, without bootstrap intervals, and with none of the strata above repeated.
+Stage 2 reads 82.79% and 82.80% at the two strides, so the frame sample is unlikely to matter; the matched comparison is nonetheless the freeze's +2.16 pp until the replay is repeated on the phase-4 memory.
+
 The ablations locate the mechanism: removing the slot-to-slot attention costs nothing and saves 43% of
 the parameters, removing the learned matching costs nothing, and **removing the learned per-slot state is the only ablation that
 costs anything** — −1.60 pp of recall at a matched false-positive rate, at 1.9 times its three-sigma bar. Feeding the memory's
 state back into stage 2 was measured null in three configurations, including one with a ground-truth prior and no competitor,
 and the cause was measured: the prior carries 0.012–0.045% of its layer's input.
 
-**3. It is a real-time detector on a GPU, and marginal on a CPU.** Streamed one scan at a time against FROG's own 25 ms frame
-period: **13.32 ms** on an RX 9060 XT, 53% of the budget and 61% at the 99th percentile; **20.98 ms** on four CPU threads, 84%
-of the budget but **101% at p99**, so a CPU-only deployment would drop occasional frames. The memory is the larger half of the
-CPU cost and the smaller half of the GPU's.
+**3. It is a real-time detector on a CPU.**
+Streamed one scan at a time on four CPU threads at batch 1, against FROG's own 25 ms frame period: **15.90 ms** at the median and **18.71 ms** at the 99th percentile, 64% and 75% of the period — stage 2 9.76 ms, its decoding 1.78 ms and the memory 4.44 ms.
+The 64 slots are part of that room: on DROW the memory phase falls from 5.94 ms at 256 slots to 4.23 ms at 64.
+A GPU is barely faster at batch 1 — 14.67 ms on FROG in the same sweep — because a single scan leaves it waiting on kernel launches, so the CPU figure is the one that decides a deployment.
+On DROW and JRDB, whose scans arrive more slowly, the 99th percentile is 27% and 38% of the period (section "The same detector on DROW and JRDB").
 
 **What the design still owes the reader, and the bound that answers it.** The memory's advantage shrinks as stage 2 improves —
 **+5.68 pp** over candidates scoring 77.66%, **+3.69** over candidates scoring 82.2%, and **+2.76** over candidates of the same
 82.25% whose stage 2 also reads time — about 2 pp of gain per 4.5 pp of detector improvement, with a straight line reaching zero
-near **90.6%**. Where that extrapolation stops being true is measurable, because a person whose own returns are blocked is not in
+near **90.6%**.
+Those are in-fold memories, trained on candidates their stage 2 had fitted.
+The out-of-fold memory gains **+4.77 pp** over candidates scoring 82.79%, above that line rather than on it, so how fast the gain shrinks is open again for the memory this draft proposes.
+Where that extrapolation stops being true is measurable, because a person whose own returns are blocked is not in
 the scan and no single-frame detector finds them however good it gets. **A flawless one would reach 99.04% recall here**, so the
 memory's irreplaceable territory is the 1.0% of people who are mostly occluded: of its +1.33 pp of recall at a matched
 false-positive rate, **+1.22 is on people a better detector could also have found and +0.11 is not**, and the entire
@@ -176,6 +184,81 @@ sensor-frame ablation's 82.57% at every rate, so there is no crossover in that r
 under 0.25 pp. Training with jittered poses costs 0.83 pp and buys nothing. (An earlier reading put a crossover at about
 0.015 m/s; its perturbation's rate grew with elapsed time, `../CHANGELOG.md` 2026-11-28.) And the coasting head, which reported a remembered person no candidate supports, fired **0.001 times per
 frame** on this recipe: it is described here because the architecture contains it, not because it acts.
+
+## The same detector on DROW and JRDB
+
+FROG is where the architecture was chosen ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 1); DROW and JRDB are where it is tested.
+Each is reported on its published split, then on our fixed one, with the flaw that split removes stated in section "Dataset restructuring and experimental design".
+Person AP at 0.5 m, every annotated test frame, mean ± sd over seeds where there are several; the whole detector is each seed's calibrated memory on its own stage 2.
+
+| dataset, split | seeds | stage 2 alone | whole detector | the memory's gain | CPU median / p99 | scan period |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FROG, published | 3 | 82.79 ± 0.10% | **87.56 ± 0.11%** | +4.77 pp | 15.90 / 18.71 ms | 25.0 ms |
+| FROG, `balanced` | 1 | 77.89% | **84.14%** | +6.25 pp | 14.98 / 16.92 ms | 25.0 ms |
+| DROW, published | 5 | 57.96 ± 2.10% | **73.48 ± 2.61%** | +15.52 pp | 19.37 / 21.06 ms | 78.7 ms |
+| DROW, `balanced` | 1 | 60.27% | **75.91%** | +15.64 pp | not timed ⁶ | 78.7 ms |
+| JRDB, DR-SPAAM's test, val held out | 3 | 71.25 ± 1.09% | **76.03 ± 1.01%** | +4.78 pp | 22.66 / 25.19 ms | 66.7 ms |
+
+*⁶ Its geometry-only predecessor, on the same scans, timed 19.10 / 20.61 ms in the same sweep as the other rows. The
+fixed splits are one seed each: a screen of whether the fix moves the number, not a finalised figure.*
+
+**The recipe differs by dataset, and the difference is a stated rule rather than a search per dataset.**
+On DROW and JRDB, stage 2 uses ConvNeXt's own per-position LayerNorm in place of the scan-wide normalisation, a depthwise kernel of 5 in place of 7, and a wall augmentation in training: a synthetic room on JRDB, and on DROW a real empty DROW scan laid under the training scan.
+The condition for these three is a property of the deployment: **the test places are not in the training recordings**.
+It holds for DROW and JRDB and not for FROG, where the same parts cost 0.5-1.8 pp, and every scan statistic we tried as a cheaper test failed to separate the three datasets ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1).
+DROW adds what its annotation asks for: a softmax head over its three classes, beam roll, and labels interpolated between its annotated scans.
+JRDB's scan is a full circle, so its convolutions pad circularly.
+The memory is the same on all three.
+
+**DROW.**
+On the published split the whole detector reads **73.48%** over five seeds.
+The published figures there are DROW3's 71.7% (Beyer et al.), DR-SPAAM's 70.3% (Jia et al.) and Li2Former's 76.4% (Yang et al.), which this sits 2.9 pp under.
+Those went through their authors' pipelines; through ours, on the same frames, DR-SPAAM's released weights read 69.08% and DROW3's 66.48%, and DROW3 retrained here at one frame reads 63.20%.
+This pipeline therefore appears to cost published models 1-5 pp, and the like-for-like margins are wider than the published ones.
+A DROW seed is worth far more than a FROG one, sd 2.61 pp against 0.11, and the spread is mostly stage 2's, whose ranking across seeds the whole detector follows.
+The memory adds 15.5 pp here against 4.8 on FROG, over the weakest stage 2 of the three datasets, which is the direction FROG's in-fold memories showed as their stage 2 improved.
+
+**DROW did not start here, and how it got here is part of the result.**
+The architecture as frozen on FROG, given DROW's own sensor range and label radii and nothing else, read **28.92%** at stage 2 over five seeds and 43.82% whole over two, where DROW3's cutout retrained here at one frame reads 63.20%.
+The harness was not the cause: DROW3's released weights read 66.48% through both of our scoring paths.
+Nor was fitting: our stage 2 reached 63.6% on DROW's training recordings and 29.5% on its test ones, a ratio of 2.16 against the cutout's 1.05, and networks 15 and 58 times smaller kept a ratio near 2, so capacity is not what memorised.
+Read by range the ratio climbed from 1.6 under 2 m to 15.5 past 10 m, where the cutout's stayed between 1.1 and 1.8: past 10 m our stage 2 scored 60.5% AP on the *training* scans against the cutout's 35.0%, and 3.9% on the test scans against its 19.6%, so it was reaching far people with context from the training scenes that the test scenes do not share.
+The cause was a deviation from ConvNeXt in our own blocks: each normalised over its channels *and every beam of the scan*, so every beam was rescaled by statistics of the whole training scene, which a new recording does not share and FROG's same-venue test does.
+ConvNeXt's own per-position norm took stage 2 from 29.03% to 37.95% on two seeds, and at a kernel of 5 to 40.05% over five, for 1.5 pp on FROG.
+The train/test geometry shift was most of what remained: on the geometry-balanced repartition the same stage 2 reaches 0.90 of the cutout on two seeds, against 0.63 on the published split.
+The softmax head (+2.7 pp at five seeds), the background transplant, beam roll and the interpolated labels then took seed 0 to 60.64%, and phase 4's five seeds read 57.96%.
+Several repairs did not hold, each inside DROW's seed spread or worse: a range normalised per scan (28.59%), a per-scan logit level (27.84%), half the training scans cropped to a random window of the scan (26.0%), a field of view gated in metres, a corridor-shaped synthetic room, a coarse temporal convolution in stage 2, whose gain the memory took back, and 35 s training chunks.
+More training places of DROW's kind would not have closed the gap either: half of the training places read 31.3% and all of them 29.0%, a flat curve.
+One instrument failed rather than a repair: blanking everything beyond 0.75 m of a person at inference, to measure how much the network leans on context, moved the two seeds in opposite directions and raised FROG's scores, because a scan that is mostly "no return" lies outside anything either model trained on; no conclusion is drawn from it.
+**DROW stays a fair test of cross-recording transfer** — its test places are not its training places, which is the deployment question — and it is the dataset on which this architecture had to change to pass it.
+
+**On DROW's `balanced` split the person result holds and one class does not.**
+The whole detector reads 75.91% on one seed, inside the published split's five-seed range of 69.79-75.93%, so removing the leak, the geometry shift and the class imbalance together does not move the person result.
+The other classes are read at stage 2, since the memory takes person candidates only.
+
+| DROW, stage 2 | pedestrian | wheelchair | walker | any class |
+| --- | ---: | ---: | ---: | ---: |
+| published split, 5 seeds | 57.96% | 77.63% | 45.83%, 581 test walkers | 67.83% |
+| `balanced`, 1 seed | 60.27% | 69.55% | **7.64%**, 390 test walkers | 67.99% |
+
+On `balanced` the walkers are found at a precision of 20.2% and a recall of 10.8%.
+A repartition balancing the geometry alone read them at 4.72% on 179, so the collapse is not the label count: on both splits where no place crosses and the walkers are shared out, the class fails, and the published split's 45.83% rests on two test recordings.
+Whether those walkers are missed or found and called something else is the next measurement, and this draft makes no claim on DROW's walkers until it is made.
+
+**JRDB.**
+On DR-SPAAM's test, with val held out of training, the whole detector reads **76.03%** over three seeds.
+The published figures on the same 10 recordings are DR-SPAAM's 84.9% and DROW3's 82.9% (Jia et al., *ICRA* 2021, Table II), 7-9 pp above, trained on 17 recordings where ours trains on 14 and with the checkpoint chosen on test.
+Li2Former's 81.4% is not comparable: it is read on a slice cut from JRDB's 3D point cloud, not on its 2D lasers.
+The like-for-like reference, DROW3's cutout retrained here on these files under DR-SPAAM's own JRDB recipe, reads 71.71% at one seed: level with stage 2 alone and 4.3 pp under the whole detector.
+**JRDB is also the one dataset that labels identities.**
+Passed through a gallery that hands a lost identity to a newcomer who appears soon after and near where it was lost, its radius and wait chosen on val, the memory's slots reach an IDF1 of **51.08 ± 1.49%** against SORT's 50.84 ± 0.36% under its own val-chosen gallery: a tie on identity, with the memory ahead on detection, MOTA 42.83% against 34.69%.
+
+**What the three datasets agree on.**
+The memory adds to every one: 4.8, 15.5 and 4.8 pp on the published splits, 6.3 and 15.6 on the fixed ones.
+The detector runs inside every sensor's scan period on four CPU threads, at 27-75% of it at the 99th percentile.
+Where a fixed split moves a number, it is not DROW's person result.
+On DROW it is the walker class, which does not carry across places.
+On FROG it is the test's composition: 19.1% of `balanced`'s test frames hold nobody and can only cost precision, and on the freeze, read on identical frames, 2.44 of the 3.80 points that `balanced` cost were that composition ([`../memory/performance-log.md`](../memory/performance-log.md)).
 
 ## Model extensions: temporal reasoning on top of a frozen detector
 
@@ -295,16 +378,17 @@ results -- a person who has not moved yet cannot be judged by movement, and odom
 position stays trustworthy -- are in [`PROPOSAL.md`](PROPOSAL.md) sections 11 and 14, and how to read any individual
 number is in [`../memory/interpreting-evaluation.md`](../memory/interpreting-evaluation.md).
 
-**Scope.** Every number here is **FROG `official`**. The `balanced` partition is defined in the loader and has never
-been evaluated, by us or by anyone, so this draft makes no claim about it; DROW and JRDB are the cross-dataset work
-and are not claimed either. FROG carries **no identities**, so no tracking metric -- HOTA, MOTA, IDF1, OSPA(2) -- is
-computed anywhere in this draft, and the tracking comparison is a detection comparison against trackers.
+**Scope.**
+Three datasets: FROG, DROW and JRDB, each on its published split and on the fixed split the dataset section describes.
+The argument from theory to the model extensions is FROG's, on its published split unless a row says `balanced`.
+A fourth dataset, Sixth-Sense (Arreghini et al.), was trained and scored, and is held out of this draft until its results are understood.
+FROG and DROW carry **no identities**, so the FROG tracking comparison is a detection comparison against trackers; the only identity metrics here are JRDB's.
 
-**Evidential strength.** The headline is three seeds (86.11 / 86.33 / 86.43, sd 0.17 pp). The architectural and
-design-rule screens are **one seed each against that three-seed control**, so "inside the range" means *no evidence
-of a difference* and never equivalence; the bar is 1.32 pp and nine questions tie inside it. The design-rule screen
-additionally ran with the `selective` recurrence, which ties with the adopted minGRU within 0.52 pp
-([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
+**Evidential strength.**
+The headline rows are phase 4's: three seeds on FROG and JRDB and five on DROW, mean ± sd.
+Each fixed split is **one seed**, a screen of whether the fix moves the number rather than a finalised figure.
+The architectural and design-rule screens were made on the freeze, **one seed each against its three-seed control** (86.11 / 86.33 / 86.43, sd 0.17 pp), so "inside the range" means *no evidence of a difference* and never equivalence; the bar is 1.32 pp and nine questions tie inside it.
+The design-rule screen additionally ran with the `selective` recurrence, which ties with the adopted minGRU within 0.52 pp ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
 
 **Speed.** Every `ms/frame` is this host, one protocol, CPU at four threads and batch 1. Published figures are their
 authors' hardware and are quoted, never compared directly; a GPU number does not stand in for a CPU one.
@@ -324,14 +408,13 @@ authors' hardware and are quoted, never compared directly; a GPU number does not
   not be Li2Former's, so this draft quotes their DROW figures as published and makes no FROG claim for them. Their
   regression objective also turns out to carry an escape basin past 0.70 m of vote error, which is reported as a
   property of the released objective and not fixed (`../memory/performance-log.md`).
-- A residual +2.1pp on our LFE-Peaks reproduction was traced to our own merge radius and closed; a residual mislocalisation in our LFE-PPN decoder, visible only at the 0.3 m association distance, remains open.
 
 ---
 
 ## Future work
 
-**Detectors specialised by range** (owner, 2026-11-28). On all four datasets the detector reads best between 1.5 and
-5 m and worst under 1 m, where the band trails the best one by 10-17 pp; beyond 5 m it degrades on DROW and JRDB, whose
+**Detectors specialised by range** (owner, 2026-11-28). On every dataset the detector reads best between 1.5 and
+5 m and worst under 1 m, where the band trails the best one by at least 10 pp; beyond 5 m it degrades on DROW and JRDB, whose
 scans are sparsest there. The near and the far band fail differently -- on JRDB the near band over-reports (false
 positives beside and away from people) while the far band misses -- and an input sized in degrees sees a near person
 over a hundred beams and a far one over a handful. One network across the whole scan is the design argued for here;
@@ -340,7 +423,7 @@ a proposal. It was not pursued because the measured gaps are moderate, the near 
 DROW, and the input-side and decode-side repairs screened for the near band moved it by about a point at stage 2 and
 tied end to end. Split by cause, the errors are the same in every band: people whose candidate scored below the
 threshold, and confident detections on no one, a ranking failure rather than a geometric one; only where the scan is
-thinnest -- under 1 m on DROW, beyond 3 m on Sixth-Sense -- do people go missing for want of any candidate.
+thinnest -- under 1 m on DROW -- do people go missing for want of any candidate.
 
 ## Reproducing every number in this document
 
@@ -370,6 +453,10 @@ Use `.venv/Scripts/python.exe` directly on Windows; `python3` resolves to a Stor
 | **AP at the tighter association distance** the benchmark also reports | add `--eval-r 0.3` to either `evaluate.py` command |
 | **The shuffled-history ablation** (temporal ordering is worth 0.5pp) | `python evaluate.py --dataset frog --split test --spacetime-cnn <ckpt> --eval-history-mode shuffle --no-bench` |
 | **Dataset composition** for every partition | `python -c "from takheliped.datasets import FROG_Dataset; [FROG_Dataset(split=s, mode=m) for m in ('official','transferred','balanced') for s in ('train','val','test')]"` |
+| **DROW's fixed partitions**, regenerated by the integer program, with each split's size, enclosed share and class labels | `python drow_geometry_partition.py` |
+| **The detector at its final seeds** on every dataset: training, calibration, every score, the phantoms, JRDB's identities and the matched CPU sweep | `python queue_phase4.py` (a `run_queue.py` chain; `--list` names its jobs) |
+| **DROW `balanced`**, one seed, trained and read as phase 4 read the other splits | `python queue_drow_balanced.py` |
+| **A trained detector scored on a split**, the way every row of the DROW and JRDB table was read | `python train_takheliped.py score --dataset drow --frog-mode balanced --stage2 <ckpt> --memory <ckpt> --test-strides 1` |
 
 Three things worth knowing before running these.
 
@@ -382,10 +469,9 @@ Three things worth knowing before running these.
 ## Status of this draft
 
 **This section is draft progress, not limitations** -- what is written and what is not. What the study cannot
-claim is collected above, in the "Limitations" section; the one entry that is both is `balanced`, which is
-unmeasured (here) and therefore unclaimed (there).
+claim is collected above, in the "Limitations" section.
 
-Written and measured: the theory, the dataset design, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself**: stage 2 at 82.8%, the whole detector at **86.29%** over three seeds (86.11 / 86.33 / 86.43, sd 0.17 pp), its phantom rate on empty scenes, its cost against the frame period, and the ablations that locate its mechanism.
+Written and measured: the theory, the dataset design on all three datasets, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself** at its final seeds: on FROG stage 2 at 82.79% and the whole detector at **87.56%** (three seeds, sd 0.11 pp), on DROW **73.48%** (five), on JRDB **76.03%** (three), each fixed split at one seed, its phantom rate on empty scenes, its cost against each sensor's period, and the ablations, made on the freeze, that locate its mechanism.
 
 **Two `balanced` figures were removed from this draft on 2026-10-10, because the measurement behind them never happened.** It carried LFE-Peaks at 59.8% and LFE-PPN at 63.5% on `balanced` test, with the claim that "the target any temporal architecture of ours must beat is fixed". No `CHANGELOG.md` entry and no file under `memory/` holds those numbers, `TODO.md` still listed the measurement as pending, and the owner confirms **nothing has ever been run on `balanced`** — the partition exists in the loader and has never been exercised. The figures are gone rather than corrected, and this note stays in their place: a number that reaches a draft without a measurement behind it is the failure this document's traceability rule exists to prevent, and it got as far as being quoted in a claim about what our own architecture must beat.
 
@@ -394,13 +480,17 @@ Written and measured: the theory, the dataset design, the baseline table, every 
 > them, to a tenth of a point each, so a run did happen in 2026-10 and nothing recorded it. The deletion was
 > still right -- an untraceable number is unpublishable whatever it later turns out to equal -- and the figures
 > are now traceable (`../memory/performance-log.md`, `CHANGELOG.md` 2026-11-03). **They remain out of the
-> argument above**, which claims nothing about `balanced`; what has changed is that the cell is measured
+> argument above**, which reads `balanced` for this project's detector only; what has changed is that the cell is measured
 > rather than empty, and that these two numbers are not comparable with the `official` ones without the
 > composition caveat the performance log states.
 
 Not yet written, and not yet measured:
 
-- **Anything at all on `balanced`.** The partition is defined in the loader, no model of ours and no published baseline has been evaluated on it, and this draft therefore makes no claim about it. It is the first step of the cross-dataset work, because every model needs retraining there.
+- **Where DROW `balanced`'s walkers go**: missed, or found and given another class. Until it is measured this draft claims nothing on DROW's walkers.
+- **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
+- **Sixth-Sense**, held out of this draft until its results are understood.
+- **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
+- ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 84.14% and on DROW `balanced` 75.91%, one seed each (section "The same detector on DROW and JRDB"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
 - ~~Any result for a temporal *architecture*.~~ **Measured**: the theory predicted short-window models would not fix this and long-horizon ones would, and both halves now have numbers — a five-frame window costs 0.5 pp when shuffled and a tuned tracker buys +1.32 pp, against the memory's +3.68 over the same candidates, with 95% of that gain available within 10 s of history (`memory/slot-design-evidence.md`). What is **not** measured is whether the advantage survives a stronger single-frame detector: it has already fallen from +5.68 to +3.68 pp as stage 2 went from 77.66% to 82.2%.
 - ~~The architecture itself.~~ **Built, measured and now in this document** (section "The detector this argument leads to"). [`PROPOSAL.md`](PROPOSAL.md) carries the design derived from the extensions' failures (`../memory/performance-log.md`: stage 2 alone 82.2% and the whole detector 85.9% on the recipe adopted 2026-10-06 (77.7% and 83.3-83.9% before it); its stage 2 reads one frame since its coarse temporal convolution was dropped, 2026-10-08), and this draft does not yet describe it.
 - ~~**Why stage 2 alone already beats DR-SPAAM and LFE**~~, which a reviewer will ask before anything about memory. **Answered by the attribution ladder, completed 2026-10-11; what follows is that answer, not an open question.** Measured (`../memory/static-detector-diagnosis.md`): not the decoder (DR-SPAAM's own decoder on our outputs scores ~2.6 pp *higher*), not capacity against the cutout detectors (half their parameters), not compute (fewer scans seen than any baseline); the gain is far and isolated people, and the close-pair and 1-4 m deficits seen through our own vote-grid decoder vanish under NMS, which also lifts stage 2 to ~80%. The attribution ladder (2026-10-09) then rules out the input, the size and the training protocol as the main cause: LFE's `1 - r/10` as the only input costs nothing once weights are averaged (82.34% against 82.20%), LFE's widths (64k parameters) cost ~1.4 pp, all on people beyond 6 m, and DR-SPAAM's protocol costs 1.84 pp, two thirds of it from testing the last weights rather than the best on held-out recordings -- and every arm still scores 80-82%. What remains is the network's form (a ConvNeXt U-Net with whole-scan aggregation) and its training recipe; LFE retrained with its own code, shuffling fixed, would separate LFE's architecture from LFE's training.

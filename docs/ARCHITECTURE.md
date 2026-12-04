@@ -3,23 +3,21 @@
 **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector) — person detection from a
 single knee-height 2-D LiDAR.
 
-> **STATUS: FROZEN 2026-10-30**. Every cell in
-> [Proposed FROG parameters](ARCHITECTURE.md#5-proposed-frog-parameters) is measured and cited; nothing is pending.
-> Three seeds, FROG `official` test: **86.29%** wp-AUC (sd 0.17 pp), **19.32 ms** median on the CPU against a 25 ms
-> frame period, **0.596** phantoms per person-free frame. The citable artifact is
-> `weights_archive/frozen-frog-2026-10-30/`.
+> **STATUS: FINAL 2026-12-03 on FROG, DROW and JRDB** (phase 4, `CHANGELOG.md`).
+> FROG `official`, three seeds: **87.56%** wp-AUC (sd 0.11 pp), **15.90 ms** median on the CPU against a 25 ms frame
+> period (p99 18.71), **0.353** phantoms per person-free frame at the calibrated operating threshold.
+> DROW `official`, five seeds: **73.48%** (sd 2.61), 19.37 ms against 78.7 ms. JRDB, three seeds: **76.03%** (sd 1.01),
+> 22.66 ms against 66.7 ms. Every seed and every reading: `memory/performance-log.md`, section "Phase 4".
 >
-> **The CPU figure is measured twice, in two independent sessions, and agrees to 0.4%** — 19.32 ms on a host idle for
-> 63 minutes and 19.39 ms on one two minutes past a 7-hour GPU job. The cold run is the one
-> quoted, because its noise floor is four times tighter.
+> **The architecture was frozen on FROG on 2026-10-30** at 86.29% (section 5, whose tables are the freeze's and stay
+> reproducible from its artifact). Phase 4 changed how its memory is trained, not what it is: out-of-fold candidates
+> without stage 2's decoder features, and 64 slots in place of 256 (section 6.4). FROG's stage 2 is the freeze's own
+> three seeds.
 >
-> **This freezes the architecture on FROG, not on every dataset.** The parameters here are fitted to FROG by design.
->
-> **DROW, JRDB and Sixth-Sense: PROPOSED 2026-11-25 (Sixth-Sense 2026-11-27), not frozen.** Section 6 gives each
-> its own configuration, built from the FROG architecture by switching on the plug-in parts of
-> [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on). Every number there is **one seed**. The choices
-> are decided with the owner before the multi-seed runs and frozen by them: DROW **75.48%** wp-AUC, JRDB **77.32%**,
-> Sixth-Sense **67.94%** on the full circle, all at 64 slots, each about 18-22 ms a frame on the CPU.
+> **DROW and JRDB** are the FROG architecture with the plug-in parts of
+> [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on) switched on by a stated condition (section 6).
+> **Sixth-Sense** (section 6.5) is held: phase 4 trained it, and nothing about it is final until its test results are
+> understood.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -419,7 +417,8 @@ Fitted to FROG `official`. **Other datasets get their own section; do not carry 
 | beam-target `--label-sigma-m` | **0.3 m** | **+0.69 pp at 3 seeds**, item 44a |
 | label radius | 0.6 m | inherited, never swept: DR-SPAAM's radius for **wheelchairs**; its persons get 0.35 m |
 | decoder / NMS radius | `nms-mean` / 0.5 m | flat optimum |
-| slot capacity `K` | **256** | trained 128 loses 0.74 pp; a replay had said it tied |
+| slot capacity `K` | **64** since phase 4; **256** at the freeze | 64 against 256 ties (section 6.4); at the freeze, trained 128 lost 0.74 pp in fold with features |
+| stage-3 candidates | **out of fold**, two folds by recording, score and place only -- since phase 4; in fold with decoder features at the freeze | +1.26 pp at seed 0 (87.37 against 86.11%), section 6.4 |
 | slot-state `dim` | **64** | tie, **−28% CPU** |
 | heads | 4 | tie |
 | recurrence | **minGRU** | tie; citable |
@@ -432,6 +431,10 @@ Fitted to FROG `official`. **Other datasets get their own section; do not carry 
 
 ### 5.2 Results
 
+> **The freeze's results; the headline since 2026-12-03 is phase 4's** (section 6.4): the same three stage-2 seeds
+> under the out-of-fold, featureless, 64-slot memory read **87.56%** (sd 0.11), 15.90 ms on the CPU in a later
+> session, with a stage 3 of **43,714** parameters (the 2,048 that read decoder features gone).
+>
 > **Measured 2026-10-30, three seeds.** The adopted combination — soft labels **and** `dim 64` — had never
 > been run end to end before this, because `dim 64` was priced on the hard-label stage 2 and the target adopted
 > afterwards. Seed 0 was run as a **gate**; it passed, and so did seeds 1 and 2. Per-seed numbers and the two claims
@@ -630,7 +633,23 @@ candidates worth moving first are the ones composition could plausibly touch: th
 the memory's `fade_time_s`, since a fifth of the frames now carry no person to spread a Gaussian over and no person
 for a slot to wait for.
 
-### 6.2 DROW — proposed 2026-11-25, one seed
+**Phase 4, one seed (2026-12-03).** The same `balanced` stage 2 under phase 4's memory, out of fold by recording,
+featureless and at 64 slots, reads **84.14%** whole against 77.89% for stage 2, where the 2026-11-04 memory read
+82.49%. At the calibrated operating threshold its test's 21,149 person-free frames hold 0.193 detections each, against
+stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `official`'s 15.90.
+
+### 6.2 DROW — proposed 2026-11-25, final at five seeds 2026-12-03
+
+> **Phase 4** (`memory/performance-log.md`): the proposal below at five seeds reads **73.48 +- 2.61%** whole
+> (75.48 / 75.93 / 71.81 / 74.41 / 69.79) and **57.96 +- 2.10%** at stage 2, AP at 0.3 m 66.76%; CPU 19.37 ms median,
+> 21.06 ms p99, against a 78.7 ms scan period. Seed 0's 75.48%, which the tables below quote, was the second best of five.
+> Per class at stage 2: pedestrian 57.96, wheelchair 77.63, walker 45.83, any class 67.83%.
+>
+> **DROW `balanced`**, the fixed split (`memory/data-model.md`): no recording's segments cross a split, every split
+> 23-24% enclosed, every class's share held within 3 / 3 / 2 pp. One seed, the same recipe: **75.91%** whole, 60.27% at
+> stage 2, inside the five-seed range; wheelchair 69.55%, and **walker 7.64%** on 390 test walkers, against 4.72% on the
+> geometry-only `geometry-balanced` and 45.83% on `official`. The walker class does not carry across places; where its
+> test walkers go is the next measurement.
 
 **DROW is the FROG architecture with five plug-ins on**: the per-beam norm, kernel 5, the softmax head, and three
 training-only levers (transplant, beam roll, densified bursts). The out-of-fold featureless memory is on as well.
@@ -685,7 +704,16 @@ fold here, and out of fold is the one recipe that serves all three datasets).
 **What is still open**: before the levers, the per-beam stage 2 reached half the cutout's AP or less past 3 m, and
 nothing tried moved that. It has not been re-measured part by part on the combined stage 2.
 
-### 6.3 JRDB — proposed 2026-11-25, one seed
+### 6.3 JRDB — proposed 2026-11-25, final at three seeds 2026-12-03
+
+> **Phase 4** (`memory/performance-log.md`): the proposal below, with circular padding, at three seeds reads
+> **76.03 +- 1.01%** whole (75.58 / 75.32 / 77.19) and **71.25 +- 1.09%** at stage 2, AP at 0.3 m 71.22%; CPU 22.66 ms
+> median, 25.19 ms p99, against a 66.7 ms scan period. Identity with each tracker's val-chosen gallery: the memory IDF1
+> 51.08 +- 1.49%, SORT 50.84 +- 0.36%, a tie (46.65 and 37.04% without it); MOTA 42.83 against 34.69%. The tables
+> below are seed 0's, before circular padding was retrained in.
+>
+> **JRDB's split is already the fixed one**: DR-SPAAM's released code validates on its 10 test recordings, so its
+> checkpoint is chosen on test; this keeps that test and holds three of the 17 training recordings out as val.
 
 **JRDB is the FROG architecture with the per-beam norm, kernel 5 and the synthetic room on**, under the same
 out-of-fold featureless memory. JRDB has one class, so the softmax head does not apply. It has no annotated empty
@@ -783,7 +811,19 @@ outside FROG's 0.17 pp spread. **Adopted on FROG 2026-11-25 (owner).** This chan
 so the multi-seed runs re-measure every FROG figure the memory touches. FROG's stage 2 is unchanged by every proposal
 here.
 
-### 6.5 Sixth-Sense — proposed 2026-11-27, one seed
+**Phase 4, three seeds (2026-12-03)**: **87.56 +- 0.11%** whole (87.54 / 87.68 / 87.47) over stage 2's 82.79 +- 0.10%,
+the memory's gain +4.77 pp against the freeze's +3.49 on the same stage-2 checkpoints; AP at 0.3 m 86.44%. At the
+calibrated operating threshold, FROG `transferred`'s 72,533 person-free frames hold **0.353 +- 0.022** detections each
+(stage 2 1.639) and 22.0% of them hold any. CPU 15.90 ms median and 18.71 ms p99 -- stage 2 9.76, decoding 1.78,
+memory 4.44 ms -- in phase 4's one matched sweep, which is not comparable with the freeze's 19.32 ms from another
+session.
+
+### 6.5 Sixth-Sense — proposed 2026-11-27, one seed; held
+
+> **Held (2026-12-04).** Phase 4 trained this proposal at three seeds and it was re-read on two further splits; every
+> reading is in `memory/performance-log.md`, section "Phase 4". Nothing in this section is final, and nothing about
+> Sixth-Sense is decided, until its test results are understood (`TODO.md`). The one-seed tables below are kept as
+> they were measured.
 
 **Sixth-Sense is JRDB's configuration, trained on a camera's crop and read round the full circle.** Arreghini et al.'s
 public recording (Zenodo 10.5281/zenodo.14936069) fuses two planar lasers, at 95 and 329 mm, into one 360-ray scan at
