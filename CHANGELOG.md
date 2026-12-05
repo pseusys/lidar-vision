@@ -38,6 +38,90 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense's test recording has a frozen front laser for its first 140 s, and that is most of what set test apart: without those rows the memory's loss closes on two seeds of three, and the memory fed the full circle gains (2026-12-05)
+
+*keywords: item 184, frozen front laser, stale scan, scan_raw repeated, lab_2025_01_29-16_39_36 rows 1-1400, one distinct front scan, robot-fixed cell, label support 21.4 99.3, 533 a 1,000 frames, geometry-balanced by recording, corridor_2024_12_19 +2.50, lab -23.18, reshuffle, results/sixth_sense_frozen_laser*
+
+**The question** (owner, 2026-12-05: "what is so much different in train and val from test? Maybe we could 'reshuffle'
+this property in the balanced split? I think in any way it will be important to mention what exactly is so hard to
+generalize"). No training: readings on the files and on the saved replay tables; the scripts and their outputs are in
+`results/sixth_sense_frozen_laser/`.
+
+**1. The loss is one recording's.** The `geometry-balanced` memory (seed 0, crop, tracker labels), replayed recording by
+recording: on its test the corridor day gains **+2.50 pp** of ranked AP and the lab recording loses **-23.18**; val's
+two corridor recordings gain +5.59 and +4.15, and every training recording +5 to +20 (out of fold).
+
+**2. Not the room.** Measured on every recording -- the robot's speed and turning, the head's panning, the people in
+the camera's view, the median return, the returns at 1-3 m on no person -- the test lab sits inside training's range.
+It is open (median return 4.6 m; the corridors 1.6-4.2) and turns a lot (6 deg/s median), as training's lab (4.5 m,
+8 deg/s) and break area (3.8 m, 9 deg/s) do, and it holds 0.45 people a row in view against training's 0.38-1.04.
+
+**3. What sets it apart: the front laser is frozen for the recording's first 140 s.** On rows 1-1,400 of
+`lab_2025_01_29-16_39_36` (16.8%), `scan_raw` -- the front Sick TiM561 -- repeats one scan: a single distinct scan, none
+of its 572 beams changing, while the rear laser runs and the robot drives 19.9 m (odometry and OptiTrack's pose of the
+robot agree, correlation 0.975). From row 1,401 it is live. In no other recording do half a row's front beams repeat
+the row before (at most 0.2% of rows). The fused scan, which this project's detector and the authors' both read,
+carries the frozen front half: 40-46% of its rays repeat there, 1-3% after.
+
+It was found by following the objects. 49% of the test lab's person-like old-slot objects lay in one 0.1 m cell of the
+robot's own frame, 2.2 m ahead and 1.0 m left, with the same return there on every row for 140 s, the robot moving or
+still (sd 0.000 m). A differential-drive robot cannot drive and keep a world-fixed object at a bearing of 24 deg.
+
+**4. What it does.** For 140 s the laser shows a still picture while the robot drives and people walk:
+
+| inside the camera window | test, frozen rows | test, the rest | val | train |
+| --- | ---: | ---: | ---: | ---: |
+| labels with a return within 0.4 m, OptiTrack / tracker | **21.4 / 27.3%** | 99.3 / 98.5% | 99.7% | 97.9% |
+| person-like old-slot objects a 1,000 frames, OptiTrack / tracker | **533 / 531** | 83 / 31 | 17 | 21 |
+
+(Objects: stage 2 >= 0.95, slots of 5 s and over, 1-3 m, on no one; the memory fed the full circle, seed 1.)
+
+- "About a seventh of the test crop's people have nothing the laser shows near them" (2026-12-04) is these rows.
+- The frozen scene keeps its place relative to the robot, so its slots grow old and the memory lifts it: these rows
+  hold 57-78% of the test lab's person-like old-slot objects. On the live rows the tracker's rate, 31, is 1.5 times
+  training's; OptiTrack's 83 adds the people whose marker is lost.
+
+**5. Without the frozen rows** (ranked AP with those rows' candidates and labels taken out of both rankings -- 560 of
+2,902 OptiTrack labels, 593 of 3,715 tracker labels; ranked AP reads within 0.2-1.9 pp of `score`'s):
+
+| test reading | stage 2, as scored -> without | the memory's gap, as scored -> without |
+| --- | --- | --- |
+| crop, OptiTrack, seed 0 / 1 / 2 | 37.90 / 41.22 / 39.42 -> 52.41 / 56.26 / 52.85 | -12.28 / -12.01 / -6.08 -> **-1.75 / -9.20 / -0.68** |
+| crop, tracker, seed 0 | 53.22 -> 70.78 | -17.33 -> **-0.55** |
+| crop, `balanced`, OptiTrack, seed 0 | 39.82 -> 54.79 | -13.25 -> -2.80 |
+| crop, `geometry-balanced`, tracker, seed 0 | 62.99 -> 73.94 | -15.46 -> **-0.27** |
+| the memory fed the full circle, inside the window, OptiTrack / tracker, seed 1 | 44.62 / 57.53 -> 58.91 / 73.55 | -12.24 / -15.41 -> **+4.44 / +5.49** |
+| full circle, OptiTrack, seed 0 / 1 / 2 | 60.49 / 63.44 / 61.83 -> 67.19 / 72.13 / 67.65 | +7.22 / -4.93 / +3.02 -> +8.39 / -4.13 / +5.26 |
+
+- **The crop's loss closes on seeds 0 and 2, on the tracker and on both repartitions, and the memory fed the full
+  circle gains inside the window.** On the frozen rows alone the crop's rankings read 1-4%: there is nothing there to
+  find, but the memory ranks the frozen scene's old slots above the live rows' people.
+- **Seed 1 still loses** (-9.20, tracker -7.05, full circle -4.13), in false positives past 3 m: without them -2.98 /
+  +0.74 / +2.75. (a) found seed 1's false positives mostly past 3 m; that stays open.
+- **Stage 2 rises 13-18 pp on the crop**: test is not as far below val (~82.7-87%) as it read.
+
+**6. The reshuffle, and what is hard to generalise.** The property that set test apart is a sensor fault in 140 s of
+the test file, not a property of the room or its people; balancing it into training would teach the models a stuck
+laser. What the memory cannot generalise to is a scan that stops updating: it reads a frozen scene as things that
+stay, which is what it learned an old slot to mean. A robot can measure the condition on itself -- its scan repeating
+-- so the proposal is a drop-in keyed to it (row 184). What is left after it: seed 1's far false positives, and
+OptiTrack's lost markers.
+
+**What it does not say**: why the laser froze (the files carry no timestamps); `score`'s AP without the rows (it needs
+the drop-in); the authors' figures -- their released model was scored on the same file (44.94% on the crop) and
+carries the frozen rows too.
+
+**Checks**: the replay tables' room positions rebuilt from the files to 0.000 m (`tf_base_link_wrt_odom`, the
+detection frame x = -r sin, y = r cos); the freeze seen three independent ways (the robot-frame cell, bit-identical
+returns, every front beam repeating); the per-row label counts rebuilt from the dataset match every table's (2,902,
+3,715, 9,057, 19,861).
+
+**Code**: none in the repo -- scratchpad readings, kept with their outputs in `results/sixth_sense_frozen_laser/`;
+`sixth_sense_ranking.py` replayed the `geometry-balanced` memory. **Tests**: none, no code changed. **Docs**:
+`memory/data-model.md` (the frozen stretch), `memory/dataset-properties.md` (the support bullet corrected, a new
+section), `memory/performance-log.md` (the training reading's 7.6 times corrected: most of it is these rows). **TODO**:
+row 184.
+
 ## Training shows Sixth-Sense's memory fixed objects on old slots, but never as confident as the test lab's: there stage 2 scores them as it scores people, and the memory has nothing else to tell them apart by (2026-12-05)
 
 *keywords: item 184, no-training reading, sixth_sense_ranking.py --split train, by_recording, fold_networks, out_of_fold_train, PERSON_LIKE, old slots, person-like fixed objects, stage-2 score band, slot age, lab_2025_01_28-17_31_50, break_area_2025_01_21-17_17_22, featureless memory, seed 1*

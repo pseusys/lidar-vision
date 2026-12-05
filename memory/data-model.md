@@ -400,6 +400,13 @@ only, the test read twice.
   OptiTrack's own pose of the robot, its one-second motion errs by a median 9 mm and 0.25 deg. The `odom` topic is
   static on 19% of frames and errs by 0.17 m at the 90th percentile.
 - **There are no timestamps**; rows are 10 Hz, the rear laser's rate, which they synchronise to.
+- **The test recording's front laser is frozen for its first 140 s** (measured 2026-12-05): on rows 1-1,400 of
+  `lab_2025_01_29-16_39_36` `scan_raw` repeats one scan exactly, none of its 572 beams changing, while the rear laser
+  and the odometry run (the robot drives 19.9 m); from row 1,401 it is live, and no other recording has it. The fused
+  scan's front half freezes with it, so those rows show a still picture: their people have no return near them (21%
+  of labels supported, 99.3% on the rest) and the frozen scene stays put in the robot's frame. The check: per row, the
+  share of valid front beams equal to the row before's, over 0.5. **The loader does not flag these rows yet**; what
+  they do to the scores is in `dataset-properties.md` and `performance-log.md`.
 
 ### What the loader does
 

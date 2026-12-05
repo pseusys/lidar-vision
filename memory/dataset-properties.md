@@ -702,7 +702,8 @@ both read on the same frames by this project's AP at 0.5 m (`sixth_sense_window.
   people there for its false positives to weigh against.
 - **Val and test disagree for both models.** On val's crop, labelled by the RGB-D body tracker as training is, the
   authors' model reads 76.01% and this project's stage 2 82.44%; on test's crop, labelled by OptiTrack, 44.94% and
-  38.44%. A 31-44 pp drop that both detectors share is the labels' or the recording's, not one detector's.
+  38.44%. A 31-44 pp drop that both detectors share is the labels' or the recording's, not one detector's. Much of it
+  is the recording's: its front laser is frozen for its first 140 s (below).
 - **The test room is in training**: `lab` 01-28, the day before, trains; `break_area` 17:17 trains beside val's
   17:35. By the plug-ins' condition (`docs/ARCHITECTURE.md` section 4.1) Sixth-Sense is FROG's kind, a place seen in
   training.
@@ -728,7 +729,8 @@ robot, which carry identity where the per-ray labels do not (`sixth_sense_labels
   false positive: 80% of stage 2's false positives in its top 10% are on a tracker person (seed 0).
 - **The tracker finds 81% of the marked people inside its own view** (87% at 1-3 m, 60% past 3 m, 84% under 1 m),
   5.5 cm off at the median; 39% of its missed frames come in runs over 1 s.
-- **About a seventh of the people inside the camera's view have nothing the laser shows near them**:
+- **About a seventh of the people inside the camera's view have nothing the laser shows near them** -- on test,
+  nearly all of them on the rows where its front laser is frozen (below: 21.4% supported there, 99.3% on the rest):
 
   | labels with a return within 0.4 m | all | 1-3 m | 3 m and past | a stage-2 candidate within 0.5 m |
   | --- | ---: | ---: | ---: | ---: |
@@ -762,6 +764,34 @@ memory is in `performance-log.md` (phase 4, "Why the memory loses on the crop").
 Temporal filling has almost nothing to add on either view: the interpolation bound over stage 2's candidates adds
 1.0 pp on the test crop (84.7 to 85.7% at 1 s), 0.3 on val and 0.8 on the full circle (1.7 at 10 s); 7.2% of the
 test crop's people are on trajectories stage 2 never finds at all, against 0.5% on the full circle.
+
+## Sixth-Sense's test file: the front laser is frozen for its first 140 s (2026-12-05)
+
+*keywords: frozen front laser, stale scan, scan_raw repeated, robot-fixed cell, label support, what sets test apart, reshuffle*
+
+On rows 1-1,400 of `lab_2025_01_29-16_39_36`, the test recording, `scan_raw` holds one scan: none of its 572 beams
+changes for 140 s while the rear laser runs and the robot drives 19.9 m (odometry and OptiTrack's pose of the robot
+agree). From row 1,401 it is live. No other recording has a row with half its front beams repeating the row before
+(at most 0.2% of rows). The fused scan carries it: 40-46% of its rays repeat there, 1-3% elsewhere.
+
+| inside the camera window | test, frozen rows | test, the rest | val | train |
+| --- | ---: | ---: | ---: | ---: |
+| labels with a return within 0.4 m, OptiTrack / tracker | 21.4 / 27.3% | 99.3 / 98.5% | 99.7% | 97.9% |
+| person-like old-slot objects a 1,000 frames, OptiTrack / tracker | 533 / 531 | 83 / 31 | 17 | 21 |
+
+(Objects: stage 2 >= 0.95, slots of 5 s and over, 1-3 m, on no one; the memory fed the full circle, seed 1.)
+
+- **What set test apart is on these rows**: the people the laser does not show, and the "fixed objects" stage 2
+  takes for people -- the frozen scene, at fixed places in the robot's frame (49% of them in one 0.1 m cell, 2.2 m
+  ahead and 1.0 m left, its returns bit-identical for 140 s). A differential-drive robot cannot drive and keep a
+  world-fixed object at a fixed bearing; that is how it was found.
+- **The room is not what differs.** By the robot's speed and turning, the head's panning, the people in view, the
+  median return and the returns at 1-3 m on no one, the test lab sits inside training's range: open (4.6 m median
+  return) and turning (6 deg/s), as training's lab (4.5 m, 8 deg/s) and break area (3.8 m, 9 deg/s) are.
+- **So it is not a property to balance across splits**: it is a sensor fault in one file, and a model trained on it
+  would learn a stuck laser. A robot can measure it on itself.
+- **How to check a file**: per row, the share of the valid front beams (`scan_raw`, 0.05-10 m) equal to the row
+  before's, exactly; over 0.5 marks a frozen row. What it does to each model's scores is in `performance-log.md`.
 
 ## What is not measured yet
 
