@@ -69,6 +69,8 @@ GAP_SPEED_M_S = 1.5
 ROOM_CELL_M = 0.5
 #: The full circle against OptiTrack, test only: the control, the same room and objects with nothing leaving view.
 CIRCLE = "sixth-sense-circle"
+#: The full circle read inside the camera's window (`evaluate` keeps the candidates there): the sensor's frame, not the crop's.
+WINDOW_VIEWS = ("sixth-sense-window", "sixth-sense-window-tracker")
 
 
 def match_candidates(xy: np.ndarray, gt: np.ndarray, radius: float = MATCH_RADIUS_M,
@@ -297,10 +299,11 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
 
 
 def columns(cand: Dict[str, np.ndarray], meta: Dict[str, object]) -> Dict[str, np.ndarray]:
-    """The categories each candidate is read by; the full circle has no window to place it in."""
+    """The categories each candidate is read by; the full circle has no window to place it in, and the window view's
+    candidates sit in the sensor's frame, not the crop's."""
     fp = ~cand["matched"]
     distance = np.hypot(*cand["xy"].T)
-    table = {} if meta["dataset"] == CIRCLE else dict(window=np.array([band(b, WINDOW_EDGES_DEG) for b in window_bearing_deg(cand["xy"])]))
+    table = {} if meta["dataset"] in (CIRCLE, *WINDOW_VIEWS) else dict(window=np.array([band(b, WINDOW_EDGES_DEG) for b in window_bearing_deg(cand["xy"])]))
     table.update(range=np.array([band(r, RANGE_EDGES_M) for r in distance]),
                  slot_age=np.array(["none" if math.isnan(a) else band(a, AGE_EDGES_S) for a in cand["age"]]),
                  where=np.where(cand["matched"], "person", np.where(cand["beside"], "beside a person", "on no one")),
@@ -396,9 +399,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage2", type=Path)
     ap.add_argument("--memory", type=Path)
-    ap.add_argument("--dataset", choices=("sixth-sense", "sixth-sense-tracker", CIRCLE), default="sixth-sense",
+    ap.add_argument("--dataset", choices=("sixth-sense", "sixth-sense-tracker", CIRCLE, *WINDOW_VIEWS), default="sixth-sense",
                     help="the crop on its default labels (OptiTrack on test), the crop on the head camera's tracker everywhere, "
-                         "or the full circle against OptiTrack (test only, no --other-labels)")
+                         "the full circle against OptiTrack (test only, no --other-labels), or the full circle read inside "
+                         "the camera's window on either source (no --other-labels)")
     ap.add_argument("--frog-mode", choices=PARTITIONS, default="official", help="the partition")
     ap.add_argument("--split", choices=("val", "test"), default="test")
     ap.add_argument("--other-labels", choices=("optitrack", "sensor"), default=None,
@@ -416,6 +420,8 @@ def main(argv=None) -> int:
             ap.error("--stage2 and --memory are needed to replay (or give --from-table)")
         if args.dataset == CIRCLE and (args.other_labels or args.split != "test"):
             ap.error("the circle is labelled on the test recording alone, by OptiTrack alone")
+        if args.dataset in WINDOW_VIEWS and args.other_labels:
+            ap.error("--other-labels places the other source from the crop, in the crop's frame; the window view is in the sensor's")
         cand, meta = replay(args)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         save_table(args.out.with_suffix(".npz"), cand, meta)

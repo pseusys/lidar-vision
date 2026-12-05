@@ -15,6 +15,7 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
+import sixth_sense_ranking  # noqa: E402
 from sixth_sense_ranking import (band, by_category, columns, gap_split, head, head_precision, label_gap, load_table,  # noqa: E402
                                  match_candidates, moved, person_precision, profile, ranked_ap, room_cells, save_table,
                                  share_k, window_bearing_deg)
@@ -165,6 +166,37 @@ class TestColumns:
 
     def test_the_circle_has_no_window(self):
         assert "window" not in columns(self.cand(), dict(dataset="sixth-sense-circle"))
+
+    @pytest.mark.parametrize("dataset", ["sixth-sense-window", "sixth-sense-window-tracker"])
+    def test_the_window_view_is_read_inside_it_and_its_candidates_have_no_crop_bearing(self, dataset):
+        """Its candidates sit in the sensor's frame, not the crop's, so a bearing off the crop's axis means nothing."""
+        assert "window" not in columns(self.cand(), dict(dataset=dataset))
+
+
+class TestTheWindowView:
+    """The memory trained on the full circle is read inside the camera's window by `evaluate`, so the same ranking
+    split reads it there -- where it loses -- on both label sources."""
+
+    ARGS = ["--stage2", "s.pth", "--memory", "m.pth", "--out", "x.json"]
+
+    @pytest.mark.parametrize("dataset", ["sixth-sense-window", "sixth-sense-window-tracker"])
+    def test_it_replays_the_window_view(self, monkeypatch, dataset):
+        seen = {}
+
+        def replay(args):
+            seen["dataset"] = args.dataset
+            raise RuntimeError("stop")
+
+        monkeypatch.setattr(sixth_sense_ranking, "replay", replay)
+        with pytest.raises(RuntimeError, match="stop"):
+            sixth_sense_ranking.main([*self.ARGS, "--dataset", dataset])
+        assert seen["dataset"] == dataset
+
+    def test_the_other_source_is_refused_there(self, capsys):
+        """The other source's labels are placed from the crop, in the crop's frame; the window view's sit in the sensor's."""
+        with pytest.raises(SystemExit):
+            sixth_sense_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--other-labels", "sensor"])
+        assert "crop's frame" in capsys.readouterr().err
 
 
 class TestTable:

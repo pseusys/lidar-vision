@@ -480,6 +480,8 @@ python queue_sixth_sense_features.py --list
 # what moves there and the AP gap split by person and by false positive (slot age, range, window, label gaps, the
 # other label source). A replay writes its table beside --out as .npz; --from-table re-reads it in seconds.
 # --dataset sixth-sense-circle is the control: the same room with nothing leaving view (test, no --other-labels).
+# --dataset sixth-sense-window (-tracker) reads a memory fed the full circle inside the camera's window, where its
+# labels are, with the wrapped stage 2 (no window column, no --other-labels: its candidates sit in the sensor's frame).
 python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_optitrack_s0.json
 python sixth_sense_ranking.py --from-table ../results/sixth_sense_ranking_test_optitrack_s0.npz --out ../results/sixth_sense_ranking_test_optitrack_s0.json
 # The labels against OptiTrack's markers, the one source with identity (test only): each source's support in the scan,
