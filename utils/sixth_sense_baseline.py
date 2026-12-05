@@ -12,12 +12,17 @@ and `score_detections` reads them at 0.5 m against `SixthSense_Dataset`'s people
 camera's crop, the two views TAKHeLiPeD is tested on. `--split val` reads the crop alone, since val is labelled by
 the body tracker inside the camera's view and has no OptiTrack.
 
+`--partition official-sanitized` (or `-stall-unscored`) reads this project's way without the test's stalled front laser
+(`STALL_S`, 2026-12-05): their model reads each row alone, so both variants score the same rows. Their own scorer stays
+on the released file, as released.
+
 `--latency N` instead times their model under this project's CPU protocol: batch 1, `--threads` threads, N consecutive
 test rows after one warm-up, their network and their peak suppression timed apart. The 30-scan history is read from
 the file, where a robot would build it by moving 29 past scans into the current pose, so the figure is a floor.
 
     python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
     python sixth_sense_baseline.py --split val --out ../results/sixth_sense_baseline_val.json
+    python sixth_sense_baseline.py --partition official-sanitized --out ../results/sixth_sense_baseline_sanitized.json
     python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/sixth_sense_released_latency/latency_cpu_t4.json
 """
 import argparse
@@ -146,6 +151,8 @@ def main() -> None:
     parser.add_argument("--upstream", type=Path, default=UPSTREAM, help="their package and pretrained model, as setup.py unpacks them")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--split", choices=("test", "val"), default="test")
+    parser.add_argument("--partition", choices=("official", "official-sanitized", "official-stall-unscored"), default="official",
+                        help="this project's readings on official's rows, or without its stalled laser's")
     parser.add_argument("--latency", type=int, default=0, metavar="N", help="time N consecutive test rows instead of scoring")
     parser.add_argument("--threads", type=int, default=4, help="CPU threads for --latency, as this project's protocol")
     parser.add_argument("--out", type=Path, required=True)
@@ -177,12 +184,12 @@ def main() -> None:
             result["their_scorer"] = theirs(pred, f)
     detections = peaks(pred)
     if "ours_circle" in wanted:
-        circle = SixthSense_Dataset(args.data, split=args.split, view="circle", verbose=False)
-        result["ours_circle"] = ours(detections, circle.det_wp[0])
-    crop = SixthSense_Dataset(args.data, split=args.split, view="crop", verbose=False)
-    result["ours_crop"] = ours([in_crop(d, frame) for d, frame in zip(detections, frames)], crop.det_wp[0])
+        circle = SixthSense_Dataset(args.data, split=args.split, view="circle", verbose=False, partition=args.partition)
+        result["ours_circle"] = ours([detections[r] for r in circle.scored_rows(0)], circle.det_wp[0])
+    crop = SixthSense_Dataset(args.data, split=args.split, view="crop", verbose=False, partition=args.partition)
+    result["ours_crop"] = ours([in_crop(detections[r], frames[r]) for r in crop.scored_rows(0)], crop.det_wp[0])
     result["model"] = dict(parameters=sum(p.numel() for p in model.parameters()), receptive_field_rays=model.receptive_field,
-                           history=config["history_parameters"], split=args.split, recording=name)
+                           history=config["history_parameters"], split=args.split, recording=name, partition=args.partition)
     args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
     print("this project's AP at 0.5 m: " + ", ".join(f"{k[5:]} {result[k]['ap']:.2%}" for k in wanted if k.startswith("ours"))
           + (f"; their scorer: AP {result['their_scorer']['ap']:.2%}" if "their_scorer" in result else ""), flush=True)

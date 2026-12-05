@@ -48,7 +48,7 @@ sys.path.insert(0, str(_HERE))
 from takheliped.datasets.drow_dataset import DROW_Dataset, partition_files
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
 from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
-from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, circle_angles, crop_angles
+from takheliped.datasets.sixth_sense_dataset import PARTITION_NAMES as SIXTH_SENSE_PARTITION_NAMES, SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.detectors import LFEPeaksDetector
 from takheliped.detectors.takheliped import (
     ASSOCIATIONS, BEAM_DIVISOR, BLOCKS, CLASS_NORMS, HEADS, MAX_RANGE_M, RECURRENCES, VOTE_FRAMES, BatchAttention, CalibrationNetwork, MemoryOutput, ObjectMemory, SlotRules, Slots, free_range_profile, load_calibration_weights, render_prior, sanitize_ranges,
@@ -420,12 +420,13 @@ JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing
 #: 64-ray crop -- training, val and the headline test -- and, as a second dataset for scoring only, as the full circle
 #: of its OptiTrack test recording. People per frame are the test's: 0.35 inside the camera's view, 2.38 round the circle.
 #: The label radius is JRDB's 0.4 m, its recipe being JRDB's (owner, 2026-11-26). Its partitions are `official`, the
-#: released model's, and `balanced`, where no session -- a room on a day -- crosses a split (owner, 2026-12-04).
+#: released model's, `balanced`, where no session -- a room on a day -- crosses a split (owner, 2026-12-04), and
+#: `geometry-balanced`; each also `-sanitized` and `-stall-unscored`, for the stalled laser of its test (2026-12-05).
 SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, source_spacing_deg=1.0, rate_hz=10.0,
                           max_range_m=10.0, rated_range_m=10.0, annotated_share=1.0, people_per_annotated_frame=0.35,
                           classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,),
                           dt_average_frames=32, grid=crop_angles, loader=_sixth_sense_loader,
-                          partitions=("official", "balanced", "geometry-balanced"))
+                          partitions=SIXTH_SENSE_PARTITION_NAMES)
 SIXTH_SENSE_CIRCLE = replace(SIXTH_SENSE, name="sixth-sense-circle", source_beams=360, fov_deg=360.0,
                              people_per_annotated_frame=2.38, grid=circle_angles, loader=_sixth_sense_circle_loader)
 SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided", loader=_sixth_sense_circle_one_sided_loader)

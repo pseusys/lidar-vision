@@ -278,8 +278,8 @@ def placed_labels(ds, offsets: np.ndarray) -> Dict[int, np.ndarray]:
     from takheliped.utils.drow_utils import project_cartesian_from_polar
     out = {}
     for r, (people, rows) in enumerate(zip(ds.det_wp, ds.idet2iscan)):
-        for persons, row in zip(people, rows):
-            out[int(offsets[r] + row)] = np.array([project_cartesian_from_polar(d, phi) for d, phi in persons], np.float64).reshape(-1, 2)
+        for d, persons in enumerate(people):
+            out[int(offsets[r] + rows[d])] = np.array([project_cartesian_from_polar(q, phi) for q, phi in persons], np.float64).reshape(-1, 2)
     return out
 
 
@@ -288,7 +288,7 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
     its place in the sensor's and the room's frame, its backing slot's age, whether it sits in a gap of its own label
     source and, with `--other-labels`, whether the other source labels a person there."""
     import torch
-    from takheliped.datasets.sixth_sense_dataset import SIXTH_SENSE_PARTITIONS, SixthSense_Dataset
+    from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, recordings_of
     from train_takheliped import (DATASETS, detect_device, evaluate, evaluation_segments, is_inclusive, load_split, object_memory,
                                   out_of_fold_train, reads_candidate_features, score_detections, without_features)
 
@@ -302,7 +302,7 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
         split, _, _ = out_of_fold_train(folds, 0, device, args.frog_mode, spec, is_inclusive(stored))
     else:
         split = load_split(args.split, 0, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
-    names = list(SIXTH_SENSE_PARTITIONS[args.frog_mode][args.split])
+    names = list(recordings_of(args.frog_mode, args.split))
     if len(names) != len(split.lengths):
         raise SystemExit(f"the {args.split} split holds {len(split.lengths)} recordings and the partition names {len(names)}")
     if not reads_candidate_features(stored):

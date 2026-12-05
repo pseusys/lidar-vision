@@ -942,7 +942,7 @@ so they still run the commands they ran. A checkpoint loads as it was trained wh
 | flag | default | used | meaning |
 | --- | --- | --- | --- |
 | `--dataset` | `frog` | `drow`, `jrdb`, `sixth-sense` (`sixth-sense-circle` scores only) | the recording source; stored in every checkpoint |
-| `--frog-mode` | `official` | DROW `official-densified` | the partition (FROG `official` / `transferred` / `balanced`, DROW `official` / `geometry-balanced` / `geometry-shifted` / `official-densified`); `evaluate` refuses to mix two |
+| `--frog-mode` | `official` | DROW `official-densified` | the partition (FROG `official` / `transferred` / `balanced`, DROW `official` / `geometry-balanced` / `geometry-shifted` / `official-densified`, Sixth-Sense `official` / `balanced` / `geometry-balanced`, each also `-sanitized` / `-stall-unscored` for a stalled laser, `memory/data-model.md`); `evaluate` refuses to mix two |
 | `--seed` | 0 | 0-4 | -- |
 | `--resume` | off | always in a queue | continue from `<mode>_resume.pth`, written after every evaluation |
 | *step2:* `--max-range-m` | 10 | DROW 29.99, JRDB 25, Sixth-Sense 10 | the model's range; a missing or out-of-range return reads as this value |

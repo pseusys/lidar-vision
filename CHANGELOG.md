@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both (2026-12-05)
+
+*keywords: item 186, STALL_S, stalled laser, stalled_rows, stalled_raw_rows, partition_stall, STALL_VARIANTS, PARTITION_NAMES, recordings_of, scored_rows, official-sanitized, official-stall-unscored, sixth_sense_baseline --partition, queue_sixth_sense_stall, results/sixth_sense_stall, placed_labels*
+
+**The question** (owner, 2026-12-05: "Do you think we could try to 'sanitize' the dataset instead (remove the faulty
+records)? Also let's try your proposal"): the test recording's front laser is frozen for its first 140 s (the entry
+below). Both ways of reading test without it are built as variants of every partition; which one ends as the default
+is the owner's call on the numbers.
+
+**The condition is one a robot can measure on itself**, not a list of rows: a raw laser, front or rear, repeating the
+row before exactly on over half its valid beams for `STALL_S` = 2 s or more (`stalled_rows`). On the files it finds raw
+rows 0-1,400 of `lab_2025_01_29-16_39_36` and nothing else; the next longest repeat is 0.9 s (nine front rows of
+`corridor_2024_12_12-16_36_58`), so train and val read the same on every variant and no checkpoint changes.
+
+**The two variants** (`partition_stall`): `<partition>-sanitized` (the owner's) drops the stalled rows from the data and
+refuses a stall in mid-recording, which would join its two sides across a time gap; `<partition>-stall-unscored` (the
+agent's) reads them and leaves them out of `det_id`, as DROW's unannotated scans are, so the memory still carries what
+it saw there into the live rows. On the files, official test is 8,335 rows and 2,902 crop labels; `-sanitized` keeps
+6,934 rows from row 1,401 and 2,342 labels; `-stall-unscored` reads all 8,335 and scores the same 6,934
+(`results/sixth_sense_frozen_laser/stall_realcheck.txt`).
+
+**Wiring.** `SIXTH_SENSE.partitions` lists the variants, so every Sixth-Sense dataset takes them through `--frog-mode`
+and the candidate caches carry them in their names; official's caches keep theirs. `SixthSense_Dataset.scored_rows(s)`
+gives each scored row's row in the file, which `sixth_sense_baseline.py --partition` uses to line the authors' model up
+with the labels; their own scorer stays on the released file. `sixth_sense_ranking.py` resolves a variant's recordings
+(`recordings_of`), and its `placed_labels` now places each label on its own row: it iterated `idet2iscan`'s keys, which
+equalled its values on every partition until this one.
+
+**Tests**, written first and red before the code: `tests/test_sixth_sense_stall.py` (18: the condition at its limits,
+the partitions, both variants aligned against the full test, a stall found on the raw rows through the label offset,
+the readers) and `tests/test_sixth_sense_stall_queue.py` (6). The Sixth-Sense and partition tests (267) and the
+trainer's (199) pass.
+
+**The re-scoring** (`queue_sixth_sense_stall.py`, no training): each released Sixth-Sense `score` job -- phase 4's three
+seeds on the crop, on the tracker's labels and on the wrapped circle; `balanced`; `geometry-balanced`; the
+window-trained memory; the features screen -- with only `--frog-mode` and `--out` changed: 42 figures on both variants,
+stage 2 alone included, plus the authors' model on the sanitized test. The results are added here when it ends.
+
 ## Sixth-Sense's test recording has a frozen front laser for its first 140 s, and that is most of what set test apart: without those rows the memory's loss closes on two seeds of three, and the memory fed the full circle gains (2026-12-05)
 
 *keywords: item 184, frozen front laser, stale scan, scan_raw repeated, lab_2025_01_29-16_39_36 rows 1-1400, one distinct front scan, robot-fixed cell, label support 21.4 99.3, 533 a 1,000 frames, geometry-balanced by recording, corridor_2024_12_19 +2.50, lab -23.18, reshuffle, results/sixth_sense_frozen_laser*

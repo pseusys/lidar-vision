@@ -21,7 +21,7 @@ Read three ways (`view`):
     window axis in `windows`, so stage 3 can read every candidate round the circle and be trained and scored inside
     the window alone, where the labels are (owner, 2026-12-04). The pose is the robot's, not turned.
 
-Two things measured on the files (`memory/data-model.md`):
+Three things measured on the files (`memory/data-model.md`):
 
   - six recordings hold fewer label rows than raw rows (1-66). The gap is one constant offset per recording, found
     from the camera: each row's mask centre must point where the camera's transform points (0.25-0.42 deg at the
@@ -29,6 +29,9 @@ Two things measured on the files (`memory/data-model.md`):
   - the odometry is the TF `base_link` in `odom`, read one raw frame on (`ODOMETRY_LAG`): against OptiTrack's own
     pose of the robot on the test recording, its one-second motion errs by a median 9 mm and 0.25 deg there, where the
     `odom` topic stalls on 19% of frames and errs by 0.17 m at the 90th percentile.
+  - the test recording's front laser stalls for its first 140 s: it repeats one scan while the robot drives. Every
+    partition has two variants keyed to a stalled laser (`STALL_S`): `-sanitized` drops its rows, `-stall-unscored`
+    reads them and leaves them unscored (owner, 2026-12-05).
 
 The split is the one their released pretrained model was trained on (its `train_config.yaml`), so it can be scored
 on a test it never saw.
@@ -121,6 +124,59 @@ SIXTH_SENSE_PARTITIONS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     # test is no longer the OptiTrack recording alone (owner, 2026-12-04).
     "geometry-balanced": GEOMETRY_BALANCED,
 }
+
+
+#: A raw laser repeating the row before exactly, on over half its valid beams, for this long has stalled (measured
+#: 2026-12-05): the test recording's front laser for its first 140 s, while the robot drives 19.9 m. No other recording
+#: repeats for longer than 0.9 s (`corridor_2024_12_12-16_36_58`, nine rows), so no training or val row is a stall.
+STALL_S = 2.0
+#: Each partition's two variants for a stalled laser, by suffix: `sanitized` drops its rows from the data (owner,
+#: 2026-12-05); `stall-unscored` keeps them as input and leaves them unscored, as DROW's unannotated scans are.
+STALL_VARIANTS: Dict[str, str] = {"sanitized": "drop", "stall-unscored": "unscore"}
+#: Every partition a reader may name: the three, then each one's variants.
+PARTITION_NAMES: Tuple[str, ...] = (*SIXTH_SENSE_PARTITIONS,
+                                    *(f"{p}-{s}" for p in SIXTH_SENSE_PARTITIONS for s in STALL_VARIANTS))
+
+
+def partition_stall(partition: str) -> Tuple[str, str]:
+    """`partition` as the partition its recordings come from and what a stalled laser's rows do there: `keep`, `drop`
+    or `unscore`."""
+    if partition in SIXTH_SENSE_PARTITIONS:
+        return partition, "keep"
+    for suffix, stall in STALL_VARIANTS.items():
+        source = partition[:-len(suffix) - 1]
+        if partition.endswith(f"-{suffix}") and source in SIXTH_SENSE_PARTITIONS:
+            return source, stall
+    raise ValueError(f"Sixth-Sense has no partition {partition!r}; it has {', '.join(PARTITION_NAMES)}")
+
+
+def recordings_of(partition: str, split: str) -> Tuple[str, ...]:
+    """The recordings `split` of `partition` reads, a variant's being its partition's."""
+    return SIXTH_SENSE_PARTITIONS[partition_stall(partition)[0]][split]
+
+
+def stalled_rows(scans: NDArray, range_min: float, range_max: float, min_rows: int) -> NDArray:
+    """The rows `[R]` of one laser's raw scans `[R, B]` inside a stall: a run of at least `min_rows` rows each repeating
+    the row before exactly on over half its valid beams -- a finite return inside `range_min`-`range_max` -- together
+    with the row they repeat."""
+    scans = np.asarray(scans)
+    valid = np.isfinite(scans[1:]) & (scans[1:] > range_min) & (scans[1:] < range_max)
+    repeats = ((scans[1:] == scans[:-1]) & valid).sum(1) > valid.sum(1) / 2      # row k + 1 repeats row k
+    stalled = np.zeros(len(scans), bool)
+    edges = np.flatnonzero(np.diff(np.r_[0, repeats.astype(np.int8), 0]))
+    for first, end in zip(edges[::2], edges[1::2]):                              # rows first + 1 .. end repeat row first
+        if end - first >= min_rows:
+            stalled[first:end + 1] = True
+    return stalled
+
+
+def stalled_raw_rows(f: h5py.File) -> NDArray:
+    """Each raw row `[raw]` of an open recording: inside a stall of its front or its rear laser (`STALL_S`)."""
+    lasers = [stalled_rows(f[key][:], float(f.attrs[f"{key}_range_min"]), float(f.attrs[f"{key}_range_max"]),
+                           int(round(STALL_S * RATE_HZ))) for key in ("scan_raw", "scan_raw_back")]
+    if len(lasers[0]) != len(lasers[1]):
+        raise ValueError(f"the front laser holds {len(lasers[0])} raw rows and the rear one {len(lasers[1])}")
+    return lasers[0] | lasers[1]
 
 
 def _wrap(angle):
@@ -249,7 +305,10 @@ class SixthSense_Dataset(Logging):
     datapath : the directory holding `<environment>/<recording>.h5`, as the Zenodo archive unpacks
     split    : `train`, `val` or `test`, of `partition`
     partition: `official` (`SIXTH_SENSE_SPLITS`, the released model's), `balanced` (no session crosses a split) or
-               `geometry-balanced` (that, and every split's enclosed share balanced); `SIXTH_SENSE_PARTITIONS`
+               `geometry-balanced` (that, and every split's enclosed share balanced); `SIXTH_SENSE_PARTITIONS`. Each
+               has two variants for a stalled laser (`STALL_S`, `partition_stall`): `<partition>-sanitized` drops the
+               stalled rows, and refuses a stall in mid-recording, which would join its two sides across a time gap;
+               `<partition>-stall-unscored` reads them and leaves them out of `det_id`, unscored
     view     : `crop`, the camera's 64 rays in its own frame; `circle`, the full scan, on the test split only; or
                `window`, the full scan with the crop's labels, every split, each row's window axis in `windows`
     labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on a test of `lab`
@@ -268,9 +327,8 @@ class SixthSense_Dataset(Logging):
         if view == "circle" and split != "test":
             raise ValueError("the full circle is labelled only on the test recording (OptiTrack); training and val "
                              "read the camera's crop")
-        if partition not in SIXTH_SENSE_PARTITIONS:
-            raise ValueError(f"Sixth-Sense has no partition {partition!r}; it has {', '.join(SIXTH_SENSE_PARTITIONS)}")
-        names = SIXTH_SENSE_PARTITIONS[partition][split]
+        source_partition, stall = partition_stall(partition)
+        names = SIXTH_SENSE_PARTITIONS[source_partition][split]
         self.filenames = [Path(datapath) / name.split("_20")[0] / f"{name}.h5" for name in names]
         missing = [str(f) for f in self.filenames if not f.exists()]
         if missing:
@@ -286,6 +344,10 @@ class SixthSense_Dataset(Logging):
         #: Each recording's window axes `[R]`, the bearing of the crop frame's x axis in the sensor frame, on the `window`
         #: view alone; None on the others, whose frames have no window to keep to.
         self.windows: Optional[List[NDArray]] = [] if view == "window" else None
+        #: Each recording's rows as rows of its file's labels `[R]`: all of them but where a stall was dropped.
+        self.rows: List[NDArray] = []
+        #: Each recording's stalled label rows, counted; None as released, where no stall is looked for.
+        self.stalled: Optional[List[int]] = None if stall == "keep" else []
         for path in self.filenames:
             with h5py.File(path, "r") as f:
                 history = f["scan_virtual_history"]
@@ -300,8 +362,19 @@ class SixthSense_Dataset(Logging):
                 base = np.asarray(f["tf_base_link_wrt_odom"][:], np.float64)
                 presence = np.asarray(f[f"humans_presence_{source}"][:])
                 distance = np.asarray(f[f"humans_distance_{source}"][:])
-            rows = len(fused)
-            raw = np.minimum(np.arange(rows) + offset + ODOMETRY_LAG, len(base) - 1)
+                raw_stall = None if stall == "keep" else stalled_raw_rows(f)
+            # The scan of label row i is fused from raw row i + offset.
+            stalled = np.zeros(len(fused), bool) if raw_stall is None else \
+                raw_stall[np.minimum(np.arange(len(fused)) + offset, len(raw_stall) - 1)]
+            kept = np.flatnonzero(~stalled) if stall == "drop" else np.arange(len(fused))
+            if not len(kept):
+                raise ValueError(f"every row of {path.stem} is stalled")
+            if np.any(np.diff(kept) != 1):
+                raise ValueError(f"{path.stem} stalls in mid-recording: dropping its rows would join the rows either side "
+                                 "across a time gap; read it `-stall-unscored`")
+            fused, mask, presence, distance = fused[kept], mask[kept], presence[kept], distance[kept]
+            rows = len(kept)
+            raw = np.minimum(kept + offset + ODOMETRY_LAG, len(base) - 1)
             yaw = 2 * np.arctan2(base[raw, 5], base[raw, 6])
             people = [ray_people(presence[i], distance[i]) for i in range(rows)]
             if view == "circle":
@@ -319,17 +392,27 @@ class SixthSense_Dataset(Logging):
                 scans = fused
                 self.windows.append(frames.astype(np.float32))
             odom = np.zeros(rows, dtype=[("eq", np.uint32), ("t", np.float32), ("xya", np.float32, 3)])
-            odom["eq"], odom["t"] = np.arange(rows), np.arange(rows) / RATE_HZ
+            odom["eq"], odom["t"] = kept, kept / RATE_HZ
             odom["xya"] = np.stack([base[raw, 0], base[raw, 1], np.unwrap(yaw)], 1)
             self.scans.append(scans)
-            self.scan_time.append((np.arange(rows) / RATE_HZ).astype(np.float32))
+            self.scan_time.append((kept / RATE_HZ).astype(np.float32))
             self.odoms.append(odom)
             self.offsets.append(offset)
             self.camera_masks.append(mask.astype(bool))
-            self.det_id.append(np.arange(rows, dtype=np.uint32))
-            self.det_wp.append(people)
-            self.idet2iscan.append({i: i for i in range(rows)})
+            scored = np.flatnonzero(~stalled[kept])                       # every row unless `-stall-unscored` left some out
+            self.det_id.append(scored.astype(np.uint32))
+            self.det_wp.append([people[k] for k in scored])
+            self.idet2iscan.append({d: int(k) for d, k in enumerate(scored)})
+            self.rows.append(kept)
+            if self.stalled is not None:
+                self.stalled.append(int(stalled.sum()))
         self.det_wc = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
         self.det_wa = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
         self._print(f"Sixth-Sense {split} ({view}): {len(self.filenames)} recordings, {sum(len(s) for s in self.scans)} "
-                    f"scans, {sum(len(p) for d in self.det_wp for p in d)} labels ({source}); label offsets {self.offsets}")
+                    f"scans, {sum(len(p) for d in self.det_wp for p in d)} labels ({source}); label offsets {self.offsets}"
+                    + ("" if self.stalled is None else f"; stalled rows {self.stalled} ({stall})"))
+
+    def scored_rows(self, s: int) -> NDArray:
+        """Recording `s`'s scored rows as rows of its file's labels, in `det_wp`'s order: what a reader of the raw file
+        -- the authors' model -- needs to line its outputs up with these labels."""
+        return self.rows[s][[self.idet2iscan[s][d] for d in range(len(self.det_id[s]))]]

@@ -466,6 +466,8 @@ python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
 # ... on val's crop (body-tracker labels, no OptiTrack), and timed under the CPU protocol (4 threads, batch 1):
 python sixth_sense_baseline.py --split val --out ../results/sixth_sense_baseline_val.json
 python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/<dir>/latency_cpu_t4.json
+# ... this project's readings without the test's stalled front laser (their own scorer stays on the released file):
+python sixth_sense_baseline.py --partition official-sanitized --out ../results/sixth_sense_baseline_sanitized.json
 # The full circle scored inside each frame's camera window, how their model's crop figure is read; it refuses to run
 # if the window keeps a label count other than the crop view's. --window-only-input hands the memory only the
 # window's candidates (the moving-field-of-view diagnosis):
@@ -476,6 +478,10 @@ python train_takheliped.py score --dataset sixth-sense-window --stage2 <run>/ste
 python queue_sixth_sense_window_memory.py --list
 # The memory reading stage 2's decoder features, on fold network 0, against fold 0 alone and the featureless memory:
 python queue_sixth_sense_features.py --list
+# Every Sixth-Sense test figure re-scored on its partition's two stall variants, no training (2026-12-05): each
+# released score job with --frog-mode <partition>-sanitized (the stalled rows dropped) or -stall-unscored (read, not
+# scored), plus the authors' model; files in results/sixth_sense_stall/, named after the figure they re-read:
+python queue_sixth_sense_stall.py --list
 # Why the memory loses on the crop (2026-12-04): both scores of every candidate, precision at the head of each ranking,
 # what moves there and the AP gap split by person and by false positive (slot age, range, window, label gaps, the
 # other label source). A replay writes its table beside --out as .npz; --from-table re-reads it in seconds.

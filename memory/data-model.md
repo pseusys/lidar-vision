@@ -405,8 +405,19 @@ only, the test read twice.
   and the odometry run (the robot drives 19.9 m); from row 1,401 it is live, and no other recording has it. The fused
   scan's front half freezes with it, so those rows show a still picture: their people have no return near them (21%
   of labels supported, 99.3% on the rest) and the frozen scene stays put in the robot's frame. The check: per row, the
-  share of valid front beams equal to the row before's, over 0.5. **The loader does not flag these rows yet**; what
-  they do to the scores is in `dataset-properties.md` and `performance-log.md`.
+  share of valid front beams equal to the row before's, over 0.5. What they do to the scores is in
+  `dataset-properties.md` and `performance-log.md`.
+- **The loader finds a stalled laser** (`STALL_S`, 2026-12-05): a raw laser, front or rear, repeating the row before
+  exactly on over half its valid beams -- a finite return inside its `range_min`-`range_max` -- for 2 s or more,
+  together with the row it repeats (`stalled_rows`). On the files that is those 1,401 rows and nothing else: the next
+  longest repeat is 0.9 s, nine rows of `corridor_2024_12_12-16_36_58`'s front laser, and the rear laser never
+  repeats. Every partition has **two variants keyed to it** (owner, 2026-12-05), which `partition=` and `--frog-mode`
+  take and the candidate caches key apart: `<partition>-sanitized` drops the stalled rows -- official test keeps 6,934
+  rows from row 1,401 and 2,342 of the crop's 2,902 OptiTrack labels -- and refuses a stall in mid-recording, which
+  would join its two sides across a time gap; `<partition>-stall-unscored` reads all 8,335 rows and scores the same
+  6,934, as DROW's unannotated scans are read (`det_id` holds the scored rows, `scored_rows(s)` their rows in the file,
+  for a reader of the raw file such as the authors' model). Train and val are the same on every variant, so no
+  checkpoint changes.
 
 ### What the loader does
 
