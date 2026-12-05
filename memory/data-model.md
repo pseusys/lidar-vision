@@ -413,7 +413,10 @@ only, the test read twice.
   Stage 3 reads it as `--dataset sixth-sense-window` (`-tracker` for the tracker's labels on test): the candidates
   carry their frame's axis (`SequenceCandidates.window`, NaN on every other dataset), the memory reads every one, and
   the loss and the AP read only those `in_window`, within 32 deg of the axis. Stage 2 stays the crop-trained one,
-  wrapped. Nothing is labelled outside the window, so a stage 2 is never trained on this view.
+  wrapped. Nothing is labelled outside the window, so a stage 2 is never trained on this view. Stage 2 alone (`score`
+  without `--memory`) is scored inside the window too, through `FrameSplit.window`: before that was carried
+  (2026-12-05) its detections round the circle were charged as false positives, 6.43% where the memory's scorer gave
+  the same network 45.37%.
 - **The split is their released pretrained model's** (its `train_config.yaml`):
   - train: the seven `corridor` recordings, `break_area` 17:17 and `lab` 01-28;
   - val: `break_area` 17:35;

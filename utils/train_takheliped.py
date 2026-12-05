@@ -2686,11 +2686,17 @@ class FrameSplit:
     #: Per annotated frame, the labels the dataset keeps but the laser does not see -- JRDB's visibility rule drops them
     #: as ground truth (`det_hidden`) -- for `step2 --ignore-unseen-m`; None where the dataset has no such labels.
     unseen: Optional[List[np.ndarray]] = None
+    #: Per annotated frame, the axis of the camera's window in the sensor frame -- Sixth-Sense's `window` view, whose
+    #: labels exist inside it alone -- so stage 2 is scored on its detections there (`calibration_frames`), as the memory
+    #: is (`in_window`); None on every other dataset.
+    window: Optional[np.ndarray] = None
 
 
-def _kept(items: Optional[list], keep: np.ndarray) -> Optional[list]:
-    """`items` where `keep` is set, or None for a split that carries none: an optional per-annotation list, subset."""
-    return None if items is None else [q for q, k in zip(items, keep) if k]
+def _kept(items, keep: np.ndarray):
+    """`items` where `keep` is set, or None for a split that carries none: an optional per-annotation list or array, subset."""
+    if items is None:
+        return None
+    return items[keep] if isinstance(items, np.ndarray) else [q for q, k in zip(items, keep) if k]
 
 
 def load_frames(name: str, mode: str = DEFAULT_MODE, spec: DatasetSpec = FROG) -> FrameSplit:
@@ -2707,6 +2713,7 @@ def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
     """Pack every recording of `ds` end to end, annotations placed on their own scans through `idet2iscan`."""
     scans, poses, start, annotated, polar, by_class, times = [], [], [], [], [], [], []
     unseen = [] if hasattr(ds, "det_hidden") else None
+    windows, window = getattr(ds, "windows", None), []
     offset = 0
     for s in range(len(ds.scans)):
         n = len(ds.scans[s])
@@ -2720,10 +2727,13 @@ def frames_from_dataset(ds, spec: DatasetSpec = FROG) -> FrameSplit:
             by_class.append(tuple(spec.real_people(getattr(ds, name)[s][d]) for name in spec.other_detections))
             if unseen is not None:
                 unseen.append(spec.real_people(ds.det_hidden[s][d]))
+            if windows is not None:
+                window.append(windows[s][int(ds.idet2iscan[s][d])])
         offset += n
     xy = [np.array([project_cartesian_from_polar(r, phi) for r, phi in p], dtype=np.float64).reshape(-1, 2) for p in polar]
     return FrameSplit(np.concatenate(scans), np.concatenate(poses), np.concatenate(start), np.array(annotated), polar, xy,
-                      by_class, time=np.concatenate(times), unseen=unseen)
+                      by_class, time=np.concatenate(times), unseen=unseen,
+                      window=None if windows is None else np.asarray(window, np.float32))
 
 
 @dataclass
@@ -2828,6 +2838,8 @@ def calibration_frames(net: CalibrationNetwork, split: FrameSplit, positions: np
         for j, a in enumerate(chunk):
             scan, p = voting_beams(split.scans[split.annotated[a]], prob[j], net.max_range_m)
             dets = person_detections(scan, angles, p, votes[j], net.max_range_m, None if probs is None else probs[j], settings)
+            if split.window is not None:
+                dets = dets[in_window(torch.from_numpy(dets[:, 1:3]), torch.tensor(float(split.window[a]))).numpy()]
             frames.append((dets[:, 0], dets[:, 1:], split.people_xy[a]))
     net.train()
     return frames
@@ -3363,7 +3375,8 @@ def drow_annotation_pattern(split: FrameSplit) -> FrameSplit:
     keep = (position % DROW_BURST_PERIOD < DROW_BURST_FRAMES * DROW_ANNOTATION_STRIDE) & (position % DROW_ANNOTATION_STRIDE == 0)
     return FrameSplit(split.scans, split.poses, split.start, split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time, unseen=_kept(split.unseen, keep))
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time, unseen=_kept(split.unseen, keep),
+                      window=_kept(split.window, keep))
 
 
 def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
@@ -3375,7 +3388,8 @@ def first_recordings(split: FrameSplit, n: int) -> FrameSplit:
     keep = split.annotated < end
     return FrameSplit(split.scans[:end], split.poses[:end], split.start[:end], split.annotated[keep],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end], unseen=_kept(split.unseen, keep))
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[:end], unseen=_kept(split.unseen, keep),
+                      window=_kept(split.window, keep))
 
 
 #: What `step2 --fold-by` draws folds over: each recording alone, alternating (as JRDB's first folds were); a physical
@@ -3453,7 +3467,8 @@ def fold_recordings(split: FrameSplit, fold: int, folds: int, by: str = "index",
     keep = frames[split.annotated]
     return FrameSplit(split.scans[frames], split.poses[frames], new_index[split.start[frames]], new_index[split.annotated[keep]],
                       [q for q, k in zip(split.people_polar, keep) if k], [q for q, k in zip(split.people_xy, keep) if k],
-                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames], unseen=_kept(split.unseen, keep))
+                      [q for q, k in zip(split.other_by_class, keep) if k], time=split.time[frames], unseen=_kept(split.unseen, keep),
+                      window=_kept(split.window, keep))
 
 
 # ---------------------------------------------------------------- step 4: ablations that need no training
