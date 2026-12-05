@@ -30,9 +30,10 @@ if str(UTILS) not in sys.path:
 
 import train_takheliped  # noqa: E402
 from takheliped.datasets.sixth_sense_dataset import CROP_RAYS, circle_angles  # noqa: E402
-from takheliped.detectors.takheliped import ObjectMemory, SlotRules  # noqa: E402
-from train_takheliped import (DATASETS, WINDOW_HALF_RAD, SequenceCandidates, build_candidates, evaluate,  # noqa: E402
-                              evaluation_segments, gather, in_window, pack, read_candidate_cache)
+from takheliped.detectors.takheliped import CalibrationNetwork, ObjectMemory, SlotRules  # noqa: E402
+from train_takheliped import (DATASETS, WINDOW_HALF_RAD, FrameSplit, SequenceCandidates, build_candidates,  # noqa: E402
+                              calibration_frames, drow_annotation_pattern, evaluate, evaluation_segments, first_recordings,
+                              fold_recordings, frames_from_dataset, gather, in_window, pack, read_candidate_cache)
 
 WINDOW = DATASETS["sixth-sense-window"]
 
@@ -151,6 +152,51 @@ class TestScoredInsideTheWindowAlone:
         """Its rescoring of the ones inside depends on all four; switching the outside two off changes it."""
         fed, starved = self.run(np.zeros(5))["memory"], self.run(np.zeros(5), outside_valid=False)["memory"]
         assert any(not np.allclose(a[0], b[0]) for a, b in zip(fed, starved))
+
+
+class TestStageTwoAloneIsScoredInsideTheWindowToo:
+    """`score` without a memory reads stage 2 through `calibration_frames`, not `evaluate`; on the window view the labels
+    exist inside the window alone, so a detection outside it is charged as a false positive it cannot be. Found by
+    the first window screen: stage 2 alone read 6.43% inside the window, 15.5 false positives a frame, where the
+    memory's scorer gave the same network 45.37%."""
+
+    dataset = staticmethod(TestTheFrameCarriesItsWindow.dataset)
+
+    @staticmethod
+    def split():
+        """Two recordings of two annotated frames each, on a 48-beam scan."""
+        n = 4
+        return FrameSplit(np.full((n, 48), 3.0, np.float32), np.zeros((n, 3), np.float32), np.array([0, 0, 2, 2]), np.arange(n),
+                          [np.zeros((0, 2))] * n, [np.zeros((0, 2))] * n, [()] * n, np.arange(n) * 0.1)
+
+    def test_frames_from_dataset_carries_each_annotated_frame_s_window(self):
+        split = frames_from_dataset(self.dataset([np.array([0.1, -0.2])]), WINDOW)
+        np.testing.assert_allclose(split.window, [0.1, -0.2], atol=1e-6)
+
+    def test_a_dataset_without_windows_has_none(self):
+        assert frames_from_dataset(self.dataset(None), WINDOW).window is None
+
+    def test_every_subset_keeps_it_with_its_frames(self):
+        split = self.split()
+        split.window = split.time[split.annotated].astype(np.float32)     # each frame's window is its own time
+        subsets = [first_recordings(split, 1), drow_annotation_pattern(split), fold_recordings(split, 0, 2), fold_recordings(split, 1, 2)]
+        for sub in subsets:
+            np.testing.assert_allclose(sub.window, sub.time[sub.annotated], atol=1e-6)
+        assert len(first_recordings(split, 1).window) == 2
+        assert all(sub.window is None for sub in (first_recordings(self.split(), 1), fold_recordings(self.split(), 0, 2)))
+
+    def test_calibration_frames_keeps_the_detections_inside(self, monkeypatch):
+        inside, outside = _xy(2.0, 0.1), _xy(2.0, 1.0)
+        monkeypatch.setattr(train_takheliped, "person_detections", lambda *a, **k: np.array([[0.9, *inside], [0.8, *outside]]))
+        angles = np.linspace(-np.pi / 2, np.pi / 2, 48, endpoint=False).astype(np.float32)
+        net = CalibrationNetwork(torch.from_numpy(angles), channels=(8, 16, 32), blocks=(1, 1, 1), bottleneck_blocks=1)
+        split = self.split()
+        assert [len(s) for s, _, _ in calibration_frames(net, split, np.arange(4), "cpu", 4)] == [2, 2, 2, 2]
+        split.window = np.array([0.0, np.nan, 0.0, 1.0], np.float32)
+        frames = calibration_frames(net, split, np.arange(4), "cpu", 4)
+        assert [len(s) for s, _, _ in frames] == [1, 2, 1, 1]
+        np.testing.assert_allclose(frames[0][1], [inside], atol=1e-6)
+        np.testing.assert_allclose(frames[3][1], [outside], atol=1e-6)
 
 
 def _focal_masks(fn):
