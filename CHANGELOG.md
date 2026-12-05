@@ -38,6 +38,97 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Feeding Sixth-Sense's memory more does not fix it: with stage 2's features or the full circle it still loses inside the camera window, to the same old-slot false positives (2026-12-05)
+
+*keywords: item 184 (b), queue_sixth_sense_features.py, queue_sixth_sense_window_memory.py, --candidate-features, fold network 0, sixth-sense-window, sixth-sense-window-tracker, view="window", SequenceCandidates.window, FrameSplit.window, in_window, WINDOW_HALF_RAD, calibration_frames, score_stage2, stamp_circular.py, sixth_sense_window.py, sixth_sense_ranking.py --dataset sixth-sense-window, inside the window, outside the window, old slots, room cells, rescoring shift*
+
+**The question** (owner, 2026-12-04: "Let's try it on Sixth Sense first to see if it fixes the issue - and then we'll
+go for the other datasets"): (a) found the memory reads an old slot as a person. Two of (b)'s levers, screened at seed
+1 -- the seed losing both inside the camera window (-9.5 pp) and on the full circle (-5.1). Success: a gain over stage
+2 alone on both.
+
+- **Option 2, the memory reading stage 2's decoder features** (`queue_sixth_sense_features.py`). Out-of-fold training
+  with features needs the stage 2 among its fold networks, so it runs on fold network 0, read against fold 0 alone
+  and the featureless memory served by fold 0.
+- **Option 1, the memory fed the full circle** (`queue_sixth_sense_window_memory.py`, the new `sixth-sense-window`
+  view): all 360 rays from the crop-trained stage 2 and its fold networks, wrapped (`stamp_circular.py`), the labels
+  inside the window by the crop's rule. The memory reads every candidate; its loss and val's AP read only those
+  `in_window`, within 32 deg of the frame's camera axis. Read against stage 2 alone (full s1, wrapped) and phase 4's
+  crop-trained memory on the same network.
+
+**1. Neither gains inside the window; both gain on the full circle.** Test, person AP at 0.5 m, every frame, gain
+over stage 2 alone in pp:
+
+| option 2 (fold network 0) | fold 0 alone | featureless memory | memory with features |
+| --- | ---: | ---: | ---: |
+| inside the window | 47.53% | 41.31 (-6.2) | 37.18 (-10.4) |
+| outside the window | 66.68% | 67.23 (+0.6) | 71.87 (+5.2) |
+| full circle | 63.94% | 61.85 (-2.1) | 66.67 (+2.7) |
+| crop, OptiTrack / tracker | 41.84 / 53.31% | -11.4 / -11.6 | -12.2 / -12.0 |
+
+| option 1 (full s1, wrapped) | stage 2 alone | phase 4's memory | full-circle memory |
+| --- | ---: | ---: | ---: |
+| inside the window, OptiTrack | 45.37% | 35.82 (-9.6) | 32.83 (-12.5) |
+| inside the window, tracker | 58.52% | 44.87 (-13.7) | 42.65 (-15.9) |
+| outside the window | 66.57% | 65.01 (-1.6) | 71.45 (+4.9) |
+| full circle | 63.93% | 58.87 (-5.1) | **65.24 (+1.3)** |
+
+- Both levers move the gain the same way: up outside the window, down inside it. The full-circle memory turns phase
+  4's seed-1 circle loss into a gain (+6.4 over phase 4, false positives 13.58 -> 3.65 a frame at 93.6% recall) and
+  loses 3.0 more inside. Val gained in both, as every Sixth-Sense memory has (fold 0 crop 76.52 -> 83.22%; window
+  80.69 -> 84.26%). Every fifth frame agrees within 0.4 pp; calibration moves the operating point, not AP.
+- Checks: phase 4's memory through the new scorer gives `sixth_sense_window.py`'s 35.82 / 45.37% exactly. Fold 0 and
+  the full stage 2 agree at seed 1 to the hundredth on the crop and the circle (41.84 / 63.94%) by coincidence: the
+  weights, false-positive rates, stride-5 APs and tracker crop AP (53.31 against 57.21%) all differ.
+
+**2. Both lose to the old-slot false positives again.** Ranked AP gap, memory against its stage 2, in pp
+(`sixth_sense_ranking.py`, which now reads the window view):
+
+| | gap | without the FPs on slots >= 5 s | without the FPs at 1-3 m | top-10% precision, stage 2 -> memory |
+| --- | ---: | ---: | ---: | ---: |
+| full-circle memory, inside the window, OptiTrack / tracker | -12.24 / -15.41 | **-1.99 / -3.31** | +3.01 / +2.64 | 74.5 -> 26.2 / 89.5 -> 32.8% |
+| phase 4's memory, inside the window, OptiTrack / tracker | -9.15 / -13.07 | **-1.14 / -2.40** | -12.31 / -10.98 | 74.5 -> 82.1 / 89.5 -> 85.5% |
+| full-circle memory / phase 4's, full circle | +1.34 / -4.93 | +5.45 / +2.33 | +4.54 / -7.77 | 82.2 -> 65.6 / 78.6% |
+| fold 0, featureless / features, crop | -10.62 / -11.45 | **-1.07 / -1.61** | -5.40 / -3.54 | 83.4 -> 37.6 / 16.9% |
+| fold 0, featureless / features, full circle | -1.67 / +3.17 | +3.95 / +7.49 | -0.52 / -0.84 | 83.1 -> 82.0 / 85.7% |
+
+- **Every loss closes, or nearly, without the false positives on slots of 5 s and over**, as in (a).
+- **The full-circle memory puts a few fixed spots at the head of its ranking.** In its top 10% inside the window
+  (OptiTrack) it lifts 203 false positives in and drops 189 people; all 203 are at 1-3 m on slots of 5 s or older,
+  91% on no one, 75% in five 0.5 m room cells of the test lab -- (6.25, -5.75), (2.25, -4.75), (2.75, -4.25),
+  (2.75, -5.25), (5.75, 0.75) -- the same cells heading its lifted false positives on the full circle. Those five
+  cells alone cost 4.4 of its 12.2 pp. Phase 4's memory keeps its head clean (25 lifted) and loses lower down. The
+  features do the same as the full circle on the crop: top-10% precision 83.4 -> 16.9%.
+
+**3. Why: the same rule read on two populations.** Trained where nothing leaves view -- 71% of the circle's people sit
+on slots of 5 s and over -- the memory trusts an old slot more, and the test lab's fixed objects hold old slots and
+are already scored like people by stage 2 (0.71 on average at 1-3 m, val's 0.255). Where the head points they are a
+larger share: at 1-3 m on slots of 5 s and over, the window's candidates are 28% people against 47% over the full
+circle. So the gain outside the window (+4.9) and the loss inside it (-12.5) are one rule. The features do not
+separate a standing person from a fixed object either: they are what stage 2 already scores these objects from.
+
+**What it does not say**: what the objects are (no images), and whether training ever shows the memory a
+person-like fixed object on an old slot -- the lab is 2.9% of training, and val's old-slot false positives score
+0.255.
+
+**Fixed on the way.** `score` without `--memory` reads stage 2 through `calibration_frames`, which never saw the
+window: on the window view every detection round the circle was charged as a false positive (6.43%, 15.5 a frame;
+tracker 8.32%). `FrameSplit` now carries each annotated frame's window, its three subsets keep it aligned, and
+`calibration_frames` keeps the detections `in_window` (4 tests, written failing first). Rerun: 45.37 / 58.52%, the
+memory scorer's own figures to the hundredth; every other dataset carries no window and reads as before. Two cache
+tests also had to read a NaN window as equal. And a misreading corrected: the end-of-run "rescoring shift" (the
+median change of the memory's logit from stage 2's, before calibration; about -3 on people and +1.4 to +1.9 on the
+rest for every Sixth-Sense memory) was read during the run as an inverted ranking. It is a compressed scale -- on the
+circle the full-circle memory's mean score is 0.917 on people and 0.088 on candidates on no one -- and the ranking
+split is what reads the ranking.
+
+**Speed**: none measured; a one-seed screen on the GPU.
+
+**Decision**: neither option meets the criterion; the next step is the owner's. **Tests**: option 1's build (29), the
+stage-2 window scoring (4), the ranking's window view (5); full suite 3129 passed. **Docs**: `memory/performance-log.md`,
+`memory/data-model.md` (stage 2 scored inside the window), `memory/commands.md` (both queues; the ranking on the window
+view). **TODO**: row 184's (b) closed into this entry; what follows waits on the owner.
+
 ## Why the memory loses on Sixth-Sense's crop: it reads an old slot as a person, and on the crop old slots are not people (2026-12-04)
 
 *keywords: item 184 (a), sixth_sense_ranking.py, sixth_sense_labels.py, takheliped_oracle.py --dataset, coverage_from_frames, gap_split, ranked_ap, person_precision, --from-table, sixth_sense_ranking_*.npz, slot age, old slots, fixed objects, room cells, panning head, in-view spans, OptiTrack markers, optitrack__person_marker, lost marker, tracker against markers, label support, trajectory_predictability sixth-sense, circle control, wrapped circle, candidate ceiling, interpolation bound*
