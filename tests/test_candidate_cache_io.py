@@ -49,7 +49,7 @@ def same(a, b):
     for f in tak.fields(tak.SequenceCandidates):
         x, y = getattr(a, f.name), getattr(b, f.name)
         assert x.dtype == y.dtype, (f.name, x.dtype, y.dtype)
-        assert np.array_equal(x, y), f.name
+        assert np.array_equal(x, y, equal_nan=x.dtype.kind == "f"), f.name     # a frame without a window holds NaN
 
 
 class TestTheRoundTripPreservesTheCache:

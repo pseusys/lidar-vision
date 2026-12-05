@@ -30,9 +30,11 @@ class TestTheTableSaysWhatTheDatasetIs:
     def test_every_dataset_this_project_trains_on_is_registered(self):
         # Sixth-Sense three times: its camera crop, trained and tested on; its full circle, scored only; and that circle
         # through the one-sided denoising rule, scored only, to price its scan's flicker; and the crop through the same rule,
-        # to choose it on val and train with it.
+        # to choose it on val and train with it; and the full circle with the crop's labels, its loss and AP inside the
+        # camera's window, on both label sources.
         assert set(tak.DATASETS) == {"frog", "drow", "jrdb", "sixth-sense", "sixth-sense-circle", "sixth-sense-circle-one-sided",
-                                     "sixth-sense-one-sided", "sixth-sense-circle-one-sided-gated", "sixth-sense-tracker"}
+                                     "sixth-sense-one-sided", "sixth-sense-circle-one-sided-gated", "sixth-sense-tracker",
+                                     "sixth-sense-window", "sixth-sense-window-tracker"}
 
     def test_frog_is_the_default_so_an_unchanged_command_is_an_unchanged_run(self):
         assert tak.DEFAULT_DATASET == "frog"
