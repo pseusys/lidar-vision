@@ -470,6 +470,12 @@ python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/<dir>
 # if the window keeps a label count other than the crop view's. --window-only-input hands the memory only the
 # window's candidates (the moving-field-of-view diagnosis):
 python sixth_sense_window.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --out ../results/sixth_sense_window_s0.json
+# The same inside-the-window AP straight from the scorer, and a memory trained that way: the full circle as input, the
+# loss and val's AP inside each frame's window (2026-12-04). Stage 2 and its fold networks wrapped (stamp_circular.py):
+python train_takheliped.py score --dataset sixth-sense-window --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --test-strides 1 5
+python queue_sixth_sense_window_memory.py --list
+# The memory reading stage 2's decoder features, on fold network 0, against fold 0 alone and the featureless memory:
+python queue_sixth_sense_features.py --list
 # Why the memory loses on the crop (2026-12-04): both scores of every candidate, precision at the head of each ranking,
 # what moves there and the AP gap split by person and by false positive (slot age, range, window, label gaps, the
 # other label source). A replay writes its table beside --out as .npz; --from-table re-reads it in seconds.

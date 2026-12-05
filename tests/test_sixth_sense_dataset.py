@@ -270,3 +270,36 @@ class TestTheTrainerReadsIt:
         assert split.scans.shape == (9 * 30, 64) and len(split.annotated) == 9 * 30
         assert all(len(p) == 1 for p in split.people_polar)
         np.testing.assert_array_equal(np.unique(split.start), np.arange(9) * 30)
+
+
+class TestTheWindowView:
+    """The full circle as input on every split, labelled inside the camera's window exactly as the crop is, in the
+    sensor's own frame, each row carrying its window's axis: what stage 3 trains and scores inside (owner, 2026-12-04)."""
+
+    def test_every_split_reads_the_full_circle(self, recordings):
+        for split in ("train", "val", "test"):
+            assert SixthSense_Dataset(recordings, split=split, view="window", verbose=False).scans[0].shape == (30, 360)
+
+    def test_its_labels_are_the_crop_s_turned_back_into_the_sensor_frame(self, recordings):
+        for split in ("train", "test"):
+            crop = SixthSense_Dataset(recordings, split=split, verbose=False)
+            window = SixthSense_Dataset(recordings, split=split, view="window", verbose=False)
+            for mine, theirs, axis in zip(window.det_wp[0], crop.det_wp[0], window.windows[0]):
+                assert len(mine) == len(theirs) == 1
+                turned = np.angle(np.exp(1j * (mine[:, 1] - axis)))
+                np.testing.assert_allclose(np.stack([mine[:, 0], turned], 1), theirs, atol=1e-5)
+
+    def test_each_row_carries_its_window_s_axis(self, recordings):
+        ds = SixthSense_Dataset(recordings, split="train", view="window", verbose=False)
+        with h5py.File(recordings / "corridor" / f"{SIXTH_SENSE_SPLITS['train'][0]}.h5", "r") as f:
+            mask = f["camera_fov_mask"][:]
+        np.testing.assert_allclose(ds.windows[0], [crop_window(c)[1] for c in mask_centre(mask)], atol=1e-6)
+
+    def test_its_pose_is_the_robot_s_not_turned_by_the_window(self, recordings):
+        ds = SixthSense_Dataset(recordings, split="train", view="window", verbose=False)
+        raw = 7 + 3 + ODOMETRY_LAG
+        np.testing.assert_allclose(ds.odoms[0]["xya"][7], [0.1 * raw, 0.0, 0.02 * raw], atol=1e-5)
+
+    def test_the_other_views_carry_no_window(self, recordings):
+        assert SixthSense_Dataset(recordings, split="train", verbose=False).windows is None
+        assert SixthSense_Dataset(recordings, split="test", view="circle", verbose=False).windows is None

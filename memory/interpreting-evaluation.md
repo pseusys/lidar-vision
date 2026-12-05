@@ -325,6 +325,7 @@ Sixth-Sense trains on the head camera's 64-ray crop, since its training labels e
 - **The full circle**, OptiTrack's people on all 360 rays, with the wrap on: the headline, and the scope of the authors' figures.
 - **The full circle scored inside the camera's window**: how the authors' released model is read on the crop (44.94%), so this is the crop comparison that holds.
   The labels kept must number the crop view's 2,902, which `sixth_sense_window.py` checks.
+  `score --dataset sixth-sense-window` reads the same figure from the scorer (2026-12-04), and a memory trained on that view sees the full circle in training as well.
 - **The crop as input**: the training view. The memory loses 6-17 pp here because the head pans, which a fixed laser never does: a person who left the window starts a new slot when they come back, a fixed object comes back to its own, and the memory reads an old slot as a person. Taking the false positives on slots of 5 s and over out of both rankings closes the loss on every seed (`performance-log.md`, phase 4, 2026-12-04); fed only the window's candidates in the plain room frame it loses the same (26.35%).
   Quote it only with that reason beside it.
 

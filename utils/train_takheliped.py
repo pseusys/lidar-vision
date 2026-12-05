@@ -136,6 +136,18 @@ def candidate_targets(cand_xy: np.ndarray, cand_valid: np.ndarray, gt_xy: np.nda
     return target, covered
 
 
+#: Half the camera window's width: the crop's 64 one-degree rays about the camera's axis (`SixthSense_Dataset`).
+WINDOW_HALF_RAD = math.radians(32)
+
+
+def in_window(xy: torch.Tensor, centre: torch.Tensor) -> torch.Tensor:
+    """Which points `xy` `[..., P, 2]` lie inside their frame's camera window `centre` `[...]` (`SequenceCandidates.window`):
+    within `WINDOW_HALF_RAD` of its axis by bearing in this project's laser frame (x = -r sin(phi), y = r cos(phi)),
+    round the seam. A frame without a window (NaN) holds every point."""
+    off = torch.remainder(torch.atan2(-xy[..., 0], xy[..., 1]) - centre[..., None] + math.pi, 2 * math.pi) - math.pi
+    return torch.isnan(centre)[..., None] | (off.abs() <= WINDOW_HALF_RAD)
+
+
 def matched_person_xy(cand_xy: np.ndarray, cand_valid: np.ndarray, gt_xy: np.ndarray, radius: float) -> np.ndarray:
     """Where the person each candidate matched actually is `[P, 2]`, NaN where it matched nobody.
 
@@ -173,10 +185,16 @@ class SequenceCandidates:
     #: an inclusive memory's other classes are scored against. `gt_xy` stays the people, which every other path reads.
     other_xy: Optional[np.ndarray] = None
     other_cls: Optional[np.ndarray] = None
+    #: Each frame's camera window `[T]`: the bearing of its axis in the sensor frame, NaN where the frame has none -- every
+    #: dataset but Sixth-Sense's `window` view, so a recording or cache built before windows existed holds every candidate.
+    #: The memory reads every candidate; the loss and the AP read only those `in_window`.
+    window: Optional[np.ndarray] = None
 
     def __post_init__(self):
         if self.cls is None:
             self.cls = np.zeros(self.score.shape, np.int8)
+        if self.window is None:
+            self.window = np.full(len(self.score), np.nan, np.float32)
         if self.other_xy is None:
             self.other_xy = np.zeros((len(self.score), 1, 2), np.float32)
         if self.other_cls is None:
@@ -350,6 +368,18 @@ def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mo
     return SixthSense_Dataset(split=split, partition=mode, view="circle", verbose=False)
 
 
+def _sixth_sense_window_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The full circle as input on every split, the crop's labels -- the head camera's tracker on train and val, OptiTrack
+    on the test recording -- in the sensor's frame, and each frame's camera window, which stage 3 is trained and scored
+    inside (owner, 2026-12-04). Stage 2 stays the crop-trained one, wrapped round the circle (`stamp_circular.py`)."""
+    return SixthSense_Dataset(split=split, partition=mode, view="window", verbose=False)
+
+
+def _sixth_sense_window_tracker_loader(split: str, missing_return_m: Optional[float], mode: str):
+    """The same, on the head camera's tracker on every split, test included: val's own setup."""
+    return SixthSense_Dataset(split=split, partition=mode, view="window", verbose=False, labels="sensor")
+
+
 def _sixth_sense_circle_gated_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The full circle with `one_sided` on the rays whose flicker over the recording exceeds `FLICKER_GATE` alone."""
     return SixthSense_Dataset(split=split, partition=mode, view="circle", verbose=False, denoise="one-sided-gated")
@@ -402,8 +432,13 @@ SIXTH_SENSE_CIRCLE_ONE_SIDED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-cir
 SIXTH_SENSE_ONE_SIDED = replace(SIXTH_SENSE, name="sixth-sense-one-sided", loader=_sixth_sense_one_sided_loader)
 SIXTH_SENSE_CIRCLE_GATED = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-circle-one-sided-gated", loader=_sixth_sense_circle_gated_loader)
 SIXTH_SENSE_TRACKER = replace(SIXTH_SENSE, name="sixth-sense-tracker", loader=_sixth_sense_tracker_loader)
+#: The full circle as stage 3's input, its loss and its AP inside the camera's window (`in_window`): the crop's people
+#: per frame, on the circle's grid.
+SIXTH_SENSE_WINDOW = replace(SIXTH_SENSE_CIRCLE, name="sixth-sense-window", people_per_annotated_frame=0.35, loader=_sixth_sense_window_loader)
+SIXTH_SENSE_WINDOW_TRACKER = replace(SIXTH_SENSE_WINDOW, name="sixth-sense-window-tracker", loader=_sixth_sense_window_tracker_loader)
 DATASETS = {spec.name: spec for spec in (FROG, DROW, JRDB, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, SIXTH_SENSE_CIRCLE_ONE_SIDED,
-                                         SIXTH_SENSE_ONE_SIDED, SIXTH_SENSE_CIRCLE_GATED, SIXTH_SENSE_TRACKER)}
+                                         SIXTH_SENSE_ONE_SIDED, SIXTH_SENSE_CIRCLE_GATED, SIXTH_SENSE_TRACKER, SIXTH_SENSE_WINDOW,
+                                         SIXTH_SENSE_WINDOW_TRACKER)}
 #: Every partition `--frog-mode` accepts; each dataset refuses the others' (`DatasetSpec.load`).
 PARTITIONS = tuple(dict.fromkeys(p for spec in DATASETS.values() for p in spec.partitions))
 DEFAULT_DATASET = "frog"        # so every command and every number measured before this flag existed is unchanged
@@ -474,6 +509,7 @@ def build_candidates(ds, candidates_of, top_p: int, radius: float, recordings: i
         return np.array([project_cartesian_from_polar(r, phi) for r, phi in spec.real_people(polar)], dtype=np.float64).reshape(-1, 2)
 
     out = []
+    windows = getattr(ds, "windows", None)
     for s in range(min(recordings, len(ds.scans)) if recordings else len(ds.scans)):
         scans = spec.thin(np.asarray(ds.scans[s], np.float32))
         n = len(scans)
@@ -495,6 +531,7 @@ def build_candidates(ds, candidates_of, top_p: int, radius: float, recordings: i
             features=np.zeros((n, top_p, frames[0][1].shape[1] if frames else 0), np.float16),
             free_range=free_range_profile(torch.from_numpy(scans), spec.sectors, spec.max_range_m).numpy().astype(np.float16),
             cls=np.zeros((n, top_p), np.int8), other_xy=np.zeros((n, g2, 2), np.float32), other_cls=np.full((n, g2), -1, np.int8),
+            window=None if windows is None else np.asarray(windows[s], np.float32),
         )
         for i, (c, f, *k) in enumerate(frames):
             k = np.asarray(k[0] if k else np.zeros(len(c)), np.int8)
@@ -1797,7 +1834,8 @@ def gather(split: Split, seq: np.ndarray, frame: np.ndarray, device) -> Dict[str
     arrays = dict(xy=d.xy[flat], score=d.score[flat], valid=d.valid[flat], target=d.target[flat], pose=d.pose[flat],
                   annotated=d.annotated[flat], gt_xy=d.gt_xy[flat], gt_valid=d.gt_valid[flat], gt_covered=d.gt_covered[flat],
                   features=d.features[flat].astype(np.float32), free_range=d.free_range[flat].astype(np.float32),
-                  dt=dt.astype(np.float32), cls=d.cls[flat].astype(np.int64), other_xy=d.other_xy[flat], other_cls=d.other_cls[flat].astype(np.int64))
+                  dt=dt.astype(np.float32), cls=d.cls[flat].astype(np.int64), other_xy=d.other_xy[flat], other_cls=d.other_cls[flat].astype(np.int64),
+                  window=d.window[flat].astype(np.float32))
     return {k: torch.from_numpy(np.ascontiguousarray(v)).to(device) for k, v in arrays.items()}
 
 
@@ -2188,6 +2226,9 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                 cand_p = torch.sigmoid(out.candidate_logit)[rows].cpu().numpy()
                 slot_p = torch.sigmoid(out.slot_logit)[rows].cpu().numpy()
                 valid, xy, coasting = batch["valid"][rows, i].cpu().numpy(), batch["xy"][rows, i].cpu().numpy(), out.coasting[rows].cpu().numpy()
+                # Scored inside each frame's camera window alone, where the labels are; everything without one.
+                seen = in_window(batch["xy"][rows, i], batch["window"][rows, i]).cpu().numpy()
+                slot_seen = in_window(out.slot_xy[rows], batch["window"][rows, i]).cpu().numpy()
                 # Where the memory reports each candidate. Identical to `xy` unless the memory has
                 # a refinement head, and the `raw` row below keeps `xy` either way -- the candidates baseline has to
                 # keep its own positions or the comparison measures the arm against itself.
@@ -2201,8 +2242,8 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                 cls = batch["cls"][rows, i].cpu().numpy()
                 other_xy, other_cls = batch["other_xy"][rows, i].cpu().numpy(), batch["other_cls"][rows, i].cpu().numpy()
                 for j in range(len(rows)):
-                    person = valid[j] & (cls[j] == 0)
-                    report = coasting[j] & (slot_p[j] >= MIN_REPORTED_SCORE)
+                    person = valid[j] & (cls[j] == 0) & seen[j]
+                    report = coasting[j] & (slot_p[j] >= MIN_REPORTED_SCORE) & slot_seen[j]
                     index.append(int(split.offsets[recording[rows[j], 0]] + frame[rows[j], t]))
                     raw.append((score[j][person], xy[j][person], gt[j]))
                     # Where the rescored candidates end and the coasting reports begin in the frame built below: the one
@@ -2221,10 +2262,10 @@ def evaluate(model: ObjectMemory, split: Split, device, stride: int, streams: in
                                                                out.events.source[rows[j]].cpu().numpy(), person, report, index[-1]))
                     shift_person.append(shift[j][person & target[j]]), shift_other.append(shift[j][person & ~target[j]])
                     for c in others:
-                        mine, labels = valid[j] & (cls[j] == c), other_xy[j][other_cls[j] == c]
+                        mine, labels = valid[j] & (cls[j] == c) & seen[j], other_xy[j][other_cls[j] == c]
                         class_raw[c].append((score[j][mine], xy[j][mine], labels))
                         class_memory[c].append((cand_p[j][mine], refined[j][mine], labels))
-                    confident = coasting[j] & (slot_p[j] >= OPERATING_THRESHOLD)
+                    confident = coasting[j] & (slot_p[j] >= OPERATING_THRESHOLD) & slot_seen[j]
                     coast_reports += int(confident.sum())
                     coast_hits += coasting_hits(slot_xy[j][confident], xy[j][person & (cand_p[j] >= OPERATING_THRESHOLD)], gt[j], MATCH_RADIUS_M)
     model.train()
@@ -2529,13 +2570,17 @@ def train_memory(args) -> None:
                         slots.state.register_hook(lambda g, b=args.state_grad_clip, c=clipped: clip_state_grad(g, b, c))
                     annotated = batch["annotated"][:, t, None]
                     missed = batch["gt_valid"][:, t] & ~batch["gt_covered"][:, t]
-                    loss = loss + focal_loss(out.candidate_logit, batch["target"][:, t], batch["valid"][:, t] & annotated)
+                    # Outside a frame's camera window nobody is labelled, so nothing there is a target or a negative: the
+                    # memory has read those candidates, and the loss reads the window's alone (every candidate, without one).
+                    seen = batch["valid"][:, t] & in_window(batch["xy"][:, t], batch["window"][:, t])
+                    loss = loss + focal_loss(out.candidate_logit, batch["target"][:, t], seen & annotated)
                     if model.refine is not None:          # the refinement head; no cost at all when it is absent
                         loss = loss + args.refine_weight * refinement_loss(
-                            out.candidate_xy, batch["xy"][:, t], batch["valid"][:, t], batch["gt_xy"][:, t],
+                            out.candidate_xy, batch["xy"][:, t], seen, batch["gt_xy"][:, t],
                             batch["gt_valid"][:, t], annotated, MATCH_RADIUS_M)
                     coast = coast_targets(out.slot_xy, out.coasting, batch["gt_xy"][:, t], missed, MATCH_RADIUS_M)
-                    loss = loss + args.coast_weight * focal_loss(out.slot_logit, coast, out.coasting & annotated)
+                    loss = loss + args.coast_weight * focal_loss(out.slot_logit, coast,
+                                                                 out.coasting & annotated & in_window(out.slot_xy, batch["window"][:, t]))
                 loss = loss / batch["annotated"].sum().clamp(min=1)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()

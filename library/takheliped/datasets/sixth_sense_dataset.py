@@ -11,12 +11,15 @@ old (measured 2026-11-26; their model reads indices 0-29 and its skip connection
 tracker's inside the head camera's 65 deg view (`humans_*_sensor`, `camera_fov_mask`), and on the `lab` recordings
 OptiTrack's over the full circle (`humans_*_optitrack`). A person is three rays, its own and one either side.
 
-Read two ways (`view`):
+Read three ways (`view`):
 
   - `crop`, every split: the 64 rays around the camera's view in each frame, turned into a frame centred on the
     camera, its labels with it. Only there are the training labels; the beams outside them carry people nobody
     labelled, so they are never read (owner). The head pans, so the crop's frame turns, and the pose turns with it.
   - `circle`, the test split only: the full 360 rays against OptiTrack's labels, the scope of the authors' figures.
+  - `window`, every split: the full 360 rays as input, the crop's labels in the sensor's own frame, and each row's
+    window axis in `windows`, so stage 3 can read every candidate round the circle and be trained and scored inside
+    the window alone, where the labels are (owner, 2026-12-04). The pose is the robot's, not turned.
 
 Two things measured on the files (`memory/data-model.md`):
 
@@ -247,7 +250,8 @@ class SixthSense_Dataset(Logging):
     split    : `train`, `val` or `test`, of `partition`
     partition: `official` (`SIXTH_SENSE_SPLITS`, the released model's), `balanced` (no session crosses a split) or
                `geometry-balanced` (that, and every split's enclosed share balanced); `SIXTH_SENSE_PARTITIONS`
-    view     : `crop`, the camera's 64 rays in its own frame; or `circle`, the full scan, on the test split only
+    view     : `crop`, the camera's 64 rays in its own frame; `circle`, the full scan, on the test split only; or
+               `window`, the full scan with the crop's labels, every split, each row's window axis in `windows`
     labels   : `optitrack` or `sensor` (the head camera's body tracker); None takes OptiTrack on a test of `lab`
                recordings only and the tracker elsewhere (`default_labels`). The tracker's people exist inside the camera's view alone, which `camera_masks` keeps
                per row `[R, 360]` for either view
@@ -259,8 +263,8 @@ class SixthSense_Dataset(Logging):
                  verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None,
                  partition: str = "official"):
         Logging.__init__(self, verbose)
-        if view not in ("crop", "circle"):
-            raise ValueError(f"view is 'crop' or 'circle', not {view!r}")
+        if view not in ("crop", "circle", "window"):
+            raise ValueError(f"view is 'crop', 'circle' or 'window', not {view!r}")
         if view == "circle" and split != "test":
             raise ValueError("the full circle is labelled only on the test recording (OptiTrack); training and val "
                              "read the camera's crop")
@@ -279,6 +283,9 @@ class SixthSense_Dataset(Logging):
         source = labels or default_labels(split, names)
         self.scans, self.scan_time, self.odoms, self.offsets, self.camera_masks = [], [], [], [], []
         self.det_id, self.det_wp, self.idet2iscan = [], [], []
+        #: Each recording's window axes `[R]`, the bearing of the crop frame's x axis in the sensor frame, on the `window`
+        #: view alone; None on the others, whose frames have no window to keep to.
+        self.windows: Optional[List[NDArray]] = [] if view == "window" else None
         for path in self.filenames:
             with h5py.File(path, "r") as f:
                 history = f["scan_virtual_history"]
@@ -297,16 +304,20 @@ class SixthSense_Dataset(Logging):
             raw = np.minimum(np.arange(rows) + offset + ODOMETRY_LAG, len(base) - 1)
             yaw = 2 * np.arctan2(base[raw, 5], base[raw, 6])
             people = [ray_people(presence[i], distance[i]) for i in range(rows)]
-            if view == "crop":
+            if view == "circle":
+                scans = fused
+            else:
                 windows = [crop_window(c) for c in mask_centre(mask)]
-                scans = np.stack([fused[i, rays] for i, (rays, _) in enumerate(windows)])
                 frames = np.array([frame for _, frame in windows])
                 half = np.radians(CROP_RAYS / 2)
                 people = [p[np.abs(_wrap(p[:, 1] - frame)) <= half] for p, frame in zip(people, frames)]
+            if view == "crop":
+                scans = np.stack([fused[i, rays] for i, (rays, _) in enumerate(windows)])
                 people = [np.stack([p[:, 0], _wrap(p[:, 1] - frame)], 1) for p, frame in zip(people, frames)]
                 yaw = yaw + frames
-            else:
+            elif view == "window":
                 scans = fused
+                self.windows.append(frames.astype(np.float32))
             odom = np.zeros(rows, dtype=[("eq", np.uint32), ("t", np.float32), ("xya", np.float32, 3)])
             odom["eq"], odom["t"] = np.arange(rows), np.arange(rows) / RATE_HZ
             odom["xya"] = np.stack([base[raw, 0], base[raw, 1], np.unwrap(yaw)], 1)
