@@ -12,6 +12,7 @@ import inspect
 import sys
 import weakref
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 import train_takheliped  # noqa: E402
 from train_takheliped import (  # noqa: E402
     DATASETS, FrameSplit, SequenceCandidates, Split, assign_folds, build_parser, fold_groups, fold_order_problem, fold_recordings,
-    out_of_fold_sequences, recording_bounds, train_memory, training_days, without_features,
+    out_of_fold_sequences, out_of_fold_train, recording_bounds, train_memory, training_days, without_features,
 )
 
 LENGTHS = (3, 5, 2, 4)
@@ -241,6 +242,37 @@ def _candidates(frames=3, dim=5):
         annotated=np.ones(frames, bool), gt_xy=np.zeros((frames, 1, 2)), gt_valid=np.ones((frames, 1), bool),
         gt_covered=np.zeros((frames, 1), bool), features=rng.normal(size=(frames, 2, dim)), free_range=np.ones((frames, 2)))
     return Split(data, np.array([0]), np.array([frames]), np.full(frames, 0.1))
+
+
+class TestTheTrainingSplitOutOfFold:
+    """The training split as the memory trains on it, loaded by one function, so a reading of what the memory saw in
+    training (`sixth_sense_ranking.py --split train`) loads the same candidates training did."""
+
+    @staticmethod
+    def _checkpoints(tmp_path, order=(0, 1)):
+        import torch
+        paths = []
+        for k in order:
+            paths.append(tmp_path / f"fold{k}.pth")
+            torch.save({"args": {"folds": "2", "fold": str(k)}}, paths[-1])
+        return paths
+
+    def test_each_recording_comes_from_the_network_that_never_saw_it(self, tmp_path, monkeypatch):
+        def load(split, limit, stage2, *rest):
+            return [SimpleNamespace(name=f"{Path(stage2).stem}.{i}", time=np.arange(3.0) + 100 * i, annotated=np.ones(3, bool))
+                    for i in range(4)]
+
+        monkeypatch.setattr(train_takheliped, "load_sequences", load)
+        monkeypatch.setattr(train_takheliped, "pack", lambda seqs, spec: [s.name for s in seqs])
+        split, by, hold_out = out_of_fold_train(self._checkpoints(tmp_path), 0, "cpu", "official", DATASETS["sixth-sense"], False)
+        assert split == ["fold1.0", "fold0.1", "fold1.2", "fold0.3"] and (by, hold_out) == ("index", False)
+
+    def test_fold_checkpoints_out_of_order_are_refused(self, tmp_path):
+        with pytest.raises(SystemExit, match="fold order"):
+            out_of_fold_train(self._checkpoints(tmp_path, (1, 0)), 0, "cpu", "official", DATASETS["sixth-sense"], False)
+
+    def test_training_loads_its_split_this_way(self):
+        assert "out_of_fold_train(" in inspect.getsource(train_memory)
 
 
 class TestWithoutFeatures:

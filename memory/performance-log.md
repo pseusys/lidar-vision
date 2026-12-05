@@ -574,6 +574,15 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   full-circle memory's top 10% there is 70% false positives, all at 1-3 m on old slots, three quarters in five
   0.5 m cells of the test lab. Trained where nothing leaves view, the memory trusts an old slot more, and where the
   head points the old slots at 1-3 m are 28% people against 47% over the full circle.
+- **Training shows it such objects, never as confident as the test lab's** (seed 1, 2026-12-05, no training; tables
+  in `CHANGELOG.md`). Replayed over every training recording, out of fold as it trained, the memory meets 99 fixed
+  objects a 1,000 frames that stage 2 scores 0.5 or more on old slots at 1-3 m, and takes them from 0.83 to 0.17 (val
+  0.80 -> 0.21). Below a stage-2 score of 0.95 it does the same on test. At 0.95 and over it does not: in training
+  stage 2 scores these objects a notch below people (median 0.970 against 0.984) and the memory pushes them to 0.47,
+  while the test lab holds 7.6 times as many a frame (158 against 21) scored as people are (0.985 against 0.987), and
+  the featureless memory, reading score and place alone, lifts them with slot age as it lifts people (0.67 -> 0.90).
+  Even on its own training recordings it leaves objects at a stage-2 median of 0.986-0.988 at 0.81-0.84. The
+  separating signal is stage 2's score, and in the test lab stage 2 has none.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. `geometry-balanced` read the walker at 4.72% on 179 test walkers, and `balanced`
   -- built to hold every class's share, 681 val and 390 test walkers -- at **7.64%** (precision 20.2%, recall 10.8%;

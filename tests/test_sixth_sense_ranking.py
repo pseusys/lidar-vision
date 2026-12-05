@@ -199,6 +199,85 @@ class TestTheWindowView:
         assert "crop's frame" in capsys.readouterr().err
 
 
+class TestTheTrainingSplit:
+    """Whether training ever shows the memory what loses it at test is read on the training recordings themselves."""
+
+    ARGS = ["--stage2", "s.pth", "--memory", "m.pth", "--out", "x.json"]
+
+    def test_it_replays_the_training_split(self, monkeypatch):
+        seen = {}
+
+        def replay(args):
+            seen["split"] = args.split
+            raise RuntimeError("stop")
+
+        monkeypatch.setattr(sixth_sense_ranking, "replay", replay)
+        with pytest.raises(RuntimeError, match="stop"):
+            sixth_sense_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--split", "train"])
+        assert seen["split"] == "train"
+
+    def test_the_fold_networks_are_read_back_from_the_memory_s_stored_arguments(self):
+        """A checkpoint stores its arguments as strings: the list of paths comes back as its repr."""
+        stored = {"fold_stage2": "[WindowsPath('C:/r/fold0_s1/step2.pth'), WindowsPath('C:/r/fold1_s1/step2.pth')]"}
+        assert sixth_sense_ranking.fold_networks(stored) == [Path("C:/r/fold0_s1/step2.pth"), Path("C:/r/fold1_s1/step2.pth")]
+        assert sixth_sense_ranking.fold_networks({"fold_stage2": "[PosixPath('/r/fold0/s.pth')]"}) == [Path("/r/fold0/s.pth")]
+
+    @pytest.mark.parametrize("stored", [{}, {"fold_stage2": None}, {"fold_stage2": "None"}])
+    def test_a_memory_trained_without_folds_has_none(self, stored):
+        assert sixth_sense_ranking.fold_networks(stored) == []
+
+
+class TestByRecording:
+    """Recording by recording, the candidates the memory scores at 1-3 m on slots of 5 s or more: their share on a
+    person, and the false positives on no one that stage 2 scores as a person -- per 1,000 frames, so a long recording
+    and a short one compare -- with both rankings' scores of them, and the memory's ranked-AP gap per recording."""
+
+    def table(self):
+        cand = dict(recording=np.array([0, 0, 0, 0, 1, 1]),
+                    xy=np.array([[0.0, 2.0], [0.0, 2.0], [0.0, 2.0], [0.0, 0.5], [0.0, 2.0], [0.0, 4.0]]),
+                    age=np.array([6.0, 6.0, 6.0, 6.0, 2.0, 6.0]),
+                    matched=np.array([True, False, False, False, False, False]),
+                    beside=np.array([False, False, True, False, False, False]),
+                    s2=np.array([0.9, 0.8, 0.7, 0.9, 0.9, 0.9]),
+                    sm=np.array([0.8, 0.85, 0.5, 0.1, 0.9, 0.9]))
+        meta = dict(recordings=["a", "b"], frames_by_recording=[2000, 500], labels_by_recording=[1, 0])
+        return cand, meta
+
+    def test_the_old_slots_near_the_sensor_by_recording(self):
+        a = sixth_sense_ranking.by_recording(*self.table())[0]
+        assert (a["recording"], a["frames"], a["labels"]) == ("a", 2000, 1)
+        assert a["old_slot"]["n"] == 3 and a["old_slot"]["precision"] == pytest.approx(1 / 3)
+        assert a["old_slot"]["person"] == dict(n=1, stage2=pytest.approx(0.9), whole=pytest.approx(0.8))
+
+    def test_a_false_positive_beside_a_person_is_not_a_fixed_object(self):
+        fp = sixth_sense_ranking.by_recording(*self.table())[0]["old_slot"]["fp_on_no_one"]
+        assert fp["n"] == 1 and fp["stage2"] == pytest.approx(0.8) and fp["whole"] == pytest.approx(0.85)
+
+    def test_person_like_false_positives_are_counted_per_thousand_frames(self):
+        rows = sixth_sense_ranking.by_recording(*self.table())
+        assert rows[0]["old_slot"]["person_like"] == dict(n=1, per_1000_frames=pytest.approx(0.5), stage2=pytest.approx(0.8),
+                                                          whole=pytest.approx(0.85))
+        assert rows[1]["old_slot"]["person_like"]["n"] == 0 and rows[1]["old_slot"]["person_like"]["per_1000_frames"] == 0.0
+
+    def test_the_memory_s_gap_is_read_per_recording(self):
+        rows = sixth_sense_ranking.by_recording(*self.table())
+        assert rows[0]["ranked_ap"] == dict(stage2=pytest.approx(1.0), whole=pytest.approx(0.5), gap=pytest.approx(-0.5))
+
+    def test_a_recording_without_labels_has_no_ap(self):
+        rows = sixth_sense_ranking.by_recording(*self.table())
+        assert np.isnan(rows[1]["ranked_ap"]["stage2"]) and rows[1]["old_slot"]["n"] == 0
+
+    def test_the_whole_split_closes_the_list(self):
+        whole = sixth_sense_ranking.by_recording(*self.table())[-1]
+        assert (whole["recording"], whole["frames"], whole["labels"]) == ("all", 2500, 1)
+        assert whole["old_slot"]["person_like"]["per_1000_frames"] == pytest.approx(0.4)
+
+    def test_a_table_without_recordings_is_read_without_it(self):
+        cand, meta = self.table()
+        del meta["recordings"]
+        assert sixth_sense_ranking.by_recording(cand, meta) is None
+
+
 class TestTable:
     def test_the_candidate_table_and_its_reading_s_facts_round_trip(self, tmp_path):
         cand = dict(s2=np.array([0.1, 0.2]), world=np.zeros((2, 2)), matched=np.array([True, False]))

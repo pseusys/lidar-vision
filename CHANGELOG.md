@@ -38,6 +38,77 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Training shows Sixth-Sense's memory fixed objects on old slots, but never as confident as the test lab's: there stage 2 scores them as it scores people, and the memory has nothing else to tell them apart by (2026-12-05)
+
+*keywords: item 184, no-training reading, sixth_sense_ranking.py --split train, by_recording, fold_networks, out_of_fold_train, PERSON_LIKE, old slots, person-like fixed objects, stage-2 score band, slot age, lab_2025_01_28-17_31_50, break_area_2025_01_21-17_17_22, featureless memory, seed 1*
+
+**The question** (owner, 2026-12-05: "Yes, good idea, let's do it, I approve"): does training ever show the memory a
+fixed object that stage 2 takes for a person, on an old slot? If not, no memory-side lever can learn to push one down.
+No training: both seed-1 memories replayed over every recording of train -- out of fold, from their own fold
+networks, as they trained -- val and test. Option 1's memory (fed the full circle, read inside the camera window) and
+phase 4's (the crop) agree; option 1's figures below, inside the window, labels the tracker's on train and val.
+
+**1. Yes, often -- and the memory learns to push them down, but only below the test lab's confidence.** At 1-3 m on
+slots of 5 s or more, false positives on no one that stage 2 scores 0.5 or more:
+
+| split | memory's ranked-AP gap | old-slot candidates on a person | such objects per 1,000 frames | their score, stage 2 -> memory | of them at stage 2 >= 0.95, per 1,000 frames | their memory score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| train (9 recordings, out of fold) | +9.01 pp | 41% | 98.8 | 0.829 -> 0.174 | 20.8 | 0.469 |
+| val | +4.76 | 28% | 86.1 | 0.799 -> 0.214 | 16.8 | 0.524 |
+| test, OptiTrack | -12.24 | 28% | 189.8 | 0.951 -> 0.782 | **158.4** | **0.903** |
+| test, tracker | -15.41 | 39% | 139.2 | 0.946 -> 0.779 | 115.1 | 0.915 |
+
+Phase 4's memory on the crop: train 89.1 a 1,000 frames (0.786 -> 0.156), at >= 0.95 10.7 (-> 0.495); test 153.3
+(0.945 -> 0.822), at >= 0.95 124.9 (-> 0.951). By stage-2 score band, the memory's mean score of these objects (and of
+the people in the same band):
+
+| stage 2 | train objects per 1,000 frames -> memory | train people -> memory | test objects -> memory | test people -> memory |
+| --- | ---: | ---: | ---: | ---: |
+| 0.50-0.70 | 20.4 -> 0.043 | 0.239 | 7.7 -> 0.095 | 0.577 (4) |
+| 0.70-0.90 | 36.9 -> 0.081 | 0.456 | 15.0 -> 0.156 | 0.704 (9) |
+| 0.90-0.95 | 20.6 -> 0.174 | 0.636 | 8.8 -> 0.267 | 0.695 (17) |
+| >= 0.95 | 20.8 -> 0.469 | 0.911 | **158.4 -> 0.903** | 0.952 |
+
+Below 0.95 the memory separates them on test as on train. At 0.95 and over it does not, and the test lab holds 7.6
+times training's rate of them.
+
+**2. Why: in training stage 2 scores these objects a notch below people; in the test lab it does not.** Inside the
+top band the quartiles of stage 2's score are, on train, 0.976 / 0.984 / 0.990 for people and 0.960 / 0.970 / 0.980
+for these objects; on test, 0.981 / 0.987 / 0.990 and 0.980 / 0.985 / 0.985. The featureless memory reads each
+candidate's score and place alone. In training, a candidate in the band is a person 87% of the time (13,571 people
+against 1,978 objects); in the test lab, 45% (1,913 against 2,357). Recording by
+recording, how far the memory pushes them down falls as stage 2's median rises, **on its own training recordings
+too**: the break-area recording holds 471 of train's 889 at median 0.965 and the memory takes them to 0.265, while
+two corridor recordings at medians 0.986-0.988 keep theirs at 0.81-0.84. The lab recording in training, the same
+room a day before test, holds 34 (27.7 a 1,000 frames, median 0.974 -> 0.575). Slot age then lifts the test lab's
+objects as it lifts people: 0.665 on slots under 1 s, 0.887 at 1-5 s, 0.90 at 5 s and over (people 0.80 -> 0.95), at
+an unchanged stage-2 median of 0.985. In training it does not lift them (0.52 -> 0.47); the simplest reading is that
+there stage 2's lower score has already marked them, so age has nothing to add -- not that the memory learned to
+discount age for a fixed object.
+
+**What it does not say**: what the objects are (no images; at knee height, legs of furniture are the classic
+look-alike), and whether any stage-2 lever lowers them. It is one test recording at one seed.
+
+**What it means for the levers.** Not the slot-age lever: age lifts these objects and people alike, and the lift is
+where the memory's gain on people comes from (train people 0.76 -> 0.92 with age), so taking it away should cost the
+people as much. This is a prediction, not measured. Not stage 2's features either: (b) measured them making the loss
+inside the window worse. What separates these objects from people is stage 2's score, and in the test lab stage 2
+does not separate them. So the remaining lever is on stage 2, not the memory.
+
+**Checks**: the test replays give `score`'s AP to the hundredth (45.37 -> 32.83, 58.52 -> 42.65; crop 41.84 ->
+29.41). Val reads 80.99 -> 84.83% against the training log's 80.69 -> 84.26%, which scores val in evenly spaced
+windows rather than whole. Train replays all 9 recordings and 42,701 frames of the training log, and each recording
+holds exactly its file's rows, so the names sit where they belong.
+
+**Code**: `sixth_sense_ranking.py --split train` loads train out of fold from the memory's own fold networks
+(`fold_networks` reads them back from the stored arguments, where the list is its repr -- the first replay crashed on
+that) through `train_takheliped.out_of_fold_train`, which `step3a` now calls too. A per-recording reading (`by_recording`)
+runs on every replay. **Speed**: none measured; no training.
+
+**Tests**: 3 in `test_out_of_fold.py`, 10 in `test_sixth_sense_ranking.py`, all written failing first; full suite
+3146 passed; ruff clean. **Docs**: `memory/performance-log.md`, `memory/commands.md`. **TODO**: row 184's reading
+closed into this entry; what follows waits on the owner.
+
 ## Feeding Sixth-Sense's memory more does not fix it: with stage 2's features or the full circle it still loses inside the camera window, to the same old-slot false positives (2026-12-05)
 
 *keywords: item 184 (b), queue_sixth_sense_features.py, queue_sixth_sense_window_memory.py, --candidate-features, fold network 0, sixth-sense-window, sixth-sense-window-tracker, view="window", SequenceCandidates.window, FrameSplit.window, in_window, WINDOW_HALF_RAD, calibration_frames, score_stage2, stamp_circular.py, sixth_sense_window.py, sixth_sense_ranking.py --dataset sixth-sense-window, inside the window, outside the window, old slots, room cells, rescoring shift*

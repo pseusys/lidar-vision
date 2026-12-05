@@ -482,6 +482,9 @@ python queue_sixth_sense_features.py --list
 # --dataset sixth-sense-circle is the control: the same room with nothing leaving view (test, no --other-labels).
 # --dataset sixth-sense-window (-tracker) reads a memory fed the full circle inside the camera's window, where its
 # labels are, with the wrapped stage 2 (no window column, no --other-labels: its candidates sit in the sensor's frame).
+# Every replay also reads recording by recording the candidates at 1-3 m on slots of 5 s or more (2026-12-05); --split
+# train replays the training recordings as the memory trained on them, out of fold from its own fold networks:
+python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --dataset sixth-sense-window --split train --out ../results/sixth_sense_by_recording_train_s1.json
 python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_optitrack_s0.json
 python sixth_sense_ranking.py --from-table ../results/sixth_sense_ranking_test_optitrack_s0.npz --out ../results/sixth_sense_ranking_test_optitrack_s0.json
 # The labels against OptiTrack's markers, the one source with identity (test only): each source's support in the scan,

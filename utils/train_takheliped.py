@@ -2440,6 +2440,22 @@ def fold_reading(stored: Sequence[Dict[str, str]]) -> Tuple[str, bool]:
     return stored[0].get("fold_by", "index"), stored[0].get("hold_out", "False") == "True"
 
 
+def out_of_fold_train(fold_stage2: Sequence[Path], limit: int, device, mode: str, spec: DatasetSpec,
+                      inclusive: bool) -> Tuple[Split, str, bool]:
+    """The training split as `step3a --fold-stage2` trains on it -- each recording's candidates from the one of the fold
+    networks `fold_stage2`, in fold order, that never saw it -- and how their folds were drawn (`--fold-by`, held out)."""
+    stored = [torch.load(p, map_location="cpu").get("args", {}) for p in fold_stage2]
+    problem = fold_order_problem(stored)
+    if problem:
+        raise SystemExit(problem)
+    by, hold_out = fold_reading(stored)
+    days = training_days(spec, mode) if by == "day" else None
+    seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", limit, p, device, mode, spec, inclusive) for p in fold_stage2],
+                                 assign=lambda seqs: fold_assignment([s.time for s in seqs], [int(s.annotated.sum()) for s in seqs],
+                                                                     len(stored), by, days), hold_out=hold_out)
+    return pack(seqs, spec), by, hold_out
+
+
 def train_memory(args) -> None:
     if args.fold_stage2 and args.candidate_features and args.stage2 not in args.fold_stage2:
         raise SystemExit("--stage2 must be one of --fold-stage2: with --candidate-features the memory reads stage 2's decoder "
@@ -2459,17 +2475,8 @@ def train_memory(args) -> None:
     splits = {name: load_split(name, args.limit_recordings, args.stage2, device, args.frog_mode, spec, args.inclusive)
               for name in ("train", "val") if not (name == "train" and args.fold_stage2)}
     if args.fold_stage2:
-        stored = [torch.load(p, map_location="cpu").get("args", {}) for p in args.fold_stage2]
-        problem = fold_order_problem(stored)
-        if problem:
-            raise SystemExit(problem)
-        by, hold_out = fold_reading(stored)
-        days = training_days(spec, args.frog_mode) if by == "day" else None
-        seqs = out_of_fold_sequences([lambda p=p: load_sequences("train", args.limit_recordings, p, device, args.frog_mode, spec, args.inclusive)
-                                      for p in args.fold_stage2],
-                                     assign=lambda seqs: fold_assignment([s.time for s in seqs], [int(s.annotated.sum()) for s in seqs],
-                                                                         len(stored), by, days), hold_out=hold_out)
-        splits = {"train": pack(seqs, spec), **splits}
+        train, by, hold_out = out_of_fold_train(args.fold_stage2, args.limit_recordings, device, args.frog_mode, spec, args.inclusive)
+        splits = {"train": train, **splits}
         print(f"train: out-of-fold candidates, each recording's from the one of {len(args.fold_stage2)} fold networks that "
               f"never saw it (folds by {by}{', each held out' if hold_out else ''}); val and test from {args.stage2.parent.name}", flush=True)
     if not args.candidate_features:

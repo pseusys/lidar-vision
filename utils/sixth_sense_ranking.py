@@ -33,6 +33,13 @@ and reads:
    what each person loses, read by category; and the gap left once each category of false positives -- or those in
    the room cells holding the memory's top false positives -- is taken out of both rankings.
 
+5. **Recording by recording** (owner, 2026-12-05): the candidates at 1-3 m on slots of 5 s or more -- where the
+   memory's loss sits -- their share on a person, the false positives on no one that stage 2 scores as a person
+   (`PERSON_LIKE`) per 1,000 frames, both rankings' scores of them, and the memory's ranked-AP gap. `--split train`
+   reads the training recordings as the memory trained on them -- out of fold, from its own fold networks, when it
+   trained that way -- so whether training ever shows it a person-like fixed object on an old slot can be read
+   against the test recording.
+
 A replay writes its candidate table beside `--out` as `.npz`; `--from-table` reads one back instead of replaying.
 
     python sixth_sense_ranking.py --stage2 ../checkpoints_three_horizon/sixth_sense_field_k5_enclose_s0/step2_calibration.best.pth \\
@@ -46,9 +53,10 @@ import argparse
 from collections import Counter
 import json
 import math
+import re
 import sys
 from pathlib import Path
-from typing import Dict, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -67,6 +75,8 @@ AGE_EDGES_S = (1.0, 5.0)
 GAP_WINDOW_S = 1.0
 GAP_SPEED_M_S = 1.5
 ROOM_CELL_M = 0.5
+#: A false positive stage 2 scores at least this high, it takes for a person.
+PERSON_LIKE = 0.5
 #: The full circle against OptiTrack, test only: the control, the same room and objects with nothing leaving view.
 CIRCLE = "sixth-sense-circle"
 #: The full circle read inside the camera's window (`evaluate` keeps the candidates there): the sensor's frame, not the crop's.
@@ -200,6 +210,46 @@ def gap_split(s2: np.ndarray, sm: np.ndarray, matched: np.ndarray, n_labels: int
     return out
 
 
+def by_recording(cand: Dict[str, np.ndarray], meta: Dict[str, object]) -> Optional[List[Dict[str, object]]]:
+    """Each recording's, then the whole split's: the memory's ranked-AP gap, and the candidates at 1-3 m on slots of 5 s
+    or more -- their share on a person, and the false positives on no one, those stage 2 takes for a person
+    (`PERSON_LIKE`) per 1,000 frames -- with both rankings' mean scores. None for a table replayed before recordings
+    were named."""
+    if "recordings" not in meta:
+        return None
+
+    def mean(x: np.ndarray) -> float:
+        return float(x.mean()) if len(x) else math.nan
+
+    distance = np.hypot(*cand["xy"].T)
+    old = (distance >= RANGE_EDGES_M[0]) & (distance < RANGE_EDGES_M[1]) & (cand["age"] >= AGE_EDGES_S[-1])
+    no_one = ~cand["matched"] & ~cand["beside"]
+    groups = [(name, cand["recording"] == r, meta["frames_by_recording"][r], meta["labels_by_recording"][r])
+              for r, name in enumerate(meta["recordings"])]
+    groups.append(("all", np.ones(len(old), dtype=bool), sum(meta["frames_by_recording"]), sum(meta["labels_by_recording"])))
+    rows = []
+    for name, here, frames, labels in groups:
+        s2, sm, matched = cand["s2"][here], cand["sm"][here], cand["matched"][here]
+        ap = (dict(stage2=ranked_ap(s2, matched, labels), whole=ranked_ap(sm, matched, labels)) if labels
+              else dict(stage2=math.nan, whole=math.nan))
+        cell, person = here & old, here & old & cand["matched"]
+        fp, like = cell & no_one, cell & no_one & (cand["s2"] >= PERSON_LIKE)
+        rows.append(dict(
+            recording=name, frames=int(frames), labels=int(labels), ranked_ap=dict(**ap, gap=ap["whole"] - ap["stage2"]),
+            old_slot=dict(n=int(cell.sum()), precision=mean(cand["matched"][cell].astype(float)),
+                          person=dict(n=int(person.sum()), stage2=mean(cand["s2"][person]), whole=mean(cand["sm"][person])),
+                          fp_on_no_one=dict(n=int(fp.sum()), stage2=mean(cand["s2"][fp]), whole=mean(cand["sm"][fp])),
+                          person_like=dict(n=int(like.sum()), per_1000_frames=1000.0 * like.sum() / frames if frames else math.nan,
+                                           stage2=mean(cand["s2"][like]), whole=mean(cand["sm"][like])))))
+    return rows
+
+
+def fold_networks(stored: Dict[str, object]) -> List[Path]:
+    """The fold networks a memory trained on, from its stored arguments -- strings, so the list comes back as its repr,
+    `"[WindowsPath('...'), ...]"`; none for a memory trained without folds."""
+    return [Path(p) for p in re.findall(r"Path\('([^']*)'\)", str(stored.get("fold_stage2")))]
+
+
 def save_table(path: Path, cand: Dict[str, np.ndarray], meta: Dict[str, object]) -> None:
     """The candidate table and the replay's facts, so a reading can be redone without replaying."""
     np.savez_compressed(path, **cand, _meta=np.array(json.dumps(meta)))
@@ -238,15 +288,23 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
     its place in the sensor's and the room's frame, its backing slot's age, whether it sits in a gap of its own label
     source and, with `--other-labels`, whether the other source labels a person there."""
     import torch
-    from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset
+    from takheliped.datasets.sixth_sense_dataset import SIXTH_SENSE_PARTITIONS, SixthSense_Dataset
     from train_takheliped import (DATASETS, detect_device, evaluate, evaluation_segments, is_inclusive, load_split, object_memory,
-                                  reads_candidate_features, score_detections, without_features)
+                                  out_of_fold_train, reads_candidate_features, score_detections, without_features)
 
     device, _ = detect_device()
     spec = DATASETS[args.dataset]
     checkpoint = torch.load(args.memory, map_location=device, weights_only=False)
     stored = checkpoint.get("args", {})
-    split = load_split(args.split, 0, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
+    folds = fold_networks(stored)
+    out_of_fold = args.split == "train" and bool(folds)
+    if out_of_fold:
+        split, _, _ = out_of_fold_train(folds, 0, device, args.frog_mode, spec, is_inclusive(stored))
+    else:
+        split = load_split(args.split, 0, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
+    names = list(SIXTH_SENSE_PARTITIONS[args.frog_mode][args.split])
+    if len(names) != len(split.lengths):
+        raise SystemExit(f"the {args.split} split holds {len(split.lengths)} recordings and the partition names {len(names)}")
     if not reads_candidate_features(stored):
         split = without_features(split)
     frames: dict = {}
@@ -281,6 +339,11 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
                                    split=args.split, frames=len(frames["index"]), labels=int(sum(len(g) for _, _, g in frames["candidates"])),
                                    candidates=int(len(fp)), coasting_reports=coasting, ap=dict(stage2=base["ap"], whole=whole["ap"]),
                                    peak_f1=dict(stage2=base["peak_f1"], whole=whole["peak_f1"]), other_labels=args.other_labels)
+    frame_recording = np.searchsorted(offsets, np.asarray(frames["index"]), side="right") - 1
+    meta.update(recordings=names, out_of_fold=out_of_fold,
+                frames_by_recording=np.bincount(frame_recording, minlength=len(names)).tolist(),
+                labels_by_recording=np.bincount(frame_recording, weights=[len(g) for _, _, g in frames["candidates"]],
+                                                minlength=len(names)).astype(int).tolist())
     if args.other_labels:
         same = SixthSense_Dataset(split=args.split, partition=args.frog_mode, view="crop", verbose=False,
                                   labels="sensor" if args.dataset == "sixth-sense-tracker" else None)
@@ -347,6 +410,7 @@ def reading(cand: Dict[str, np.ndarray], meta: Dict[str, object]) -> Dict[str, o
         split["without_top_cells"][str(k)] = dict(n=int((~keep).sum()), gap=ranked_ap(cand["sm"][keep], matched[keep], n_labels)
                                                   - ranked_ap(cand["s2"][keep], matched[keep], n_labels))
     result["gap_split"] = split
+    result["by_recording"] = by_recording(cand, meta)
     result["mean_score"] = {name: dict(stage2=float(cand["s2"][mask].mean()), whole=float(cand["sm"][mask].mean()), n=int(mask.sum()))
                             for name, mask in (("person", matched), ("beside a person", cand["beside"]),
                                                ("on no one", fp & ~cand["beside"]), ("false positive in a gap", cand["gap"]))
@@ -391,6 +455,16 @@ def report(result: Dict[str, object], printed_shares: Sequence[str] = ("0.1", "1
         print(f"  left without the false positives, by {column}: " + "; ".join(f"{c} ({v['n']}) {v['gap'] * 100:+.2f}" for c, v in cats.items()), flush=True)
     print("  left without the false positives in the memory's top room cells: "
           + "; ".join(f"top {k} ({v['n']}) {v['gap'] * 100:+.2f}" for k, v in g["without_top_cells"].items()), flush=True)
+    if result.get("by_recording"):
+        print(f"by recording, at 1-3 m on slots of {AGE_EDGES_S[-1]:g} s or more: frames, ranked-AP gap; candidates, share on a "
+              f"person; people's score; false positives on no one and their score; those stage 2 scores >= {PERSON_LIKE:g} "
+              "per 1000 frames and their score (stage 2 -> whole)", flush=True)
+        for row in result["by_recording"]:
+            o = row["old_slot"]
+            p, f, like = o["person"], o["fp_on_no_one"], o["person_like"]
+            print(f"  {row['recording']}: {row['frames']}, {row['ranked_ap']['gap'] * 100:+.2f} pp; {o['n']}, {o['precision']:.0%}; "
+                  f"{p['stage2']:.3f} -> {p['whole']:.3f}; {f['n']}, {f['stage2']:.3f} -> {f['whole']:.3f}; "
+                  f"{like['n']} = {like['per_1000_frames']:.1f}, {like['stage2']:.3f} -> {like['whole']:.3f}", flush=True)
 
 
 def main(argv=None) -> int:
@@ -404,7 +478,8 @@ def main(argv=None) -> int:
                          "the full circle against OptiTrack (test only, no --other-labels), or the full circle read inside "
                          "the camera's window on either source (no --other-labels)")
     ap.add_argument("--frog-mode", choices=PARTITIONS, default="official", help="the partition")
-    ap.add_argument("--split", choices=("val", "test"), default="test")
+    ap.add_argument("--split", choices=("train", "val", "test"), default="test",
+                    help="train is read as the memory trained on it: out of fold, from its own fold networks, when it trained so")
     ap.add_argument("--other-labels", choices=("optitrack", "sensor"), default=None,
                     help="also read the other label source on the same frames (OptiTrack exists on the test recording only)")
     ap.add_argument("--max-streams", type=int, default=32)
