@@ -323,7 +323,7 @@ The per-dataset parameters themselves have one home, `DatasetSpec` in `utils/tra
 
 Sixth-Sense trains on the head camera's 64-ray crop, since its training labels exist only there, and the same weights are read three ways on the one test recording.
 - **The full circle**, OptiTrack's people on all 360 rays, with the wrap on: the headline, and the scope of the authors' figures.
-- **The full circle scored inside the camera's window**: how the authors' released model is read on the crop (44.94%), so this is the crop comparison that holds.
+- **The full circle scored inside the camera's window**: how the authors' released model is read on the crop (44.94%; 64.53% without the stalled rows), so this is the crop comparison that holds.
   The labels kept must number the crop view's 2,902, which `sixth_sense_window.py` checks.
   `score --dataset sixth-sense-window` reads the same figure from the scorer (2026-12-04), and a memory trained on that view sees the full circle in training as well.
 - **The crop as input**: the training view. The memory loses 6-17 pp here because the head pans, which a fixed laser never does: a person who left the window starts a new slot when they come back, a fixed object comes back to its own, and the memory reads an old slot as a person. Taking the false positives on slots of 5 s and over out of both rankings closes the loss on every seed (`performance-log.md`, phase 4, 2026-12-04); fed only the window's candidates in the plain room frame it loses the same (26.35%).
@@ -331,6 +331,9 @@ Sixth-Sense trains on the head camera's 64-ray crop, since its training labels e
 
 Val and test are labelled by different systems, the body tracker and OptiTrack, and both models drop between them: the authors' model from 76.01% to 44.94% on the crop, this project's stage 2 from 82.44% to 38.44%.
 So a Sixth-Sense val number says little about its test, for either detector.
+
+**A Sixth-Sense test number also names its test** (2026-12-06). As released, the test recording's first 1,401 rows hold a stalled front laser, one scan repeated while the robot drives (`data-model.md`), and the same weights read up to 34 pp apart on it and on the loader's stall variants (`performance-log.md`).
+So a figure says whether it is as released or on a variant; `-sanitized` and `-stall-unscored` read within 1 pp of each other and may stand for one another, the released test and either variant may not.
 OptiTrack's test labels also leave a person unlabelled whenever their marker is lost -- one of the three on 37.9% of rows -- and the head camera's tracker labels them, so a detection on them is a false positive under OptiTrack (`dataset-properties.md`, 2026-12-04).
 
 ## A tracker must be fed every frame, not the frames you happen to score

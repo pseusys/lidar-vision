@@ -566,7 +566,8 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   circle's seed-1 loss (-4.9 to +2.3). It is not the people's motion: the marked people are the most predictable of
   the four datasets (`dataset-properties.md`). On the test crop stage 2 has a candidate on 84.7% of the people -- the
   ceiling a perfect ranking of them reaches, against 38.44 / 25.92% -- so everything below it is ranking.
-- **Feeding the memory more does not fix it** (seed 1, 2026-12-05; tables in `CHANGELOG.md`). Read inside the
+- **With the frozen rows in, feeding the memory more did not fix it** (seed 1, 2026-12-05; tables in `CHANGELOG.md`;
+  without them the memory fed the full circle gains, two bullets down). Read inside the
   camera window, against stage 2 alone: the memory reading stage 2's decoder features loses 10.4 pp (on fold network
   0; featureless 6.2), and a memory fed the full circle, its loss inside the window, loses 12.5 (phase 4's 9.6). Both
   gain outside the window (+5.2, +4.9) and on the full circle (+2.7, +1.3 -- phase 4's seed-1 circle loss, -5.1,
@@ -583,8 +584,28 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   tracker -0.55, `balanced` -2.80, `geometry-balanced` -0.27), the memory fed the full circle gains inside the window
   (+4.44, tracker +5.49), and stage 2 rises 13-18 pp. Seed 1's remaining loss sits in false positives past 3 m. On
   the `geometry-balanced` test the held-out corridor day gains +2.50 pp and the lab recording loses -23.18. **Every
-  Sixth-Sense test figure above includes the frozen rows**; the figures here are ranked AP over saved tables, not
-  `score`'s.
+  Sixth-Sense test figure above includes the frozen rows**; the figures here are ranked AP over saved tables, and
+  `score` reads them within 0.5 pp (next bullet).
+- **Every Sixth-Sense test figure without the stalled rows** (`score`, 85 jobs, 2026-12-06, no training; tables in
+  `CHANGELOG.md`, files in `results/sixth_sense_stall/`). The loader's two stall variants (`data-model.md`) read
+  alike -- stage 2 to 0.001 pp, the memory within 1 pp -- so `-sanitized` stands for both. Three seeds, mean +- sd,
+  released -> sanitized:
+
+  | view | whole, AP 0.5 m | stage 2 alone | memory gain |
+  | --- | ---: | ---: | ---: |
+  | wrapped circle vs OptiTrack | 63.95 +- 4.64 -> **72.18 +- 3.65** | 62.35 +- 1.51 -> 69.36 +- 2.77 | +1.60 -> +2.82 |
+  | camera crop vs OptiTrack | 29.62 +- 3.82 -> 50.25 +- 2.64 | 40.07 +- 1.71 -> 54.59 +- 2.15 | -10.45 -> -4.34 |
+  | camera crop vs the tracker | 41.57 +- 4.76 -> 69.19 +- 1.41 | 55.45 +- 1.66 -> 73.07 +- 2.35 | -13.88 -> -3.87 |
+
+  Seed 1 keeps its crop loss (-9.73; tracker -8.05), the false positives past 3 m; seeds 0 and 2 lose 1-2 pp. At one
+  seed each (1, phase 4's worst): **the memory trained on the full circle gains inside the camera window**, +3.84
+  (63.43%) and +5.06 on the tracker's labels, where phase 4's memory on the same wrapped stage 2 loses -8.52 / -11.82,
+  and reads 78.11% over the full circle (phase 4's 68.26%); the decoder features add 1.2-3.2 pp on the crop and 0.25
+  on the circle; `balanced` loses -3.24 on the crop and gains +4.14 on the circle; `geometry-balanced` loses -1.01.
+  **The authors' model** reads 64.53% inside the window (44.94% as released) and 71.68% on the circle (63.98%): on the
+  circle the whole detector's 72.18 +- 3.65 is level with it, and inside the window the full-circle memory's 63.43% at
+  one seed is 1.1 pp under it. The variants do not change the CPU cost (the circle's 21.01 ms against their 5.49 ms,
+  below). Which variant reports the test is the owner's call (`TODO.md`).
 - **Training shows the memory person-like fixed objects, and it pushes them down below a stage-2 score of 0.95**
   (seed 1, same day): replayed over every training recording, out of fold as it trained, it meets 99 a 1,000 frames on
   old slots at 1-3 m and takes them from 0.83 to 0.17 (val 0.80 -> 0.21). The same replay read the test lab as holding

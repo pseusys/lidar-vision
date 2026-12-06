@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both (2026-12-05)
+## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both: they agree within 1 pp, the memory's crop loss closes on two seeds of three, and the memory trained on the full circle gains inside the camera window (2026-12-05 / 06)
 
-*keywords: item 186, STALL_S, stalled laser, stalled_rows, stalled_raw_rows, partition_stall, STALL_VARIANTS, PARTITION_NAMES, recordings_of, scored_rows, official-sanitized, official-stall-unscored, sixth_sense_baseline --partition, queue_sixth_sense_stall, results/sixth_sense_stall, placed_labels*
+*keywords: item 186, STALL_S, stalled laser, stalled_rows, stalled_raw_rows, partition_stall, STALL_VARIANTS, PARTITION_NAMES, recordings_of, scored_rows, official-sanitized, official-stall-unscored, sixth_sense_baseline --partition, queue_sixth_sense_stall, results/sixth_sense_stall, placed_labels, re-scored 2026-12-06, circle 72.18, crop 50.25, tracker 69.19, window-trained memory +3.84, authors 64.53 71.68*
 
 **The question** (owner, 2026-12-05: "Do you think we could try to 'sanitize' the dataset instead (remove the faulty
 records)? Also let's try your proposal"): the test recording's front laser is frozen for its first 140 s (the entry
@@ -74,7 +74,49 @@ trainer's (199) pass.
 **The re-scoring** (`queue_sixth_sense_stall.py`, no training): each released Sixth-Sense `score` job -- phase 4's three
 seeds on the crop, on the tracker's labels and on the wrapped circle; `balanced`; `geometry-balanced`; the
 window-trained memory; the features screen -- with only `--frog-mode` and `--out` changed: 42 figures on both variants,
-stage 2 alone included, plus the authors' model on the sanitized test. The results are added here when it ends.
+stage 2 alone included, plus the authors' model on the sanitized test.
+
+**Results** (2026-12-06, 85 jobs, none failed, 12 h 16 min, most of it the whole-detector jobs' teardown hang; files in
+`results/sixth_sense_stall/`, every figure in `table.md` beside them). Person AP at 0.5 m on every annotated frame;
+gain is the whole detector minus stage 2 alone. **The two variants read alike**: stage 2 alone the same to 0.001 pp on
+all 17 of its figures, as it must, since it reads each scan alone; the memory within 1 pp, `-stall-unscored` up to
+0.96 pp higher where the memory reads the circle (phase 4's memory inside the window on the tracker's labels), the
+frozen rows' context carried into the live rows. So the table gives `-sanitized`, released -> sanitized:
+
+| figure | stage 2 alone | whole | gain |
+| --- | --- | --- | --- |
+| phase 4, crop vs OptiTrack, seeds 0 / 1 / 2 | 38.44 / 41.84 / 39.94 -> 53.13 / 57.06 / 53.57 | 25.92 / 29.41 / 33.54 -> 50.93 / 47.33 / 52.48 | -12.52 / -12.43 / -6.40 -> -2.20 / -9.73 / -1.09 |
+| phase 4, crop vs the tracker, seeds 0-2 | 53.91 / 57.20 / 55.24 -> 71.76 / 75.77 / 71.66 | 36.28 / 42.93 / 45.50 -> 70.55 / 67.73 / 69.29 | -17.62 / -14.28 / -9.74 -> -1.21 / -8.05 / -2.37 |
+| phase 4, wrapped circle, seeds 0-2 | 60.91 / 63.93 / 62.21 -> 67.56 / 72.55 / 67.98 | 67.94 / 58.87 / 65.06 -> 75.49 / 68.26 / 72.80 | +7.03 / -5.06 / +2.85 -> +7.93 / -4.29 / +4.82 |
+| `balanced` s0: crop / tracker / circle | 40.93 / 56.43 / 60.01 -> 55.67 / 74.33 / 68.83 | 27.43 / 39.11 / 60.24 -> 52.43 / 73.02 / 72.97 | -13.50 / -17.32 / +0.23 -> -3.24 / -1.31 / +4.14 |
+| `geometry-balanced` s0, tracker | 64.62 -> 75.57 | 48.58 -> 74.56 | -16.04 -> -1.01 |
+| memory trained on the full circle, s1: window / window on the tracker / circle | 45.37 / 58.52 / 63.93 -> 59.59 / 74.58 / 72.55 | 32.83 / 42.65 / 65.24 -> 63.43 / 79.65 / 78.11 | -12.54 / -15.87 / +1.31 -> **+3.84 / +5.06 / +5.56** |
+| phase 4's memory on the same wrapped stage 2, s1: window / window on the tracker | the same | 35.82 / 44.87 -> 51.07 / 62.77 | -9.54 / -13.65 -> -8.52 / -11.82 |
+| the decoder-features memory on fold 0, s1: crop / tracker / circle | 41.84 / 53.31 / 63.94 -> 62.12 / 78.84 / 74.08 | 29.60 / 41.33 / 66.67 -> 57.45 / 78.34 / 75.77 | -12.24 / -11.98 / +2.73 -> -4.67 / -0.50 / +1.69 |
+| phase 4's featureless memory on fold 0, s1: crop / tracker / circle | the same | 30.46 / 41.73 / 61.85 -> 56.27 / 75.11 / 75.52 | -11.38 / -11.58 / -2.09 -> -5.85 / -3.72 / +1.44 |
+
+Three seeds, mean +- sd, released -> sanitized: the circle 63.95 +- 4.64 -> **72.18 +- 3.65** (stage 2 62.35 -> 69.36,
+gain +1.60 -> +2.82); the crop 29.62 +- 3.82 -> 50.25 +- 2.64 (stage 2 40.07 -> 54.59, gain -10.45 -> -4.34); the
+tracker's crop 41.57 +- 4.76 -> 69.19 +- 1.41 (stage 2 55.45 -> 73.07, gain -13.88 -> -3.87). The released means
+reproduce `memory/performance-log.md`'s to the digit, which checks the re-scores. The authors' model, this project's
+AP: inside the camera window 44.94 -> **64.53%**, on the circle 63.98 -> 71.68%; their own scorer, on the released
+file, stays 10.32%.
+
+**What it says.**
+- **The frozen rows were most of every Sixth-Sense loss**, as the saved tables estimated (ranked AP, the entry below,
+  within 0.5 pp of `score`). Seeds 0 and 2 lose 1-2 pp on the crop; **seed 1 keeps -9.73** (-8.05 on the tracker's
+  labels), its false positives past 3 m.
+- **The memory trained on the full circle is the one reading that gains inside the camera window**: +3.84 / +5.06 at
+  seed 1, phase 4's worst, where phase 4's memory on the same stage 2 loses -8.52 / -11.82; over the full circle it
+  reads 78.11% against phase 4's 68.26% at that seed. The entry "Feeding Sixth-Sense's memory more does not fix it"
+  concluded the opposite on the frozen rows. Inside the window, the reading that compares with the authors' crop
+  figure, its 63.43% is 1.1 pp under their 64.53%, at one seed.
+- **The decoder features add 1.2-3.2 pp on the crop** at seed 1 and 0.25 on the circle.
+- **The second partitions' losses close too**: `balanced` -3.24 on the crop and +4.14 on the circle, `geometry-balanced`
+  -1.01.
+- **The variant is the owner's call** (row 186): both read the same figures, so the choice is what they mean --
+  `-sanitized` the recording a working laser would have given, `-stall-unscored` the recording the robot had, its
+  stall unscored as DROW's unannotated scans are, and the one of the two that a stall in mid-recording does not refuse.
 
 ## Sixth-Sense's test recording has a frozen front laser for its first 140 s, and that is most of what set test apart: without those rows the memory's loss closes on two seeds of three, and the memory fed the full circle gains (2026-12-05)
 
