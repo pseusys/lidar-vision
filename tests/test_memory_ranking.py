@@ -1,4 +1,4 @@
-"""`utils/sixth_sense_ranking.py`: where the memory's ranking goes wrong on Sixth-Sense's crop.
+"""`utils/memory_ranking.py`: where the memory's ranking goes wrong -- first on Sixth-Sense's crop, then on any dataset.
 
 The rules it must keep: a candidate is on a person by a one-to-one pairing within the match radius that ignores scores,
 so both rankings are judged against the same truth; the head of a ranking is its top k, ties kept in candidate order;
@@ -15,8 +15,8 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
-import sixth_sense_ranking  # noqa: E402
-from sixth_sense_ranking import (band, by_category, columns, gap_split, head, head_precision, label_gap, load_table,  # noqa: E402
+import memory_ranking  # noqa: E402
+from memory_ranking import (band, by_category, columns, gap_split, head, head_precision, label_gap, load_table,  # noqa: E402
                                  match_candidates, moved, person_precision, profile, ranked_ap, room_cells, save_table,
                                  share_k, window_bearing_deg)
 
@@ -187,15 +187,15 @@ class TestTheWindowView:
             seen["dataset"] = args.dataset
             raise RuntimeError("stop")
 
-        monkeypatch.setattr(sixth_sense_ranking, "replay", replay)
+        monkeypatch.setattr(memory_ranking, "replay", replay)
         with pytest.raises(RuntimeError, match="stop"):
-            sixth_sense_ranking.main([*self.ARGS, "--dataset", dataset])
+            memory_ranking.main([*self.ARGS, "--dataset", dataset])
         assert seen["dataset"] == dataset
 
     def test_the_other_source_is_refused_there(self, capsys):
         """The other source's labels are placed from the crop, in the crop's frame; the window view's sit in the sensor's."""
         with pytest.raises(SystemExit):
-            sixth_sense_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--other-labels", "sensor"])
+            memory_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--other-labels", "sensor"])
         assert "crop's frame" in capsys.readouterr().err
 
 
@@ -211,20 +211,20 @@ class TestTheTrainingSplit:
             seen["split"] = args.split
             raise RuntimeError("stop")
 
-        monkeypatch.setattr(sixth_sense_ranking, "replay", replay)
+        monkeypatch.setattr(memory_ranking, "replay", replay)
         with pytest.raises(RuntimeError, match="stop"):
-            sixth_sense_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--split", "train"])
+            memory_ranking.main([*self.ARGS, "--dataset", "sixth-sense-window", "--split", "train"])
         assert seen["split"] == "train"
 
     def test_the_fold_networks_are_read_back_from_the_memory_s_stored_arguments(self):
         """A checkpoint stores its arguments as strings: the list of paths comes back as its repr."""
         stored = {"fold_stage2": "[WindowsPath('C:/r/fold0_s1/step2.pth'), WindowsPath('C:/r/fold1_s1/step2.pth')]"}
-        assert sixth_sense_ranking.fold_networks(stored) == [Path("C:/r/fold0_s1/step2.pth"), Path("C:/r/fold1_s1/step2.pth")]
-        assert sixth_sense_ranking.fold_networks({"fold_stage2": "[PosixPath('/r/fold0/s.pth')]"}) == [Path("/r/fold0/s.pth")]
+        assert memory_ranking.fold_networks(stored) == [Path("C:/r/fold0_s1/step2.pth"), Path("C:/r/fold1_s1/step2.pth")]
+        assert memory_ranking.fold_networks({"fold_stage2": "[PosixPath('/r/fold0/s.pth')]"}) == [Path("/r/fold0/s.pth")]
 
     @pytest.mark.parametrize("stored", [{}, {"fold_stage2": None}, {"fold_stage2": "None"}])
     def test_a_memory_trained_without_folds_has_none(self, stored):
-        assert sixth_sense_ranking.fold_networks(stored) == []
+        assert memory_ranking.fold_networks(stored) == []
 
 
 class TestByRecording:
@@ -244,38 +244,38 @@ class TestByRecording:
         return cand, meta
 
     def test_the_old_slots_near_the_sensor_by_recording(self):
-        a = sixth_sense_ranking.by_recording(*self.table())[0]
+        a = memory_ranking.by_recording(*self.table())[0]
         assert (a["recording"], a["frames"], a["labels"]) == ("a", 2000, 1)
         assert a["old_slot"]["n"] == 3 and a["old_slot"]["precision"] == pytest.approx(1 / 3)
         assert a["old_slot"]["person"] == dict(n=1, stage2=pytest.approx(0.9), whole=pytest.approx(0.8))
 
     def test_a_false_positive_beside_a_person_is_not_a_fixed_object(self):
-        fp = sixth_sense_ranking.by_recording(*self.table())[0]["old_slot"]["fp_on_no_one"]
+        fp = memory_ranking.by_recording(*self.table())[0]["old_slot"]["fp_on_no_one"]
         assert fp["n"] == 1 and fp["stage2"] == pytest.approx(0.8) and fp["whole"] == pytest.approx(0.85)
 
     def test_person_like_false_positives_are_counted_per_thousand_frames(self):
-        rows = sixth_sense_ranking.by_recording(*self.table())
+        rows = memory_ranking.by_recording(*self.table())
         assert rows[0]["old_slot"]["person_like"] == dict(n=1, per_1000_frames=pytest.approx(0.5), stage2=pytest.approx(0.8),
                                                           whole=pytest.approx(0.85))
         assert rows[1]["old_slot"]["person_like"]["n"] == 0 and rows[1]["old_slot"]["person_like"]["per_1000_frames"] == 0.0
 
     def test_the_memory_s_gap_is_read_per_recording(self):
-        rows = sixth_sense_ranking.by_recording(*self.table())
+        rows = memory_ranking.by_recording(*self.table())
         assert rows[0]["ranked_ap"] == dict(stage2=pytest.approx(1.0), whole=pytest.approx(0.5), gap=pytest.approx(-0.5))
 
     def test_a_recording_without_labels_has_no_ap(self):
-        rows = sixth_sense_ranking.by_recording(*self.table())
+        rows = memory_ranking.by_recording(*self.table())
         assert np.isnan(rows[1]["ranked_ap"]["stage2"]) and rows[1]["old_slot"]["n"] == 0
 
     def test_the_whole_split_closes_the_list(self):
-        whole = sixth_sense_ranking.by_recording(*self.table())[-1]
+        whole = memory_ranking.by_recording(*self.table())[-1]
         assert (whole["recording"], whole["frames"], whole["labels"]) == ("all", 2500, 1)
         assert whole["old_slot"]["person_like"]["per_1000_frames"] == pytest.approx(0.4)
 
     def test_a_table_without_recordings_is_read_without_it(self):
         cand, meta = self.table()
         del meta["recordings"]
-        assert sixth_sense_ranking.by_recording(cand, meta) is None
+        assert memory_ranking.by_recording(cand, meta) is None
 
 
 class TestTable:
@@ -293,3 +293,49 @@ class TestTable:
 @pytest.mark.parametrize("k", [0, 3])
 def test_head_handles_the_edges(k):
     assert head(np.array([0.1, 0.2, 0.3]), k).sum() == k
+
+
+class TestAnyDataset:
+    """The same reading on DROW, FROG and JRDB (owner, 2026-12-04: whether their memories also read an old slot as a
+    person): their lasers do not pan, so there is no camera window to place a candidate in, no second label source, and
+    their recordings are named by their place in the split."""
+
+    ARGS = ["--stage2", "s.pth", "--memory", "m.pth", "--out", "x.json"]
+
+    @pytest.mark.parametrize("dataset", ["drow", "frog", "jrdb"])
+    def test_it_replays_any_dataset(self, monkeypatch, dataset):
+        seen = {}
+
+        def replay(args):
+            seen["dataset"], seen["partition"] = args.dataset, args.frog_mode
+            raise RuntimeError("stop")
+
+        monkeypatch.setattr(memory_ranking, "replay", replay)
+        with pytest.raises(RuntimeError, match="stop"):
+            memory_ranking.main([*self.ARGS, "--dataset", dataset, "--frog-mode", "official-densified" if dataset == "drow" else "official"])
+        assert seen["dataset"] == dataset
+
+    @pytest.mark.parametrize("dataset", ["drow", "frog", "jrdb"])
+    def test_a_fixed_laser_has_no_window(self, dataset):
+        table = columns(TestColumns().cand(), dict(dataset=dataset))
+        assert "window" not in table and {"range", "slot_age", "where", "label_gap"} <= set(table)
+
+    @pytest.mark.parametrize("dataset", ["drow", "frog", "jrdb"])
+    def test_the_other_label_source_is_sixth_sense_s_alone(self, capsys, dataset):
+        with pytest.raises(SystemExit):
+            memory_ranking.main([*self.ARGS, "--dataset", dataset, "--other-labels", "sensor"])
+        assert "Sixth-Sense" in capsys.readouterr().err
+
+    def test_recordings_elsewhere_are_named_by_their_place_in_the_split(self):
+        assert memory_ranking.recording_names("drow", "official-densified", "test", 3) == ["recording 0", "recording 1", "recording 2"]
+
+    @pytest.mark.parametrize("dataset, partition", [("sixth-sense", "official"), ("sixth-sense-circle", "official-stall-unscored"),
+                                                    ("sixth-sense-window", "balanced")])
+    def test_sixth_sense_s_recordings_keep_their_names(self, dataset, partition):
+        from takheliped.datasets.sixth_sense_dataset import recordings_of
+        names = list(recordings_of(partition, "test"))
+        assert memory_ranking.recording_names(dataset, partition, "test", len(names)) == names
+
+    def test_a_sixth_sense_split_holding_other_recordings_is_refused(self):
+        with pytest.raises(SystemExit, match="recordings"):
+            memory_ranking.recording_names("sixth-sense", "official", "test", 2)

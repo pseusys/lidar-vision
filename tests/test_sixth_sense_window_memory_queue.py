@@ -59,10 +59,10 @@ def test_stage_2_alone_and_both_memories_are_read_inside_the_window_on_both_labe
 
 
 def test_the_new_memory_gets_the_window_reading_and_the_circle_s_ranking():
-    for script in ("sixth_sense_window.py", "sixth_sense_ranking.py"):
+    for script in ("sixth_sense_window.py", "memory_ranking.py"):
         jobs = [j for j in q.JOBS if j.cli[0] == script]
         assert [flag(j, "--memory") for j in jobs] == [str(q.WINDOW_MEMORY)] and Path(flag(jobs[0], "--stage2")) == q.STAGE2
-    ranking = next(j for j in q.JOBS if j.cli[0] == "sixth_sense_ranking.py")
+    ranking = next(j for j in q.JOBS if j.cli[0] == "memory_ranking.py")
     assert flag(ranking, "--dataset") == "sixth-sense-circle"
 
 

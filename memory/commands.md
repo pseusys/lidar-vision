@@ -490,9 +490,14 @@ python queue_sixth_sense_stall.py --list
 # labels are, with the wrapped stage 2 (no window column, no --other-labels: its candidates sit in the sensor's frame).
 # Every replay also reads recording by recording the candidates at 1-3 m on slots of 5 s or more (2026-12-05); --split
 # train replays the training recordings as the memory trained on them, out of fold from its own fold networks:
-python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --dataset sixth-sense-window --split train --out ../results/sixth_sense_by_recording_train_s1.json
-python sixth_sense_ranking.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_optitrack_s0.json
-python sixth_sense_ranking.py --from-table ../results/sixth_sense_ranking_test_optitrack_s0.npz --out ../results/sixth_sense_ranking_test_optitrack_s0.json
+python memory_ranking.py --stage2 <run>/step2_calibration.best.circular.pth --memory <step3a best> --dataset sixth-sense-window --split train --out ../results/sixth_sense_by_recording_train_s1.json
+python memory_ranking.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_optitrack_s0.json
+python memory_ranking.py --from-table ../results/sixth_sense_ranking_test_optitrack_s0.npz --out ../results/sixth_sense_ranking_test_optitrack_s0.json
+# The same reading on any dataset (2026-12-06; renamed from sixth_sense_ranking.py): a fixed laser has no window column
+# and no --other-labels, and its recordings are named by their place in the split. Phase 4's seed 0 of DROW, JRDB and
+# FROG, exactly as phase 4 scored them, one queue:
+python memory_ranking.py --stage2 <run>/step2_calibration.val_chosen.pth --memory <step3a best> --dataset drow --frog-mode official-densified --split test --out ../results/memory_ranking_drow_test_s0.json
+python queue_memory_ranking.py --list
 # The labels against OptiTrack's markers, the one source with identity (test only): each source's support in the scan,
 # OptiTrack's per-ray labels against its markers, the tracker against the markers in its own view, and the marked
 # people's paths (loads every split's crop; no network):

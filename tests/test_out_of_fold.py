@@ -246,7 +246,7 @@ def _candidates(frames=3, dim=5):
 
 class TestTheTrainingSplitOutOfFold:
     """The training split as the memory trains on it, loaded by one function, so a reading of what the memory saw in
-    training (`sixth_sense_ranking.py --split train`) loads the same candidates training did."""
+    training (`memory_ranking.py --split train`) loads the same candidates training did."""
 
     @staticmethod
     def _checkpoints(tmp_path, order=(0, 1)):

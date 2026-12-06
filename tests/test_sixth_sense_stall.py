@@ -190,7 +190,7 @@ class TestTheReaders:
             assert ds.scored_rows(0).tolist() == list(rows)
 
     def test_the_ranking_places_each_label_on_its_own_row(self):
-        from sixth_sense_ranking import placed_labels
+        from memory_ranking import placed_labels
         ds = SimpleNamespace(det_wp=[[np.array([[2.0, 0.0]]), np.array([[3.0, 0.0]])]], idet2iscan=[{0: 5, 1: 7}])
         placed = placed_labels(ds, np.array([100]))
         assert sorted(placed) == [105, 107] and placed[107][0, 1] == pytest.approx(3.0)

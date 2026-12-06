@@ -38,6 +38,28 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The memory's ranking split widened to every dataset, and read on DROW, FROG and JRDB at phase 4's seed 0 (2026-12-06)
+
+*keywords: item 185, memory_ranking.py, sixth_sense_ranking.py renamed, queue_memory_ranking.py, recording_names, CROPS, old slot as a person, memory_ranking_drow_test_s0, memory_ranking_jrdb_test_s0, memory_ranking_frog_test_s0*
+
+**The question** (owner, 2026-12-04, scheduled first 2026-12-06, before the rest of phase 4's open rows): on
+Sixth-Sense's crop the memory read an old slot as a person, and there old slots are seldom people. Do DROW's, FROG's
+and JRDB's memories lean on old slots the same way, and how much of their phase-4 gain (+15.5 / +4.8 / +4.8 pp) rests
+on them? A lever that fixes Sixth-Sense must not cost the others, and a gain resting on slot age alone breaks in any
+room whose fixed objects stage 2 takes for people.
+
+**The tool.** `sixth_sense_ranking.py` is renamed `memory_ranking.py`, since it is no longer Sixth-Sense's, and reads
+any dataset: `--dataset` takes every one the trainer knows; the window column is the crop's alone (`CROPS`), since a
+fixed laser has no camera window; `--other-labels` is refused off Sixth-Sense, which alone has a second label source;
+recordings elsewhere are named by their place in the split (`recording_names`); and the replay reads an inclusive
+memory as `score` does, with its class features (none of the three is one). The Sixth-Sense queues that called the
+old name call the new one; their result files keep their names. Tests first: 14 new in `tests/test_memory_ranking.py`
+(red before the code) and 4 in `tests/test_memory_ranking_queue.py`; with the neighbouring tests, 161 pass.
+
+**The run** (`queue_memory_ranking.py`, no training): phase 4's seed-0 score of each dataset on its released
+partition, replayed exactly -- DROW `official-densified`, JRDB, FROG `official`, smallest test first, every candidate
+cache already on disk. The results are added here when it ends.
+
 ## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both: they agree within 1 pp, the memory's crop loss closes on two seeds of three, and the memory trained on the full circle gains inside the camera window (2026-12-05 / 06)
 
 *keywords: item 186, STALL_S, stalled laser, stalled_rows, stalled_raw_rows, partition_stall, STALL_VARIANTS, PARTITION_NAMES, recordings_of, scored_rows, official-sanitized, official-stall-unscored, sixth_sense_baseline --partition, queue_sixth_sense_stall, results/sixth_sense_stall, placed_labels, re-scored 2026-12-06, circle 72.18, crop 50.25, tracker 69.19, window-trained memory +3.84, authors 64.53 71.68*

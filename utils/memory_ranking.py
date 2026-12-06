@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense: where the memory's ranking goes wrong on the camera's crop (owner, 2026-12-04).
+"""Where the memory's ranking goes wrong: first on Sixth-Sense's camera crop (owner, 2026-12-04), then on any dataset.
 
 On the crop the memory halves stage 2's false positives at 0.3, keeps peak F1 within 0-5 pp of stage 2's and never
 coasts, yet loses 6-17 pp of AP on every seed, partition and label source, while on the same recording's full circle
@@ -40,11 +40,18 @@ and reads:
    trained that way -- so whether training ever shows it a person-like fixed object on an old slot can be read
    against the test recording.
 
+**Any dataset reads the same** (owner, 2026-12-04; widened 2026-12-06): whether DROW's, FROG's and JRDB's memories
+also read an old slot as a person, and how much of their gain rests on old slots. Their lasers do not pan, so a
+candidate has no camera window to sit in (the window column is the crop's alone), there is no second label source
+(`--other-labels` is Sixth-Sense's), and their recordings are named by their place in the split.
+
 A replay writes its candidate table beside `--out` as `.npz`; `--from-table` reads one back instead of replaying.
 
-    python sixth_sense_ranking.py --stage2 ../checkpoints_three_horizon/sixth_sense_field_k5_enclose_s0/step2_calibration.best.pth \\
+    python memory_ranking.py --stage2 ../checkpoints_three_horizon/sixth_sense_field_k5_enclose_s0/step2_calibration.best.pth \\
         --memory ../checkpoints_three_horizon/sixth_sense_field_k5_enclose_oof_nofeat_long_slots64_stage3_s0/step3a_object_memory.best.pth \\
         --dataset sixth-sense --split test --other-labels sensor --out ../results/sixth_sense_ranking_test_s0.json
+    python memory_ranking.py --stage2 <run>/step2_calibration.val_chosen.pth --memory <step3a best> --dataset drow \\
+        --frog-mode official-densified --split test --out ../results/memory_ranking_drow_test_s0.json
 
 The replay is `train_takheliped.evaluate`'s, so its AP is checked against `score`'s before anything is read; the other
 source's labels are placed by recording and row, which is checked by placing this source's own labels the same way.
@@ -81,6 +88,20 @@ PERSON_LIKE = 0.5
 CIRCLE = "sixth-sense-circle"
 #: The full circle read inside the camera's window (`evaluate` keeps the candidates there): the sensor's frame, not the crop's.
 WINDOW_VIEWS = ("sixth-sense-window", "sixth-sense-window-tracker")
+#: The camera's crop as input: the only views whose candidates have a bearing off the crop's axis.
+CROPS = ("sixth-sense", "sixth-sense-tracker")
+
+
+def recording_names(dataset: str, partition: str, split: str, count: int) -> List[str]:
+    """The names of a split's `count` recordings: Sixth-Sense's files, checked against the replay's count, or elsewhere
+    each recording's place in the split."""
+    if not dataset.startswith("sixth-sense"):
+        return [f"recording {r}" for r in range(count)]
+    from takheliped.datasets.sixth_sense_dataset import recordings_of
+    names = list(recordings_of(partition, split))
+    if len(names) != count:
+        raise SystemExit(f"the {split} split holds {count} recordings and the partition names {len(names)}")
+    return names
 
 
 def match_candidates(xy: np.ndarray, gt: np.ndarray, radius: float = MATCH_RADIUS_M,
@@ -288,9 +309,9 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
     its place in the sensor's and the room's frame, its backing slot's age, whether it sits in a gap of its own label
     source and, with `--other-labels`, whether the other source labels a person there."""
     import torch
-    from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, recordings_of
     from train_takheliped import (DATASETS, detect_device, evaluate, evaluation_segments, is_inclusive, load_split, object_memory,
-                                  out_of_fold_train, reads_candidate_features, score_detections, without_features)
+                                  out_of_fold_train, reads_candidate_features, score_detections, with_class_features,
+                                  without_features)
 
     device, _ = detect_device()
     spec = DATASETS[args.dataset]
@@ -302,11 +323,11 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
         split, _, _ = out_of_fold_train(folds, 0, device, args.frog_mode, spec, is_inclusive(stored))
     else:
         split = load_split(args.split, 0, args.stage2, device, args.frog_mode, spec, is_inclusive(stored))
-    names = list(recordings_of(args.frog_mode, args.split))
-    if len(names) != len(split.lengths):
-        raise SystemExit(f"the {args.split} split holds {len(split.lengths)} recordings and the partition names {len(names)}")
+    names = recording_names(args.dataset, args.frog_mode, args.split, len(split.lengths))
     if not reads_candidate_features(stored):
         split = without_features(split)
+    if is_inclusive(stored):                                        # as `score` reads an inclusive memory
+        split = with_class_features(split, int(stored["memory_classes"]))
     frames: dict = {}
     evaluate(object_memory(checkpoint, split.data.features.shape[-1]).to(device), split, device, 1, args.max_streams,
              evaluation_segments(split, 0, 0, 0), frames_out=frames, compute_metrics=False, spec=spec)
@@ -345,6 +366,7 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
                 labels_by_recording=np.bincount(frame_recording, weights=[len(g) for _, _, g in frames["candidates"]],
                                                 minlength=len(names)).astype(int).tolist())
     if args.other_labels:
+        from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset
         same = SixthSense_Dataset(split=args.split, partition=args.frog_mode, view="crop", verbose=False,
                                   labels="sensor" if args.dataset == "sixth-sense-tracker" else None)
         own = placed_labels(same, offsets)
@@ -362,11 +384,11 @@ def replay(args) -> Tuple[Dict[str, np.ndarray], Dict[str, object]]:
 
 
 def columns(cand: Dict[str, np.ndarray], meta: Dict[str, object]) -> Dict[str, np.ndarray]:
-    """The categories each candidate is read by; the full circle has no window to place it in, and the window view's
-    candidates sit in the sensor's frame, not the crop's."""
+    """The categories each candidate is read by; only the crop places a candidate off its axis -- the full circle and a
+    fixed laser have no window, and the window view's candidates sit in the sensor's frame, not the crop's."""
     fp = ~cand["matched"]
     distance = np.hypot(*cand["xy"].T)
-    table = {} if meta["dataset"] in (CIRCLE, *WINDOW_VIEWS) else dict(window=np.array([band(b, WINDOW_EDGES_DEG) for b in window_bearing_deg(cand["xy"])]))
+    table = dict(window=np.array([band(b, WINDOW_EDGES_DEG) for b in window_bearing_deg(cand["xy"])])) if meta["dataset"] in CROPS else {}
     table.update(range=np.array([band(r, RANGE_EDGES_M) for r in distance]),
                  slot_age=np.array(["none" if math.isnan(a) else band(a, AGE_EDGES_S) for a in cand["age"]]),
                  where=np.where(cand["matched"], "person", np.where(cand["beside"], "beside a person", "on no one")),
@@ -468,15 +490,15 @@ def report(result: Dict[str, object], printed_shares: Sequence[str] = ("0.1", "1
 
 
 def main(argv=None) -> int:
-    from train_takheliped import PARTITIONS
+    from train_takheliped import DATASETS, PARTITIONS
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage2", type=Path)
     ap.add_argument("--memory", type=Path)
-    ap.add_argument("--dataset", choices=("sixth-sense", "sixth-sense-tracker", CIRCLE, *WINDOW_VIEWS), default="sixth-sense",
-                    help="the crop on its default labels (OptiTrack on test), the crop on the head camera's tracker everywhere, "
-                         "the full circle against OptiTrack (test only, no --other-labels), or the full circle read inside "
-                         "the camera's window on either source (no --other-labels)")
+    ap.add_argument("--dataset", choices=sorted(DATASETS), default="sixth-sense",
+                    help="any dataset; on Sixth-Sense the crop on its default labels (OptiTrack on test), the crop on the head "
+                         "camera's tracker everywhere, the full circle against OptiTrack (test only, no --other-labels), or "
+                         "the full circle read inside the camera's window on either source (no --other-labels)")
     ap.add_argument("--frog-mode", choices=PARTITIONS, default="official", help="the partition")
     ap.add_argument("--split", choices=("train", "val", "test"), default="test",
                     help="train is read as the memory trained on it: out of fold, from its own fold networks, when it trained so")
@@ -493,6 +515,8 @@ def main(argv=None) -> int:
     else:
         if not (args.stage2 and args.memory):
             ap.error("--stage2 and --memory are needed to replay (or give --from-table)")
+        if args.other_labels and not args.dataset.startswith("sixth-sense"):
+            ap.error("--other-labels is Sixth-Sense's alone: no other dataset has a second label source")
         if args.dataset == CIRCLE and (args.other_labels or args.split != "test"):
             ap.error("the circle is labelled on the test recording alone, by OptiTrack alone")
         if args.dataset in WINDOW_VIEWS and args.other_labels:

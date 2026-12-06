@@ -11,7 +11,7 @@ memories then differ in the features alone.
 Seed 1, the seed still losing inside the camera window (-9.5 pp) and on the full circle (-5.1 pp); seeds 0 and 2 are
 near even there and could not show a fix. Each of the three is read on the crop (OptiTrack and the head camera's
 tracker), on the full circle with fold 0 wrapped round it, inside the camera window of the full circle
-(`sixth_sense_window.py`), and split by `sixth_sense_ranking.py` on the crop and on the circle.
+(`sixth_sense_window.py`), and split by `memory_ranking.py` on the crop and on the circle.
 
     python queue_sixth_sense_features.py --list
     python queue_sixth_sense_features.py
@@ -61,7 +61,7 @@ def ranking(view: str, what: str, memory, needs: tuple) -> Job:
     crop = view == "test_optitrack"
     out = RESULTS / f"sixth_sense_ranking_fold0_{view}_{what}_s{SEED}.json"
     return Job(name=out.stem, outputs=(out,), needs=needs if crop else (STAMP.name, *needs),
-               cli=("sixth_sense_ranking.py", "--stage2", str(FOLD0 if crop else FOLD0_CIRCULAR), "--memory", str(memory),
+               cli=("memory_ranking.py", "--stage2", str(FOLD0 if crop else FOLD0_CIRCULAR), "--memory", str(memory),
                     "--dataset", "sixth-sense" if crop else "sixth-sense-circle", "--split", "test",
                     *(("--other-labels", "sensor") if crop else ()), "--out", str(out)))
 

@@ -40,7 +40,7 @@ def test_one_seed_the_one_still_losing_inside_the_window_and_on_the_circle():
 
 
 def test_every_reading_is_served_by_fold_0():
-    readings = [j for j in q.JOBS if j.cli[0] in ("train_takheliped.py", "sixth_sense_window.py", "sixth_sense_ranking.py")
+    readings = [j for j in q.JOBS if j.cli[0] in ("train_takheliped.py", "sixth_sense_window.py", "memory_ranking.py")
                 and j is not q.MEMORY_JOB]
     assert readings and all(Path(flag(j, "--stage2")) in (q.FOLD0, q.FOLD0_CIRCULAR) for j in readings)
 
@@ -55,7 +55,7 @@ def test_stage_2_alone_and_both_memories_are_read_on_the_crop_the_tracker_and_th
 
 
 def test_both_memories_get_the_window_reading_and_the_ranking_split():
-    for script in ("sixth_sense_window.py", "sixth_sense_ranking.py"):
+    for script in ("sixth_sense_window.py", "memory_ranking.py"):
         memories = sorted(flag(j, "--memory") for j in q.JOBS if j.cli[0] == script)
         assert set(memories) == {str(q.FEATURES), str(q.FEATURELESS)}
 

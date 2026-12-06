@@ -56,7 +56,7 @@ WINDOW = Job(name=WINDOW_OUT.stem, outputs=(WINDOW_OUT,), needs=(CALIBRATION.nam
              cli=("sixth_sense_window.py", "--stage2", str(STAGE2), "--memory", str(WINDOW_MEMORY), "--out", str(WINDOW_OUT)))
 RANKING_OUT = RESULTS / f"sixth_sense_ranking_window_memory_circle_test_s{SEED}.json"
 RANKING = Job(name=RANKING_OUT.stem, outputs=(RANKING_OUT,), needs=(CALIBRATION.name,),
-              cli=("sixth_sense_ranking.py", "--stage2", str(STAGE2), "--memory", str(WINDOW_MEMORY), "--dataset", "sixth-sense-circle",
+              cli=("memory_ranking.py", "--stage2", str(STAGE2), "--memory", str(WINDOW_MEMORY), "--dataset", "sixth-sense-circle",
                    "--split", "test", "--out", str(RANKING_OUT)))
 JOBS = [*STAMPS, MEMORY_JOB, CALIBRATION, *SCORES, WINDOW, RANKING]
 

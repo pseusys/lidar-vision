@@ -557,7 +557,7 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   loses 16.0 pp on test** while gaining 3.9 on val, as on every split. The memory's loss on Sixth-Sense is therefore
   neither the leak nor the geometry: it is the memory's own, on this sensor's test.
 - **Why the memory loses on the crop: it reads an old slot as a person, and on the crop old slots are seldom people**
-  (measured 2026-12-04, no training, `utils/sixth_sense_ranking.py`; the tables are in `CHANGELOG.md`). The head
+  (measured 2026-12-04, no training, `utils/memory_ranking.py`; the tables are in `CHANGELOG.md`). The head
   pans, so a person stays in the crop a median 1-1.5 s and 18% of test's people sit on slots 5 s or older (71-72% on
   the full circle), while a fixed object is found where its slot left it: at 1-3 m test's old-slot candidates are
   16-18% people (full circle 46-50%, val 36%), and stage 2 scores their false positives 0.71 on average (val 0.255).
