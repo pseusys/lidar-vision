@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
@@ -16,8 +17,8 @@ if str(UTILS) not in sys.path:
 
 from types import SimpleNamespace  # noqa: E402
 
-from class_confusion import (beam_mass, class_places, confusion, frame_recordings, outcomes_by_range,  # noqa: E402
-                             outcomes_by_view, share_beside, val_thresholds, view_of, within_range_ap)
+from class_confusion import (FEW_BEAMS, beam_mass, class_places, confusion, frame_recordings, objects_by_range,  # noqa: E402
+                             outcomes_by_range, outcomes_by_view, share_beside, val_thresholds, view_of, within_range_ap)
 from train_takheliped import OPERATING_THRESHOLD  # noqa: E402
 
 PED, WC, WA, NONE = 0, 1, 2, 3
@@ -205,6 +206,42 @@ class TestBeamMass:
         scan, probs = self.frame((0.0, 0.0, 1.0), (0.9, 0.0, 0.0))
         mass, objects = beam_mass([(scan, probs)], [labels(wa=[(0.0, 20.0)])], ANGLES, (0.35, 0.6, 0.4))
         assert objects[WA] == 0 and np.isnan(mass[WA]).all()
+
+
+class TestObjectsByRange:
+    """Per class and range band: how many beams the class's label radius takes in on each object -- the beams its
+    targets train -- and what the softmax puts on them, so a class that fades with range shows whether it is short of
+    beams or misread on the beams it has."""
+
+    RADII = (0.35, 0.6, 0.4)
+
+    @staticmethod
+    def frame(r, beams, probs_on=(0.0, 0.1, 0.6)):
+        scan = np.full(N_BEAMS, 29.99)
+        scan[beams] = r
+        probs = np.zeros((N_BEAMS, 3), np.float32)
+        probs[beams] = probs_on
+        return scan, probs
+
+    def test_each_object_counts_its_beams_in_its_band_and_its_mass_where_it_has_one(self):
+        frames = [self.frame(1.0, slice(223, 228)), self.frame(5.0, slice(225, 226)), self.frame(9.0, slice(0, 0))]
+        ahead = float(ANGLES[225])
+        labs = [labels(wa=[(r * -np.sin(ahead), r * np.cos(ahead))]) for r in (1.0, 5.0, 9.0)]
+        out = objects_by_range(frames, labs, ANGLES, self.RADII, (2.0, 4.0, 7.0))["walker"]
+        assert (out["<2"]["objects"], out["<2"]["beams"], out["<2"]["few_beams"]) == (1, 5.0, 0.0)
+        assert (out["4-7"]["objects"], out["4-7"]["beams"], out["4-7"]["few_beams"]) == (1, 1.0, 1.0)
+        assert (out[">=7"]["objects"], out[">=7"]["beams"], out[">=7"]["few_beams"]) == (1, 0.0, 1.0)
+        assert out["<2"]["mass"] == pytest.approx({"background": 0.3, "pedestrian": 0.0, "wheelchair": 0.1, "walker": 0.6})
+        assert np.isnan(out[">=7"]["mass"]["walker"]) and out["2-4"]["objects"] == 0
+
+    def test_beams_outside_the_class_radius_are_not_the_objects(self):
+        ahead = float(ANGLES[225])
+        out = objects_by_range([self.frame(3.0, slice(225, 226))], [labels(wa=[(3.6 * -np.sin(ahead), 3.6 * np.cos(ahead))])],
+                               ANGLES, self.RADII, (2.0, 4.0, 7.0))["walker"]
+        assert out["2-4"]["beams"] == 0.0 and out["2-4"]["few_beams"] == 1.0
+
+    def test_few_means_at_most_two_beams(self):
+        assert FEW_BEAMS == 2
 
 
 class TestShareBeside:
