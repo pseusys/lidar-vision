@@ -584,6 +584,10 @@ cd utils && ../.venv/Scripts/python.exe class_confusion.py --stage2 ../checkpoin
 # No network: in which places, at what range and (not for persons) in which views one class's labels lie on each split
 # of a DROW partition.
 cd utils && ../.venv/Scripts/python.exe class_confusion.py --dataset drow --frog-mode balanced --places --out ../results/walker_places_balanced.json
+# Every phase-4 DROW stage 2 (five official seeds, the repartitions' seed 0) read that way on its annotated partition,
+# with --train: each class's objects, beams, few-beam share and softmax mass by range band on test and on its own
+# training split (objects_by_range). Minutes a job, no training; launch detached (long-running-tasks.md).
+python queue_drow_walkers.py --list
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)

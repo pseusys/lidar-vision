@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's walker past 2 m: the instrument built and merged, every phase-4 DROW stage 2 queued (2026-12-07)
+
+*keywords: item 187, objects_by_range, objects_text, FEW_BEAMS, class_confusion.py --train, queue_drow_walkers.py, walker_range_drow_softmax_k5_transplant_roll30_densified*
+
+**Why** (the owner, 2026-12-07, on row 180's answer: "we should queue actually measuring the walkers after this
+queue as well"; the pick: "I agree with your pick"): stage 2 finds DROW's walkers within 2 m on every split and loses
+them past it, and why is not measured. (a) the cause, then (b) the walker per range band on every split and seed.
+
+**The instrument** (built in the `walker-range` worktree beside the row-186 queue, merged after it):
+`class_confusion.py`'s `objects_by_range` reads, per class and range band, how many labelled objects there are, how
+many beams each label's radius takes in (mean, and the share with `FEW_BEAMS` = 2 or fewer), and where the softmax
+puts its mass on them -- background or each class. `--train` reads the training split too, after test, so a walker
+fit in training past 2 m and lost on test (a class that does not carry) is told from one missed in training as well
+or short of beams (one stage 2 cannot read there). `queue_drow_walkers.py` reads every phase-4 DROW stage 2 that
+way -- the five `official` seeds and the repartitions' seed 0 -- each on its annotated partition, with the per-class
+AP's decode and the 2 / 4 / 7 m cuts. Tests first: 3 in `tests/test_class_confusion.py` (`TestObjectsByRange`) and 4
+in `tests/test_drow_walkers_queue.py`, red before the code; with the console check, 59 pass; ruff clean. Minutes a
+job, no training. **Docs**: `memory/commands.md`. **TODO**: row 187 built and queued.
+
 ## Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2: it gains on eight readings of nine, +2.37 +- 2.46 pp inside the camera window and +5.14 +- 2.49 on the circle (2026-12-07)
 
 *keywords: item 186 closed, queue_sixth_sense_window_seeds.py, window_memory, WindowMemory, sixth_sense_field_k5_enclose_window_oof_nofeat_long_slots64_stage3_s0, _s2, official-stall-unscored, sixth_sense_stall, window 58.99 4.40, tracker 76.12 3.61, circle 74.50 4.11, seed 0 -0.44, phase 4 -0.70 6.20, sixth_sense_ranking_window_memory_circle_test, person-like old slots 0.647, authors 64.53 71.68*
