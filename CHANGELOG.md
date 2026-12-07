@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Inside the camera window, seed 0's full-circle memory loses nothing new: its false positives cost what the other seeds' do, and its people get less lift; phase 4's seed-1 loss is old-slot false positives past 3 m, which the full-circle memory does not have (2026-12-07)
+
+*keywords: item 184, memory_ranking.py --dataset sixth-sense-window, sixth_sense_ranking_window_memory_window_test, sixth_sense_ranking_phase4_window_test, seed 0 -0.44, people carry 1.21, old-slot false positives 8.87 0.96, seed 1 past 3 m*
+
+**The question** (the owner, 2026-12-07: "if it's negative for any of the seeds, could you please let me know if it's
+expected in any way ... do we have a trustworthy explanation?"): the full-circle memory reads -0.44 pp inside the
+window at seed 0 and gains at seeds 1 and 2; phase 4's memory loses -7.86 there at seed 1. The circle's rankings
+(the entry below) read the circle, not the window. Here `memory_ranking.py --dataset sixth-sense-window` reads the
+window itself, no training, minutes a run: the full-circle memory at seeds 0-2 and phase 4's at seeds 0 and 1, each on
+its own wrapped stage 2, on `official-stall-unscored`. Each replay reproduces its `score` to the digit.
+
+| inside the window | ranked gap | carried by people on slots <1 / 1-5 / >=5 | gap without the false positives on slots <1 / 1-5 / >=5 | without those past 3 m | without the top 1 / 3 / 5 room cells | old slots, stage 2 -> memory: people / person-like false positives |
+| --- | ---: | --- | --- | ---: | --- | --- |
+| full-circle memory, seed 0 | **+0.00** | -0.70 / -0.21 / **+1.21** | -1.40 / +0.18 / +2.36 | +0.51 | +0.37 / +1.77 / +3.08 | 0.965 -> 0.926 / 0.892 -> 0.604 |
+| full-circle memory, seed 1 | +4.44 | +0.06 / +1.30 / **+3.23** | +3.06 / +3.93 / +5.40 | +3.14 | +6.49 / +7.05 / +7.17 | 0.975 -> 0.937 / 0.924 -> 0.608 |
+| full-circle memory, seed 2 | +3.63 | +0.34 / +0.64 / **+2.72** | +2.46 / +1.14 / +8.87 | +0.16 | +5.94 / +7.11 / +7.34 | 0.962 -> 0.916 / 0.901 -> 0.596 |
+| phase 4's memory, seed 0 | +3.44 | -0.88 / +0.49 / **+4.06** | +1.73 / +1.63 / +7.07 | +3.85 | +4.43 / +4.72 / +6.33 | 0.965 -> 0.967 / 0.892 -> 0.646 |
+| phase 4's memory, seed 1 | **-7.36** | -2.52 / -4.30 / -0.37 | -9.23 / -9.06 / **+1.51** | **+2.26** | -7.37 / -6.50 / -6.79 | 0.975 -> 0.947 / 0.924 -> 0.663 |
+
+**What it says.**
+- **Seed 0's dip is not a new failure.** Its false positives cost it what they cost the other seeds: those on old
+  slots 2.36 pp (seeds 1 and 2: 0.96 and 5.24), the five top room cells 3.08 (2.73, 3.71). What it lacks is the lift
+  on people: its people on old slots carry +1.21 pp against +3.23 and +2.72, and those just back in view -0.70. Phase
+  4's memory, on the same stage 2 and frames, lifts the same people by +4.06. So at seed 0 the full-circle memory
+  learned a weaker lift on people, a seed-level outcome of training; its val gain (+4.44 pp at its best epoch) was
+  larger than seed 2's (+3.37), so val did not foresee it.
+- **Phase 4's seed-1 loss is old-slot false positives past 3 m**, spread over the room rather than a few fixed
+  objects: without the false positives on old slots its -7.36 becomes +1.51, without those past 3 m +2.26, without
+  the top room cells it stays -6.5 to -7.4; its people on young slots sink beneath them (-2.52 / -4.30). The
+  full-circle memory on the same stage 2 and frames loses 0.96 to old-slot false positives, against phase 4's 8.87 --
+  training on the circle, where an old slot means what it means on a fixed laser, removed them. Why phase 4's seed-1
+  memory lifts them is not read; it is no longer the memory reported.
+- **Inside the window an old slot is no longer a bad sign, nor a good one**: with the circle as input, precision by
+  slot age is flat (5.3-6.9%) and 47-54% of the window's people sit on old slots, against the crop's falling 6.3 ->
+  4.3% and 17%.
+
+**TODO**: row 184 -- why seed 0 sits at -0.44 and seed 1's loss past 3 m are read; (c), the write-up, is left.
+
 ## DROW's walker past 2 m: the instrument built and merged, every phase-4 DROW stage 2 queued (2026-12-07)
 
 *keywords: item 187, objects_by_range, objects_text, FEW_BEAMS, class_confusion.py --train, queue_drow_walkers.py, walker_range_drow_softmax_k5_transplant_roll30_densified*
