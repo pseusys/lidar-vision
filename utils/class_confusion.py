@@ -36,6 +36,11 @@ of one recording found and every view of another missed.
     python class_confusion.py --stage2 ../checkpoints_three_horizon/<run>/step2_calibration.val_chosen.pth --dataset drow \\
         --frog-mode balanced --decode 0.5 1.0 1.2 --out ../results/class_confusion_<run>.json
 
+Each class's objects are also read band by band of range (`objects_by_range`): how many beams its label radius takes
+in on each -- the beams its targets train -- the share with two or fewer, and what the softmax puts on them. With
+`--train` the training split is read the same way, with its AP within each cut and where its labels go by range, so a
+class that fades with range on test shows whether stage 2 fit it there in training at all (2026-12-07).
+
 Val is read as a second held-out set as well, since a partition that moves a recording between val and test lets two
 models read the same labels without either having trained on them. And with no network, `--places` reads where one
 class's labels lie on each split of a DROW partition -- how many places hold them, at what range, and, for a class
@@ -78,6 +83,8 @@ USER_M = 0.8
 #: Along the ray through the user, an aid farther than this beyond or before them is ahead of them seen from behind or
 #: from the front; anything between is beside them.
 SIDE_M = 0.2
+#: An object whose label radius takes in this many beams or fewer is one the network barely sees.
+FEW_BEAMS = 2
 
 #: One pairing: `(label class, detection class, detection score, label xy)`; a class of `None` is "no label" or "nothing".
 Pair = Tuple[Optional[int], Optional[int], float, Optional[np.ndarray]]
@@ -254,6 +261,48 @@ def beam_mass(frames: Sequence[Tuple[np.ndarray, np.ndarray]], labels: Sequence[
         return sums / objects[:, None], objects
 
 
+def objects_by_range(frames: Sequence[Tuple[np.ndarray, np.ndarray]], labels: Sequence[Sequence[np.ndarray]], angles: np.ndarray,
+                     radii: Sequence[float], edges: Sequence[float] = RANGE_EDGES,
+                     names: Sequence[str] = DROW_CLASSES) -> Dict[str, Dict[str, Dict[str, object]]]:
+    """Per label class and range band, from frames `(ranges [N], probs [N, C])` of a softmax head: how many objects,
+    how many beams end within the class's label radius of each -- the beams its targets train, none counted for an
+    object no beam reaches -- the share with `FEW_BEAMS` or fewer, and `beam_mass` band by band over the objects with a
+    beam. A class that fades with range then shows whether it runs short of beams or is misread on the beams it has."""
+    bands, columns = _band_names(edges), ["background", *names[:len(radii)]]
+    beams = {(c, b): [] for c in range(len(radii)) for b in bands}
+    masses = {(c, b): [] for c in range(len(radii)) for b in bands}
+    for (scan, probs), labs in zip(frames, labels, strict=True):
+        ends = np.column_stack([scan * -np.sin(angles), scan * np.cos(angles)])
+        mass = np.column_stack([np.clip(1.0 - probs.sum(axis=1), 0.0, 1.0), probs])
+        for c, lab in enumerate(labs[:len(radii)]):
+            for xy in np.asarray(lab, np.float64).reshape(-1, 2):
+                band = bands[int(np.searchsorted(edges, np.hypot(*xy), side="right"))]
+                on = np.linalg.norm(ends - xy, axis=1) < radii[c]
+                beams[(c, band)].append(int(on.sum()))
+                if on.any():
+                    masses[(c, band)].append(mass[on].mean(axis=0))
+    out: Dict[str, Dict[str, Dict[str, object]]] = {}
+    for c in range(len(radii)):
+        out[names[c]] = {}
+        for band in bands:
+            n, m = np.asarray(beams[(c, band)], np.float64), np.asarray(masses[(c, band)], np.float64).reshape(-1, len(columns))
+            out[names[c]][band] = dict(objects=len(n), beams=float(n.mean()) if len(n) else math.nan,
+                                       few_beams=float((n <= FEW_BEAMS).mean()) if len(n) else math.nan,
+                                       mass={col: float(v) for col, v in zip(columns, m.mean(axis=0))} if len(m) else dict.fromkeys(columns, math.nan))
+    return out
+
+
+def objects_text(by_range: Mapping[str, Mapping[str, Mapping[str, object]]]) -> str:
+    """Each class's objects band by band: beams on each, the share with few, and the softmax on those beams."""
+    lines = []
+    for name, bands in by_range.items():
+        for band, v in bands.items():
+            if v["objects"]:
+                lines.append(f"  {name:<11} {band:<5} {v['objects']:>5} objects, {v['beams']:5.1f} beams each, {v['few_beams']:4.0%} with <= {FEW_BEAMS}; "
+                             + ", ".join(f"{col} {p:.3f}" for col, p in v["mass"].items()))
+    return "\n".join(lines)
+
+
 def share_beside(labels: Sequence[Sequence[np.ndarray]], of_class: int, to_class: int, radii: Sequence[float]) -> Dict[float, float]:
     """The share of `of_class`'s labels with a label of `to_class` in the same frame within each radius; NaN if none."""
     nearest = []
@@ -353,6 +402,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--beam-stride", type=int, default=1)
     ap.add_argument("--decode", type=float, nargs="+", metavar="R",
                     help="each class's merge radius, as the per-class AP was read (DROW: 0.5 1.0 1.2)")
+    ap.add_argument("--train", action="store_true",
+                    help="also read the training split: where its labels go by range, its AP within each cut, and each "
+                         "class's beams and softmax by range -- whether stage 2 fits a class where it fades on test")
     ap.add_argument("--places", action="store_true",
                     help="no network: where --of-class's labels lie on each split of DROW's --frog-mode -- in which places "
                          "and at what range")
@@ -438,6 +490,10 @@ def main(argv=None) -> int:
             print(f"{span}: {view_text(v, args.of_class)}", flush=True)
     results["tables"] = tables
 
+    results["objects_by_range"] = objects_by_range([(scan, probs) for scan, probs, _ in inputs], labels, angles,
+                                                   spec.label_radii_m[:len(names)], args.range_edges, names)
+    print("\ntest objects by range: beams within each class's label radius, and the softmax on them\n"
+          + objects_text(results["objects_by_range"]), flush=True)
     mass, objects = beam_mass([(scan, probs) for scan, probs, _ in inputs], labels, angles, spec.label_radii_m[:len(names)])
     results["beam_mass"] = {names[c]: dict(objects=int(objects[c]), **{col: float(v) for col, v in zip(["background", *names], mass[c], strict=True)})
                             for c in range(len(names))}
@@ -449,6 +505,22 @@ def main(argv=None) -> int:
     results["beside_person"] = dict(val={f"{r:g}": v for r, v in beside_val.items()}, test={f"{r:g}": v for r, v in beside_test.items()})
     print(f"\n{args.of_class} labels with a person label within r: val " + ", ".join(f"{r:g} m {v:.1%}" for r, v in beside_val.items())
           + "; test " + ", ".join(f"{r:g} m {v:.1%}" for r, v in beside_test.items()), flush=True)
+    if args.train:
+        # The training split, read last so test's frames are gone first: does stage 2 fit what it loses on test?
+        del inputs, labels, rows
+        inputs, labels, rows, _ = read("train")
+        operating = thresholds["operating"]
+        results["train"] = dict(ap={names[c]: float(r["ap"]) for c, r in score_classes(rows, labels).items()},
+                                within_m={f"{r:g}": within_range_ap(rows, labels, r, names) for r in args.within_m},
+                                by_range=outcomes_by_range(rows, labels, operating, of_class, args.range_edges, names),
+                                objects_by_range=objects_by_range([(scan, probs) for scan, probs, _ in inputs], labels, angles,
+                                                                  spec.label_radii_m[:len(names)], args.range_edges, names))
+        print("\ntrain AP: " + ", ".join(f"{n} {ap:.2%}" for n, ap in results["train"]["ap"].items()), flush=True)
+        for r, per in results["train"]["within_m"].items():
+            print(f"train AP within {r} m: " + ", ".join(f"{n} {v['ap']:.2%} on {int(v['people'])}" for n, v in per.items()), flush=True)
+        print(f"train {args.of_class} labels by range at operating thresholds: "
+              + "; ".join(f"{band} {dict(v)}" for band, v in results["train"]["by_range"].items()), flush=True)
+        print("train objects by range\n" + objects_text(results["train"]["objects_by_range"]), flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     print(f"wrote {args.out}", flush=True)
