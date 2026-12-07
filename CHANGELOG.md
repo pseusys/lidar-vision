@@ -38,6 +38,71 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's walker AP measures how near a split's walkers are: within 2 m every split finds them, past it every split loses them, and the published test is the one whose walkers are near (2026-12-07)
+
+*keywords: item 180 closed, class_confusion.py, view_of, outcomes_by_view, frame_recordings, VIEWS, USER_M, SIDE_M, --within-m 2 4 7, walker within 2 m, walker 84 93 67%, 69.68 42.23 16.23, prevalence, false walkers per frame 0.061 0.033, from behind from the side from the front alone, run_t_2015-11-26-11-22-03 one walker user 1-3 m, 4 m cut mixed two bands*
+
+**The question** (row 180; the owner, 2026-12-07: "if you still think it's relevant - then let's run it"): on every
+split the walker reads 40-47% on one recording, `run_t_2015-11-26-11-22-03`, and 0.4-7.6% on the others held out,
+and 2026-12-04 left open why -- the walking aid, or how its walkers were labelled. Run because the paper names the
+published walker AP as one recording's, and the cause decides how it says so: a flaw in DROW's labels, or something
+the detector cannot read.
+
+**First look, at the scans** (scratch, not kept): rendered crops of walker labels at 1-4 m from four recordings, and
+per label the returns around it. Nothing set the aid or the label apart: 18 returns within 0.5 m of the label on the
+readable recording, 19 on `balanced`'s test recording `run_2015-11-25-12-52-36-a`; the label 0.49 and 0.45 m from its
+user's (median), and 0.35-0.66 m in every recording. What did differ was the scene. On the readable recording one
+walker user -- never two walkers in a frame -- stands 1-3 m from the robot among 1.1 people a frame, mostly seen from behind;
+on the other, walkers stand among 2.5 people a frame, seen from every side.
+
+**The instrument**, `utils/class_confusion.py` (10 new tests, red before the code, 31 pass): `view_of` reads which
+side of its user a walker shows the sensor -- an aid is pushed ahead of its user, so a walker label more than 0.2 m
+beyond its user's along the sensor's ray shows the user from behind, as far before them from the front, between from
+the side, and with no person label within 0.8 m it is alone. `outcomes_by_view` reads where the walkers go by view,
+recording by recording (`frame_recordings`), on val and test, at all ranges and inside each `--within-m` cut, whose
+default is now 2, 4 and 7 m. `--places` counts each place's views with no network. Every earlier figure of the three
+stage-2 reads and the three `--places` reads reproduces (one val cell moves 24.49 -> 24.50%, GPU nondeterminism).
+
+**The view does not decide it.** On the readable recording 68% of the walkers show their user from behind, against
+17% on `run_2015-11-25-12-52-36` -- but inside 2 m the official model finds that recording's walkers from behind,
+the side and the front alike (55/68, 78/88, 31/35), and `balanced`'s model the other recording's (1/1, 10/11, 8/8).
+
+**Range does, and the 4 m cut of 2026-12-04 hid it.** Stage 2 at seed 0, each label paired with a detection of its own
+class first, at the scorer's 0.3:
+
+| test walkers found as walkers | within 2 m | 2-4 m | 4-7 m | past 7 m | walker AP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `official` | **84%** of 210 | 35% of 274 | 1% of 88 | 0 of 9 | 47.46% |
+| `balanced` | **93%** of 28 | 17% of 88 | 1% of 160 | 0 of 114 | 7.64% |
+| `geometry-balanced` | **67%** of 12 | 58% of 33 | 17% of 48 | 0 of 86 | 4.72% |
+
+Within 2 m every split finds its walkers; past it every split loses them, the wheelchair taking 39-56% of the
+published and `balanced` tests' walkers at 2-4 m. And 36% of the published test's walkers lie within 2 m, against
+7% of either repartition's. The 4 m cut put these two bands together and so kept a 41 pp gap.
+
+**What is left within 2 m is prevalence, not reading.**
+
+| within 2 m, at 0.3 | walkers | walkers a frame | recall | false walkers a frame | precision | walker AP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `official` test | 210 | 0.086 | 76% | 0.061 | 52% | 69.68% |
+| `balanced` test | 28 | 0.012 | **93%** | **0.033** | 25% | 42.23% |
+| `geometry-balanced` test | 12 | 0.005 | 67% | 0.060 | 5% | 16.23% |
+
+`balanced`'s model reads the near walkers of a recording it never trained on with a higher recall and half the false
+walkers of the published test, among as many near pedestrians and wheelchairs (630 / 501 against 656 / 538); its AP
+there is lower because it holds a seventh as many near walkers, so the same false walkers weigh seven times as much.
+
+**The answer.** Neither the walking aid nor the labelling sets the readable recording apart: the walkers of every
+recording held out are read within 2 m. That recording keeps one walker user 1-3 m from the robot (median 2.3 m,
+36% within 2 m), so the published test's walker AP measures a near walker, and a split whose walkers lie further out
+measures the class past the range where stage 2 reads it. Why stage 2 loses the walker past 2 m -- the frame's thin
+tubes leave few returns there, or the wheelchair is what a distant metal frame most resembles -- is not measured.
+Persons are untouched throughout.
+
+**Docs**: `docs/PAPER.md` (the DROW walker paragraph rewritten on the bands; the open bullet answered),
+`docs/ARCHITECTURE.md` section 6.2, `memory/performance-log.md`, `memory/dataset-properties.md`, `memory/commands.md`,
+`memory/keywords.md`. **TODO**: row 180 deleted.
+
 ## The memory's ranking split widened to every dataset, and read on DROW, FROG and JRDB at phase 4's seed 0: every memory's gain rests on old slots, rightly, since on a fixed laser an old slot is more often a person; only the panning crop inverts that (2026-12-06 / 07)
 
 *keywords: item 185, memory_ranking.py, sixth_sense_ranking.py renamed, queue_memory_ranking.py, recording_names, CROPS, old slot as a person, memory_ranking_drow_test_s0, memory_ranking_jrdb_test_s0, memory_ranking_frog_test_s0, gain carried by old slots 61 67 64 87, precision rises with slot age, paging file too small, memory_ranking_sixth_sense_crop_test_s0_stall_unscored*

@@ -648,11 +648,10 @@ stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `offici
 > **DROW `balanced`**, the fixed split (`memory/data-model.md`): no recording's segments cross a split, every split
 > 23-24% enclosed, every class's share held within 3 / 3 / 2 pp. One seed, the same recipe: **75.91%** whole, 60.27% at
 > stage 2, inside the five-seed range; wheelchair 69.55%, and **walker 7.64%** on 390 test walkers, against 4.72% on the
-> geometry-only `geometry-balanced` and 45.83% on `official`. Every split tests the walker on mostly one recording
-> (97% of `official`'s, 78% of `balanced`'s), and the class carries to `official`'s: `balanced`'s model, which holds
-> it in val, reads it at 40.26% (54.54% within 4 m), against 0.40-7.64% on the six other recordings the repartitions
-> hold out. On those, walkers are mostly called wheelchairs within 4 m and missed past it (`class_confusion.py`,
-> `memory/performance-log.md`).
+> geometry-only `geometry-balanced` and 45.83% on `official`. What the walker AP measures is how near a split's walkers
+> are: stage 2 finds them within 2 m on every split (84 / 93 / 67% at 0.3) and loses them past it, the wheelchair taking
+> them at 2-4 m, and 36% of `official`'s test walkers lie within 2 m against 7% of either repartition's
+> (`class_confusion.py`, `memory/performance-log.md`).
 
 **DROW is the FROG architecture with five plug-ins on**: the per-beam norm, kernel 5, the softmax head, and three
 training-only levers (transplant, beam roll, densified bursts). The out-of-fold featureless memory is on as well.

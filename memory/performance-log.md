@@ -625,12 +625,29 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   walker 45.83, any object 67.83%. `geometry-balanced` read the walker at 4.72% on 179 test walkers, and `balanced`
   -- built to hold every class's share, 681 val and 390 test walkers -- at **7.64%** (precision 20.2%, recall 10.8%;
   one seed), with pedestrian 60.27, wheelchair 69.55 and any object 67.99%.
-- **DROW's walker AP is one recording's, on every split** (measured 2026-12-04, `utils/class_confusion.py`, stage 2
-  at seed 0, `results/class_confusion_*.json`, `results/walker_places_*.json`). The 25 places holding walkers are
-  spread so that each split's test draws them from two or three, and one recording carries most: 564 of `official`'s
-  581 test walkers (`run_t_2015-11-26-11-22-03`), 305 of `balanced`'s 390 (`run_2015-11-25-12-52-36`, a training
-  recording on `official`), 111 of `geometry-balanced`'s 179. The class carries to `official`'s recording and to no
-  other read so far -- each row is a model that never trained on those walkers:
+- **DROW's walker AP measures how near a split's walkers are** (measured 2026-12-04, corrected 2026-12-07,
+  `utils/class_confusion.py`, stage 2 at seed 0, `results/class_confusion_*.json`, `results/walker_places_*.json`).
+  The 25 places holding walkers are spread so that each split's test draws them from two or three, and one recording
+  carries most: 564 of `official`'s 581 test walkers (`run_t_2015-11-26-11-22-03`), 305 of `balanced`'s 390
+  (`run_2015-11-25-12-52-36`, a training recording on `official`), 111 of `geometry-balanced`'s 179. **Within 2 m
+  every split finds its walkers, past it every split loses them** -- found as walkers at the scorer's 0.3, each label
+  paired with its own class first:
+
+  | test walkers found | within 2 m | 2-4 m | 4-7 m | past 7 m |
+  | --- | ---: | ---: | ---: | ---: |
+  | `official` | 84% of 210 | 35% of 274 | 1% of 88 | 0 of 9 |
+  | `balanced` | 93% of 28 | 17% of 88 | 1% of 160 | 0 of 114 |
+  | `geometry-balanced` | 67% of 12 | 58% of 33 | 17% of 48 | 0 of 86 |
+
+  36% of `official`'s test walkers lie within 2 m against 7% of either repartition's -- its recording keeps one walker
+  user 1-3 m from the robot. Within 2 m `balanced`'s model reads the held-out recording no worse (recall 93% against
+  76%, 0.033 false walkers a frame against 0.061); its AP there is 42.23% against 69.68% only because it holds a
+  seventh as many near walkers (0.012 a frame against 0.086) among as many near pedestrians and wheelchairs. Neither
+  the walking aid nor the labelling sets `official`'s recording apart, and neither does the side of the user the
+  sensor sees (`view_of`): 68% of its walkers show their user from behind against 17% of `balanced`'s test recording,
+  but within 2 m it is found from behind, the side and the front alike (81 / 89 / 89%). The table of 2026-12-04, below,
+  read AP within 4 m, which mixes the band where the class is read with the one where it fades -- the 41 pp it kept
+  is that mix and prevalence:
 
   | walkers read | walker AP | within 4 m (labels and detections) |
   | --- | ---: | ---: |
@@ -644,11 +661,10 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   scorer's 0.3: found 11%, **wheelchair 37%**, pedestrian 17%, nothing 35% (`official`: 47 / 28 / 10 / 15%). Within
   4 m the wheelchair takes the most (43%); past 4 m nothing takes 46% and the wheelchair 35%. On a labelled walker's
   beams the softmax puts 5.1% on walker (`official` 25.0%), 33.7% pedestrian, 32.1% wheelchair, 29.1% background.
-  **Range adds to it but does not explain it**: 70-75% of the repartitions' test walkers lie past 4 m against 17% of
-  `official`'s; past 7 m no split finds one at 0.3 (0 of 209), at 4-7 m 10 of 296, although 32-42% of every training
-  split's walkers lie past 4 m; and within 4 m `balanced` still trails by 41 pp. Persons are untouched: within 4 m
-  `balanced` reads pedestrians at 80.99% against `official`'s 76.28%. What differs about the one readable recording --
-  the walking aid, or how its walkers were labelled -- is not measured; it needs the scans looked at.
+  70-75% of the repartitions' test walkers lie past 4 m against 17% of `official`'s; past 7 m no split finds one at
+  0.3 (0 of 209), at 4-7 m 10 of 296, although 32-42% of every training split's walkers lie past 4 m. Persons are
+  untouched: within 4 m `balanced` reads pedestrians at 80.99% against `official`'s 76.28%. Why stage 2 loses a walker
+  past 2 m is not measured.
 
 **Phantoms**, false detections per person-free frame at the calibrated threshold 0.5 (FROG `official` on `transferred`'s
 72,533 person-free frames, `balanced` on its own test's 21,149): stage 2 1.639, the whole detector **0.353 +- 0.022**

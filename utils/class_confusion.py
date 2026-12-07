@@ -24,14 +24,22 @@ The network runs once over a split's annotated frames; every class is decoded as
    was only ever measured at 0.3 m, where it is 5-8% (`memory/dataset-properties.md`).
 
 The walker's outcomes are also read band by band of range, and every class's AP inside each `--within-m` range (labels
-and detections past it removed), so a gap that is really a range shift shows as one.
+and detections past it removed), so a gap that is really a range shift shows as one. The default cuts are 2, 4 and 7 m:
+the walker is read within 2 m on every split and fades past it (2026-12-07), so a 4 m cut alone mixes the two.
+
+And by the view each walker gives of its user (`view_of`), recording by recording, on val and test, at all ranges and
+inside each cut: an aid is pushed ahead of its user, so where its label lies against its user's along the sensor's ray
+says whether the sensor sees the user from behind, from the side or from the front. A view that decided the class
+would show as one view found and the others missed in every recording; a recording that decided it, as every view
+of one recording found and every view of another missed.
 
     python class_confusion.py --stage2 ../checkpoints_three_horizon/<run>/step2_calibration.val_chosen.pth --dataset drow \\
         --frog-mode balanced --decode 0.5 1.0 1.2 --out ../results/class_confusion_<run>.json
 
 Val is read as a second held-out set as well, since a partition that moves a recording between val and test lets two
 models read the same labels without either having trained on them. And with no network, `--places` reads where one
-class's labels lie on each split of a DROW partition -- how many places hold them, and at what range:
+class's labels lie on each split of a DROW partition -- how many places hold them, at what range, and, for a class
+other than the person, the views they give of their users:
 
     python class_confusion.py --dataset drow --frog-mode balanced --places --out ../results/walker_places_balanced.json
 
@@ -54,14 +62,22 @@ sys.path.insert(0, str(_HERE))
 from drow_geometry_partition import place  # noqa: E402
 from merge_radius_sweep import decoded_inputs, object_labels  # noqa: E402
 from takheliped.datasets.drow_partitions import DROW_PARTITIONS  # noqa: E402
+from takheliped.utils.drow_utils import project_cartesian_from_polar  # noqa: E402
 from train_takheliped import (DATASETS, DEFAULT_DATASET, EVAL_BATCH, MATCH_RADIUS_M, OPERATING_THRESHOLD, PARTITIONS, SPLITS,  # noqa: E402
                               DecodeSettings, _gated_assignment, calibration_network, dataset_spec, detect_device,
-                              joint_decode, load_frames, peak_f1_threshold, restrict_to_range, score_classes,
+                              frames_from_dataset, joint_decode, peak_f1_threshold, restrict_to_range, score_classes,
                               score_detections)
 
 DROW_CLASSES = ("pedestrian", "wheelchair", "walker")
 BESIDE_RADII = (0.3, 0.5, 0.8, 1.0)
 RANGE_EDGES = (2.0, 4.0, 7.0)
+#: Which side of its user a walking aid shows the sensor (`view_of`); "alone" is an aid with no person label near.
+VIEWS = ("from behind", "from the side", "from the front", "alone")
+#: A person label this close to an aid is its user: DROW's double label holds at 0.8 m (`memory/dataset-properties.md`).
+USER_M = 0.8
+#: Along the ray through the user, an aid farther than this beyond or before them is ahead of them seen from behind or
+#: from the front; anything between is beside them.
+SIDE_M = 0.2
 
 #: One pairing: `(label class, detection class, detection score, label xy)`; a class of `None` is "no label" or "nothing".
 Pair = Tuple[Optional[int], Optional[int], float, Optional[np.ndarray]]
@@ -135,13 +151,56 @@ def outcomes_by_range(frames: Sequence[np.ndarray], labels: Sequence[Sequence[np
     return out
 
 
+def view_of(aid: np.ndarray, people: np.ndarray, user_m: float = USER_M, side_m: float = SIDE_M) -> str:
+    """Which side of its user the sensor sees, for a walking aid at `aid` among one frame's person labels, all xy with
+    the sensor at the origin. An aid is pushed ahead of its user, so one lying more than `side_m` beyond its user along
+    the ray through the user shows the user from behind, one as far before them from the front, and one between from
+    the side. The user is the nearest person label; with none within `user_m` the aid is "alone"."""
+    people = np.asarray(people, np.float64).reshape(-1, 2)
+    gap = np.linalg.norm(people - aid, axis=1)
+    if not len(people) or gap.min() >= user_m:
+        return VIEWS[3]
+    user = people[int(np.argmin(gap))]
+    along = float((aid - user) @ user / np.linalg.norm(user))
+    return VIEWS[0] if along > side_m else VIEWS[2] if along < -side_m else VIEWS[1]
+
+
+def outcomes_by_view(frames: Sequence[np.ndarray], labels: Sequence[Sequence[np.ndarray]], thresholds: Sequence[float],
+                     of_class: int, recordings: Sequence[str], person: int = 0, within_m: float = math.inf,
+                     names: Sequence[str] = DROW_CLASSES, radius: float = MATCH_RADIUS_M) -> Dict[str, Dict[str, Dict[str, int]]]:
+    """Where `of_class`'s labels go by the view each gives of its user (`view_of`), recording by recording -- one name
+    per frame in `recordings` -- and over all of them ("all"): per view, how many each detection class took and how many
+    nothing did. Labels past `within_m` from the sensor are left out, so a view is not read through its range."""
+    columns = [*names[:len(thresholds)], "nothing"]
+    out: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for rows, labs, recording in zip(frames, labels, recordings, strict=True):
+        for c, d, _, xy in _pairs(rows, labs, thresholds, radius):
+            if c != of_class or np.hypot(*xy) > within_m:
+                continue
+            view, column = view_of(xy, labs[person]), columns[-1] if d is None else columns[d]
+            for key in ("all", recording):
+                out.setdefault(key, {v: dict.fromkeys(columns, 0) for v in VIEWS})[view][column] += 1
+    return out
+
+
+def frame_recordings(split, names: Sequence[str]) -> List[str]:
+    """Each annotated frame's recording, named from `names` in the split's order through the first frame of its
+    recording (`FrameSplit.start`)."""
+    firsts = np.unique(split.start)
+    return [names[int(np.searchsorted(firsts, split.start[a]))] for a in split.annotated]
+
+
 def class_places(recordings: Sequence[Tuple[str, np.ndarray]], split_of: Mapping[str, str],
-                 edges: Sequence[float] = RANGE_EDGES) -> Dict[str, Dict[str, object]]:
+                 edges: Sequence[float] = RANGE_EDGES, views: Optional[Mapping[str, Sequence[str]]] = None) -> Dict[str, Dict[str, object]]:
     """Per split, how many labels of one class it holds, in which places -- a recording and its segments,
     `drow_geometry_partition.place` -- and at what range, from each recording's `(stem, label ranges)` and the split
-    each stem belongs to. A recording the partition leaves out is skipped. Places are listed largest first."""
+    each stem belongs to. A recording the partition leaves out is skipped. Places are listed largest first. With
+    `views`, each stem's labels' views (`view_of`) in the same order, the split's and each place's views are counted."""
     bands = _band_names(edges)
     out = {s: dict(labels=0, places={}, by_range=dict.fromkeys(bands, 0)) for s in SPLITS}
+    if views is not None:
+        for cell in out.values():
+            cell.update(by_view=dict.fromkeys(VIEWS, 0), views_by_place={})
     for stem, ranges in recordings:
         split = split_of.get(stem)
         if split is None or not len(ranges):
@@ -151,6 +210,11 @@ def class_places(recordings: Sequence[Tuple[str, np.ndarray]], split_of: Mapping
         cell["places"][place(stem)] = cell["places"].get(place(stem), 0) + len(ranges)
         for r in ranges:
             cell["by_range"][bands[int(np.searchsorted(edges, r, side="right"))]] += 1
+        if views is not None:
+            here = cell["views_by_place"].setdefault(place(stem), dict.fromkeys(VIEWS, 0))
+            for v in views.get(stem, ()):
+                cell["by_view"][v] += 1
+                here[v] += 1
     for cell in out.values():
         cell["places"] = dict(sorted(cell["places"].items(), key=lambda kv: -kv[1]))
     return out
@@ -227,26 +291,54 @@ def table_text(counts: np.ndarray, names: Sequence[str]) -> str:
     return "\n".join(lines)
 
 
+def _xy(polar) -> np.ndarray:
+    """Labels as (range, bearing) to the detection frame's xy, as `frames_from_dataset` places them."""
+    polar = np.asarray(polar, np.float64).reshape(-1, 2)
+    return np.stack(project_cartesian_from_polar(polar[:, 0], polar[:, 1]), axis=1)
+
+
+def _view_shares(counts: Mapping[str, int]) -> str:
+    total = max(sum(counts.values()), 1)
+    return ", ".join(f"{v} {counts[v]} ({counts[v] / total:.0%})" for v in VIEWS)
+
+
+def view_text(by_view: Mapping[str, Mapping[str, Mapping[str, int]]], of_class: str) -> str:
+    """Per recording ("all" first) and view: how many labels, and the share each detection class and nothing took."""
+    lines = []
+    for recording in sorted(by_view, key=lambda k: (k != "all", k)):
+        for view, cols in by_view[recording].items():
+            n = sum(cols.values())
+            if n:
+                lines.append(f"  {recording:<32} {view:<15} {n:>4}: " + ", ".join(f"{c} {v / n:.0%}" for c, v in cols.items()))
+    return f"{of_class} labels by the view they give of their user\n" + "\n".join(lines)
+
+
 def write_places(spec, args) -> int:
     """`--places`: every DROW recording's `--of-class` labels, read from the official files, grouped by the split
     `--frog-mode` gives each recording."""
     if spec.name != "drow":
         raise SystemExit("--places reads DROW's recordings and partitions")
     field = ("det_wp", *spec.other_detections)[list(spec.classes).index(args.of_class)]
-    recordings, official = [], {}
+    # A person's view of their own user would be themselves: views are read for the other classes alone.
+    recordings, official, views = [], {}, None if field == "det_wp" else {}
     for split in SPLITS:
         ds = spec.load(split, None, "official")
         for r, f in enumerate(ds.filenames):
             stem = Path(f).name
             official[stem] = split
             recordings.append((stem, np.array([float(obj[0]) for frame in getattr(ds, field)[r] for obj in frame], np.float64)))
+            if views is not None:
+                views[stem] = [view_of(_xy(obj)[0], _xy(ds.det_wp[r][d])) for d, frame in enumerate(getattr(ds, field)[r]) for obj in frame]
         del ds
     split_of = official if args.frog_mode == "official" else {s: k for k, stems in DROW_PARTITIONS[args.frog_mode].items() for s in stems}
-    out = class_places(recordings, split_of, args.range_edges)
+    out = class_places(recordings, split_of, args.range_edges, views)
     for split, cell in out.items():
         shares = ", ".join(f"{b} {n / max(cell['labels'], 1):.1%}" for b, n in cell["by_range"].items())
         print(f"{args.frog_mode} {split}: {cell['labels']} {args.of_class} labels in {len(cell['places'])} places ({shares}): "
               + ", ".join(f"{p} {n}" for p, n in cell["places"].items()), flush=True)
+        if views is not None:
+            print(f"  views: {_view_shares(cell['by_view'])}; by place: "
+                  + "; ".join(f"{p} {_view_shares(v)}" for p, v in cell["views_by_place"].items()), flush=True)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(dict(partition=args.frog_mode, of_class=args.of_class, splits=out), indent=1), encoding="utf-8")
     print(f"wrote {args.out}", flush=True)
@@ -266,7 +358,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "and at what range")
     ap.add_argument("--of-class", default="walker", help="the class read by range and for double labels")
     ap.add_argument("--range-edges", type=float, nargs="+", default=list(RANGE_EDGES))
-    ap.add_argument("--within-m", type=float, nargs="*", default=[4.0, 7.0],
+    ap.add_argument("--within-m", type=float, nargs="*", default=[2.0, 4.0, 7.0],
                     help="also read each class's AP with labels and detections past each range removed")
     ap.add_argument("--batch", type=int, default=EVAL_BATCH)
     ap.add_argument("--out", type=Path, required=True)
@@ -291,16 +383,27 @@ def main(argv=None) -> int:
     settings = DecodeSettings(tuple(args.decode), 0.0)
 
     def read(name: str):
-        split = load_frames(name, args.frog_mode, spec)
+        ds = spec.load(name, None, args.frog_mode)
+        recordings = [Path(f).name for f in ds.filenames] if hasattr(ds, "filenames") else [f"recording {r}" for r in range(len(ds.scans))]
+        split = frames_from_dataset(ds, spec)
+        del ds
         positions = np.arange(len(split.annotated))
         inputs = decoded_inputs(net, split, positions, device, args.batch)
         labels = [object_labels(split, a)[:len(names)] for a in positions]
         rows = [joint_decode(scan, angles, probs, votes, settings) for scan, probs, votes in inputs]
         print(f"{name}: {len(rows)} annotated frames, {sum(len(lab[of_class]) for lab in labels)} {args.of_class} labels", flush=True)
-        return inputs, labels, rows
+        return inputs, labels, rows, frame_recordings(split, recordings)
 
-    _, val_labels, val_rows = read("val")
+    def by_view(rows, labels, recordings, t) -> Dict[str, object]:
+        return {"all ranges": outcomes_by_view(rows, labels, t, of_class, recordings, person, names=names),
+                **{f"within {r:g} m": outcomes_by_view(rows, labels, t, of_class, recordings, person, r, names) for r in args.within_m}}
+
+    _, val_labels, val_rows, val_recordings = read("val")
     thresholds = {"operating": [OPERATING_THRESHOLD] * len(names), "val_peak_f1": val_thresholds(val_rows, val_labels)}
+    # Which side of its user a walker shows the sensor, read on val as on test: the two hold different recordings.
+    val_views = by_view(val_rows, val_labels, val_recordings, thresholds["operating"])
+    for key, v in val_views.items():
+        print(f"\nval at operating thresholds, {key}: {view_text(v, args.of_class)}", flush=True)
     beside_val = share_beside(val_labels, of_class, person, BESIDE_RADII)
     # Val is read as a second held-out set too: a partition that moves a recording from test to val lets the same
     # walkers be read by a model that never trained on them, from the other side.
@@ -310,13 +413,13 @@ def main(argv=None) -> int:
     for r, per in val_within.items():
         print(f"val AP within {r} m (labels and detections): " + ", ".join(f"{n} {v['ap']:.2%} on {int(v['people'])}" for n, v in per.items()), flush=True)
     del val_labels, val_rows
-    inputs, labels, rows = read("test")
+    inputs, labels, rows, recordings = read("test")
 
     check = {names[c]: float(r["ap"]) for c, r in score_classes(rows, labels).items()}
     print("test AP, recomputed: " + ", ".join(f"{n} {ap:.2%}" for n, ap in check.items()), flush=True)
     results: Dict[str, object] = dict(stage2=str(args.stage2), dataset=spec.name, partition=args.frog_mode, classes=names,
                                       settings=settings.tag, match_radius_m=MATCH_RADIUS_M, test_ap=check, thresholds=thresholds,
-                                      val_ap=val_ap, val_within_m=val_within)
+                                      val_ap=val_ap, val_within_m=val_within, val_by_view=val_views)
     results["within_m"] = {f"{r:g}": within_range_ap(rows, labels, r, names) for r in args.within_m}
     for r, per in results["within_m"].items():
         print(f"test AP within {r} m (labels and detections): " + ", ".join(f"{n} {v['ap']:.2%} on {int(v['people'])}" for n, v in per.items()), flush=True)
@@ -326,10 +429,13 @@ def main(argv=None) -> int:
         tables[key] = dict(counts=counts.tolist(),
                            median_score={f"{'no label' if i == len(names) else names[i]} -> {names[j]}": float(np.median(s))
                                          for (i, j), s in sorted(scores.items())},
-                           by_range=outcomes_by_range(rows, labels, t, of_class, args.range_edges, names))
+                           by_range=outcomes_by_range(rows, labels, t, of_class, args.range_edges, names),
+                           by_view=by_view(rows, labels, recordings, t))
         print(f"\ntest at {key} thresholds (" + ", ".join(f"{n} {v:.2f}" for n, v in zip(names, t, strict=True)) + ")", flush=True)
         print(table_text(counts, names), flush=True)
         print(f"{args.of_class} labels by range: " + "; ".join(f"{band} {dict(v)}" for band, v in tables[key]["by_range"].items()), flush=True)
+        for span, v in tables[key]["by_view"].items():
+            print(f"{span}: {view_text(v, args.of_class)}", flush=True)
     results["tables"] = tables
 
     mass, objects = beam_mass([(scan, probs) for scan, probs, _ in inputs], labels, angles, spec.label_radii_m[:len(names)])

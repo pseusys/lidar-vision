@@ -14,8 +14,10 @@ UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
-from class_confusion import (beam_mass, class_places, confusion, outcomes_by_range, share_beside, val_thresholds,  # noqa: E402
-                             within_range_ap)
+from types import SimpleNamespace  # noqa: E402
+
+from class_confusion import (beam_mass, class_places, confusion, frame_recordings, outcomes_by_range,  # noqa: E402
+                             outcomes_by_view, share_beside, val_thresholds, view_of, within_range_ap)
 from train_takheliped import OPERATING_THRESHOLD  # noqa: E402
 
 PED, WC, WA, NONE = 0, 1, 2, 3
@@ -91,6 +93,56 @@ class TestOutcomesByRange:
                          ">=7": {"walker": 0, "pedestrian": 0, "wheelchair": 0, "nothing": 1}}
 
 
+class TestViewOf:
+    """A walking aid is pushed ahead of its user, so where it lies against its user along the sensor's ray says which
+    side of the user the sensor sees."""
+
+    def test_an_aid_beyond_its_user_shows_the_user_from_behind(self):
+        assert view_of(np.array([0.0, 2.45]), np.array([[0.0, 2.0]])) == "from behind"
+
+    def test_an_aid_before_its_user_shows_the_user_from_the_front(self):
+        assert view_of(np.array([0.0, 1.55]), np.array([[0.0, 2.0]])) == "from the front"
+
+    def test_an_aid_beside_its_user_shows_the_user_from_the_side(self):
+        assert view_of(np.array([0.45, 2.0]), np.array([[0.0, 2.0]])) == "from the side"
+
+    def test_no_person_within_the_user_radius_leaves_the_aid_alone(self):
+        assert view_of(np.array([0.0, 2.0]), np.array([[0.0, 4.0]])) == "alone"
+        assert view_of(np.array([0.0, 2.0]), np.zeros((0, 2))) == "alone"
+
+    def test_the_nearest_person_is_the_user(self):
+        assert view_of(np.array([0.0, 2.45]), np.array([[1.5, 2.6], [0.0, 2.0]])) == "from behind"
+
+    def test_the_ray_is_the_users_own_not_the_forward_axis(self):
+        assert view_of(np.array([2.45, 0.0]), np.array([[2.0, 0.0]])) == "from behind"
+        assert view_of(np.array([2.0, 0.45]), np.array([[2.0, 0.0]])) == "from the side"
+
+
+class TestOutcomesByView:
+    def test_each_label_lands_in_its_recording_and_view_with_its_outcome(self):
+        frames = [rows((WA, 0.9, 0.0, 2.45)), rows((WC, 0.9, 0.0, 1.55)), rows(), rows((WA, 0.9, 0.0, 5.45))]
+        labs = [labels(ped=[(0.0, 2.0)], wa=[(0.0, 2.45)]), labels(ped=[(0.0, 2.0)], wa=[(0.0, 1.55)]),
+                labels(wa=[(0.0, 2.0)]), labels(ped=[(0.0, 5.0)], wa=[(0.0, 5.45)])]
+        out = outcomes_by_view(frames, labs, THRESHOLDS, WA, ["run_a", "run_a", "run_b", "run_b"])
+        empty = {"pedestrian": 0, "wheelchair": 0, "walker": 0, "nothing": 0}
+        assert out["run_a"] == {"from behind": {**empty, "walker": 1}, "from the side": empty,
+                                "from the front": {**empty, "wheelchair": 1}, "alone": empty}
+        assert out["run_b"]["alone"] == {**empty, "nothing": 1} and out["run_b"]["from behind"] == {**empty, "walker": 1}
+        assert out["all"]["from behind"] == {**empty, "walker": 2}
+
+    def test_labels_past_the_range_are_left_out(self):
+        frames = [rows((WA, 0.9, 0.0, 2.45)), rows((WA, 0.9, 0.0, 5.45))]
+        labs = [labels(ped=[(0.0, 2.0)], wa=[(0.0, 2.45)]), labels(ped=[(0.0, 5.0)], wa=[(0.0, 5.45)])]
+        out = outcomes_by_view(frames, labs, THRESHOLDS, WA, ["run_a", "run_a"], within_m=4.0)
+        assert out["all"]["from behind"]["walker"] == 1
+
+
+class TestFrameRecordings:
+    def test_each_annotated_frame_takes_its_recordings_name(self):
+        split = SimpleNamespace(start=np.array([0, 0, 0, 3, 3, 5, 5]), annotated=np.array([1, 4, 6, 0]))
+        assert frame_recordings(split, ["a", "b", "c"]) == ["a", "b", "c", "a"]
+
+
 class TestWithinRange:
     def test_labels_and_detections_past_the_range_leave_the_score(self):
         # A far false walker outranks every near one; if it were scored, it would sit at the top of the curve.
@@ -115,6 +167,16 @@ class TestClassPlaces:
         assert out["test"]["places"] == {"run_a": 3} and out["train"]["places"] == {"run_b": 1}
         assert out["test"]["labels"] == 3 and out["val"]["labels"] == 0
         assert out["test"]["by_range"] == {"<2": 1, "2-4": 1, "4-7": 1, ">=7": 0}
+
+    def test_views_are_counted_per_split_and_per_place(self):
+        recordings = [("run_a-a.bag", np.array([1.0, 3.0])), ("run_a-b.bag", np.array([5.0])), ("run_b.bag", np.array([9.0]))]
+        split_of = {"run_a-a.bag": "test", "run_a-b.bag": "test", "run_b.bag": "train"}
+        views = {"run_a-a.bag": ["from behind", "alone"], "run_a-b.bag": ["from behind"], "run_b.bag": ["from the front"]}
+        out = class_places(recordings, split_of, (2.0, 4.0, 7.0), views)
+        assert out["test"]["by_view"] == {"from behind": 2, "from the side": 0, "from the front": 0, "alone": 1}
+        assert out["test"]["views_by_place"] == {"run_a": {"from behind": 2, "from the side": 0, "from the front": 0, "alone": 1}}
+        assert out["train"]["by_view"]["from the front"] == 1
+        assert "by_view" not in class_places(recordings, split_of, (2.0, 4.0, 7.0))["test"]
 
 
 class TestBeamMass:

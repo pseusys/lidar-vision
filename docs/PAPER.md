@@ -241,27 +241,25 @@ The other classes are read at stage 2, since the memory takes person candidates 
 | published split, 5 seeds | 57.96% | 77.63% | 45.83%, 581 test walkers | 67.83% |
 | `balanced`, 1 seed | 60.27% | 69.55% | **7.64%**, 390 test walkers | 67.99% |
 
-**DROW's walker AP is the score on one recording, on every split.**
+**DROW's walker AP measures how near a split's walkers are.**
 DROW's walkers come from 25 places, but each split's test draws them from two or three: 97% of the published test's 581 walkers come from one recording, 78% of `balanced`'s 390 from another, and 62% of `geometry-balanced`'s 179 from a third.
-The published split's recording happens to be the one the class carries to.
-`balanced` holds that recording in val, so two models that never trained on it read it from either side:
+Stage 2 reads a walker near the sensor on every split and loses it further out on every split, and the published test is the one whose walkers are near:
 
-| walkers read, never trained on | walker AP | within 4 m |
-| --- | ---: | ---: |
-| published test: 97% one recording | 47.46% | 60.04%, 484 walkers |
-| `balanced` val: 83% the same recording | 40.26% | 54.54%, 533 walkers |
-| `balanced` test: 78% another | 7.64% | 18.65%, 116 walkers |
-| `geometry-balanced` test, two others | 4.72% | 13.51%, 45 walkers |
-| `geometry-balanced` val, two others | 0.40% | 0.46%, 15 walkers |
+| test walkers found as walkers | within 2 m | 2-4 m | 4-7 m | past 7 m | walker AP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| published split | 84% of 210 | 35% of 274 | 1% of 88 | 0 of 9 | 47.46% |
+| `balanced` | 93% of 28 | 17% of 88 | 1% of 160 | 0 of 114 | 7.64% |
+| `geometry-balanced` | 67% of 12 | 58% of 33 | 17% of 48 | 0 of 86 | 4.72% |
 
-Stage 2 at seed 0, the per-class merge radii; "within 4 m" drops labels and detections past it.
-So the class carries to that recording, while on every split whose walkers come from the six other recordings the repartitions hold out it reads 0.4-7.6%: the published 45.83% measures that one recording.
-Where the walkers go on `balanced`'s test, with each label paired to a detection of its own class first: at the scorer's threshold of 0.3, 11% are found, **37% are called wheelchairs**, 17% pedestrians, and 35% get nothing.
-Within 4 m the wheelchair takes the most (43%); past it, nothing does for 46% and the wheelchair for a third.
-On the beams a labelled walker covers, the softmax gives the walker 5% of its mass, against 25% on the published split.
-Range adds to it but does not explain it.
-Most of the repartitions' test walkers lie past 4 m (70-75%, against 17% on the published test), and past 7 m no split's model finds a single one at that threshold (0 of 209), although 32-42% of every training split's walkers lie past 4 m.
-But even within 4 m the gap stays 41 pp.
+Stage 2 at seed 0, the per-class merge radii, each label paired with a detection of its own class first, at the scorer's threshold of 0.3.
+36% of the published test's walkers lie within 2 m, against 7% of either repartition's: its recording keeps one walker user 1-3 m from the robot.
+Within 2 m `balanced`'s model reads a recording it never trained on no worse than the published model reads its own: recall 93% against 76%, 0.033 false walkers a frame against 0.061.
+Its walker AP there is still 42.23% against 69.68%, because its test holds a seventh as many near walkers (0.012 a frame against 0.086) among as many near pedestrians and wheelchairs, so the same false walkers weigh seven times as much.
+Past 2 m the wheelchair takes the class: 39% of the published test's walkers at 2-4 m and 56% of `balanced`'s.
+So neither the walking aid nor the labelling sets the published test's recording apart; its walkers are near.
+Nor does the side of the user the sensor sees: 68% of that recording's walkers show their user from behind, against 17% of `balanced`'s test recording, and within 2 m the published model finds that recording's walkers from behind, the side and the front alike (81, 89 and 89%).
+On the beams a labelled walker covers, the softmax gives the walker 5% of its mass on `balanced`'s test, against 25% on the published split.
+Why stage 2 loses the walker past 2 m is not measured.
 A pedestrian in a walker's place is the minority outcome. DROW labels a walker's user as a person too, mostly 0.3-0.8 m from the walker's own label: 77-97% of walkers have a person label within 0.8 m, 0-12% within 0.3 m. That pedestrian detection belongs to the person.
 
 **JRDB.**
@@ -276,7 +274,7 @@ Passed through a gallery that hands a lost identity to a newcomer who appears so
 The memory adds to every one: 4.8, 15.5 and 4.8 pp on the published splits, 6.3 and 15.6 on the fixed ones.
 The detector runs inside every sensor's scan period on four CPU threads, at 27-75% of it at the 99th percentile.
 Where a fixed split moves a number, it is not DROW's person result.
-On DROW it is the walker class: every split tests it on mostly one recording, and the published split's is the one recording it carries to.
+On DROW it is the walker class, and what moves it is range: every split reads a walker within 2 m and loses it past, and the published test is the one whose walkers are near.
 On FROG it is the test's composition: 19.1% of `balanced`'s test frames hold nobody and can only cost precision, and on the freeze, read on identical frames, 2.44 of the 3.80 points that `balanced` cost were that composition ([`../memory/performance-log.md`](../memory/performance-log.md)).
 
 ## Model extensions: temporal reasoning on top of a frozen detector
@@ -505,7 +503,7 @@ Written and measured: the theory, the dataset design on all three datasets, the 
 
 Not yet written, and not yet measured:
 
-- **Why one DROW recording's walkers are readable and five others' are not.** Whether the walking aid or the labelling differs between them needs their scans looked at.
+- ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Why stage 2 loses a walker past 2 m is not measured.
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - **Sixth-Sense**, held out of this draft until its results are understood.
 - **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
