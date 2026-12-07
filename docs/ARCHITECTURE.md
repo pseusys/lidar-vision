@@ -651,7 +651,9 @@ stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `offici
 > geometry-only `geometry-balanced` and 45.83% on `official`. What the walker AP measures is how near a split's walkers
 > are: stage 2 finds them within 2 m on every split (84 / 93 / 67% at 0.3) and loses them past it, the wheelchair taking
 > them at 2-4 m, and 36% of `official`'s test walkers lie within 2 m against 7% of either repartition's
-> (`class_confusion.py`, `memory/performance-log.md`).
+> (`class_confusion.py`, `memory/performance-log.md`). Past 2 m the class does not carry: stage 2 finds 92% of its own
+> training walkers at 2-4 m against 36% of the held-out test's, and `balanced`'s held-out walkers there take in as many
+> beams as its training ones (16.9 against 16.7).
 
 **DROW is the FROG architecture with five plug-ins on**: the per-beam norm, kernel 5, the softmax head, and three
 training-only levers (transplant, beam roll, densified bursts). The out-of-fold featureless memory is on as well.

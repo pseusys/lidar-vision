@@ -38,6 +38,58 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW's walker past 2 m is a class that does not carry: stage 2 finds its own training walkers there and loses held-out ones that return as many beams (2026-12-07)
+
+*keywords: item 187 (a) (b), queue_drow_walkers.py, objects_by_range, class_confusion.py --train, walker_range_drow_softmax_k5_transplant_roll30_densified, walker recall train 92 77 test 36 2, beams 16.9 16.7, softmax mass walker 0.67 0.18, walker AP within 2 m 65.03 7.27, lever condition met*
+
+**The question** (row 187, the owner's pick 2026-12-07: (a) then (b)): stage 2 finds DROW's walkers within 2 m on
+every split and loses them past it. (a) Is a distant walker fit in training and lost held out -- a class that does not
+carry -- or missed in training too, or short of beams -- one stage 2 cannot read there? (b) The walker per range band
+on every split and seed.
+
+**The run** (`queue_drow_walkers.py`, 10:48-11:26, seven reads, none failed, no training): every phase-4 DROW stage 2
+-- the five `official` seeds and the repartitions' seed 0 -- by `class_confusion.py --train` on its annotated
+partition. Each reproduces its published AP: walker 45.83 +- 3.88 and pedestrian 57.96 +- 2.10 over the five seeds,
+`balanced` 7.64, `geometry-balanced` 4.72. "Found" is a walker label paired with a walker detection at the scorer's
+0.3; beams are those a walker's 0.4 m label radius takes in; the softmax mass is the mean over those beams.
+
+**(a)** The five `official` seeds, mean +- sd, each read on its own training split and on the held-out test:
+
+| walker labels | within 2 m | 2-4 m | 4-7 m | past 7 m |
+| --- | ---: | ---: | ---: | ---: |
+| found, own training | 93.0 +- 5.7% of 514 | **91.5 +- 8.6%** of 668 | **76.7 +- 14.5%** of 636 | 21.2 +- 17.7% of 229 |
+| found, test | 83.6 +- 2.6% of 210 | **36.0 +- 2.5%** of 274 | **2.3 +- 1.4%** of 88 | 0 of 9 |
+| beams a label, training / test | 32.3 / 27.7 | 16.9 / 12.0 | 8.5 / 6.0 | 3.8 / 4.3 |
+| two beams or fewer, training / test | 0.2 / 0% | 0.1 / 1.5% | 4.9 / 14.8% | 31.4 / 11.1% |
+| softmax walker / wheelchair / pedestrian / background, training | 0.58 / 0.08 / 0.29 / 0.05 | 0.67 / 0.08 / 0.22 / 0.03 | 0.52 / 0.12 / 0.28 / 0.08 | 0.16 / 0.19 / 0.44 / 0.22 |
+| the same, test | 0.42 / 0.15 / 0.30 / 0.13 | 0.18 / 0.26 / 0.40 / 0.16 | 0.03 / 0.28 / 0.44 / 0.25 | 0.03 / 0.25 / 0.37 / 0.35 |
+
+The repartitions, seed 0, found at 2-4 / 4-7 m on their own training and on test: `balanced` 97.0 / 83.2% against
+**17.0 / 0.6%**, `geometry-balanced` 98.0 / 89.9% against 57.6 / 16.7%. `balanced`'s test walkers at 2-4 m return
+**16.9 beams, its training walkers there 16.7**.
+
+**(b)** Walker AP within 2 / 4 / 7 m and overall: `official`, five seeds, **65.03 +- 7.27 / 58.31 +- 4.06 / 47.53 +-
+4.20 / 45.83 +- 3.88%**; `balanced` 42.23 / 18.65 / 9.45 / 7.64%; `geometry-balanced` 16.23 / 13.51 / 7.56 / 4.72%.
+Pedestrian AP is the published 57.96 +- 2.10.
+
+**What it says.**
+- **Past 2 m the walker is fit in training and lost held out, on every split and seed**: 92% against 36% at 2-4 m,
+  77% against 2% at 4-7 m. The seed that fits its training walkers least (seed 4, 76% at 2-4 m) still finds twice as
+  many there as on test.
+- **The beams are there.** `balanced`'s held-out walkers at 2-4 m take in as many beams as its training walkers at
+  that range (16.9 against 16.7) and are found 17% of the time against 97%; `official`'s test walkers at 2-4 m take in
+  more (12.0) than the training walkers at 4-7 m (8.5) that it finds 77% of the time; two beams or fewer is 0-1.5% of
+  them. Only past 7 m are the beams short, where even training finds a fifth.
+- **On a recording it has not seen, the softmax hands a distant walker to the pedestrian and the wheelchair**: at
+  2-4 m the walker's mass falls from 0.67 to 0.18, the pedestrian's rises from 0.22 to 0.40 and the wheelchair's from
+  0.08 to 0.26. Within 2 m, where a walker takes in 28-32 beams, the class carries (84% against 93%).
+- **So what stage 2 learned of a walker past 2 m is its training walkers, not the class**, and the condition the row
+  set for (c), a lever, is met. How many distinct walker users and aids training holds is not counted. Persons are
+  untouched throughout.
+
+**Docs**: `docs/PAPER.md` (the walker paragraph and the open bullet), `docs/ARCHITECTURE.md` section 6.2,
+`memory/performance-log.md`. **TODO**: row 187's (a) and (b) done; (c) is the owner's call.
+
 ## Inside the camera window, seed 0's full-circle memory loses nothing new: its false positives cost what the other seeds' do, and its people get less lift; phase 4's seed-1 loss is old-slot false positives past 3 m, which the full-circle memory does not have (2026-12-07)
 
 *keywords: item 184, memory_ranking.py --dataset sixth-sense-window, sixth_sense_ranking_window_memory_window_test, sixth_sense_ranking_phase4_window_test, seed 0 -0.44, people carry 1.21, old-slot false positives 8.87 0.96, seed 1 past 3 m*

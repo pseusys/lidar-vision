@@ -677,8 +677,18 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   beams the softmax puts 5.1% on walker (`official` 25.0%), 33.7% pedestrian, 32.1% wheelchair, 29.1% background.
   70-75% of the repartitions' test walkers lie past 4 m against 17% of `official`'s; past 7 m no split finds one at
   0.3 (0 of 209), at 4-7 m 10 of 296, although 32-42% of every training split's walkers lie past 4 m. Persons are
-  untouched: within 4 m `balanced` reads pedestrians at 80.99% against `official`'s 76.28%. Why stage 2 loses a walker
-  past 2 m is not measured.
+  untouched: within 4 m `balanced` reads pedestrians at 80.99% against `official`'s 76.28%.
+
+  **Why: past 2 m the class does not carry** (2026-12-07, `queue_drow_walkers.py`, every phase-4 DROW stage 2 read on
+  its own training split and on test, `results/walker_range_*.json`; tables in `CHANGELOG.md`). Five `official` seeds,
+  walkers found at 0.3 on their own training split against the held-out test: within 2 m 93 / 84%, **2-4 m 92 /
+  36%, 4-7 m 77 / 2%**, past 7 m 21 / 0%; `balanced` 97 / 17% and 83 / 0.6% at 2-4 / 4-7 m. Not beams: `balanced`'s
+  held-out walkers at 2-4 m take in 16.9 beams against its training walkers' 16.7, and two beams or fewer is 0-1.5% of
+  any test's walkers there; only past 7 m are they short (20-31% of training walkers). Held out, the softmax hands a
+  distant walker to the pedestrian and the wheelchair (2-4 m: walker mass 0.67 -> 0.18, pedestrian 0.22 -> 0.40,
+  wheelchair 0.08 -> 0.26). Walker AP within 2 / 4 / 7 m and overall, five seeds: **65.03 +- 7.27 / 58.31 +- 4.06 /
+  47.53 +- 4.20 / 45.83 +- 3.88%**; `balanced` 42.23 / 18.65 / 9.45 / 7.64; `geometry-balanced` 16.23 / 13.51 / 7.56 /
+  4.72; pedestrian unchanged at 57.96 +- 2.10.
 
 **Phantoms**, false detections per person-free frame at the calibrated threshold 0.5 (FROG `official` on `transferred`'s
 72,533 person-free frames, `balanced` on its own test's 21,149): stage 2 1.639, the whole detector **0.353 +- 0.022**

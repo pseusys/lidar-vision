@@ -259,7 +259,11 @@ Past 2 m the wheelchair takes the class: 39% of the published test's walkers at 
 So neither the walking aid nor the labelling sets the published test's recording apart; its walkers are near.
 Nor does the side of the user the sensor sees: 68% of that recording's walkers show their user from behind, against 17% of `balanced`'s test recording, and within 2 m the published model finds that recording's walkers from behind, the side and the front alike (81, 89 and 89%).
 On the beams a labelled walker covers, the softmax gives the walker 5% of its mass on `balanced`'s test, against 25% on the published split.
-Why stage 2 loses the walker past 2 m is not measured.
+Past 2 m the class does not carry: on its own training split stage 2 finds 92% of the walkers at 2-4 m and 77% at 4-7 m (five seeds), against 36% and 2% of the held-out test's.
+The beams are there: `balanced`'s held-out walkers at 2-4 m take in as many beams as its training walkers at that range (16.9 against 16.7) and are found 17% of the time against 97%.
+So what stage 2 learns of a distant walker is its training walkers, not the class, and on a recording it has not seen the softmax hands that walker to the pedestrian and the wheelchair (at 2-4 m the walker's mass falls from 0.67 to 0.18).
+Only past 7 m do the beams run short, and there even training walkers are found a fifth of the time.
+Over the five seeds the published test's walker AP reads 65.03 +- 7.27% within 2 m, 58.31 +- 4.06% within 4 m, 47.53 +- 4.20% within 7 m and 45.83 +- 3.88% overall.
 A pedestrian in a walker's place is the minority outcome. DROW labels a walker's user as a person too, mostly 0.3-0.8 m from the walker's own label: 77-97% of walkers have a person label within 0.8 m, 0-12% within 0.3 m. That pedestrian detection belongs to the person.
 
 **JRDB.**
@@ -503,7 +507,7 @@ Written and measured: the theory, the dataset design on all three datasets, the 
 
 Not yet written, and not yet measured:
 
-- ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Why stage 2 loses a walker past 2 m is not measured.
+- ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Past 2 m the class does not carry: stage 2 finds its training walkers there and loses held-out ones that return as many beams. Whether a lever makes it carry is not tried.
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - **Sixth-Sense**, held out of this draft until its results are understood.
 - **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
