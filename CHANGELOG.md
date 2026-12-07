@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## The memory's ranking split widened to every dataset, and read on DROW, FROG and JRDB at phase 4's seed 0 (2026-12-06)
+## The memory's ranking split widened to every dataset, and read on DROW, FROG and JRDB at phase 4's seed 0: every memory's gain rests on old slots, rightly, since on a fixed laser an old slot is more often a person; only the panning crop inverts that (2026-12-06 / 07)
 
-*keywords: item 185, memory_ranking.py, sixth_sense_ranking.py renamed, queue_memory_ranking.py, recording_names, CROPS, old slot as a person, memory_ranking_drow_test_s0, memory_ranking_jrdb_test_s0, memory_ranking_frog_test_s0*
+*keywords: item 185, memory_ranking.py, sixth_sense_ranking.py renamed, queue_memory_ranking.py, recording_names, CROPS, old slot as a person, memory_ranking_drow_test_s0, memory_ranking_jrdb_test_s0, memory_ranking_frog_test_s0, gain carried by old slots 61 67 64 87, precision rises with slot age, paging file too small, memory_ranking_sixth_sense_crop_test_s0_stall_unscored*
 
 **The question** (owner, 2026-12-04, scheduled first 2026-12-06, before the rest of phase 4's open rows): on
 Sixth-Sense's crop the memory read an old slot as a person, and there old slots are seldom people. Do DROW's, FROG's
@@ -58,7 +58,46 @@ old name call the new one; their result files keep their names. Tests first: 14 
 
 **The run** (`queue_memory_ranking.py`, no training): phase 4's seed-0 score of each dataset on its released
 partition, replayed exactly -- DROW `official-densified`, JRDB, FROG `official`, smallest test first, every candidate
-cache already on disk. The results are added here when it ends.
+cache already on disk.
+
+**Results** (2026-12-07; the first launch's gate failed at 22:39 on a too-small paging file -- 2 of 3,195 tests could
+not load a DLL -- and passed once Steam and Edge were stopped; 01:52-02:18). Each replay reproduces phase 4's `score`
+to the digit, and Sixth-Sense's crop and circle at seed 0 were replayed beside them on `official-stall-unscored`, the
+test the owner chose (2026-12-06), which reproduces the stall queue's figures. Person AP at 0.5 m; the gap is ranked
+AP over one fixed pairing, within 0.4 pp of `score`'s; slot ages in seconds; "old" is a slot of 5 s or more.
+
+| dataset | stage 2 / whole | gap | gap carried by people on slots <1 / 1-5 / >=5 | gap left without the false positives on slots <1 / 1-5 / >=5 |
+| --- | --- | ---: | --- | --- |
+| DROW `official-densified` | 60.64 / 75.48 | +14.93 | +0.84 / +4.70 / **+9.17** | +14.69 / +13.66 / **+7.42** |
+| FROG `official` | 82.76 / 87.54 | +4.80 | +0.10 / +1.46 / **+3.20** | +3.84 / +3.12 / +4.21 |
+| JRDB | 71.64 / 75.58 | +4.03 | +0.17 / +1.38 / **+2.59** | +3.70 / +3.25 / **+1.88** |
+| Sixth-Sense crop | 53.13 / 50.96 | -1.76 | **-2.01** / +0.44 / +0.07 | -3.98 / -2.52 / **+2.58** |
+| Sixth-Sense wrapped circle | 67.56 / 75.73 | +8.40 | -0.08 / +1.16 / **+7.35** | +7.46 / +6.45 / +7.40 |
+
+| dataset | precision by slot age, <1 / 1-5 / >=5 | people on old slots | old slots at 1-3 m: people's score, stage 2 -> whole | person-like false positives there a 1,000 frames: score, stage 2 -> whole |
+| --- | --- | ---: | --- | --- |
+| DROW | 3.3 / 7.5 / 13.3% | 63% | 0.863 -> 0.576 | 109: 0.799 -> **0.212** |
+| FROG | 10.9 / 26.2 / 46.6% | 53% | 0.925 -> 0.766 | 106: 0.846 -> **0.379** |
+| JRDB | 15.7 / 18.8 / 25.0% | 55% | 0.912 -> 0.639 | 1,360: 0.827 -> **0.254** |
+| Sixth-Sense crop | 6.3 / 5.3 / **4.3%** | **17%** | 0.940 -> 0.857 | 79: 0.881 -> **0.591** |
+| Sixth-Sense circle | 4.1 / 4.3 / 9.7% | 73% | 0.974 -> 0.981 | 587: 0.910 -> 0.651 |
+
+**What it says.**
+- **Every memory's gain rests on old slots**: people on slots of 5 s or more carry 61% of DROW's gain, 67% of FROG's,
+  64% of JRDB's and 87% of Sixth-Sense's circle. On DROW and JRDB a good part of it is also the memory pushing the
+  false positives on old slots down: without them the gain falls from 14.93 to 7.42 and from 4.03 to 1.88.
+- **It is right to**, on a laser that does not pan: there a candidate's precision rises with its slot's age (DROW
+  3.3 -> 13.3%, FROG 10.9 -> 46.6%, JRDB 15.7 -> 25.0%, the circle 4.1 -> 9.7%), and the memory still tells an old
+  slot's person from an old slot's fixed object -- a person-like false positive there falls to 0.21-0.38, the people
+  to 0.58-0.77.
+- **Only the panning crop inverts it**: precision falls with age (6.3 -> 4.3%), 17% of its people sit on old slots
+  against 53-73% elsewhere, and the person-like false positives there stay at 0.59. Without the frozen rows its loss
+  is no longer the old-slot false positives alone: people on young slots -- just back in view -- carry -2.01 pp, and
+  the old-slot false positives cost 4.3 (the gap without them is +2.58).
+- **So a lever that fixes the crop by discounting slot age would cost the others** up to the 2.6-9.2 pp their people
+  on old slots carry, and DROW's 7.5 pp from demoting old-slot false positives. The memory trained on the full circle
+  (row 186) fixes the crop by what it reads -- the circle, where an old slot means what it means elsewhere -- and
+  changes nothing on DROW, FROG or JRDB: the plan holds, in the agent's reading; the owner checks it.
 
 ## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both: they agree within 1 pp, the memory's crop loss closes on two seeds of three, and the memory trained on the full circle gains inside the camera window (2026-12-05 / 06)
 

@@ -606,6 +606,16 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   circle the whole detector's 72.18 +- 3.65 is level with it, and inside the window the full-circle memory's 63.43% at
   one seed is 1.1 pp under it. The variants do not change the CPU cost (the circle's 21.01 ms against their 5.49 ms,
   below). Which variant reports the test is the owner's call (`TODO.md`).
+- **Every memory's gain rests on old slots, and on a fixed laser rightly** (2026-12-07, no training,
+  `utils/memory_ranking.py` at phase 4's seed 0; tables in `CHANGELOG.md`). People on slots of 5 s or more carry 61%
+  of DROW's gain, 67% of FROG's, 64% of JRDB's and 87% of Sixth-Sense's circle (on `-stall-unscored`); on DROW and
+  JRDB the memory also gains by pushing old-slot false positives down (without them: 14.93 -> 7.42, 4.03 -> 1.88).
+  On a laser that does not pan a candidate's precision rises with its slot's age (DROW 3.3 -> 13.3%, FROG 10.9 ->
+  46.6%, JRDB 15.7 -> 25.0%) and the memory still separates the two there: person-like false positives on old slots
+  at 1-3 m fall to 0.21-0.38, the people to 0.58-0.77. Only the panning crop inverts it -- precision 6.3 -> 4.3%, 17%
+  of its people on old slots against 53-73% -- and without the frozen rows its loss splits into people on young
+  slots, just back in view (-2.01 pp), and old-slot false positives left at 0.59 (4.3 pp). So a lever discounting
+  slot age would cost the other datasets; the memory trained on the full circle fixes the crop through its input.
 - **Training shows the memory person-like fixed objects, and it pushes them down below a stage-2 score of 0.95**
   (seed 1, same day): replayed over every training recording, out of fold as it trained, it meets 99 a 1,000 frames on
   old slots at 1-3 m and takes them from 0.83 to 0.17 (val 0.80 -> 0.21). The same replay read the test lab as holding
