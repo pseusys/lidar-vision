@@ -621,6 +621,20 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   old slots at 1-3 m and takes them from 0.83 to 0.17 (val 0.80 -> 0.21). The same replay read the test lab as holding
   7.6 times training's rate at 0.95 and over, scored as people are; most of that rate is the frozen rows above -- on
   the live rows the tracker's rate is 31 a 1,000 frames, against training's 21.
+- **The memory trained on the full circle, three seeds** (2026-12-07, `queue_sixth_sense_window_seeds.py`; seed 1
+  is the screen; tables in `CHANGELOG.md`). Person AP at 0.5 m on `official-stall-unscored`, mean +- sd:
+
+  | view | stage 2 alone | the full-circle memory | its gain, seeds 0 / 1 / 2 | phase 4's memory's gain |
+  | --- | ---: | ---: | ---: | ---: |
+  | inside the window, OptiTrack | 56.62 +- 2.59 | **58.99 +- 4.40** | -0.44 / +4.09 / +3.45 (**+2.37 +- 2.46**) | -0.70 +- 6.20 |
+  | inside the window, the tracker's labels | 71.79 +- 2.48 | **76.12 +- 3.61** | +1.41 / +4.98 / +6.61 (+4.34 +- 2.66) | -3.33 +- 6.70 |
+  | the full circle, OptiTrack | 69.36 +- 2.77 | **74.50 +- 4.11** | +2.46 / +5.56 / +7.38 (+5.14 +- 2.49) | +2.95 +- 6.54 |
+
+  It gains on eight readings of nine with under half phase 4's seed spread; the ninth is seed 0 inside the window,
+  -0.44, whose memory on the circle lets old slots' person-like false positives through (0.647 against 0.543 /
+  0.555). On the circle people on slots of 5 s or more carry +3.20 / +4.58 / +6.17 pp of its gain. Against the
+  authors' model (on `-sanitized`): 5.5 pp under inside the window (64.53%), where stage 2 alone is 7.9 under, and 2.8
+  over on the circle (71.68%); 21.01 ms a frame on the CPU, phase 4's network on the same input, against their 5.49.
 - **DROW per class**, stage 2 at the fixed radii (0.5 / 1.0 / 1.2 m), five seeds: pedestrian 57.96, wheelchair 77.63,
   walker 45.83, any object 67.83%. `geometry-balanced` read the walker at 4.72% on 179 test walkers, and `balanced`
   -- built to hold every class's share, 681 val and 390 test walkers -- at **7.64%** (precision 20.2%, recall 10.8%;

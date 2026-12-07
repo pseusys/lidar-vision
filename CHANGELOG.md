@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2 on the test the owner chose: the queue (2026-12-07)
+## Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2: it gains on eight readings of nine, +2.37 +- 2.46 pp inside the camera window and +5.14 +- 2.49 on the circle (2026-12-07)
 
-*keywords: item 186, queue_sixth_sense_window_seeds.py, window_memory, WindowMemory, sixth_sense_field_k5_enclose_window_oof_nofeat_long_slots64_stage3_s0, _s2, official-stall-unscored, sixth_sense_stall*
+*keywords: item 186 closed, queue_sixth_sense_window_seeds.py, window_memory, WindowMemory, sixth_sense_field_k5_enclose_window_oof_nofeat_long_slots64_stage3_s0, _s2, official-stall-unscored, sixth_sense_stall, window 58.99 4.40, tracker 76.12 3.61, circle 74.50 4.11, seed 0 -0.44, phase 4 -0.70 6.20, sixth_sense_ranking_window_memory_circle_test, person-like old slots 0.647, authors 64.53 71.68*
 
 **Why** (the owner, 2026-12-06, the running order; confirmed 2026-12-07, "Okay then"): with the stalled front laser's
 rows left unscored, the memory trained on the full circle is the one reading that gains inside the camera's window
@@ -55,7 +55,48 @@ tracker's labels, and the new memory on the circle, every reading on `official-s
 which the stall queue read for every seed, so they are not run again; `sixth_sense_window.py` has no stall variant
 and is left out; seed 1's circle ranking is re-read on this test too. Tests first: 11 in
 `tests/test_sixth_sense_window_seeds_queue.py` (red before the queue); with the window and stall queues' tests and the
-console check, 44 pass. The results are added here when it ends.
+console check, 44 pass.
+
+**The results** (2026-12-07, 04:52-10:37; no job failed -- the memory-bearing readings exit 1 about 10 min after
+writing their figures, the known teardown hang). Person AP at 0.5 m on `official-stall-unscored`, %; gains over stage
+2 in pp; seed 1's figures are the screen's, re-read on this test by the stall queue.
+
+| view | stage 2 | the full-circle memory, seeds 0 / 1 / 2 | mean +- sd | its gain, seeds 0 / 1 / 2 | mean +- sd | phase 4's memory's gain, seeds 0 / 1 / 2 | mean +- sd |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| inside the window, OptiTrack | 56.62 +- 2.59 | 54.97 / 63.68 / 58.30 | **58.99 +- 4.40** | -0.44 / +4.09 / +3.45 | **+2.37 +- 2.46** | +2.93 / -7.86 / +2.83 | -0.70 +- 6.20 |
+| inside the window, the tracker's labels | 71.79 +- 2.48 | 72.36 / 79.57 / 76.45 | **76.12 +- 3.61** | +1.41 / +4.98 / +6.61 | **+4.34 +- 2.66** | +1.92 / -10.87 / -1.03 | -3.33 +- 6.70 |
+| the full circle, OptiTrack | 69.36 +- 2.77 | 70.03 / 78.11 / 75.37 | **74.50 +- 4.11** | +2.46 / +5.56 / +7.38 | **+5.14 +- 2.49** | +8.17 / -4.39 / +5.08 | +2.95 +- 6.54 |
+
+The circle's rankings (`memory_ranking.py`, each reproducing its `score` to the digit; ranked gap in pp; "old" is a
+slot of 5 s or more):
+
+| seed | ranked gap | carried by people on slots <1 / 1-5 / >=5 | gap without the false positives on slots <1 / 1-5 / >=5 | precision by slot age | person-like false positives on old slots a 1,000 frames: stage 2 -> memory |
+| --- | ---: | --- | --- | --- | --- |
+| 0 | +2.68 | -0.41 / -0.02 / **+3.20** | +1.80 / +1.41 / **+4.91** | 4.1 / 4.3 / 9.7% | 587: 0.910 -> **0.647** |
+| 1 | +5.74 | +0.10 / +1.13 / **+4.58** | +4.93 / +4.36 / +5.56 | 3.9 / 4.3 / 10.4% | 601: 0.916 -> 0.543 |
+| 2 | +7.50 | +0.28 / +1.07 / **+6.17** | +6.72 / +5.54 / +6.94 | 3.7 / 4.4 / 10.0% | 521: 0.913 -> 0.555 |
+
+**What it says.**
+- **The full-circle memory gains on eight readings of nine, with under half phase 4's seed spread**: +2.37 +- 2.46
+  inside the window, +4.34 +- 2.66 on the tracker's labels and +5.14 +- 2.49 on the circle, against phase 4's
+  memory's -0.70 +- 6.20, -3.33 +- 6.70 and +2.95 +- 6.54. Phase 4's memory loses every view at seed 1; this one
+  loses none at any seed but one reading.
+- **That reading is seed 0 inside the window, -0.44**, a fifth of the gain's seed spread. The same seed gains +1.41 on
+  the tracker's labels and +2.46 on the circle, where phase 4's memory on the same stage 2 gains +2.93 and +8.17. On
+  the circle seed 0's memory is the one that lets old slots' person-like false positives through -- it takes them to
+  0.647 against seeds 1 and 2's 0.543 / 0.555, and without them its gap widens from +2.68 to +4.91, where the other
+  two seeds' moves by under 0.6. Whether the same holds it to -0.44 inside the window is not read here.
+- **On the circle the gain rests on old slots, as everywhere a laser does not pan**: people on slots of 5 s or more
+  carry +3.20 / +4.58 / +6.17 pp of it, and precision rises with slot age (3.7-4.1% -> 9.7-10.4%).
+- **Against the authors' model** (read on `-sanitized`, which reads within 1 pp of `-stall-unscored`): inside the
+  window 58.99 +- 4.40 against their 64.53%, 5.5 pp under, with stage 2 alone 7.9 under at 56.62 -- the gap there is
+  stage 2's, which the memory narrows; on the circle 74.50 +- 4.11 against their 71.68%, 2.8 over. The CPU cost is
+  phase 4's on the wrapped circle, the same network on the same input (21.01 ms a frame against their 5.49; not
+  re-timed).
+
+**Docs**: `memory/performance-log.md`, `memory/interpreting-evaluation.md` (the owner's choice of test). **TODO**:
+row 186 deleted; row 184 carries what is left -- why seed 0 sits at -0.44 inside the window, seed 1's loss past 3 m
+under phase 4's memory, and the Sixth-Sense write-up.
 
 ## DROW's walker AP measures how near a split's walkers are: within 2 m every split finds them, past it every split loses them, and the published test is the one whose walkers are near (2026-12-07)
 

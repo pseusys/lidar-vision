@@ -334,6 +334,7 @@ So a Sixth-Sense val number says little about its test, for either detector.
 
 **A Sixth-Sense test number also names its test** (2026-12-06). As released, the test recording's first 1,401 rows hold a stalled front laser, one scan repeated while the robot drives (`data-model.md`), and the same weights read up to 34 pp apart on it and on the loader's stall variants (`performance-log.md`).
 So a figure says whether it is as released or on a variant; `-sanitized` and `-stall-unscored` read within 1 pp of each other and may stand for one another, the released test and either variant may not.
+**`-stall-unscored` reports Sixth-Sense's test** (the owner's call, 2026-12-06): it keeps the stalled rows as input and leaves them unscored, as DROW's unannotated scans are, so a memory still carries what it saw there into the live rows.
 OptiTrack's test labels also leave a person unlabelled whenever their marker is lost -- one of the three on 37.9% of rows -- and the head camera's tracker labels them, so a detection on them is a false positive under OptiTrack (`dataset-properties.md`, 2026-12-04).
 
 ## A tracker must be fed every frame, not the frames you happen to score
