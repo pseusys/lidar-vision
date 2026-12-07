@@ -482,6 +482,10 @@ python queue_sixth_sense_features.py --list
 # released score job with --frog-mode <partition>-sanitized (the stalled rows dropped) or -stall-unscored (read, not
 # scored), plus the authors' model; files in results/sixth_sense_stall/, named after the figure they re-read:
 python queue_sixth_sense_stall.py --list
+# The full-circle memory finalised on seeds 0 and 2 (2026-12-07; seed 1 is queue_sixth_sense_window_memory.py, now one
+# window_memory(seed) per seed): every reading on official-stall-unscored, filed in results/sixth_sense_stall/, the
+# circle's stage-2 and phase-4 readings left to the stall queue, which read them for every seed; plus seed 1's ranking:
+python queue_sixth_sense_window_seeds.py --list
 # Why the memory loses on the crop (2026-12-04): both scores of every candidate, precision at the head of each ranking,
 # what moves there and the AP gap split by person and by false positive (slot age, range, window, label gaps, the
 # other label source). A replay writes its table beside --out as .npz; --from-table re-reads it in seconds.

@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2 on the test the owner chose: the queue (2026-12-07)
+
+*keywords: item 186, queue_sixth_sense_window_seeds.py, window_memory, WindowMemory, sixth_sense_field_k5_enclose_window_oof_nofeat_long_slots64_stage3_s0, _s2, official-stall-unscored, sixth_sense_stall*
+
+**Why** (the owner, 2026-12-06, the running order; confirmed 2026-12-07, "Okay then"): with the stalled front laser's
+rows left unscored, the memory trained on the full circle is the one reading that gains inside the camera's window
+(seed 1: +3.84, tracker +5.06, circle +5.56). One seed screened it; seeds 0 and 2 finalise it.
+
+**The queue**, `queue_sixth_sense_window_seeds.py`, no code beyond queue wiring: seed 1's queue becomes one
+`window_memory(seed)` per seed, its seed-1 jobs unchanged (tested equal); seeds 0 and 2 wrap their two fold networks
+(the full one is wrapped already), train the memory on `sixth-sense-window` exactly as seed 1's but for seed and
+networks, calibrate it, and read stage 2 alone, the new memory and phase 4's inside the window on OptiTrack and on the
+tracker's labels, and the new memory on the circle, every reading on `official-stall-unscored` and filed in
+`results/sixth_sense_stall/` beside seed 1's. The circle's stage-2 and phase-4 readings are phase 4's own commands,
+which the stall queue read for every seed, so they are not run again; `sixth_sense_window.py` has no stall variant
+and is left out; seed 1's circle ranking is re-read on this test too. Tests first: 11 in
+`tests/test_sixth_sense_window_seeds_queue.py` (red before the queue); with the window and stall queues' tests and the
+console check, 44 pass. The results are added here when it ends.
+
 ## DROW's walker AP measures how near a split's walkers are: within 2 m every split finds them, past it every split loses them, and the published test is the one whose walkers are near (2026-12-07)
 
 *keywords: item 180 closed, class_confusion.py, view_of, outcomes_by_view, frame_recordings, VIEWS, USER_M, SIDE_M, --within-m 2 4 7, walker within 2 m, walker 84 93 67%, 69.68 42.23 16.23, prevalence, false walkers per frame 0.061 0.033, from behind from the side from the front alone, run_t_2015-11-26-11-22-03 one walker user 1-3 m, 4 m cut mixed two bands*
