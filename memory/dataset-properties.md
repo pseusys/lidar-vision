@@ -1,6 +1,6 @@
 # Dataset properties — what the data itself constrains
 
-*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background, jrdb_false_positives.py, false positives on no one, stitched panorama, Velodyne height, near-range structure, walker double label 0.8 m, walker places, run_t_2015-11-26-11-22-03, walker range by split, class_confusion.py --places*
+*keywords:* time span, temporal horizon, receptive field, how long, how fast, people move, stationary people, displacement, frame rate, Hz, annotation density, person density, phantom persistence, architecture constraints, cross-dataset, DROW vs FROG, ceiling, DROW splits, corrupt labels, rated range, dt window, 29.99 m, annotation bursts, every 5th scan, burst period, 31.5 s, supervision per chunk, class mix, wheelchair, walker, 56% not pedestrian, trained as background, jrdb_false_positives.py, false positives on no one, stitched panorama, Velodyne height, near-range structure, walker double label 0.8 m, walker places, run_t_2015-11-26-11-22-03, walker range by split, class_confusion.py --places, class_confusion.py --ranges, label_ranges, training labels by range, labelled time, range paste condition*
 
 **Measured behaviour of the recordings, not their file formats** — the formats are in [`data-model.md`](data-model.md), model scores in [`performance-log.md`](performance-log.md).
 
@@ -792,6 +792,41 @@ agree). From row 1,401 it is live. No other recording has a row with half its fr
   would learn a stuck laser. A robot can measure it on itself.
 - **How to check a file**: per row, the share of the valid front beams (`scan_raw`, 0.05-10 m) equal to the row
   before's, exactly; over 0.5 marks a frozen row. What it does to each model's scores is in `performance-log.md`.
+
+## Training labels at range, every dataset: where the range paste can reach (2026-12-10)
+
+`class_confusion.py --ranges` counts every class's labels on each split band by band, with no network
+(`results/label_ranges_<dataset>.json`, official partitions, within each loader's own range: FROG and Sixth-Sense
+10 m, JRDB 25 m, DROW 29.99 m). The range paste (`step2 --paste`) lends a training scan objects from within 2 m,
+pushed out to 2-7 m, so what it answers is how few labels a class has at 2-7 m.
+
+**A label is not an example.** FROG labels every scan at 40 Hz, so consecutive labels 25 ms apart are near copies.
+DROW labels one scan in five inside its bursts, 0.39 s apart. So each count is also given as **labelled time**: the
+labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-Sense 0.100 s, JRDB 0.069 s, FROG
+0.025 s).
+
+| training split | <2 m | 2-4 m | 4-7 m | 7-10 m | >=10 m | at 2-7 m | as time | the paste, seed 0, test AP `official` / `balanced` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| DROW walker | 514 | 668 | 636 | 155 | 74 | **1,304** | **0.14 h** | +5.33 / +7.79 pp, gains on both |
+| DROW wheelchair | 4,208 | 4,625 | 3,772 | 1,370 | 480 | 8,397 | 0.92 h | +4.07 / -1.62 pp |
+| DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | +3.83 / -0.31 pp |
+| Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | not run |
+| JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, a tie |
+| FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | not run |
+
+**What it says.**
+- **Only the scarcest class gains on both partitions.** The walker has 1,304 labels at 2-7 m. The wheelchair and the
+  pedestrian have 6-10 times as many, and their seed-0 gains on `official` reverse on `balanced`. So at one seed the
+  line sits between about 1.3k and 8.4k labels, or 0.14 h and 0.92 h. DROW's seeds 1-4 on `official` will show
+  whether the pedestrian's and wheelchair's gains there are more than one draw.
+- **FROG lies past that line by either count**: 215 times the walker's labels and 14 times its labelled time. It is
+  past DROW's pedestrian, whose gain did not hold across partitions, and near JRDB, which tied. So the measured
+  condition does not include FROG. This is a prediction from the condition, not a FROG run.
+- **Sixth-Sense is the borderline case.** By labels it lies past DROW's pedestrian. By time (0.74 h) it lies between
+  the walker and the wheelchair. But its test sits 93% within 4 m (`label_ranges_sixth-sense.json`), where its
+  training labels are most plentiful.
+- Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
+  the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 
 ## What is not measured yet
 

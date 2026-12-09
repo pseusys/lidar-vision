@@ -48,6 +48,11 @@ other than the person, the views they give of their users:
 
     python class_confusion.py --dataset drow --frog-mode balanced --places --out ../results/walker_places_balanced.json
 
+And with no network on any dataset, `--ranges` counts every class's labels on each split band by band of range -- the
+condition the range paste (`step2 --paste`) is keyed to, a class with few training labels at range (2026-12-10):
+
+    python class_confusion.py --dataset jrdb --ranges --range-edges 2 4 7 10 --out ../results/label_ranges_jrdb.json
+
 Score DROW on the annotations (`balanced` or `official`), never on a densified partition, whose labels are interpolated.
 """
 import argparse
@@ -227,6 +232,19 @@ def class_places(recordings: Sequence[Tuple[str, np.ndarray]], split_of: Mapping
     return out
 
 
+def labels_by_range(frames: Sequence[Sequence[np.ndarray]], names: Sequence[str],
+                    edges: Sequence[float] = RANGE_EDGES) -> Dict[str, Dict[str, int]]:
+    """Each class's labels band by band of range, from each annotated frame's labels as (range, bearing), one array per
+    class in `names` order. A label on an edge counts in the band above, as `class_places` counts."""
+    bands = _band_names(edges)
+    out = {name: dict.fromkeys(bands, 0) for name in names}
+    for frame in frames:
+        for name, polar in zip(names, frame):
+            for r in np.asarray(polar, np.float64).reshape(-1, 2)[:, 0]:
+                out[name][bands[int(np.searchsorted(edges, r, side="right"))]] += 1
+    return out
+
+
 def within_range_ap(frames: Sequence[np.ndarray], labels: Sequence[Sequence[np.ndarray]], radius_m: float,
                     names: Sequence[str] = DROW_CLASSES) -> Dict[str, Dict[str, float]]:
     """Each class's `score_detections` with its labels **and** its detections past `radius_m` of the sensor removed
@@ -394,6 +412,25 @@ def write_places(spec, args) -> int:
     return 0
 
 
+def write_ranges(spec, args) -> int:
+    """`--ranges`: every class's labels on each split of `--frog-mode`, band by band of range, with no network."""
+    out = {}
+    for name in SPLITS:
+        split = frames_from_dataset(spec.load(name, None, args.frog_mode), spec)
+        out[name] = labels_by_range([(people, *others) for people, others in zip(split.people_polar, split.other_by_class)],
+                                    spec.classes, args.range_edges)
+        del split
+        for cls, bands in out[name].items():
+            total = sum(bands.values())
+            print(f"{spec.name} {args.frog_mode} {name} {cls}: {total} labels; "
+                  + ", ".join(f"{b} m {n} ({n / max(total, 1):.1%})" for b, n in bands.items()), flush=True)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(dict(dataset=spec.name, partition=args.frog_mode, range_edges=list(args.range_edges), splits=out),
+                                   indent=1), encoding="utf-8")
+    print(f"wrote {args.out}", flush=True)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage2", type=Path, help="a multi-class softmax stage 2")
@@ -408,6 +445,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--places", action="store_true",
                     help="no network: where --of-class's labels lie on each split of DROW's --frog-mode -- in which places "
                          "and at what range")
+    ap.add_argument("--ranges", action="store_true",
+                    help="no network: every class's labels on each split of any dataset, band by band of --range-edges")
     ap.add_argument("--of-class", default="walker", help="the class read by range and for double labels")
     ap.add_argument("--range-edges", type=float, nargs="+", default=list(RANGE_EDGES))
     ap.add_argument("--within-m", type=float, nargs="*", default=[2.0, 4.0, 7.0],
@@ -422,6 +461,8 @@ def main(argv=None) -> int:
     spec = dataset_spec(args)
     if args.places:
         return write_places(spec, args)
+    if args.ranges:
+        return write_ranges(spec, args)
     if args.stage2 is None or args.decode is None:
         raise SystemExit("--stage2 and --decode are needed unless --places")
     device, _ = detect_device()

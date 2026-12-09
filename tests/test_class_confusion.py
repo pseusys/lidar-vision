@@ -17,8 +17,9 @@ if str(UTILS) not in sys.path:
 
 from types import SimpleNamespace  # noqa: E402
 
-from class_confusion import (FEW_BEAMS, beam_mass, class_places, confusion, frame_recordings, objects_by_range,  # noqa: E402
-                             outcomes_by_range, outcomes_by_view, share_beside, val_thresholds, view_of, within_range_ap)
+from class_confusion import (FEW_BEAMS, beam_mass, class_places, confusion, frame_recordings, labels_by_range,  # noqa: E402
+                             objects_by_range, outcomes_by_range, outcomes_by_view, share_beside, val_thresholds, view_of,
+                             within_range_ap)
 from train_takheliped import OPERATING_THRESHOLD  # noqa: E402
 
 PED, WC, WA, NONE = 0, 1, 2, 3
@@ -178,6 +179,22 @@ class TestClassPlaces:
         assert out["test"]["views_by_place"] == {"run_a": {"from behind": 2, "from the side": 0, "from the front": 0, "alone": 1}}
         assert out["train"]["by_view"]["from the front"] == 1
         assert "by_view" not in class_places(recordings, split_of, (2.0, 4.0, 7.0))["test"]
+
+
+class TestLabelsByRange:
+    """`--ranges`: every class's labels band by band, from each frame's labels as (range, bearing), with no network."""
+
+    def test_each_class_counts_its_own_labels_and_an_edge_falls_in_the_band_above(self):
+        frames = [labels(ped=[(1.0, 0.0), (2.0, 0.3)], wa=[(4.5, -0.2)]), labels(ped=[(3.9, 0.0)], wc=[(7.0, 0.1)])]
+        out = labels_by_range(frames, ("pedestrian", "wheelchair", "walker"), (2.0, 4.0, 7.0))
+        assert out["pedestrian"] == {"<2": 1, "2-4": 2, "4-7": 0, ">=7": 0}
+        assert out["wheelchair"] == {"<2": 0, "2-4": 0, "4-7": 0, ">=7": 1}
+        assert out["walker"] == {"<2": 0, "2-4": 0, "4-7": 1, ">=7": 0}
+
+    def test_a_one_class_dataset_reads_its_empty_frames_as_nothing(self):
+        frames = [(np.empty((0, 2)),), (np.array([[5.0, 0.0], [12.0, 1.0]]),)]
+        assert labels_by_range(frames, ("pedestrian",), (2.0, 4.0, 7.0, 10.0)) == \
+            {"pedestrian": {"<2": 0, "2-4": 0, "4-7": 1, "7-10": 0, ">=10": 1}}
 
 
 class TestBeamMass:

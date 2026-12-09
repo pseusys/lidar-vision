@@ -584,12 +584,16 @@ cd utils && ../.venv/Scripts/python.exe class_confusion.py --stage2 ../checkpoin
 # No network: in which places, at what range and (not for persons) in which views one class's labels lie on each split
 # of a DROW partition.
 cd utils && ../.venv/Scripts/python.exe class_confusion.py --dataset drow --frog-mode balanced --places --out ../results/walker_places_balanced.json
+# No network, any dataset: every class's labels on each split, band by band of range -- the range paste's condition.
+# Minutes; JRDB's load is the slowest.
+cd utils && ../.venv/Scripts/python.exe class_confusion.py --dataset jrdb --ranges --range-edges 2 4 7 10 --out ../results/label_ranges_jrdb.json
 # Every phase-4 DROW stage 2 (five official seeds, the repartitions' seed 0) read that way on its annotated partition,
 # with --train: each class's objects, beams, few-beam share and softmax mass by range band on test and on its own
 # training split (objects_by_range). Minutes a job, no training; launch detached (long-running-tasks.md).
 python queue_drow_walkers.py --list
 # The range paste (step2 --paste 0.5) screened: one seed of DROW stage 2 on official and one on balanced, the adopted
-# recipe otherwise, val-chosen and read as above. Hours; launch detached (long-running-tasks.md).
+# recipe otherwise, val-chosen and read as above; then official's seeds 1-4 the same way, each against the phase-4
+# seed it repeats. About an hour a stage 2; launch detached (long-running-tasks.md).
 python queue_drow_paste.py --list
 # The paste carried on: DROW's seed-0 whole detector on the pasted stage 2 and its two pasted day folds, calibrated and
 # scored as phase 4 read seed 0, and JRDB's seed-0 stage 2 with the paste. About 7 h; launch detached.

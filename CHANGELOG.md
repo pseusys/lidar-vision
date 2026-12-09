@@ -38,6 +38,52 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste's condition measured on every dataset: only DROW's walker is scarce enough, FROG lies past the line; DROW's seeds 1-4 queued (2026-12-10)
+
+*keywords: item 187 (c), class_confusion.py --ranges, labels_by_range, write_ranges, label_ranges_drow.json, label_ranges_jrdb.json, label_ranges_frog.json, label_ranges_sixth-sense.json, labelled time, queue_drow_paste.py SEEDS, paste_s1, paste_s4, lidar_187_seeds*
+
+**Agreed** (owner, 2026-12-10, "option 1 agreed"): measure the condition the paste would be a drop-in for, then DROW
+stage 2's seeds 1-4 with the paste. The owner asked whether FROG was left out on purpose. It was not: row 187 began
+from DROW's walker, and its plan named only the whole detector and JRDB. So FROG is measured here, with JRDB and
+Sixth-Sense.
+
+**Built.** `class_confusion.py --ranges` counts every class's labels on each split, band by band, on any dataset and
+with no network (`labels_by_range`, two tests). `queue_drow_paste.py` now runs `official`'s seeds 1-4 after the seed-0
+screen. Each is the phase-4 seed's stage 2 with `--paste 0.5`, val-chosen, then read the way `queue_drow_walkers.py`
+read the same seed without the paste. Three tests cover this: each run is its reference plus the paste and nothing else,
+it is read like its reference, and each seed's reference reading is on file. The DROW counts reproduce the figures
+behind the walker's diagnosis (668 / 6,071 / 4,625 labels at 2-4 m).
+
+**Measured** (training split, official, `results/label_ranges_<dataset>.json`; the full table by band is in
+`memory/dataset-properties.md`, "Training labels at range"). Labelled time multiplies the labels by the stretch of
+recording each stands for, since FROG labels every 25 ms scan and DROW one scan in 0.39 s:
+
+| training labels at 2-7 m | labels | labelled time | the paste, seed 0, test AP `official` / `balanced` |
+| --- | ---: | ---: | --- |
+| DROW walker | **1,304** | **0.14 h** | +5.33 / +7.79 pp, gains on both |
+| DROW wheelchair | 8,397 | 0.92 h | +4.07 / -1.62 pp |
+| DROW pedestrian | 12,730 | 1.39 h | +3.83 / -0.31 pp |
+| Sixth-Sense | 26,649 | 0.74 h | not run |
+| JRDB | 153,876 | 2.97 h | -1.32 pp, a tie |
+| FROG | **280,606** | **1.95 h** | not run |
+
+- **Only the scarcest class gains on both partitions.** The wheelchair and the pedestrian have 6-10 times the walker's
+  labels, and their seed-0 gains on `official` reverse on `balanced`. At one seed the line sits between about 1.3k and
+  8.4k labels (0.14 h and 0.92 h).
+- **FROG lies past the line by either count**: 215 times the walker's labels and 14 times its labelled time, beyond
+  DROW's pedestrian and near JRDB, which tied. So the measured condition does not include FROG. This is a prediction
+  from the condition, not a FROG run.
+- **Sixth-Sense is borderline**: past DROW's pedestrian by labels, between the walker and the wheelchair by time. Its
+  test lies 93% within 4 m, where its training labels are thickest.
+- What is scarce is the count, not the share: every class has 53-82% of its labels at 2-7 m, and the walker 64%.
+
+**Queued**: `lidar_187_seeds`, launched 00:15. It holds four DROW stage 2s, about an hour each, behind the gate's
+full suite. They will show whether the walker's gain holds past seed 0, and whether the pedestrian's and wheelchair's
+gains on `official` are more than one draw. If they are, the line moves up toward FROG's count.
+
+Tests: the queue's gate ran the full suite before the first stage 2, 3,259 passed (one GPU test deselected, as
+always); ruff clean.
+
 ## Range paste through the whole detector: DROW seed 0 77.25% against 75.48%, inside the seed spread; JRDB's stage 2 ties (2026-12-09)
 
 *keywords: item 187 (c), queue_paste_drow_jrdb.py, paste_score_drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_long_stage3_s0, paste_calibration, jrdb_field_k5_enclose_circular_paste_s0, whole detector 77.25 75.48, JRDB stage 2 70.49 71.81, day folds 59.85 59.40*
