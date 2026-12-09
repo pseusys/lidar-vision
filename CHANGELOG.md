@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste through the whole detector: DROW seed 0 77.25% against 75.48%, inside the seed spread; JRDB's stage 2 ties (2026-12-09)
+
+*keywords: item 187 (c), queue_paste_drow_jrdb.py, paste_score_drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_long_stage3_s0, paste_calibration, jrdb_field_k5_enclose_circular_paste_s0, whole detector 77.25 75.48, JRDB stage 2 70.49 71.81, day folds 59.85 59.40*
+
+**The run** (`queue_paste_drow_jrdb.py`, 09:34-19:28, ten jobs, none failed or retried): the memory, its calibration
+and its score each exited 1 after writing its outputs, this host's teardown hang, which the runner ends after 600 s.
+The memory built its own candidate caches first (about 2 h), then trained to its 45-epoch floor and kept epoch 8. Each
+new run's stored arguments differ from its reference's only in the paste, its directories, the memory's stage-2 paths,
+and flags added since the references ran, stored at their off values.
+
+Seed 0, test, person AP at 0.5 m unless named:
+
+| | reference | with the paste |
+| --- | ---: | ---: |
+| **DROW whole detector** | 75.48% | **77.25%** (+1.77) |
+| the same at 0.3 m | 69.50% | 68.21% (-1.29) |
+| peak F1 | 71.52% | 73.84% (+2.32) |
+| every fifth annotated frame | 74.65% | 75.98% (+1.33) |
+| false / missed persons per frame, calibrated | 0.157 / 0.275 | 0.178 / 0.258 |
+| its candidates, stage 2 | 60.64% | 64.47% (+3.83) |
+| DROW day fold 0 / 1, stage 2 | 56.53% / 54.36% | 59.85% / 59.40% |
+| best memory val AP | 64.67% | 67.75% |
+| **JRDB stage 2**, circular | 71.81% | **70.49%** (-1.32) |
+| JRDB best val AP | 64.96% | 65.21% |
+
+**What it says.**
+- **DROW: the memory keeps about half of stage 2's gain.** +1.77 pp on stage 2's +3.83, inside the five seeds' spread
+  (73.48 +- 2.61%). 77.25% would top all five seeds (the best is 75.93%), but it is one draw. At 0.3 m it is 1.29 pp
+  lower, while peak F1 gains 2.32.
+- **JRDB: a tie**, 0.76 pp under its three seeds' mean (71.25 +- 1.08%).
+- **So it holds on DROW's stage 2**: walkers at range (the entry below) and persons at 4-7 m. The person gain is clear at
+  stage 2 and marginal once the memory reads it.
+- **Under the owner's dataset-fix rule** the paste could stay only as a drop-in keyed to a measured condition, a class
+  whose distant training labels are few. That condition is not yet measured on JRDB, so its tie neither confirms nor
+  refutes the rule.
+- **No CPU cost**: the paste is training-only, and the network is unchanged.
+
+**Next, the owner's call.**
+
 ## Range paste carried on: DROW's whole detector with its day folds, and JRDB's stage 2, queued (2026-12-09)
 
 *keywords: item 187 (c), queue_paste_drow_jrdb.py, test_paste_drow_jrdb_queue.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_long_stage3_s0, jrdb_field_k5_enclose_circular_paste_s0, paste full circle seam, cache pruning*
