@@ -588,6 +588,9 @@ cd utils && ../.venv/Scripts/python.exe class_confusion.py --dataset drow --frog
 # with --train: each class's objects, beams, few-beam share and softmax mass by range band on test and on its own
 # training split (objects_by_range). Minutes a job, no training; launch detached (long-running-tasks.md).
 python queue_drow_walkers.py --list
+# The range paste (step2 --paste 0.5) screened: one seed of DROW stage 2 on official and one on balanced, the adopted
+# recipe otherwise, val-chosen and read as above. Hours; launch detached (long-running-tasks.md).
+python queue_drow_paste.py --list
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)

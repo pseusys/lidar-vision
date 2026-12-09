@@ -38,6 +38,58 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste built: `step2 --paste`, ground-truth sampling adapted to range, and its one-seed DROW screen (2026-12-09)
+
+*keywords: item 187 (c), step2 --paste, PasteSource, paste_sources, paste, PASTE_SOURCE_M, PASTE_TARGET_M, PASTE_GROUP_M, PASTE_OBJECTS, PASTE_CLEAR_M, PASTE_TRIES, queue_drow_paste.py, test_range_paste.py, test_drow_paste_queue.py, ground-truth sampling, SECOND, copy-paste*
+
+**Why** (row 187 (c), agreed by the owner 2026-12-09): (a) found DROW's walker past 2 m fit in training and lost held
+out. Every class's train-to-test gap widens with range, the walker's first, and the walker has 7-9 times fewer
+training labels at 2-4 m than either other class, from 20 places. The lever is more distant examples, made from near
+ones.
+
+**The mechanism** (`utils/train_takheliped.py`, `--paste P`, off by default): ground-truth sampling (SECOND, Yan et
+al., Sensors 2018) and copy-paste (Ghiasi et al., CVPR 2021), adapted to a 2D scan at range rather than reproduced.
+- **Sources** (`paste_sources`, once before training): every training label within 2 m (`PASTE_SOURCE_M`), with the
+  labels within 1 m of it (`PASTE_GROUP_M`) so that a walker goes with its user, and the returns inside each member's
+  label radius. DROW's densified training split lends 41,642: 20,660 persons, 18,678 wheelchairs, 2,304 walkers, 60
+  returns at the median.
+- **The move** (`paste`): with probability P a training scan takes 1-2 sources (`PASTE_OBJECTS`), each turned about
+  the sensor to a drawn bearing and pushed radially until its anchor lies at 2-7 m (`PASTE_TARGET_M`). Its points are
+  resampled onto the beam grid, the nearest per beam, so a farther object takes fewer beams, as a real one does.
+- **Only where it could be seen**: every beam it lands on must read at least 0.5 m (`PASTE_CLEAR_M`) farther, no label
+  may lie within 1 m of it, and no pasted beam may cover a label's own beams; otherwise it draws again, up to 10 times
+  (`PASTE_TRIES`). Its labels join the scan's.
+- **First among the augmentations**, so the mirror, the roll and the transplant treat a pasted object as any labelled
+  one. Refused with `--temporal-span-s` (a pasted object is not in a clip's past frames) and on a split with nothing
+  within 2 m.
+
+**Checked on real data**: 3,000 densified DROW training scans, every one pasted. Beams per object, real labels against
+pasted ones in the same band:
+
+| beams per object | 2-4 m real / pasted | 4-7 m real / pasted |
+| --- | ---: | ---: |
+| person | 11.4 / 11.2 | 6.6 / 6.6 |
+| wheelchair | 31.7 / 30.7 | 16.1 / 17.6 |
+| walker | 16.8 / **12.9** | 9.2 / 8.1 |
+
+The pasted walker takes about a quarter fewer beams than a real one at 2-4 m; not looked into. At P = 0.5 a training
+epoch sees about twice the walkers at 2-7 m it saw (0.074 pasted per scan against 0.073 real) and 70% more of the
+other classes: the paste follows the class balance of the near labels and does not oversample the walker.
+
+**Tests** (written first): `tests/test_range_paste.py`, 12 (sources, the move to 2-7 m on fewer beams, a walker moved
+with its user, nothing hidden or crowded, nothing laid behind a wall, deterministic with its input untouched, a stage 2
+trained end to end with the flag stored, both refusals) and `tests/test_drow_paste_queue.py`, 4 (each screened run
+equals its reference but for `--paste` and its directory). Ruff clean.
+
+**Invalidates nothing**: the flag is off by default and its draws sit behind it, so every existing run's random stream,
+checkpoint and number is unchanged.
+
+**The screen** (`utils/queue_drow_paste.py`): one seed of DROW stage 2 at P = 0.5, otherwise the adopted recipe, on
+`official` and on `balanced`; val chooses the checkpoint and `class_confusion.py --train` reads each as (a) read the
+phase-4 seeds. Success, fixed before the run: the walker's held-out recall at 2-4 m above 36% (`official`) and 17%
+(`balanced`), with person AP within one seed's spread (+-2.1 pp) of 60.64% / 60.27%. If it gains: the whole detector,
+JRDB's persons, then seeds.
+
 ## DROW's walker past 2 m is a class that does not carry: stage 2 finds its own training walkers there and loses held-out ones that return as many beams (2026-12-07)
 
 *keywords: item 187 (a) (b), queue_drow_walkers.py, objects_by_range, class_confusion.py --train, walker_range_drow_softmax_k5_transplant_roll30_densified, walker recall train 92 77 test 36 2, beams 16.9 16.7, softmax mass walker 0.67 0.18, walker AP within 2 m 65.03 7.27, lever condition met*
