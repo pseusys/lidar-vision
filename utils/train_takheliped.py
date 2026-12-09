@@ -85,6 +85,18 @@ ENCLOSE_PROTECT_M = 0.6
 ENCLOSE_CORRIDOR_WALL_M = (0.7, 2.0)
 ENCLOSE_CORRIDOR_LENGTH_M = (10.0, 20.0)
 ENCLOSE_SHAPES = ("room", "corridor")
+#: `step2 --paste`, ground-truth sampling (SECOND, Yan et al. 2018) adapted to range (`paste`): a training scan lends
+#: each label within PASTE_SOURCE_M of the sensor, with every label within PASTE_GROUP_M of it (a walker's user); a
+#: pasted scan takes PASTE_OBJECTS of them, each turned to a drawn bearing and pushed out to a range drawn in
+#: PASTE_TARGET_M, kept only where every beam it lands on reads PASTE_CLEAR_M beyond it, and given up after PASTE_TRIES
+#: draws find no such place. 2-7 m is where every class's train-to-test gap opens on DROW and where a walker still
+#: takes in beams to read; past 7 m even training finds a fifth of its walkers (`CHANGELOG.md`, 2026-12-07).
+PASTE_SOURCE_M = 2.0
+PASTE_TARGET_M = (2.0, 7.0)
+PASTE_GROUP_M = 1.0
+PASTE_OBJECTS = (1, 2)
+PASTE_CLEAR_M = 0.5
+PASTE_TRIES = 10
 CANDIDATE_FLOOR = 0.01
 TOP_P = 64
 OPERATING_THRESHOLD = 0.3
@@ -1541,6 +1553,113 @@ def transplant_background(people_polar: np.ndarray, others: Tuple[np.ndarray, ..
     return behind
 
 
+@dataclass(frozen=True)
+class PasteSource:
+    """One object `step2 --paste` lends, in the sensor frame of the scan it was recorded in: the returns its labels' radii
+    take in `[M, 2]` (x, y); its labels as `(class index, (x, y))`, the person 0 and the k-th of `spec.other_detections`
+    k; the lending label's class and the point whose range the paste draws, that label's own."""
+    points: np.ndarray
+    labels: Tuple[Tuple[int, np.ndarray], ...]
+    kind: int
+    anchor: np.ndarray
+
+
+def _polar_xy(polar) -> np.ndarray:
+    polar = np.asarray(polar, np.float64).reshape(-1, 2)
+    return np.stack([polar[:, 0] * np.cos(polar[:, 1]), polar[:, 0] * np.sin(polar[:, 1])], axis=-1)
+
+
+def _class_labels(classes: Sequence[np.ndarray]) -> List[Tuple[int, np.ndarray]]:
+    """Every label of a frame's per-class (range, bearing) arrays as `(class index, (x, y))`."""
+    return [(k, xy) for k, polar in enumerate(classes) for xy in _polar_xy(polar)]
+
+
+def paste_sources(split: "FrameSplit", angles: np.ndarray, radii: Sequence[float], max_range_m: float) -> List[PasteSource]:
+    """The objects `split`'s annotated scans lend `step2 --paste`: every label within `PASTE_SOURCE_M`, with every label
+    within `PASTE_GROUP_M` of it, and the returns those labels' radii take in (`radii` by class index, the person first).
+    A label with no return near it lends nothing."""
+    sources = []
+    for c, f in enumerate(split.annotated):
+        labels = _class_labels([split.people_polar[c], *split.other_by_class[c]])
+        near = [(k, xy) for k, xy in labels if np.hypot(*xy) < PASTE_SOURCE_M]
+        if not near:
+            continue
+        ranges = anchor_ranges(split.scans[f], max_range_m)
+        ends = np.stack([ranges * np.cos(angles), ranges * np.sin(angles)], axis=-1)[ranges < max_range_m]
+        for k, xy in near:
+            group = tuple((j, other) for j, other in labels if np.hypot(*(other - xy)) <= PASTE_GROUP_M)
+            taken = np.zeros(len(ends), bool)
+            for j, member in group:
+                taken |= np.hypot(*(ends - member).T) <= radii[j]
+            if taken.any():
+                sources.append(PasteSource(ends[taken], group, k, xy))
+    return sources
+
+
+def _moved(source: PasteSource, bearing: float, target_m: float) -> Tuple[np.ndarray, List[Tuple[int, np.ndarray]]]:
+    """`source`'s returns and labels turned about the sensor until its anchor lies on `bearing`, then pushed out along
+    that bearing until the anchor lies at `target_m`: the side the sensor saw stays the side it sees."""
+    turn = bearing - np.arctan2(source.anchor[1], source.anchor[0])
+    c, s = np.cos(turn), np.sin(turn)
+    shift = (target_m - np.hypot(*source.anchor)) * np.array([np.cos(bearing), np.sin(bearing)])
+
+    def move(xy):
+        xy = np.asarray(xy, np.float64)
+        return np.stack([c * xy[..., 0] - s * xy[..., 1], s * xy[..., 0] + c * xy[..., 1]], axis=-1) + shift
+    return move(source.points), [(k, move(xy)) for k, xy in source.labels]
+
+
+def paste(scan: np.ndarray, people_polar: np.ndarray, others: Tuple[np.ndarray, ...], angles: np.ndarray,
+          sources: Sequence[PasteSource], rng: np.random.Generator, max_range_m: float) -> Tuple[np.ndarray, np.ndarray, Tuple[np.ndarray, ...]]:
+    """`scan` (a copy) with `PASTE_OBJECTS` of `sources` laid into it, and its labels with theirs (`step2 --paste`).
+
+    Each object is turned to a bearing drawn over the scan and pushed out until its anchor lies at a range drawn in
+    `PASTE_TARGET_M` (`_moved`), and its returns are resampled onto the beam grid there: each beam reads the nearest of
+    the returns that fall in it, so a farther object takes in fewer beams, as the laser would see it. It is kept only
+    where every beam it lands on reads `PASTE_CLEAR_M` beyond it -- it is seen, in front of whatever stood there -- no
+    label lies within `PASTE_GROUP_M` of its own, and none of its beams is one a label stands on (within
+    `ENCLOSE_PROTECT_M` of it, `transplant_background`'s rule), so nothing labelled is hidden; an object with no such
+    place in `PASTE_TRIES` draws is given up. `others` may hold one array more than the sources' classes (JRDB's unseen
+    labels, `--ignore-unseen-m`): it is kept clear like any label and never pasted into."""
+    out = np.array(scan, copy=True)
+    seen = anchor_ranges(out, max_range_m).astype(np.float64)
+    classes = [np.asarray(people_polar, np.float64).reshape(-1, 2), *(np.asarray(o, np.float64).reshape(-1, 2) for o in others)]
+    step = float(angles[1] - angles[0])
+    full_circle = step * len(angles) >= 2 * np.pi - 1e-6
+    for _ in range(rng.integers(PASTE_OBJECTS[0], PASTE_OBJECTS[1] + 1)):
+        source = sources[rng.integers(len(sources))]
+        for _ in range(PASTE_TRIES):
+            bearing, target = rng.uniform(angles[0], angles[-1]), rng.uniform(*PASTE_TARGET_M)
+            points, labels = _moved(source, bearing, target)
+            r, phi = np.hypot(points[:, 0], points[:, 1]), np.arctan2(points[:, 1], points[:, 0])
+            beam = np.rint(np.mod(phi - angles[0], 2 * np.pi) / step).astype(int)
+            if full_circle:
+                beam %= len(angles)
+            elif beam.max() >= len(angles):
+                continue
+            beams, which = np.unique(beam, return_inverse=True)
+            nearest = np.full(len(beams), np.inf)
+            np.minimum.at(nearest, which, r)
+            if nearest.max() >= max_range_m or (seen[beams] < nearest + PASTE_CLEAR_M).any():
+                continue
+            standing = _class_labels(classes)
+            mine = np.array([xy for _, xy in labels])
+            if standing:
+                there = np.array([xy for _, xy in standing])
+                if (np.linalg.norm(mine[:, None] - there[None], axis=-1) <= PASTE_GROUP_M).any():
+                    continue
+                r_l, phi_l = np.hypot(there[:, 0], there[:, 1]), np.arctan2(there[:, 1], there[:, 0])
+                gap = np.abs(np.angle(np.exp(1j * (angles[beams][None, :] - phi_l[:, None]))))
+                if (gap <= np.arctan2(ENCLOSE_PROTECT_M, np.maximum(r_l, 1e-3))[:, None]).any():
+                    continue
+            out[beams] = nearest.astype(out.dtype)
+            seen[beams] = nearest
+            for k, xy in labels:
+                classes[k] = np.concatenate([classes[k], [[np.hypot(*xy), np.arctan2(xy[1], xy[0])]]])
+            break
+    return out, classes[0], tuple(classes[1:])
+
+
 def room_distances(bearings: np.ndarray, center: np.ndarray, heading: float, half_extents: Tuple[float, float]) -> np.ndarray:
     """How far the sensor, at the origin and inside the rectangle, sees along each bearing before it meets a wall.
 
@@ -2873,6 +2992,8 @@ def train_calibration(args) -> None:
         raise SystemExit(f"--circular reads a full-circle scan as a circle; {spec.name}'s covers {spec.fov_deg:g} deg")
     if args.batch_attention and args.temporal_span_s:
         raise SystemExit("--batch-attention with --temporal-span-s: the batch stream is built for a single-frame stage 2")
+    if args.temporal_span_s and args.paste:
+        raise SystemExit("--temporal-span-s with --paste: a pasted object is not re-projected into a clip's past frames yet")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device, _ = detect_device()
@@ -2936,6 +3057,13 @@ def train_calibration(args) -> None:
         if not len(donors):
             raise SystemExit("--transplant: no training scan can lend its background -- none is annotated, empty and enclosed")
         print(f"--transplant: {len(donors)} enclosed empty training scans lend their backgrounds", flush=True)
+    sources = paste_sources(train_split, angles, [radii[c] for c in spec.class_ids], net.max_range_m) if args.paste else None
+    if args.paste:
+        if not sources:
+            raise SystemExit(f"--paste: no training object within {PASTE_SOURCE_M:g} m has a return to lend")
+        lent = np.bincount([s.kind for s in sources], minlength=len(spec.classes))
+        print(f"--paste: {len(sources)} training objects within {PASTE_SOURCE_M:g} m lend themselves ("
+              + ", ".join(f"{name} {n}" for name, n in zip(spec.classes, lent)) + ")", flush=True)
     iterations = math.ceil(len(train_split.annotated) / args.batch)
     eval_every = max(1, round(args.eval_every * iterations))
     # The near range's data-starvation control: scans holding a person within --near-m drawn --near-oversample times as often.
@@ -2985,6 +3113,13 @@ def train_calibration(args) -> None:
                 # Carried as one more object class through the mirror, the roll, the context window and the room,
                 # which move or drop them with the scan, and split off again before the targets.
                 by_class = [o + (train_split.unseen[c],) for o, c in zip(by_class, chunk, strict=True)]
+            if args.paste:
+                # First, so the mirror, the roll and the walls treat each pasted object as any labelled one.
+                lend = rng.random(len(frames)) < args.paste
+                laid = [paste(s, g, o, angles, sources, rng, net.max_range_m) if w else (s, g, o)
+                        for s, g, o, w in zip(scans, people, by_class, lend, strict=True)]
+                scans, people, by_class = [t[0] for t in laid], [t[1] for t in laid], [t[2] for t in laid]
+                ranges = torch.from_numpy(np.stack(scans).astype(np.float32)).to(device)
             if args.mirror:
                 flip = rng.random(len(frames)) < MIRROR_PROBABILITY
                 ranges = mirror_scans(ranges, flip)
@@ -4062,6 +4197,9 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--transplant", type=float, default=0.0, help="an alternative to --enclose: the probability a "
                        "training scan has a real background laid over it, min(r, r_donor), the donor an annotated empty enclosed "
                        "training scan pushed behind every label; 0 is off")
+    step2.add_argument("--paste", type=float, default=0.0, help="ground-truth sampling at range: the probability a training "
+                       "scan takes one or two training objects from within 2 m, each with the labels within 1 m of it, turned "
+                       "to a free bearing, pushed out to 2-7 m and resampled onto the beam grid there; 0 is off")
     step2.add_argument("--ignore-unseen-m", type=float, default=0.0, help="DR-SPAAM's JRDB targets: beams within "
                        "this many metres of a label, seen or not, that are not a seen person's leave the loss instead of being "
                        "taught as background (0.8 is DR-SPAAM's); JRDB only; 0 is off")
