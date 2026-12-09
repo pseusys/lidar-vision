@@ -38,6 +38,50 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste screened: one seed of DROW stage 2 finds held-out walkers at 2-4 m 53.3% / 40.9% against 35.0% / 17.0%, persons +3.83 / -0.31 pp (2026-12-09)
+
+*keywords: item 187 (c), step2 --paste 0.5, queue_drow_paste.py, walker_range_drow_softmax_k5_transplant_roll30_densified_paste_s0, walker_range_drow_softmax_k5_transplant_roll30_densified_bal_paste_s0, walker recall 2-4 m 53.3 40.9, person AP 64.47 59.95, walker AP 52.80 15.43, success bar met*
+
+**The run** (`queue_drow_paste.py`, 06:55-08:23, seven jobs, none failed or retried): one seed of DROW stage 2 at
+`--paste 0.5`, otherwise the adopted recipe, on `official` and on `balanced`. Val chose the best epoch: `official` 8.75
+(val 49.93% against the reference's 47.73%), `balanced` 6.00 (65.02% against 62.96%). `class_confusion.py --train`
+read each as row 187 (a) read seed 0. Each run's stored arguments differ from its reference's only in `paste` and the
+directory; `official`'s reference predates six flags, which this run stores at their off values. A training quarter
+takes 42 s with the paste and 41 s without; inference is unchanged.
+
+Test, seed 0, reference -> paste:
+
+| | `official` | `balanced` |
+| --- | --- | --- |
+| walker found at 0.3, 2-4 m (the bar: above 36% / 17%) | 35.0 -> **53.3%** of 274 | 17.0 -> **40.9%** of 88 |
+| walker found, 4-7 m | 1.1 -> 19.3% of 88 | 0.6 -> 18.8% of 160 |
+| walker found, within 2 m | 83.8 -> 89.0% of 210 | 92.9 -> 92.9% of 28 |
+| **person AP** (the bar: within +-2.1 pp) | 60.64 -> **64.47%** (+3.83) | 60.27 -> **59.95%** (-0.31) |
+| wheelchair AP | 77.53 -> 81.60% | 69.55 -> 67.93% |
+| walker AP | 47.46 -> 52.80% | 7.64 -> 15.43% |
+| walker AP within 2 / 4 / 7 m | 69.68 / 60.04 / 49.68 -> 66.24 / 63.34 / 53.93% | 42.23 / 18.65 / 9.45 -> 41.41 / 24.65 / 19.73% |
+| person AP within 2 / 4 / 7 m | 72.61 / 76.28 / 68.24 -> 71.65 / 79.28 / 72.78% | 78.81 / 80.99 / 69.14 -> 81.07 / 81.39 / 71.07% |
+| walker softmax on its beams, 2-4 / 4-7 m | 0.18 / 0.02 -> 0.25 / 0.09 | 0.08 / 0.01 -> 0.15 / 0.08 |
+
+On its own training split, the walker found at 2-4 / 4-7 m: `official` 96.0 / 85.7 -> 95.4 / 81.0%, `balanced` 97.0 /
+83.2 -> 92.6 / 73.7%.
+
+**What it says.**
+- **The bar is met on both partitions.** Held-out walkers at 2-4 m are found half again as often on `official` and 2.4
+  times as often on `balanced`; at 4-7 m, from almost none to a fifth. The train-to-test gap closes from the test
+  side: on `official` the training split hardly moves.
+- **Persons**: within the bar on `balanced`, and 3.83 pp over it on `official`, where five seeds of the reference spread
+  +-2.10. The gain lies where the paste puts its objects, 4-7 m (+4.54 within 7 m), not within 2 m (-0.96). One seed:
+  a gain to confirm, not to quote.
+- **The cost**: `balanced`'s wheelchair, -1.62 pp, -4.62 within 2 m. And `balanced`'s val chose epoch 6.00 and stopped
+  at 9.00, where its reference went on to 14.76 and 17.76, so its training-split figures (persons 82.23 -> 74.07%) come
+  from a less-trained checkpoint and are not the paste's alone.
+- The pasted walker takes a quarter fewer beams than a real one at 2-4 m (the entry below), and the held-out walker
+  gains anyway.
+
+**Next, the owner's call** (row 187's plan, if it gains): the whole detector on DROW, whose out-of-fold memory needs
+the day-fold stage 2s retrained with the paste as well; JRDB's persons; then seeds.
+
 ## Range paste built: `step2 --paste`, ground-truth sampling adapted to range, and its one-seed DROW screen (2026-12-09)
 
 *keywords: item 187 (c), step2 --paste, PasteSource, paste_sources, paste, PASTE_SOURCE_M, PASTE_TARGET_M, PASTE_GROUP_M, PASTE_OBJECTS, PASTE_CLEAR_M, PASTE_TRIES, queue_drow_paste.py, test_range_paste.py, test_drow_paste_queue.py, ground-truth sampling, SECOND, copy-paste*
