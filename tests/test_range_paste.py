@@ -34,14 +34,14 @@ def _xy(r, bearing_deg):
     return np.array([r * np.cos(phi), r * np.sin(phi)])
 
 
-def _disk_scan(centres, background=BACKGROUND_M):
+def _disk_scan(centres, background=BACKGROUND_M, angles=ANGLES):
     """A scan of round objects `DISK_M` across, each beam reading the nearest surface it meets."""
-    scan = np.full(len(ANGLES), background, np.float64)
+    scan = np.full(len(angles), background, np.float64)
     for c in centres:
         d, phi = np.hypot(*c), np.arctan2(c[1], c[0])
-        off = d * np.sin(ANGLES - phi)
-        hit = (np.abs(off) <= DISK_M) & (np.cos(ANGLES - phi) > 0)
-        t = d * np.cos(ANGLES[hit] - phi) - np.sqrt(DISK_M ** 2 - off[hit] ** 2)
+        off = d * np.sin(angles - phi)
+        hit = (np.abs(off) <= DISK_M) & (np.cos(angles - phi) > 0)
+        t = d * np.cos(angles[hit] - phi) - np.sqrt(DISK_M ** 2 - off[hit] ** 2)
         scan[hit] = np.minimum(scan[hit], t)
     return scan
 
@@ -69,6 +69,20 @@ def _on_beams(scan_before, scan_after):
 
 
 PERSON, WALKER = _xy(1.5, 0.0), _xy(1.5, 25.0)    # 0.65 m apart: a walker and its user
+
+
+class _Scripted:
+    """A generator whose draws are given: `integers` and `uniform` each return the next value of their own list --
+    how many objects, which source; then each try's bearing and range."""
+
+    def __init__(self, integers, uniform):
+        self._integers, self._uniform = iter(integers), iter(uniform)
+
+    def integers(self, *_):
+        return next(self._integers)
+
+    def uniform(self, *_):
+        return next(self._uniform)
 
 
 class TestTheSources:
@@ -134,6 +148,27 @@ class TestThePaste:
         out, people, others = paste(wall, np.zeros((0, 2)), (np.zeros((0, 2)), np.zeros((0, 2))), ANGLES, self._sources(),
                                     np.random.default_rng(0), MAX_RANGE_M)
         np.testing.assert_array_equal(out, wall)
+        assert len(people) == 0
+
+    def test_a_full_circle_takes_an_object_across_its_seam(self):
+        # JRDB's grid runs from -pi to pi: an object laid at the seam is drawn on both ends of the scan, not refused.
+        jrdb = train_takheliped.DATASETS["jrdb"].angles()
+        split = FrameSplit(_disk_scan([PERSON], angles=jrdb)[None].astype(np.float32), np.zeros((1, 3), np.float32), np.zeros(1, int),
+                           np.arange(1), [_polar(PERSON)], [_polar(PERSON)], [()], time=np.zeros(1))
+        sources = paste_sources(split, jrdb, (0.4,), 25.0)
+        out, people, others = paste(np.full(len(jrdb), BACKGROUND_M), np.zeros((0, 2)), (), jrdb, sources,
+                                    _Scripted([1, 0], [np.pi, 4.0]), 25.0)
+        assert len(people) == 1 and others == () and abs(abs(people[0][1]) - np.pi) < 1e-6
+        hit = np.flatnonzero(out < BACKGROUND_M)
+        assert hit.min() < 10 and hit.max() > len(jrdb) - 10
+        assert (np.abs(out[hit] - 4.0) <= 0.4).all()
+
+    def test_a_sector_refuses_an_object_off_its_edge(self):
+        # DROW's 224.5 deg: half an object past the last beam has nowhere to go, so every try there is given up.
+        scan = np.full(len(ANGLES), BACKGROUND_M)
+        out, people, others = paste(scan, np.zeros((0, 2)), (np.zeros((0, 2)), np.zeros((0, 2))), ANGLES, self._sources(),
+                                    _Scripted([1, 0], [ANGLES[-1], 4.0] * 10), MAX_RANGE_M)
+        np.testing.assert_array_equal(out, scan)
         assert len(people) == 0
 
     def test_the_same_draw_gives_the_same_scan_and_the_input_is_left_alone(self):

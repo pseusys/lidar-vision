@@ -591,6 +591,9 @@ python queue_drow_walkers.py --list
 # The range paste (step2 --paste 0.5) screened: one seed of DROW stage 2 on official and one on balanced, the adopted
 # recipe otherwise, val-chosen and read as above. Hours; launch detached (long-running-tasks.md).
 python queue_drow_paste.py --list
+# The paste carried on: DROW's seed-0 whole detector on the pasted stage 2 and its two pasted day folds, calibrated and
+# scored as phase 4 read seed 0, and JRDB's seed-0 stage 2 with the paste. About 7 h; launch detached.
+python queue_paste_drow_jrdb.py --list
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)

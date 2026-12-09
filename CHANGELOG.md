@@ -38,6 +38,31 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste carried on: DROW's whole detector with its day folds, and JRDB's stage 2, queued (2026-12-09)
+
+*keywords: item 187 (c), queue_paste_drow_jrdb.py, test_paste_drow_jrdb_queue.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_long_stage3_s0, jrdb_field_k5_enclose_circular_paste_s0, paste full circle seam, cache pruning*
+
+**Why** (owner, 2026-12-09: "Yes please, build and run the queue"): the screen met its bar on DROW's stage 2. Before
+seeds come two questions: whether the gain survives the memory, and whether it carries to another dataset.
+
+**The queue** (`utils/queue_paste_drow_jrdb.py`):
+- **DROW**: seed 0's whole detector (`queue_drow_full_recipe.py`'s command) on the pasted stage 2. Its two day folds
+  are trained with the paste too, since the memory learns from their candidates. It is calibrated and scored as phase
+  4 read seed 0, against 75.48% (seed 0; five seeds 73.48 +- 2.61%).
+- **JRDB**: phase 4's seed-0 stage 2 with the paste, against 71.81%.
+
+Each job is its reference's command but for the paste and its own names (`tests/test_paste_drow_jrdb_queue.py`, 8).
+
+**The paste on a full circle**: JRDB's grid runs from -pi to pi, and `paste` already treats it as a circle. Two tests
+now pin that down: an object laid at the seam is drawn on both ends of the scan, and on DROW's sector one laid off the
+edge is refused.
+
+**Disk**: DROW `official`'s two seed-0 day-fold training caches, with their copies for the inclusive memory, which was
+never adopted, are pruned: 4 files, 6.8 GB (the owner's go, the same day). Nothing pending retrains seed 0's memory on
+those stage 2s, and they are derived data. The queue adds about 4 GB.
+
+**Invalidates nothing**: a new queue, its tests, and a grid argument for a test helper.
+
 ## Range paste screened: one seed of DROW stage 2 finds held-out walkers at 2-4 m 53.3% / 40.9% against 35.0% / 17.0%, persons +3.83 / -0.31 pp (2026-12-09)
 
 *keywords: item 187 (c), step2 --paste 0.5, queue_drow_paste.py, walker_range_drow_softmax_k5_transplant_roll30_densified_paste_s0, walker_range_drow_softmax_k5_transplant_roll30_densified_bal_paste_s0, walker recall 2-4 m 53.3 40.9, person AP 64.47 59.95, walker AP 52.80 15.43, success bar met*
