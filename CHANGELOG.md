@@ -38,6 +38,46 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste over five DROW seeds: every class gains on stage 2, pedestrians +5.23 pp on 5 of 5; the Sixth-Sense screen launched (2026-12-10)
+
+*keywords: item 187 (c), seeds187, paste_s1, paste_s2, paste_s3, paste_s4, walker_range_drow_softmax_k5_transplant_roll30_densified_paste_s4, pedestrian 63.19 57.96, walker 55.63 45.83, wheelchair 80.99 77.63, lidar_187_sixth_sense*
+
+**The run** (`lidar_187_seeds`, 00:15-06:11, with seed 1 suspended 00:29-02:35): every job exited 0, none retried.
+Each seed is read on `official`'s annotations by `class_confusion.py`, against the same seed without the paste
+(`queue_drow_walkers.py`). Seed 0 is the screen's.
+
+Stage 2's test AP at 0.5 m, five `official` seeds:
+
+| seed | pedestrian | wheelchair | walker | walker found at 0.3, 2-4 m |
+| --- | --- | --- | --- | --- |
+| 0 | 60.64 -> 64.47 (+3.83) | 77.53 -> 81.60 (+4.07) | 47.46 -> 52.80 (+5.33) | 35.0 -> 53.3% |
+| 1 | 58.65 -> 64.53 (+5.87) | 79.15 -> 79.86 (+0.70) | 47.60 -> 60.09 (+12.49) | 35.4 -> 66.4% |
+| 2 | 57.43 -> 61.32 (+3.89) | 79.22 -> 78.38 (-0.84) | 49.80 -> 49.85 (+0.05) | 40.1 -> 48.2% |
+| 3 | 58.25 -> 63.16 (+4.92) | 78.56 -> 82.23 (+3.67) | 39.75 -> 62.44 (+22.69) | 33.6 -> 66.8% |
+| 4 | 54.85 -> 62.48 (+7.63) | 73.70 -> 82.86 (+9.17) | 44.54 -> 52.95 (+8.42) | 35.8 -> 60.9% |
+| **mean** | **57.96 +- 2.10 -> 63.19 +- 1.36 (+5.23, 5 of 5)** | 77.63 +- 2.30 -> 80.99 +- 1.84 (+3.35, 4 of 5) | 45.83 +- 3.88 -> 55.63 +- 5.36 (+9.80, 5 of 5) | 36.0 -> 59.1% (5 of 5) |
+
+The walker found at 0.3 by band, five-seed means: within 2 m 83.6 -> 87.5% (4 of 5 up), 4-7 m 2.3 -> 22.3% (5 of 5),
+past 7 m 0.0 -> 11.1% (3 of 5). The references reproduce phase 4's stage-2 figures (57.96 +- 2.10%).
+
+**What it says.**
+- **The paste is a stage-2 gain for every class on DROW's `official` partition.** The pedestrian's is the clearest: the
+  worst pasted seed (61.32%) beats the best seed without it (60.64%). The walker's is the largest and most variable
+  (+0.05 to +22.69). The wheelchair's is smaller and failed on one seed.
+- **So seed 0's `balanced` reading misled.** There the pedestrian (-0.31) and wheelchair (-1.62) lost a little, which
+  put the line between the walker and the wheelchair. On `official`, five seeds put it past the pedestrian: a class with
+  12,730 labels, or 1.39 h, at 2-7 m gains. `balanced` was not reseeded.
+- **The two counts now disagree on both untested datasets.** JRDB, at 153,876 labels or 2.97 h, tied at one seed.
+  - FROG lies past JRDB by labels (280,606), but between DROW's pedestrian and JRDB by time (1.95 h). A FROG gain would
+    refute counting labels.
+  - Sixth-Sense lies between the two by labels (26,649), but inside the gain by time (0.74 h). A Sixth-Sense tie would
+    refute counting time.
+- **The memory kept about half of stage 2's gain at seed 0** (+1.77 pp on the whole detector against +3.83 on stage 2,
+  the entry below). Whether five seeds of the whole detector would clear its +-2.61 spread is not measured.
+
+**Then** (`queue_sixth_sense_paste.py`, merged from `sixth-sense-paste`, its 7 tests passing on `main`): the
+Sixth-Sense screen launched at 06:26 as `lidar_187_sixth_sense`.
+
 ## Range paste's condition measured on every dataset: only DROW's walker is scarce enough, FROG lies past the line; DROW's seeds 1-4 queued (2026-12-10)
 
 *keywords: item 187 (c), class_confusion.py --ranges, labels_by_range, write_ranges, label_ranges_drow.json, label_ranges_jrdb.json, label_ranges_frog.json, label_ranges_sixth-sense.json, labelled time, queue_drow_paste.py SEEDS, paste_s1, paste_s4, lidar_187_seeds, NtSuspendProcess pause, queue_sixth_sense_paste.py, sixth_sense_field_k5_enclose_paste_s0, sixth_sense_banded_score, --eval-range-edges*

@@ -805,26 +805,28 @@ DROW labels one scan in five inside its bursts, 0.39 s apart. So each count is a
 labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-Sense 0.100 s, JRDB 0.069 s, FROG
 0.025 s).
 
-| training split | <2 m | 2-4 m | 4-7 m | 7-10 m | >=10 m | at 2-7 m | as time | the paste, seed 0, test AP `official` / `balanced` |
+| training split | <2 m | 2-4 m | 4-7 m | 7-10 m | >=10 m | at 2-7 m | as time | the paste on stage 2's test AP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| DROW walker | 514 | 668 | 636 | 155 | 74 | **1,304** | **0.14 h** | +5.33 / +7.79 pp, gains on both |
-| DROW wheelchair | 4,208 | 4,625 | 3,772 | 1,370 | 480 | 8,397 | 0.92 h | +4.07 / -1.62 pp |
-| DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | +3.83 / -0.31 pp |
-| Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | not run |
-| JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, a tie |
+| DROW walker | 514 | 668 | 636 | 155 | 74 | **1,304** | **0.14 h** | **+9.80 pp, 5 of 5 seeds** (`official`); +7.79 (`balanced`, seed 0) |
+| DROW wheelchair | 4,208 | 4,625 | 3,772 | 1,370 | 480 | 8,397 | 0.92 h | **+3.35 pp, 4 of 5**; -1.62 |
+| DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | **+5.23 pp, 5 of 5**; -0.31 |
+| Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | screen running |
+| JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, seed 0, a tie |
 | FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | not run |
 
 **What it says.**
-- **Only the scarcest class gains on both partitions.** The walker has 1,304 labels at 2-7 m. The wheelchair and the
-  pedestrian have 6-10 times as many, and their seed-0 gains on `official` reverse on `balanced`. So at one seed the
-  line sits between about 1.3k and 8.4k labels, or 0.14 h and 0.92 h. DROW's seeds 1-4 on `official` will show
-  whether the pedestrian's and wheelchair's gains there are more than one draw.
-- **FROG lies past that line by either count**: 215 times the walker's labels and 14 times its labelled time. It is
-  past DROW's pedestrian, whose gain did not hold across partitions, and near JRDB, which tied. So the measured
-  condition does not include FROG. This is a prediction from the condition, not a FROG run.
-- **Sixth-Sense is the borderline case.** By labels it lies past DROW's pedestrian. By time (0.74 h) it lies between
-  the walker and the wheelchair. But its test sits 93% within 4 m (`label_ranges_sixth-sense.json`), where its
-  training labels are most plentiful.
+- **Every DROW class gains on `official` over five seeds** (2026-12-10). The pedestrian's worst pasted seed (61.32%)
+  beats its best seed without the paste (60.64%). `balanced` was read at seed 0 alone, where the pedestrian and
+  wheelchair lost a little. At seed 0 alone this table first put the line between the walker and the wheelchair; the
+  seeds moved it.
+- **So the line lies past DROW's pedestrian**: a class with 12,730 labels, or 1.39 h, at 2-7 m gains. JRDB, with
+  153,876 labels or 2.97 h, tied at one seed. The two counts now disagree on both untested datasets:
+  - **FROG** lies past JRDB by labels (280,606), so labels predict a tie. By time (1.95 h) it lies between DROW's
+    pedestrian and JRDB, unresolved. A FROG gain would refute counting labels.
+  - **Sixth-Sense** lies between the two by labels (26,649), unresolved. By time (0.74 h) it lies inside the gain, so
+    time predicts a gain. A Sixth-Sense tie would refute counting time. Its test sits 93% within 4 m
+    (`label_ranges_sixth-sense.json`), where its training labels are thickest, so a gain at range moves its overall
+    AP little; its screen is read band by band.
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 
