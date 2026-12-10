@@ -810,7 +810,7 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
 | DROW walker | 514 | 668 | 636 | 155 | 74 | **1,304** | **0.14 h** | **+9.80 pp, 5 of 5 seeds** (`official`); +7.79 (`balanced`, seed 0) |
 | DROW wheelchair | 4,208 | 4,625 | 3,772 | 1,370 | 480 | 8,397 | 0.92 h | **+3.35 pp, 4 of 5**; -1.62 |
 | DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | **+5.23 pp, 5 of 5**; -0.31 |
-| Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | screen running |
+| Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | a tie, seed 0: -0.12 / -1.38 / -0.75 pp (crop, circle, tracker crop); circle 4-7 m 3.88 -> 9.73% |
 | JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, seed 0, a tie |
 | FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | not run |
 
@@ -824,9 +824,12 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
   - **FROG** lies past JRDB by labels (280,606), so labels predict a tie. By time (1.95 h) it lies between DROW's
     pedestrian and JRDB, unresolved. A FROG gain would refute counting labels.
   - **Sixth-Sense** lies between the two by labels (26,649), unresolved. By time (0.74 h) it lies inside the gain, so
-    time predicts a gain. A Sixth-Sense tie would refute counting time. Its test sits 93% within 4 m
-    (`label_ranges_sixth-sense.json`), where its training labels are thickest, so a gain at range moves its overall
-    AP little; its screen is read band by band.
+    time predicts a gain. **It tied** (seed 0, 2026-12-10), but not in a way that refutes counting time. Its crop test
+    sits 93% within 4 m, and stage 2 finds nobody past 4 m on the crop with or without the paste (AP 0.07 / 0.08% on
+    200 people). The one view with people at range, the wrapped circle, gained there (3.88 -> 9.73% on 1,277 people at
+    4-7 m) and lost 2.2 pp at 2-4 m. So the paste can show only where the test holds people at range.
+- **That makes the test's own range a second condition, and FROG the deciding dataset.** FROG's test is 59% at 4-10 m
+  (36% at 4-7 m), and the two counts disagree on it.
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 

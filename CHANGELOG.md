@@ -38,6 +38,42 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste on Sixth-Sense's stage 2: a tie in every view, because its test holds almost nobody at range; FROG decides (2026-12-10)
+
+*keywords: item 187 (c), queue_sixth_sense_paste.py, lidar_187_sixth_sense, sixth_sense_field_k5_enclose_paste_s0, sixth_sense_paste_score_crop_stage2, sixth_sense_banded_score_circle_wrapped_stage2, ss187, crop 38.32 38.44, circle 59.53 60.91, tracker 53.15 53.91, circle 4-7 m 9.73 3.88*
+
+**The run** (`lidar_187_sixth_sense`, 06:26-07:03): the gate's full suite, then the stage 2 (27 min), the wrap stamp,
+and six scores. Every job exited 0, none retried. The reference re-scored with bands reproduces its stored figures
+exactly (38.44 / 60.91 / 53.91%, every-fifth-frame too), so the bands add a reading and change none.
+
+Stage 2's test AP at 0.5 m, seed 0, every frame:
+
+| view | without | with the paste | stage 2's three-seed spread | false / missed per frame |
+| --- | ---: | ---: | ---: | --- |
+| crop against OptiTrack | 38.44% | 38.32% (-0.12) | +-1.71 | 2.053 / 0.061 -> 1.899 / 0.066 |
+| wrapped circle | 60.91% | 59.53% (-1.38) | +-1.51 | 13.476 / 0.131 -> 11.840 / 0.148 |
+| crop against the tracker's labels | 53.91% | 53.15% (-0.75) | +-1.66 | 1.962 / 0.067 -> 1.805 / 0.069 |
+
+By band (AP, people in the band):
+
+| view | 0-2 m | 2-4 m | 4-7 m |
+| --- | --- | --- | --- |
+| crop against OptiTrack | 51.50 -> 52.00% (964) | 39.40 -> 38.88% (1,738) | 0.07 -> 0.08% (200) |
+| wrapped circle | 69.52 -> 69.21% (6,046) | 57.74 -> 55.59% (12,481) | **3.88 -> 9.73%** (1,277) |
+| crop against the tracker's labels | 75.83 -> 77.64% (1,379) | 51.40 -> 49.44% (2,174) | 0.10 -> 0.08% (162) |
+
+**What it says.**
+- **A tie in every view**, each inside stage 2's spread. False positives fall in every view (circle -1.6 per frame),
+  and misses rise a little.
+- **The pre-stated reading would call this a refutation of counting labelled time, and it is not a clean one.** On
+  the crop, stage 2 finds nobody past 4 m with or without the paste, and 93% of that test lies within 4 m. So there is
+  almost nothing at range for the paste to gain. The one view with people at range, the wrapped circle, gained there:
+  4-7 m AP 3.88 -> 9.73% on 1,277 people. It lost 2.2 pp at 2-4 m. These bands are one seed, with no spread of their own.
+- **So the paste shows only where the test holds people at range**, a second condition beside few distant training
+  labels. Labels or labelled time stays unresolved. FROG is the dataset that can settle it: its test is 59% at 4-10 m
+  (`label_ranges_frog.json`), and the two counts disagree on it (280,606 labels, past JRDB's tie; 1.95 h, between
+  DROW's pedestrian and JRDB).
+
 ## Range paste over five DROW seeds: every class gains on stage 2, pedestrians +5.23 pp on 5 of 5; the Sixth-Sense screen launched (2026-12-10)
 
 *keywords: item 187 (c), seeds187, paste_s1, paste_s2, paste_s3, paste_s4, walker_range_drow_softmax_k5_transplant_roll30_densified_paste_s4, pedestrian 63.19 57.96, walker 55.63 45.83, wheelchair 80.99 77.63, lidar_187_sixth_sense*
