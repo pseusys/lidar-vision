@@ -812,7 +812,7 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
 | DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | **+5.23 pp, 5 of 5**; -0.31 |
 | Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | a tie, seed 0: -0.12 / -1.38 / -0.75 pp (crop, circle, tracker crop); circle 4-7 m 3.88 -> 9.73% |
 | JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, seed 0, a tie |
-| FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | not run |
+| FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | **-0.44 pp**, seed 0, against a retrained control (spread +-0.10); 2-4 m +1.11, 7-10 m -1.84 |
 
 **What it says.**
 - **Every DROW class gains on `official` over five seeds** (2026-12-10). The pedestrian's worst pasted seed (61.32%)
@@ -830,8 +830,11 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
     4-7 m) and lost 2.2 pp at 2-4 m. So the paste can show only where the test holds people at range.
     `geometry-balanced` changes the test: 1,359 of its 9,057 test people are at 4-7 m, against official's 162 of
     3,715 on the same tracker crop, with 16,889 training labels at 2-7 m (0.47 h).
-- **That makes the test's own range a second condition, and FROG the deciding dataset.** FROG's test is 59% at 4-10 m
-  (36% at 4-7 m), and the two counts disagree on it.
+- **That makes the test's own range a second condition.** FROG's test is 59% at 4-10 m (36% at 4-7 m).
+- **FROG loses 0.44 pp** (seed 0, against a control retrained the same day; 2026-12-10), more than its seeds' spread.
+  It gains at 2-4 m (+1.11) and loses past 7 m (-1.84), beyond the 2-7 m the paste pushes objects to. Neither count
+  is refuted: labels predicted no gain, and time now puts its line between DROW's pedestrian (1.39 h) and FROG
+  (1.95 h). `geometry-balanced` Sixth-Sense, 16,889 labels and 0.47 h with people at range in its test, can split them.
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 

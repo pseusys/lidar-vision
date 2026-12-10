@@ -38,6 +38,40 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste on FROG: -0.44 pp against a retrained control, beyond FROG's +-0.10 spread; better at 2-4 m, worse past 7 m (2026-12-10)
+
+*keywords: item 187 (c), frog187, frog_paste_score_stage2, frog_retrained_score_stage2, frog_banded_score_stage2, FROG 82.27 82.71 82.76, 7-10 m 70.81 72.65, lidar_187_sixth_sense_geometry*
+
+**The run** (`lidar_187_frog`, 08:22-09:53): the gate, two stage 2s (the paste 32 min, the control 25 min), their
+averages and three scores. Every job exited 0, none retried. With the paste, a quarter epoch takes 126 s against 64 s,
+on training's CPU alone.
+
+FROG stage 2, seed 0, official test, AP at 0.5 m:
+
+| | every frame | every fifth | peak F1 | false / missed per frame | 0-2 m | 2-4 m | 4-7 m | 7-10 m |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| stored reference, re-scored | 82.76% | 82.78% | 76.25% | 2.896 / 0.188 | 84.95 | 83.93 | 82.18 | 72.83 |
+| control, retrained today | 82.71% | 82.75% | 76.18% | 2.803 / 0.197 | 84.34 | 83.64 | 81.66 | 72.65 |
+| **with the paste** | **82.27%** | 82.30% | 76.21% | 2.633 / 0.189 | 84.75 | **84.75** | 81.22 | **70.81** |
+| people in the band | | | | | 21,331 | 41,344 | 56,009 | 34,971 |
+
+**What it says.**
+- **The reference holds.** The stored stage 2 re-scores to phase 4's 82.76% exactly, and the control lands 0.05 pp
+  under it, inside the seeds' 82.70-82.90. So six weeks of code moved nothing.
+- **The paste loses 0.44 pp** against the control (0.49 against the stored reference), and 0.43 under the lowest seed.
+  Small, but beyond FROG's spread.
+- **It trades range for range:** +1.11 pp at 2-4 m and -1.84 past 7 m (against the control), where FROG keeps 23% of
+  its test, past the 2-7 m the paste pushes objects to. False positives fall 6% (2.80 -> 2.63 per frame). The
+  control's own bands sit up to 0.6 pp from the stored reference's, so only the 2-4 m and 7-10 m moves stand out.
+- **The condition: neither count is refuted.** Counting labels predicted no gain (280,606, past JRDB's tie), and none
+  came. Counting time left FROG open (1.95 h, past DROW's pedestrian at 1.39 h), and its loss now puts the line between
+  1.39 h and 1.95 h. `geometry-balanced` Sixth-Sense can still split them: 16,889 labels (open by labels) and 0.47 h
+  (a gain by time), with 1,359 test people at 4-7 m.
+- **The paste is not a default**: it loses on FROG, the headline dataset.
+
+**Then**: Sixth-Sense's `geometry-balanced` arm, merged from `sixth-sense-geometry-paste` (9 tests pass on `main`;
+`--list` shows only its three jobs to run), launched at 10:11 as `lidar_187_sixth_sense_geometry`.
+
 ## Range paste on FROG launched with a retrained control, and Sixth-Sense's `geometry-balanced` arm built (2026-12-10)
 
 *keywords: item 187 (c), queue_frog_paste.py, lidar_187_frog, frog_stage2_paste_s0, frog_stage2_retrained_s0, frog_banded_score_stage2, a71_soft_label_s0, label_ranges_sixth-sense-tracker_geometry-balanced, sixth_sense_geometry_field_k5_enclose_paste_s0, sixth-sense-geometry-paste*
