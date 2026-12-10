@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste on Sixth-Sense's `geometry-balanced`: +1.01 pp, up in every band, inside the spread; the screens end (2026-12-10)
+
+*keywords: item 187 (c), sixth_sense_geometry_paste_tracker_score_crop_stage2, sixth_sense_geometry_banded_tracker_score_crop_stage2, geometry-balanced 65.63 64.62, range paste verdict, DROW drop-in*
+
+**The run** (`lidar_187_sixth_sense_geometry`, 10:11-10:37): the gate, the stage 2 (22 min) and two scores. Every job
+exited 0, none retried; the official arm's jobs were skipped as done. The reference re-scored with bands reproduces
+its stored 64.62% exactly.
+
+Stage 2, seed 0, `geometry-balanced` test, the crop against the tracker's labels, AP at 0.5 m:
+
+| | every frame | every fifth | peak F1 | false / missed per frame | 0-2 m | 2-4 m | 4-7 m | 7-10 m |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| reference | 64.62% | 64.36% | 63.33% | 1.474 / 0.070 | 77.33 | 63.71 | 17.82 | 2.17 |
+| with the paste | **65.63%** (+1.01) | 65.48% (+1.12) | 64.64% | 1.441 / 0.066 | 78.59 | **66.05** | 18.98 | 3.44 |
+| people in the band | | | | | 2,432 | 5,174 | 1,359 | 92 |
+
+**What it says.**
+- **A small gain, up in every band**, inside stage 2's +-1.66 spread on official's seeds (`geometry-balanced` has one
+  seed). At 4-7 m misses fall 18% (0.067 -> 0.055 per frame) while false positives on no one rise (0.077 -> 0.117).
+- **The counting question stays open.** Labelled time predicted a gain (0.47 h) and labels left it open (16,889), and
+  the gain is too small to call. Both counts fit every screen.
+
+**The screens, together** (stage 2, against the same seed without the paste):
+
+| dataset | training labels at 2-7 m | test people at 4-7 m | seeds | the paste |
+| --- | ---: | ---: | ---: | --- |
+| DROW pedestrian / wheelchair / walker, `official` | 12,730 / 8,397 / 1,304 | 358 / 513 / 88 | 5 | **+5.23 / +3.35 / +9.80 pp** (5 / 4 / 5 of 5 up) |
+| Sixth-Sense `geometry-balanced` | 16,889 | 1,359 | 1 | +1.01, inside the spread |
+| Sixth-Sense official | 26,649 | 162 | 1 | a tie in every view |
+| JRDB | 153,876 | 16,114 | 1 | -1.32, a tie |
+| FROG | 280,606 | 56,009 | 1 | **-0.44**, beyond +-0.10 |
+
+- **It gains where a class has few distant training labels**, and fades as they grow: clearly at DROW's 1.3-12.7k,
+  slightly at 16.9k, not at 27-281k. Labelled time orders the datasets the same way except official Sixth-Sense,
+  whose test holds almost nobody at range.
+- **Not a default**, since FROG loses. Under the owner's rule it can only be a drop-in keyed to the measured
+  condition. On the four datasets that condition picks DROW alone.
+
 ## Range paste on FROG: -0.44 pp against a retrained control, beyond FROG's +-0.10 spread; better at 2-4 m, worse past 7 m (2026-12-10)
 
 *keywords: item 187 (c), frog187, frog_paste_score_stage2, frog_retrained_score_stage2, frog_banded_score_stage2, FROG 82.27 82.71 82.76, 7-10 m 70.81 72.65, lidar_187_sixth_sense_geometry*

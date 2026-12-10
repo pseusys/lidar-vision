@@ -811,6 +811,7 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
 | DROW wheelchair | 4,208 | 4,625 | 3,772 | 1,370 | 480 | 8,397 | 0.92 h | **+3.35 pp, 4 of 5**; -1.62 |
 | DROW pedestrian | 4,884 | 6,071 | 6,659 | 3,487 | 2,805 | 12,730 | 1.39 h | **+5.23 pp, 5 of 5**; -0.31 |
 | Sixth-Sense | 5,364 | 17,424 | 9,225 | 662 | 0 | 26,649 | 0.74 h | a tie, seed 0: -0.12 / -1.38 / -0.75 pp (crop, circle, tracker crop); circle 4-7 m 3.88 -> 9.73% |
+| Sixth-Sense `geometry-balanced` | 4,768 | 13,056 | 3,833 | 233 | 0 | 16,889 | 0.47 h | +1.01 pp, seed 0, inside the spread; up in every band (2-4 m +2.34) |
 | JRDB | 21,930 | 85,619 | 68,257 | 27,216 | 6,469 | 153,876 | 2.97 h | -1.32 pp, seed 0, a tie |
 | FROG | 74,977 | 138,298 | 142,308 | 66,980 | 0 | **280,606** | **1.95 h** | **-0.44 pp**, seed 0, against a retrained control (spread +-0.10); 2-4 m +1.11, 7-10 m -1.84 |
 
@@ -834,7 +835,11 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
 - **FROG loses 0.44 pp** (seed 0, against a control retrained the same day; 2026-12-10), more than its seeds' spread.
   It gains at 2-4 m (+1.11) and loses past 7 m (-1.84), beyond the 2-7 m the paste pushes objects to. Neither count
   is refuted: labels predicted no gain, and time now puts its line between DROW's pedestrian (1.39 h) and FROG
-  (1.95 h). `geometry-balanced` Sixth-Sense, 16,889 labels and 0.47 h with people at range in its test, can split them.
+  (1.95 h).
+- **`geometry-balanced` Sixth-Sense gains +1.01 pp**, up in every band but inside the spread, so it splits nothing.
+  **Read across all five:** the paste gains where a class has few distant training labels (clearly at DROW's
+  1.3-12.7k, slightly at 16.9k) and not at 27-281k. Labelled time orders the datasets the same way, except official
+  Sixth-Sense, whose test holds almost nobody at range. On these four datasets the condition picks DROW alone.
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 
