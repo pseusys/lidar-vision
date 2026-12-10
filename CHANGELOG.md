@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste on FROG launched with a retrained control, and Sixth-Sense's `geometry-balanced` arm built (2026-12-10)
+
+*keywords: item 187 (c), queue_frog_paste.py, lidar_187_frog, frog_stage2_paste_s0, frog_stage2_retrained_s0, frog_banded_score_stage2, a71_soft_label_s0, label_ranges_sixth-sense-tracker_geometry-balanced, sixth_sense_geometry_field_k5_enclose_paste_s0, sixth-sense-geometry-paste*
+
+**Agreed** (owner, 2026-12-10): "Let's do the FROG screening now. After that, let's try Sixth Sense balanced split --
+maybe it has more people in test in range". Then: "it's worth running on the balanced split that changes test of
+course". `balanced` kept official's test; `geometry-balanced` is the split whose test changed.
+
+**FROG** (`queue_frog_paste.py`, 5 tests, launched 08:22 as `lidar_187_frog`; the gate's full suite passed):
+- **The paste arm:** the adopted FROG seed-0 stage 2 (`queue_freeze.stage2(0)`, `a71_soft_label_s0`) trained again
+  with `--paste 0.5`.
+- **A control:** the same command retrained with nothing changed. FROG's stage-2 seeds lie within +-0.10 pp, and
+  `a71_soft_label_s0` trained on 2026-10-26. Its stored arguments differ from today's parse only in flags added since,
+  at their off values, and in `--label-radius` stored as 0.6 against today's `None`, which resolves to FROG's 0.6. But
+  six weeks of code could still move a seed by more than its spread.
+- **Scoring:** each run is averaged as the reference was. The stored reference, the control and the paste are scored
+  by one command, stage 2 alone on official's test, band by band at 2 / 4 / 7 m.
+
+**Sixth-Sense's split that changes test, measured first** (`class_confusion.py --ranges`, the tracker crop, which is
+what `geometry-balanced` is read on):
+
+| | test people at 4-7 m | training labels at 2-7 m |
+| --- | ---: | ---: |
+| official | 162 of 3,715 (4.4%) | 26,649 (0.74 h) |
+| `geometry-balanced` | **1,359 of 9,057 (15.0%)** | 16,889 (0.47 h) |
+
+So its test has eight times as many people at range, and its training count lies nearer DROW's pedestrian, which
+gained. The arm is built on branch `sixth-sense-geometry-paste`, in `queue_sixth_sense_paste.py` (2 more tests). It is
+the `geometry-balanced` seed-0 stage 2 (`queue_sixth_sense_geometry.py`) with the paste, scored on the tracker crop
+band by band, beside the reference re-scored the same way. It runs after FROG.
+
 ## Range paste on Sixth-Sense's stage 2: a tie in every view, because its test holds almost nobody at range; FROG decides (2026-12-10)
 
 *keywords: item 187 (c), queue_sixth_sense_paste.py, lidar_187_sixth_sense, sixth_sense_field_k5_enclose_paste_s0, sixth_sense_paste_score_crop_stage2, sixth_sense_banded_score_circle_wrapped_stage2, ss187, crop 38.32 38.44, circle 59.53 60.91, tracker 53.15 53.91, circle 4-7 m 9.73 3.88*

@@ -828,6 +828,8 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
     sits 93% within 4 m, and stage 2 finds nobody past 4 m on the crop with or without the paste (AP 0.07 / 0.08% on
     200 people). The one view with people at range, the wrapped circle, gained there (3.88 -> 9.73% on 1,277 people at
     4-7 m) and lost 2.2 pp at 2-4 m. So the paste can show only where the test holds people at range.
+    `geometry-balanced` changes the test: 1,359 of its 9,057 test people are at 4-7 m, against official's 162 of
+    3,715 on the same tracker crop, with 16,889 training labels at 2-7 m (0.47 h).
 - **That makes the test's own range a second condition, and FROG the deciding dataset.** FROG's test is 59% at 4-10 m
   (36% at 4-7 m), and the two counts disagree on it.
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
