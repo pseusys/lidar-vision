@@ -40,7 +40,7 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ## Range paste's condition measured on every dataset: only DROW's walker is scarce enough, FROG lies past the line; DROW's seeds 1-4 queued (2026-12-10)
 
-*keywords: item 187 (c), class_confusion.py --ranges, labels_by_range, write_ranges, label_ranges_drow.json, label_ranges_jrdb.json, label_ranges_frog.json, label_ranges_sixth-sense.json, labelled time, queue_drow_paste.py SEEDS, paste_s1, paste_s4, lidar_187_seeds*
+*keywords: item 187 (c), class_confusion.py --ranges, labels_by_range, write_ranges, label_ranges_drow.json, label_ranges_jrdb.json, label_ranges_frog.json, label_ranges_sixth-sense.json, labelled time, queue_drow_paste.py SEEDS, paste_s1, paste_s4, lidar_187_seeds, NtSuspendProcess pause, queue_sixth_sense_paste.py, sixth_sense_field_k5_enclose_paste_s0, sixth_sense_banded_score, --eval-range-edges*
 
 **Agreed** (owner, 2026-12-10, "option 1 agreed"): measure the condition the paste would be a drop-in for, then DROW
 stage 2's seeds 1-4 with the paste. The owner asked whether FROG was left out on purpose. It was not: row 187 began
@@ -80,6 +80,20 @@ recording each stands for, since FROG labels every 25 ms scan and DROW one scan 
 **Queued**: `lidar_187_seeds`, launched 00:15. It holds four DROW stage 2s, about an hour each, behind the gate's
 full suite. They will show whether the walker's gain holds past seed 0, and whether the pedestrian's and wheelchair's
 gains on `official` are more than one draw. If they are, the line moves up toward FROG's count.
+
+**Paused and resumed** (owner): seed 1 was suspended in place at epoch 2.25, 00:29-02:35, not killed. So it continues as
+the same draw, and pairs with its reference as an uninterrupted run would. Its log's elapsed time includes the pause.
+Stage 2 has no wall-clock budget, and the queue's only timer starts after a job has written its outputs.
+
+**Sixth-Sense screen agreed and built** (owner, 2026-12-10, "Let's continue!"). Sixth-Sense is the one dataset where
+the two counts disagree, so its stage 2 says which count the condition should be read in. `queue_sixth_sense_paste.py`
+trains phase 4's seed-0 Sixth-Sense stage 2 with `--paste 0.5` and nothing else changed. It scores stage 2 alone on the
+crop against OptiTrack (reference 38.44%), the wrapped circle (60.91%) and the crop against the tracker's labels
+(53.91%), band by band at 2 / 4 / 7 m. The reference is re-scored with the same bands, and its whole-range figures must
+come back unchanged. Seven tests check that each job is its reference plus the paste or the bands and nothing else.
+It was built in a worktree beside the DROW chain and runs after it. The bar: a gain beyond stage 2's three-seed spread
+(+-1.5-1.7 pp) in a view means counting time is the right measure, which brings FROG back into question; a tie means
+counting labels is, which keeps FROG out.
 
 Tests: the queue's gate ran the full suite before the first stage 2, 3,259 passed (one GPU test deselected, as
 always); ruff clean.

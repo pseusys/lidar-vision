@@ -598,6 +598,10 @@ python queue_drow_paste.py --list
 # The paste carried on: DROW's seed-0 whole detector on the pasted stage 2 and its two pasted day folds, calibrated and
 # scored as phase 4 read seed 0, and JRDB's seed-0 stage 2 with the paste. About 7 h; launch detached.
 python queue_paste_drow_jrdb.py --list
+# The paste screened on Sixth-Sense: phase 4's seed-0 stage 2 with --paste 0.5, scored by stage 2 alone on the OptiTrack
+# crop, the wrapped circle and the tracker crop, band by band at 2 / 4 / 7 m, beside the reference re-scored the same
+# way. About 30 minutes; launch detached.
+python queue_sixth_sense_paste.py --list
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)
