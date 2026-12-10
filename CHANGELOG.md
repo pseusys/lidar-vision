@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense written up: its split's flaws, its test file's faults, the memory fed the full circle; rows 181, 182 and 184 closed (2026-12-10)
+
+*keywords: item 184 (c), item 181, item 182, docs/PAPER.md, The same detector on Sixth-Sense, stall-unscored, window memory, 74.50 4.11, authors 71.68 64.53, balanced 73.02, geometry-balanced 74.56, range paste recommended*
+
+**Why now** (owner, 2026-12-07: "let's do write up after we're finished with experiments?"; the experiments ended with the
+range paste's screens, and the write-up was approved 2026-12-10 with the weights export and phase 5's design).
+
+**What `docs/PAPER.md` now says about Sixth-Sense**, from figures already in this file and `memory/performance-log.md`:
+- **The dataset section** states the published split's two flaws and the test file's two faults, measured on the files:
+  val the session of a training recording 18 minutes earlier; test's room 0% enclosed against 7.8% overall and 2.9% of
+  the training rows; the front laser frozen for the test file's first 140 s; OptiTrack missing one of three people on
+  37.9% of rows. Then what `balanced` and `geometry-balanced` change, and that the frozen rows are left unscored.
+- **A section of its own**, "The same detector on Sixth-Sense": the memory fed the full circle, three seeds, 74.50 +-
+  4.11% on the full circle (+5.14 pp), 58.99 +- 4.40% inside the camera's view (+2.37), 76.12 +- 3.61% on the body
+  tracker's labels (+4.34). Against the authors' released model: 2.8 pp above on the circle, 5.5 under inside the view,
+  at 21.01 against 5.49 ms on the CPU. Why the memory is fed the full circle: the frozen rows and the panning head,
+  which reverses what an old slot means. The fixed splits at one seed: `balanced` 73.02%, inside the published spread;
+  `geometry-balanced` 74.56% on the tracker's labels. The range paste recommended, with the measurement limitation.
+- **Scope, evidential strength and the draft's status** now name four datasets; Sixth-Sense is no longer held out.
+
+**Rows 181, 182 and 184 deleted from `TODO.md`**: their findings are in this file's entries of 2026-12-04 to 2026-12-07
+and now in the paper.
+
 ## Phase 4's weights exported: 16 pairs as safetensors, the median-val seed recommended, kept local (2026-12-10)
 
 *keywords: item 134 (4), export_weights.py --all --zip, export_all, RELEASES, median_seed, portable, LICENCES, weights_archive/phase4-2026-12-10, index.json, read_with*

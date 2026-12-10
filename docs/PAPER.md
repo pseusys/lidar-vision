@@ -36,6 +36,18 @@ Its flaw is in model selection rather than in the split: DR-SPAAM's released cod
 **We keep that test exactly and hold three of the 17 training recordings out as val**, so that no checkpoint is chosen on test, at the price of training on 14 recordings rather than 17.
 Ground truth is DR-SPAAM's: the labels the laser sees, those with more than five returns within 0.4 m of their centre.
 
+**Sixth-Sense** (Arreghini et al.) fuses two planar lasers into one 360-ray scan at 1 deg and 10 Hz, and labels its training recordings with an RGB-D body tracker on the robot's head camera, so its training labels exist only inside the camera's view, which moves as the head pans.
+Its one test recording is labelled by OptiTrack over the full circle.
+So the network trains on the camera's 64 rays and is read on all 360.
+Measured on its files, the published split has two flaws and its test file two faults.
+*Val is a near-replay of training*: val is the session of a training recording made 18 minutes earlier in the same room, while test is a new session a day after its training one.
+*Test's room is not training's*: calling a scan enclosed by DROW's rule, at training's 10th percentile of 2.28 m, Sixth-Sense is 7.8% enclosed and its test recording 0%, and test's room is 2.9% of the training rows.
+*The test file's front laser freezes*: for its first 140 s, 16.8% of its rows, the front laser repeats one scan while the robot drives; no other recording has such a row.
+*OptiTrack loses markers*: one of the test's three people is unlabelled on 37.9% of its rows, so a detection of them counts against the detector.
+**`balanced`** keeps the published test and moves val to a corridor session, a room training sees on a day it does not, which is test's own relation to training; no session crosses a split.
+**`geometry-balanced`** also lets test change: no session crosses a split and every split is 6.5-8.1% enclosed, so its test is a corridor day plus the OptiTrack recording, read against the body tracker's labels, which cover both.
+**The frozen rows are left unscored** in every Sixth-Sense figure here (`-stall-unscored`); the lost markers are not corrected, and cost every detector alike.
+
 ## Results
 
 Published FROG detectors, authors' own ONNX weights, objectness threshold 0.3, AP at an association distance of 0.5 m.
@@ -281,6 +293,46 @@ Where a fixed split moves a number, it is not DROW's person result.
 On DROW it is the walker class, and what moves it is range: every split reads a walker within 2 m and loses it past, and the published test is the one whose walkers are near.
 On FROG it is the test's composition: 19.1% of `balanced`'s test frames hold nobody and can only cost precision, and on the freeze, read on identical frames, 2.44 of the 3.80 points that `balanced` cost were that composition ([`../memory/performance-log.md`](../memory/performance-log.md)).
 
+## The same detector on Sixth-Sense
+
+Sixth-Sense is read with JRDB's recipe: trained on the camera's crop, the crop-trained weights wrapped circularly and read on the full circle.
+**Its memory is fed the full circle**, with its loss kept inside the camera's view, where the training labels are.
+That is the one change from phase 4's recipe, and the reason is measured below.
+Person AP at 0.5 m on the published split, three seeds, the test's frozen rows unscored.
+
+| view of the test | stage 2 alone | whole detector | the memory's gain | the authors' model |
+| --- | ---: | ---: | ---: | ---: |
+| the full circle, OptiTrack | 69.36 ± 2.77% | **74.50 ± 4.11%** | +5.14 ± 2.49 pp | 71.68% |
+| inside the camera's view, OptiTrack | 56.62 ± 2.59% | 58.99 ± 4.40% | +2.37 ± 2.46 pp | 64.53% |
+| inside the camera's view, the body tracker's labels | 71.79 ± 2.48% | 76.12 ± 3.61% | +4.34 ± 2.66 pp | -- |
+
+On the full circle, the view the robot deploys, the whole detector sits 2.8 pp above the authors' released model scored the same way, and inside the camera's view 5.5 pp under it.
+It costs 21.01 ms a scan on four CPU threads against their 5.49 ms; at the 99th percentile it takes 22% of the 100 ms scan period.
+
+**Why the memory is fed the full circle.**
+Trained on the crop, as phase 4 trained it, the memory lost on the test's crop on every seed while gaining on val; with the frozen rows unscored its gain reads -0.70 ± 6.20 pp inside the camera's view and +2.95 ± 6.54 on the circle.
+Two causes were measured without training.
+*The frozen rows*: a scene that keeps its place relative to the robot looks to the memory like a still object kept in view, so its slots grow old and the memory lifts them; it made 57-78% of the test's person-like objects on old slots, and leaving those rows unscored took most of the loss away.
+*The panning head*: on every other dataset a candidate's precision rises with its slot's age (DROW 3.3% to 13.3%, FROG 10.9% to 46.6%, JRDB 15.7% to 25.0%), and the memory's gain rests on people on old slots.
+On the crop it is the reverse: a person stays in view a median 1-1.5 s and returns on a new slot, while a fixed object is found where its slot left it, so at 1-3 m the test's old-slot candidates are 16-18% people against 46-50% over the full circle.
+Fed the full circle, the memory sees people keep their slots, and gains on eight readings of nine at under half phase 4's seed spread; the ninth, seed 0 inside the camera's view, reads -0.44 pp.
+A lever discounting slot age was not built, since it would cost every dataset where an old slot is evidence for a person.
+
+**The fixed splits**, one seed each, read with phase 4's crop-trained memory:
+
+| split | view | stage 2 alone | whole detector |
+| --- | --- | ---: | ---: |
+| `balanced` | the full circle, OptiTrack | 68.83% | 73.02% |
+| `geometry-balanced` | inside the camera's view, the body tracker's labels | 75.57% | 74.56% |
+
+`balanced` lies inside the published split's spread for the same memory (72.18 ± 3.65% on the circle), and its val reads stage 2 at 87.42%, as easy as the published val: the 18-minute near-replay was a real flaw and not the cause of the test's gap.
+`geometry-balanced` changes test, so it compares with no published figure; its memory reads -1.01 pp on the crop, phase 4's crop-trained memory, inside the spread.
+
+**The range paste is recommended for Sixth-Sense, and its test cannot show it.**
+On the published test, stage 2 with the paste ties in every view, but that test holds 162 of its 3,715 tracker-labelled people at 4-7 m, and stage 2 finds nobody past 4 m on the OptiTrack crop with or without the paste.
+`geometry-balanced`'s test holds 1,359 of 9,057 there, and with the paste stage 2 gains +1.01 pp, up in every range band, at one seed and inside the spread.
+Both screens predate the frozen rows' treatment and were read with them scored.
+
 ## Model extensions: temporal reasoning on top of a frozen detector
 
 Before proposing an architecture, the cheapest possible use of temporal information: leave the published detectors and their weights untouched, and add a stage *after* them. We built three such stages — a standard tracker, a world-location persistence map, and a background model from raw scan returns — together with one non-temporal control, the detector's own merge radius, and two oracles that bound what any stage of this kind could reach.
@@ -400,13 +452,13 @@ position stays trustworthy -- are in [`PROPOSAL.md`](PROPOSAL.md) sections 11 an
 number is in [`../memory/interpreting-evaluation.md`](../memory/interpreting-evaluation.md).
 
 **Scope.**
-Three datasets: FROG, DROW and JRDB, each on its published split and on the fixed split the dataset section describes.
+Four datasets: FROG, DROW, JRDB and Sixth-Sense, each on its published split and on the fixed splits the dataset section describes.
 The argument from theory to the model extensions is FROG's, on its published split unless a row says `balanced`.
-A fourth dataset, Sixth-Sense (Arreghini et al.), was trained and scored, and is held out of this draft until its results are understood.
+Sixth-Sense's test is one recording with three people, labelled by OptiTrack, which loses a person's marker on 37.9% of its rows; its first 140 s are left unscored for a frozen laser.
 FROG and DROW carry **no identities**, so the FROG tracking comparison is a detection comparison against trackers; the only identity metrics here are JRDB's.
 
 **Evidential strength.**
-The headline rows are phase 4's: three seeds on FROG and JRDB and five on DROW, mean ± sd.
+The headline rows are phase 4's: three seeds on FROG, JRDB and Sixth-Sense and five on DROW, mean ± sd.
 Each fixed split is **one seed**, a screen of whether the fix moves the number rather than a finalised figure.
 The architectural and design-rule screens were made on the freeze, **one seed each against its three-seed control** (86.11 / 86.33 / 86.43, sd 0.17 pp), so "inside the range" means *no evidence of a difference* and never equivalence; the bar is 1.32 pp and nine questions tie inside it.
 The design-rule screen additionally ran with the `selective` recurrence, which ties with the adopted minGRU within 0.52 pp ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
@@ -477,6 +529,7 @@ Use `.venv/Scripts/python.exe` directly on Windows; `python3` resolves to a Stor
 | **DROW's fixed partitions**, regenerated by the integer program, with each split's size, enclosed share and class labels | `python drow_geometry_partition.py` |
 | **The detector at its final seeds** on every dataset: training, calibration, every score, the phantoms, JRDB's identities and the matched CPU sweep | `python queue_phase4.py` (a `run_queue.py` chain; `--list` names its jobs) |
 | **DROW `balanced`**, one seed, trained and read as phase 4 read the other splits | `python queue_drow_balanced.py` |
+| **Sixth-Sense's memory fed the full circle**, seeds 0 and 2 beside the screened seed 1, read in every view without the frozen rows | `python queue_sixth_sense_window_seeds.py` |
 | **A trained detector scored on a split**, the way every row of the DROW and JRDB table was read | `python train_takheliped.py score --dataset drow --frog-mode balanced --stage2 <ckpt> --memory <ckpt> --test-strides 1` |
 
 Three things worth knowing before running these.
@@ -509,7 +562,7 @@ Not yet written, and not yet measured:
 
 - ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Past 2 m the class does not carry: stage 2 finds its training walkers there and loses held-out ones that return as many beams. Whether a lever makes it carry is not tried.
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
-- **Sixth-Sense**, held out of this draft until its results are understood.
+- ~~**Sixth-Sense**, held out of this draft until its results are understood.~~ **Written** (section "The same detector on Sixth-Sense"): the memory fed the full circle gains on eight readings of nine, and the test's frozen rows are left unscored.
 - **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
 - ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 84.14% and on DROW `balanced` 75.91%, one seed each (section "The same detector on DROW and JRDB"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
 - ~~Any result for a temporal *architecture*.~~ **Measured**: the theory predicted short-window models would not fix this and long-horizon ones would, and both halves now have numbers — a five-frame window costs 0.5 pp when shuffled and a tuned tracker buys +1.32 pp, against the memory's +3.68 over the same candidates, with 95% of that gain available within 10 s of history (`memory/slot-design-evidence.md`). What is **not** measured is whether the advantage survives a stronger single-frame detector: it has already fallen from +5.68 to +3.68 pp as stage 2 went from 77.66% to 82.2%.

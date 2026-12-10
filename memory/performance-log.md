@@ -605,7 +605,7 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
   **The authors' model** reads 64.53% inside the window (44.94% as released) and 71.68% on the circle (63.98%): on the
   circle the whole detector's 72.18 +- 3.65 is level with it, and inside the window the full-circle memory's 63.43% at
   one seed is 1.1 pp under it. The variants do not change the CPU cost (the circle's 21.01 ms against their 5.49 ms,
-  below). Which variant reports the test is the owner's call (`TODO.md`).
+  below). `-stall-unscored` reports the test (owner, 2026-12-06); the write-up is `../docs/PAPER.md`, "The same detector on Sixth-Sense".
 - **Every memory's gain rests on old slots, and on a fixed laser rightly** (2026-12-07, no training,
   `utils/memory_ranking.py` at phase 4's seed 0; tables in `CHANGELOG.md`). People on slots of 5 s or more carry 61%
   of DROW's gain, 67% of FROG's, 64% of JRDB's and 87% of Sixth-Sense's circle (on `-stall-unscored`); on DROW and
