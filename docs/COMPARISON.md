@@ -1,0 +1,94 @@
+# Every detector on every dataset
+
+*keywords: phase 5, comparison table, accuracy deviation speed, CPU GPU ms/frame, sub-rows, custom splits, published numbers, not directly comparable, PC setup, Ryzen 7 5700X, RX 9060 XT, ROCm*
+
+The final comparison: rows are datasets, sub-rows this project's own splits of them, and columns the detectors this project compares against.
+Designed with the owner on 2026-12-10, after phase 4; phase 5 fills it in.
+**TAKHeLiPeD's column is to be complete on every row and sub-row; every other column on the rows only.**
+Where a cell cannot be measured here it is either left out with a footnote, or carries the authors' own figure, marked as such.
+
+## How to read a cell
+
+- **Accuracy**: person AP at a 0.5 m matching radius on every annotated test frame, the whole detector as deployed.
+  It is the same trapezoidal area under a Hungarian-matched precision-recall curve as the papers' AP (`memory/interpreting-evaluation.md`).
+- **Deviation**: the sample standard deviation over training seeds, with the number of seeds in brackets.
+  A third-party model is trained or scored at one seed, so it has none.
+- **Speed**: median milliseconds per frame, scan in and detections out, at batch 1, on the host described below.
+  **CPU** on 4 threads, **GPU** on the RX 9060 XT; the CPU is the speed that counts (owner, 2026-10-19).
+  Only cells timed on this host compare with each other; a speed quoted from a paper was measured on other hardware and is never ranked against them.
+- **Marks**: a plain figure is measured here; an *italic* one is the authors' own and **not directly comparable**, for the reason its footnote gives; *pending* is phase-5 work, listed below the table; -- is a cell nobody plans to fill, with its reason.
+
+## The table
+
+| dataset | **TAKHeLiPeD** (ours) | DROW3 | DR-SPAAM | Li2Former | LFE-PPN | LFE-Peaks | PeTra | ST-Block | Sixth-Sense's model | AlgorithmicDetector |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 15.90 / GPU 14.67 ms | *73.9*[^pub]<br>CPU 320.93[^cut] / GPU *13.08*[^gpu] | *75.6*[^pub]<br>CPU 1195.88[^win] / GPU *13.95*[^gpu] | -- [^li2frog] | 69.6 (*69.2*)[^lfe]<br>CPU 2.06 / GPU *1.49*[^gpu] | 65.1 (*65.6*)[^lfe]<br>CPU 1.14 / GPU *1.76*[^gpu] | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | -- [^ss] | F1 1.7[^alg]<br>CPU 0.05 |
+| - FROG `balanced` | 84.14 (1), *pending* sd<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | | |
+| **DROW** `official` | **73.48** +- 2.61 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | *pending*[^lfedrow] | *pending*[^lfedrow] | -- | -- | -- [^ss] | F1 55.7[^alg] |
+| - DROW `balanced` | 75.91 (1), *pending* sd<br>*pending* speed[^same] | | | | | | | | | |
+| **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | -- | -- | -- | -- | -- | -- [^ss] | -- [^alg] |
+| - JRDB, a knee-height slice of its 3D cloud | *optional*[^knee] | | | *81.4*[^knee] | | | | | | |
+| **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | -- [^third] | -- [^third] | -- [^third] | -- [^third] | -- [^third] | -- | -- | 71.68[^ssmodel]<br>CPU 5.49 / GPU *pending* | -- [^alg] |
+| - Sixth-Sense `balanced` | *pending* (one seed of phase 4's memory: 73.02)[^sssub]<br>*pending* speed[^same] | | | | | | | | | |
+| - Sixth-Sense `geometry-balanced` | *pending* (one seed of phase 4's memory: 74.56, tracker labels)[^sssub]<br>*pending* speed[^same] | | | | | | | | | |
+
+The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical baseline with no other figure, so it has no column.
+
+[^pub]: The FROG paper's own figure (AP at 0.5 m on FROG `official`), not reproduced here: no FROG weights were released for DROW3, DR-SPAAM, PeTra or ST-Block. DROW3's is `T=1`, DR-SPAAM's `T=5`. ST-Block is Arreghini et al., arXiv 2607.21309, Table II, trained on their own 360 deg data.
+[^cut]: The cutout detectors' CPU figures are this host's one protocol on FROG's scans (`memory/performance-log.md`, the speed section): one network pass per beam, 3,600 cutouts a frame for DROW3 at `T=5`.
+[^win]: DR-SPAAM's windowed form, which encodes ten scans a frame; the published detector streams one and attends to a carried template, so this overstates its cost. Its streaming form is to be timed with the rest.
+[^gpu]: The authors' GPU figure on their own hardware, kept to show the hardware gap. Never compare it with a GPU figure timed here.
+[^li2frog]: Li2Former has no FROG figure, published or measured. The `Li2FormerDetector` class timed here at 1,675 ms is this project's single-layer variant, not the authors' network, so it is not quoted as theirs.
+[^lfe]: The authors' released ONNX graphs scored here; the authors' own figure in brackets. LFE was published on FROG only.
+[^stb]: The authors' figure on their robot's CPU, an Intel i7-10700, at the full 720 rays.
+[^ss]: Sixth-Sense's model was released for its own dataset and is scored on Sixth-Sense only.
+[^alg]: Prof. O. Aycard's rule-based detector returns detections without a confidence, so it has an F1 at its one operating point and no AP. It was scored on DROW and FROG only.
+[^paste]: Without the range paste. The paste is now a drop-in for DROW (2026-12-10); its five seeds of the whole detector are seed 0 (77.25%) and seeds 1-4, queued (`utils/queue_drow_paste_whole.py`). This cell takes their mean once they run.
+[^drowpub]: The authors' published weights scored here; the paper's figure in brackets. DR-SPAAM in its streaming form; which published row its released weights belong to, the paper's 70.3 or the repository's retrained 72.3, is not settled (`memory/performance-log.md`).
+[^dsp]: The third-party detectors were timed on FROG's 720 beams only. Their times on DROW's 450 and JRDB's 1,091 beams, CPU and GPU, are phase-5 work.
+[^li2drow]: The authors' network trained here under a recipe that was not theirs read 48.1%; retraining it under their published recipe is proposed for phase 5, not yet agreed. Their paper's figure in brackets.
+[^lfedrow]: LFE trained on DROW from the authors' code, one seed, its result left as it is.
+[^same]: The same network as the row above on the same sensor, so its speed should match the row's; it is timed all the same, since the decode's cost follows the candidates.
+[^jrdbdrow]: DROW3 at `T=1` trained here on DR-SPAAM's JRDB recipe, one seed, read on the same test labels as this project's row.
+[^jia]: Jia et al., ICRA 2021, Table II: the same 2D-laser input and the same 10 test sequences, but trained on 17 sequences where this project trains on 14, under their "3D annotation" supervision, so not directly comparable.
+[^knee]: Li2Former's JRDB input: a 10 cm horizontal slice at knee height cut from JRDB's 3D point cloud, labels under four points ignored. This project's row on it is an optional phase-5 partition, not yet agreed. Li2Former's paper figure sits here because it was measured on this input and on no other.
+[^ssrow]: The memory trained on the full circle, scored on the wrapped circle against OptiTrack, with the stalled front laser's rows left unscored (`memory/interpreting-evaluation.md`). Speed is phase 4's network on the same input.
+[^ssmodel]: The authors' released model scored here on the same view, rows and labels.
+[^third]: No third-party detector was trained on Sixth-Sense, and no plan trains one.
+[^sssub]: Read with phase 4's memory at one seed, before the memory trained on the full circle was adopted. `geometry-balanced`'s test is read on the camera's crop against its tracker's labels, since its test is not all OptiTrack recordings. Both are retrained under the final recipe at three seeds.
+
+## What is left to fill
+
+| cells | the work | estimate |
+| --- | --- | ---: |
+| DROW `official`, ours | the range paste's whole detector, seeds 1-4 (built, waiting on the owner's go) | ~30 h |
+| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced` and DROW `balanced`; three seeds of the full-circle memory on Sixth-Sense `balanced` and `geometry-balanced` | ~15 + ~13 + ~10 h |
+| every sub-row's speed, ours | one matched CPU and GPU sweep beside the rows' | ~2 h |
+| JRDB's knee-height slice, ours (optional, not agreed) | the partition extracted and built, then three seeds | ~1 day of code, ~4 h a seed |
+| DR-SPAAM, LFE and Li2Former on DROW | DR-SPAAM retrained (one epoch timed first), LFE from the authors' code; Li2Former under its published recipe is proposed, not agreed | ~10-30 h of training, ~1-2 days of work |
+| DROW3 on FROG | its cutout retrained on FROG | ~half a day of work, training not measured |
+| third-party speed off FROG | every third-party detector timed on DROW's and JRDB's scans, CPU and GPU, DR-SPAAM streaming | ~3-4 h |
+
+## The host
+
+Every figure in this table not marked as the authors' own was measured on one desktop.
+
+| part | what |
+| --- | --- |
+| CPU | AMD Ryzen 7 5700X, 8 cores and 16 threads, 3.4 GHz base and 4.6 GHz boost |
+| memory | 16 GB DDR4, two 8 GB Kingston modules rated 3,200 MT/s and running at 2,400 MT/s |
+| GPU | AMD Radeon RX 9060 XT, 16 GB, driver 32.0.32029.2010, through PyTorch's ROCm 7.2 build on Windows; one process gets about 10.7 GB of it |
+| motherboard | Gigabyte B550M AORUS ELITE |
+| storage | a 1 TB WD Green SATA SSD holding the datasets and checkpoints; a 3 TB SATA hard disk |
+| operating system | Windows 11 Home, 10.0.26300 |
+| software | Python 3.12.10, PyTorch 2.9.1 with ROCm 7.2.1, NumPy 1.26.4, ONNX Runtime 1.28.0 for the LFE graphs |
+
+**How the speed was taken.**
+`utils/tracking_baselines.py latency` for TAKHeLiPeD and `utils/cpu_latency.py` for the rest.
+Each reads 2,000 consecutive test scans in order, one at a time, after an untimed warm-up.
+The CPU is limited to 4 threads.
+Each total is that frame's own phases added, then percentiled.
+TAKHeLiPeD's rows come from one interleaved sweep, three rounds, the CPU then the GPU, on a host doing nothing else (2026-12-03).
+The third-party FROG rows come from an earlier session under the same protocol (2026-10-11), so they compare with each other exactly and with TAKHeLiPeD's to within a session's drift.
+At batch 1 the GPU is barely faster than the CPU: one scan leaves it waiting on kernel launches.
+This is a desktop, not a robot's computer.

@@ -70,6 +70,7 @@ This project has no API keys, tokens, or credentials anywhere in the repo; `depl
 | Understand a detector's architecture or the research rationale | [`memory/detector-architectures.md`](memory/detector-architectures.md) |
 | **Discount an accuracy or speed number correctly** | [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md) |
 | See where this project stands against published SOTA | [`memory/performance-log.md`](memory/performance-log.md) |
+| See the final table, every detector on every dataset, and the host it was timed on | [`docs/COMPARISON.md`](docs/COMPARISON.md) |
 | Compare a tuning sweep against past runs | [`CHANGELOG.md`](CHANGELOG.md) |
 | Understand a dataset file format, or what a rebuild invalidates | [`memory/data-model.md`](memory/data-model.md) |
 | Run something | [`memory/commands.md`](memory/commands.md) |

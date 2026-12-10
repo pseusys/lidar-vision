@@ -38,6 +38,27 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 5's comparison table designed: every detector on every dataset, with the host it was timed on (2026-12-10)
+
+*keywords: phase 5, docs/COMPARISON.md, comparison table, sub-rows, item 188, item 137 GPU, PC setup, Ryzen 7 5700X, RX 9060 XT, ROCm 7.2.1*
+
+**The design** (owner, 2026-12-10): rows are the datasets, sub-rows this project's own splits, columns the detectors
+compared. Each cell holds accuracy, deviation and speed, CPU and GPU. TAKHeLiPeD's column is filled on every row and
+sub-row, the others on the rows only. A cell that cannot be reproduced is left out with a footnote, or carries the
+authors' own figure, footnoted as not directly comparable (above all for speed). The host's description follows the
+table.
+
+**Built** as `docs/COMPARISON.md`, a permanent page rather than a temporary one, since it is the deliverable that
+phase 5 fills. It is filled from figures already on file (`memory/performance-log.md`, phase 4's latency sweep in
+`results/phase4_latency/`): ours on every row, 87.56 / 73.48 / 76.03 / 74.50% with their CPU and GPU times, and on
+FROG `balanced` (84.14%, 14.98 / 13.70 ms). The GPU times of FROG `balanced` (13.70 ms) and DROW `geometry-balanced`
+(13.82 ms) were read from the sweep's files for the first time. Every empty cell is listed beneath the table with its
+work and estimate.
+
+**What it opened in `TODO.md`**: our column on every sub-row needs seeds the sub-rows never had and timing for three
+of them, proposed as item 188 with two questions for the owner. The third-party timing on DROW's and JRDB's scans,
+item 137, now includes the GPU.
+
 ## Range paste: a DROW drop-in, recommended for Sixth-Sense; DROW's whole detector over seeds 1-4 queued, not launched (2026-12-10)
 
 *keywords: item 187 (c), range paste decision, --paste 0.5 drop-in, counted in labels, queue_drow_paste_whole.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_stage3_s1, paste_score, paste_calibration*
