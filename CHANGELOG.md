@@ -38,6 +38,41 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 4's weights exported: 16 pairs as safetensors, the median-val seed recommended, kept local (2026-12-10)
+
+*keywords: item 134 (4), export_weights.py --all --zip, export_all, RELEASES, median_seed, portable, LICENCES, weights_archive/phase4-2026-12-10, index.json, read_with*
+
+**What was missing.** `export_weights.py` wrote one pair (phase 4's prep, 2026-11-25); nothing listed the release or
+wrote it. It now does, tests first (7 added to the file's 3, all passing; ruff clean):
+- **`RELEASES`**: every seed phase 4 reported -- FROG 0-2, DROW 0-4, JRDB 0-2 -- each with the stage 2 its memory was
+  scored on; Sixth-Sense 0-2 with its adopted memory, trained on the full circle and read on the wrapped circle with
+  the stalled rows unscored; and the second partitions' one seed, FROG `balanced` and DROW `balanced`
+  (`geometry-balanced`, superseded, is left out).
+- **`--all`** writes each group into its own directory and loads every pair back before it counts. The seed whose
+  memory reads its group's median val AP is marked recommended. `index.json` lists each group's seeds, val APs,
+  recommended seed, the flags its test was read with and its dataset's licence. **`--zip`** packs it.
+- **No config names this machine.** The checkpoints' stored paths (`out_dir`, the memory's `stage2` and fold networks)
+  carried the user's home directory; every one is now written relative to the repository.
+- A checkpoint written before `--dataset` existed (FROG's seed-0 stage 2) names no dataset; the release's own stands
+  in.
+
+**Checked on the real files**: all 32 tensor files are identical to their checkpoints, tensor for tensor and dtype for
+dtype. Every memory's calibration and arguments survive (paths made relative). No config contains the repository's
+root or the user's name.
+
+| group | seeds | val AP of the memory, by seed | recommended | licence |
+| --- | --- | --- | --- | --- |
+| FROG `official` | 0-2 | 82.45 / 82.49 / 82.21 | s0 | none stated: the FROG authors' word first |
+| DROW `official` | 0-4 | 64.67 / 64.94 / 63.85 / 64.28 / 65.63 | s0 | CC BY-NC-SA 3.0 |
+| JRDB | 0-2 | 73.04 / 71.00 / 69.31 | s1 | CC BY-NC-SA 3.0 (secondary source) |
+| Sixth-Sense | 0-2 | 85.73 / 84.26 / 84.26 | s1 | CC BY 4.0 |
+| FROG `balanced` | 0 | 81.17 | s0 | as FROG |
+| DROW `balanced` | 0 | 75.42 | s0 | as DROW |
+
+`weights_archive/phase4-2026-12-10/` (61.5 MB, with a `MANIFEST.md`) and `phase4-2026-12-10.zip` (57 MB) stay local:
+not published until every dataset's licence allows it. DROW's group is re-exported once its five seeds with the range
+paste, now a DROW drop-in, have run.
+
 ## Phase 5's comparison table designed: every detector on every dataset, with the host it was timed on (2026-12-10)
 
 *keywords: phase 5, docs/COMPARISON.md, comparison table, sub-rows, item 188, item 137 GPU, PC setup, Ryzen 7 5700X, RX 9060 XT, ROCm 7.2.1*

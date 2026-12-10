@@ -71,3 +71,65 @@ def test_the_release_needs_no_pickle(tmp_path):
     path = export_pair(stage2, stage3, "drow_s0", tmp_path / "release")
     assert sorted(p.suffix for p in path.parent.iterdir()) == [".json", ".safetensors", ".safetensors"]
     np.testing.assert_array_equal(sorted(json.loads(path.read_text(encoding="utf-8"))["files"]), ["stage2", "stage3"])
+
+
+# ---- the release: every reported seed, the median-val seed recommended, no local path
+
+import pytest  # noqa: E402
+
+import export_weights as ex  # noqa: E402
+import queue_phase4 as phase4  # noqa: E402
+
+
+def test_no_config_names_this_machines_repository(tmp_path):
+    _, _, stage2, stage3 = trained_pair(tmp_path)
+    checkpoint = torch.load(stage3, map_location="cpu", weights_only=False)
+    checkpoint["args"]["stage2"] = str(ex.REPO / "checkpoints_three_horizon" / "x_s0" / "a.pth")
+    checkpoint["args"]["fold_stage2"] = repr([str(ex.REPO / "y" / "b.pth")])
+    torch.save(checkpoint, stage3)
+    text = export_pair(stage2, stage3, "drow_s0", tmp_path / "release").read_text(encoding="utf-8")
+    for root in (str(ex.REPO), ex.REPO.as_posix(), json.dumps(str(ex.REPO))[1:-1]):
+        assert root not in text
+    config = json.loads(text)
+    assert config["stage3"]["args"]["stage2"] == "checkpoints_three_horizon/x_s0/a.pth"
+    assert config["stage3"]["args"]["fold_stage2"] == repr(["y/b.pth"])
+
+
+@pytest.mark.parametrize("aps, seed", [({0: 0.80, 1: 0.85, 2: 0.82}, 2), ({0: 0.7, 1: 0.9, 2: 0.6, 3: 0.8, 4: 0.75}, 4), ({0: 0.5}, 0)])
+def test_the_median_val_seed_is_recommended(aps, seed):
+    assert ex.median_seed(aps) == seed
+
+
+def test_export_all_recommends_one_seed_a_group_and_indexes_it(tmp_path):
+    releases = []
+    for seed, ap in ((0, 0.80), (1, 0.85), (2, 0.82)):
+        (tmp_path / f"s{seed}").mkdir()
+        _, _, stage2, stage3 = trained_pair(tmp_path / f"s{seed}")
+        checkpoint = torch.load(stage3, map_location="cpu", weights_only=False)
+        torch.save({**checkpoint, "val": {"memory": {"ap": ap}}}, stage3)
+        releases.append(ex.Release("drow", "official", seed, stage2, stage3, ("--dataset", "drow")))
+    index = json.loads(ex.export_all(releases, tmp_path / "release").read_text(encoding="utf-8"))
+    (group,) = index["groups"]
+    assert group["recommended"] == "drow_official_s2" and group["licence"] == ex.LICENCES["drow"]
+    configs = [json.loads((tmp_path / "release" / "drow_official" / f"drow_official_s{s}.json").read_text(encoding="utf-8")) for s in range(3)]
+    assert [c["recommended"] for c in configs] == [False, False, True]
+    assert all(c["read_with"] == ["--dataset", "drow"] for c in configs)
+
+
+def _of(dataset, partition):
+    return sorted(r.seed for r in ex.RELEASES if (r.dataset, r.partition) == (dataset, partition))
+
+
+def test_every_reported_seed_and_second_partition_is_released():
+    assert _of("frog", "official") == [0, 1, 2] and _of("drow", "official") == [0, 1, 2, 3, 4]
+    assert _of("jrdb", "official") == [0, 1, 2] and _of("sixth-sense", "official") == [0, 1, 2]
+    assert _of("frog", "balanced") == [0] and _of("drow", "balanced") == [0]
+    assert len(ex.RELEASES) == 3 + 5 + 3 + 3 + 1 + 1
+
+
+def test_each_memory_ships_with_the_stage_2_it_was_scored_on():
+    read = {phase4.memory_of(name): stage2 for name, stage2, _ in phase4.READ}
+    assert all(r.stage2 == read[r.memory] for r in ex.RELEASES if r.memory in read)
+    sixth = [r for r in ex.RELEASES if r.dataset == "sixth-sense"]
+    assert all(r.stage2.name == phase4.WRAPPED and "_window_" in r.memory.parent.name for r in sixth)
+    assert all("_gb_" not in r.memory.parent.name for r in ex.RELEASES)      # superseded by `balanced`

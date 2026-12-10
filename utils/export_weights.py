@@ -13,17 +13,27 @@ weights handed to other people are tensors and text instead:
 
 `load_pair(<name>.json)` rebuilds both networks the way `calibration_network` and `object_memory` rebuild a `.pth`,
 so a release loads with neither pickle nor a dataset. Fold networks are not exported: they only train stage 3, and the
-recipe regenerates them.
+recipe regenerates them. Every path a checkpoint stored is written relative to the repository, so no config names the
+machine it was trained on.
+
+`--all` exports the release itself (owner, 2026-11-25): every seed phase 4 reported, on every dataset, and each second
+partition's one seed, one directory per dataset and partition. The seed whose memory reads the median val AP of its
+group is marked recommended, never the best one. `index.json` lists each group's seeds, val APs, recommended seed, the
+flags its test was read with and its dataset's licence. `--zip` packs the directory beside it. Neither is published
+until every dataset's licence allows it.
 
     python export_weights.py --stage2 <run>/step2_calibration.val_chosen.pth --memory <run>/step3a_object_memory.best.pth \\
         --name drow_s0 --out ../weights_archive/<release> [--recommended]
+    python export_weights.py --all --out ../weights_archive/<release> --zip
 """
 import argparse
 import hashlib
 import json
+import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 import torch
 
@@ -36,6 +46,73 @@ from takheliped.detectors.takheliped import CalibrationNetwork, ObjectMemory  # 
 from train_takheliped import DATASETS, calibration_network, object_memory  # noqa: E402
 
 FORMAT = "takheliped-release-1"
+REPO = _HERE.parent.resolve()
+#: Each dataset's licence as read on 2026-12-04 (`TODO.md`); the weights trained on it inherit it.
+LICENCES = {"drow": "CC BY-NC-SA 3.0 (the DROW authors' README)",
+            "jrdb": "CC BY-NC-SA 3.0 (a secondary source; Monash's own terms still to read)",
+            "sixth-sense": "CC BY 4.0 (the Zenodo record's Rights field)",
+            "frog": "none stated on its dataset page: not to be published without the FROG authors' word"}
+
+
+@dataclass(frozen=True)
+class Release:
+    """One released seed: its stage 2, its memory, and the flags its test was read with."""
+    dataset: str
+    partition: str
+    seed: int
+    stage2: Path
+    memory: Path
+    flags: Tuple[str, ...]
+
+
+def _releases() -> List[Release]:
+    """Every seed phase 4 reported on FROG, DROW and JRDB, Sixth-Sense's memory trained on the full circle (its adopted
+    memory, 2026-12-07) read on the wrapped circle, and the second partitions' one seed each: FROG `balanced`, and DROW
+    `balanced`, which superseded `geometry-balanced`."""
+    import queue_drow_balanced as drow_balanced
+    import queue_phase4 as phase4
+    from queue_position_norm_k5 import VAL_CHOSEN
+    from queue_sixth_sense_window_memory import window_memory
+    releases = []
+    for name, stage2, flags in phase4.FINALS:
+        dataset = flags[flags.index("--dataset") + 1] if "--dataset" in flags else "frog"
+        releases.append(Release(dataset, "official", int(name.rsplit("_s", 1)[1]), stage2, phase4.memory_of(name), tuple(flags)))
+    for seed in (0, *phase4.SEEDS["sixth-sense"]):
+        window = window_memory(seed)
+        releases.append(Release("sixth-sense", "official", seed, window.stage2, window.memory,
+                                ("--dataset", "sixth-sense-circle", "--frog-mode", "official-stall-unscored")))
+    name, stage2, flags = phase4.SECOND[0]
+    releases.append(Release("frog", "balanced", 0, stage2, phase4.memory_of(name), tuple(flags)))
+    releases.append(Release("drow", "balanced", 0, drow_balanced.FULL / VAL_CHOSEN, phase4.memory_of(drow_balanced.MEMORY),
+                            ("--dataset", "drow", *drow_balanced.BAL)))
+    return releases
+
+
+RELEASES = _releases()
+_ROOTS = tuple(f"{root}{sep}" for root, sep in ((str(REPO), "\\"), (str(REPO).replace("\\", "\\\\"), "\\\\"), (REPO.as_posix(), "/")))
+
+
+def portable(value):
+    """`value` with every string that names this repository made relative to it, separators as `/`."""
+    if isinstance(value, dict):
+        return {k: portable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [portable(v) for v in value]
+    if isinstance(value, str) and any(root in value for root in _ROOTS):
+        for root in _ROOTS:
+            value = value.replace(root, "")
+        return value.replace("\\\\", "/").replace("\\", "/")
+    return value
+
+
+def median_seed(aps: Dict[int, float]) -> int:
+    """The seed whose val AP is its group's median, the lower middle one when the count is even."""
+    ranked = sorted(aps, key=aps.get)
+    return ranked[(len(ranked) - 1) // 2]
+
+
+def _json_value(value):
+    raise TypeError(f"{type(value).__name__} has no place in a release config: {value!r}")
 
 
 def _tensors(state: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
@@ -47,8 +124,11 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def export_pair(stage2: Path, memory: Path, name: str, out: Path, recommended: bool = False) -> Path:
-    """Write `name`'s three files into `out` from the `.pth` checkpoints at `stage2` and `memory`; the config's path."""
+def export_pair(stage2: Path, memory: Path, name: str, out: Path, recommended: bool = False, read_with: Sequence[str] = (),
+                dataset: str = "frog", partition: str = "official") -> Path:
+    """Write `name`'s three files into `out` from the `.pth` checkpoints at `stage2` and `memory`; the config's path.
+    `read_with` is the flags its test was read with; `dataset` and `partition` stand where a checkpoint written before
+    `--dataset` existed names neither, as FROG's own defaults."""
     out.mkdir(parents=True, exist_ok=True)
     s2 = torch.load(stage2, map_location="cpu", weights_only=False)
     s3 = torch.load(memory, map_location="cpu", weights_only=False)
@@ -56,13 +136,38 @@ def export_pair(stage2: Path, memory: Path, name: str, out: Path, recommended: b
     save_file(_tensors(s2["model"]), str(out / files["stage2"]))
     save_file(_tensors(s3["model"]), str(out / files["stage3"]))
     config = dict(format=FORMAT, name=name, recommended=recommended,
-                  dataset=s2.get("dataset", s2["args"].get("dataset")), partition=s2.get("frog_mode", s2["args"].get("frog_mode")),
+                  dataset=s2.get("dataset", s2["args"].get("dataset")) or dataset,
+                  partition=s2.get("frog_mode", s2["args"].get("frog_mode")) or partition,
                   beam_stride=int(s2.get("beam_stride", s2["args"].get("beam_stride", 1))),
-                  stage2=dict(args=s2["args"], epoch=s2.get("epoch"), source=str(stage2)),
-                  stage3=dict(args=s3["args"], epoch=s3.get("epoch"), calibration=s3.get("calibration"), source=str(memory)),
+                  read_with=list(read_with),
+                  stage2=dict(args=s2["args"], epoch=s2.get("epoch"), source=str(Path(stage2).resolve())),
+                  stage3=dict(args=s3["args"], epoch=s3.get("epoch"), calibration=s3.get("calibration"), source=str(Path(memory).resolve())),
                   files=files, sha256={part: _sha256(out / file) for part, file in files.items()})
+    config["licence"] = LICENCES.get(config["dataset"])
     path = out / f"{name}.json"
-    path.write_text(json.dumps(config, indent=1, default=float), encoding="utf-8")
+    path.write_text(json.dumps(portable(config), indent=1, default=_json_value), encoding="utf-8")
+    return path
+
+
+def export_all(releases: Sequence[Release], out: Path) -> Path:
+    """Every release into `out/<dataset>_<partition>/`, each group's median-val seed recommended and each pair loaded back
+    before it counts; the index's path."""
+    groups: Dict[Tuple[str, str], List[Release]] = {}
+    for release in releases:
+        groups.setdefault((release.dataset, release.partition), []).append(release)
+    index = dict(format=FORMAT, groups=[])
+    for (dataset, partition), members in groups.items():
+        aps = {r.seed: float(torch.load(r.memory, map_location="cpu", weights_only=False)["val"]["memory"]["ap"]) for r in members}
+        recommended = median_seed(aps)
+        for r in sorted(members, key=lambda r: r.seed):
+            config = export_pair(r.stage2, r.memory, f"{dataset}_{partition}_s{r.seed}", out / f"{dataset}_{partition}",
+                                 r.seed == recommended, r.flags, dataset, partition)
+            load_pair(config)
+            print(f"wrote {config.name}; it loads back", flush=True)
+        index["groups"].append(dict(dataset=dataset, partition=partition, licence=LICENCES[dataset], read_with=list(members[0].flags),
+                                    seeds=sorted(aps), val_ap=aps, recommended=f"{dataset}_{partition}_s{recommended}"))
+    path = out / "index.json"
+    path.write_text(json.dumps(index, indent=1), encoding="utf-8")
     return path
 
 
@@ -86,12 +191,22 @@ def load_pair(config_path: Path, device: str = "cpu") -> Tuple[CalibrationNetwor
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage2", type=Path, required=True)
-    ap.add_argument("--memory", type=Path, required=True)
-    ap.add_argument("--name", required=True, help="the files' stem, e.g. drow_s0")
+    ap.add_argument("--stage2", type=Path)
+    ap.add_argument("--memory", type=Path)
+    ap.add_argument("--name", help="the files' stem, e.g. drow_s0")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--recommended", action="store_true", help="mark this seed as the dataset's recommended model")
+    ap.add_argument("--all", action="store_true", help="export every released seed (RELEASES) instead of one pair")
+    ap.add_argument("--zip", action="store_true", help="with --all: pack the directory into <out>.zip beside it")
     args = ap.parse_args(argv)
+    if args.all:
+        path = export_all(RELEASES, args.out)
+        print(f"wrote {path}", flush=True)
+        if args.zip:
+            print(f"packed {shutil.make_archive(str(args.out), 'zip', args.out.parent, args.out.name)}", flush=True)
+        return 0
+    if not (args.stage2 and args.memory and args.name):
+        ap.error("--stage2, --memory and --name are required without --all")
     path = export_pair(args.stage2, args.memory, args.name, args.out, args.recommended)
     load_pair(path)                                         # the release must load before it is called one
     print(f"wrote {path} and its two safetensors files; it loads back", flush=True)

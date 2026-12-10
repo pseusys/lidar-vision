@@ -101,6 +101,7 @@ python queue_person_free.py --list                                              
 python score_memory.py --memory ... --stage2 ... --out <json>                    # score an interrupted run's best checkpoint
 python calibrate_rescore.py --memory ... --stage2 ... --out <json> [--frames <npz>]  # fit (temperature, bias) on val so a fixed threshold means something (~65 min/seed)
 python calibrate_rescore.py --memory ... --apply <json>                          # store an already-fitted pair in the checkpoint, re-checking its gates; seconds, no re-measurement
+python export_weights.py --all --out ../weights_archive/<release> --zip           # the release: every reported seed as safetensors + JSON, the median-val seed recommended, index.json, a ZIP; a minute, every pair loaded back
 python queue_score_calibration.py --list                                                    # the three-seed chain, run via run_queue.py so the ROCm teardown hang cannot block the next seed
 python queue_phantom_column.py --list                                                    # the phantom column re-measured on the calibrated checkpoints; empty_scene.py unchanged, the key comes from the checkpoint
 python queue_frozen_tracking_baselines.py --list                                                    # the frozen candidates:'s rule/track/arms/report at three seeds on the frozen candidates, then summary (~13 h); `report` is blocked if `rule` fails

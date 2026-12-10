@@ -1020,8 +1020,10 @@ rebuilt on demand, about 2.4 GB per DROW stage 2.
 **A release** is no longer `.pth` files (owner, 2026-11-25), since loading a pickle runs code. `export_weights.py`
 writes each stage 2 + stage 3 pair as `<name>.stage2.safetensors`, `<name>.stage3.safetensors` and `<name>.json`. The
 JSON carries both checkpoints' stored `args`, so the shape keys, the stamped decode and the slot count, plus the
-memory's calibration, the dataset, the epochs, the source paths and each file's SHA-256. `load_pair(<name>.json)`
+memory's calibration, the dataset, the epochs, the source paths (relative to the repository, so no config names the
+machine), the flags its test was read with, its dataset's licence and each file's SHA-256. `load_pair(<name>.json)`
 rebuilds both networks with neither pickle nor a dataset. Fold networks are not exported; the recipe regenerates
-them. A release collects every seed of every dataset, marks the median-val seed of each as recommended, and goes
-into `weights_archive/<release>/` with a `MANIFEST.md`, as in section 5.3. It is not published until each dataset's
-licence is checked.
+them. A release (`export_weights.py --all --zip`) collects every seed of every dataset and each second partition's
+one seed, marks the median-val seed of each group as recommended, and goes into `weights_archive/<release>/` with an
+`index.json`, a `MANIFEST.md`, as in section 5.3, and a ZIP beside it. It is not published until each dataset's
+licence is checked. The first, `phase4-2026-12-10`, holds 16 pairs in 57 MB.
