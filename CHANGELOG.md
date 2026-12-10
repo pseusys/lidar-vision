@@ -38,6 +38,31 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste: a DROW drop-in, recommended for Sixth-Sense; DROW's whole detector over seeds 1-4 queued, not launched (2026-12-10)
+
+*keywords: item 187 (c), range paste decision, --paste 0.5 drop-in, counted in labels, queue_drow_paste_whole.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_stage3_s1, paste_score, paste_calibration*
+
+**The owner's decisions** (2026-12-10, on the screens' end, the entry below):
+- **The condition is counted in labels**: a class's training labels at 2-7 m.
+- **A drop-in, not a default.** On for DROW, whose classes have 1.3-12.7k such labels and gain on five stage-2 seeds.
+  **Recommended for Sixth-Sense, with its measurement limitation stated**: official test holds 162 of its 3,715
+  people at 4-7 m on the tracker crop, and stage 2 finds nobody past 4 m on the OptiTrack crop, so that test cannot
+  show a gain at range. The owner reads `geometry-balanced` as the test that can: the same sensor and condition, with
+  1,359 test people at 4-7 m, and it gains +1.01 pp, up in every band (one seed, inside stage 2's spread). Off for
+  FROG (-0.44 pp) and JRDB (-1.32, a tie).
+- Every reported phase-4 number was trained without the paste, and stands.
+
+**DROW's whole detector over seeds 1-4, prepared and not launched** (owner: "prepare the queue and be ready to launch
+on my request overnight"). `queue_drow_paste_whole.py` trains each of phase 4's DROW seeds 1-4 again with
+`--paste 0.5` on its three stage 2s and nothing else changed. The pasted full stage 2 and val's choice of its weights
+are the screen's own and on file. So each seed trains its two day folds with the paste, then the featureless
+out-of-fold memory, then its calibration and score as phase 4 read that seed. With seed 0's whole detector (77.25%
+against 75.48%) that makes five pasted seeds beside phase 4's five.
+- **Cost**: about 7.5 h a seed, about 30 h in all. The runner trains the eight day folds first (~4 h), then the
+  memories. The caches add about 16 GB, against 56 GB free on C: and 47 GB of checkpoints in the 100 GB budget.
+- **Tests**: 7, each job against phase 4's for the same seed, the paste and the names its only difference; they pass,
+  with the seed-0 and screen queues' tests and the console check (41), and ruff is clean.
+
 ## Range paste on Sixth-Sense's `geometry-balanced`: +1.01 pp, up in every band, inside the spread; the screens end (2026-12-10)
 
 *keywords: item 187 (c), sixth_sense_geometry_paste_tracker_score_crop_stage2, sixth_sense_geometry_banded_tracker_score_crop_stage2, geometry-balanced 65.63 64.62, range paste verdict, DROW drop-in*

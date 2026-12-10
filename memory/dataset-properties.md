@@ -840,6 +840,8 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
   **Read across all five:** the paste gains where a class has few distant training labels (clearly at DROW's
   1.3-12.7k, slightly at 16.9k) and not at 27-281k. Labelled time orders the datasets the same way, except official
   Sixth-Sense, whose test holds almost nobody at range. On these four datasets the condition picks DROW alone.
+  **Decided 2026-12-10 (owner)**: counted in labels; a drop-in, on for DROW and recommended for Sixth-Sense, whose
+  official test holds too few people at range to show it (`../docs/ARCHITECTURE.md`, the range-paste row).
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.
 
