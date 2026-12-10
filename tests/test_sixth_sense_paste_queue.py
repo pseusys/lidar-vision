@@ -3,6 +3,7 @@
 The stage 2 must be phase 4's seed 0 in everything but the paste and its own names; each view must be scored by the
 command its reference was scored with, on the pasted weights, with range bands added; and the reference must be scored
 again with the same bands and nothing else, so that its whole-range figures can be checked against the ones on file.
+The same holds on `geometry-balanced`, whose test has eight times as many people at 4-7 m, read on its own view.
 """
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
 import queue_phase4 as phase4  # noqa: E402
 import queue_sixth_sense as seed0  # noqa: E402
+import queue_sixth_sense_geometry as geometry  # noqa: E402
 import queue_sixth_sense_paste as q  # noqa: E402
 import queue_sixth_sense_tracker as tracker  # noqa: E402
 from run_queue import validate  # noqa: E402
@@ -79,8 +81,26 @@ def test_the_reference_is_scored_again_with_the_same_bands_and_nothing_else():
         assert mine.needs == ()
 
 
+def test_the_geometry_stage_2_is_its_reference_with_the_paste_and_nothing_else():
+    diff, mine, _ = _differences(q.GEOMETRY_STAGE2, geometry.TRAINING[0])
+    assert diff == {"paste", "out_dir"} and mine["paste"] == 0.5 and mine["frog_mode"] == "geometry-balanced"
+    assert Path(mine["out_dir"]).name == "sixth_sense_geometry_field_k5_enclose_paste_s0" == q.GEOMETRY_RUN.name
+
+
+def test_the_geometry_split_is_scored_as_its_reference_was_band_by_band():
+    pasted, again = _starting("sixth_sense_geometry_paste_"), _starting("sixth_sense_geometry_banded_")
+    assert len(pasted) == len(again) == 1
+    reference = geometry.SCORES[1]
+    assert _args(reference)["memory"] is None and _args(reference)["dataset"] == "sixth-sense-tracker"
+    diff, a, b = _differences(pasted[0], reference)
+    assert diff == {"stage2", "out", "eval_range_edges"} and a["eval_range_edges"] == BANDS
+    assert Path(a["stage2"]) == q.GEOMETRY_RUN / Path(b["stage2"]).name and pasted[0].needs == (q.GEOMETRY_STAGE2.name,)
+    diff, a, _ = _differences(again[0], reference)
+    assert diff == {"out", "eval_range_edges"} and again[0].needs == ()
+
+
 def test_it_validates_and_its_files_are_its_own():
     validate(q.JOBS)
     outputs = [p for j in q.JOBS for p in j.outputs]
-    theirs = {p for queue in (phase4.JOBS, seed0.JOBS, tracker.JOBS) for j in queue for p in j.outputs}
+    theirs = {p for queue in (phase4.JOBS, seed0.JOBS, tracker.JOBS, geometry.JOBS) for j in queue for p in j.outputs}
     assert len(outputs) == len(set(outputs)) and not set(outputs) & theirs
