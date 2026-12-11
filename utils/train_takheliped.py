@@ -47,7 +47,7 @@ sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.drow_dataset import DROW_Dataset, partition_files
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
-from takheliped.datasets.jrdb_dataset import JRDB_Dataset, jrdb_laser_angles
+from takheliped.datasets.jrdb_dataset import KNEE_SLICE_PATH as JRDB_KNEE_SLICE_PATH, KNEE_VISIBLE_MIN_RETURNS, JRDB_Dataset, jrdb_laser_angles
 from takheliped.datasets.sixth_sense_dataset import PARTITION_NAMES as SIXTH_SENSE_PARTITION_NAMES, SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.detectors import LFEPeaksDetector
 from takheliped.detectors.takheliped import (
@@ -355,10 +355,15 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
 
 
 def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
-    """`mode` has one value: JRDB's split is DR-SPAAM's, with three of its training recordings as val (`JRDB_SPLITS`).
+    """JRDB's split is DR-SPAAM's, with three of its training recordings as val (`JRDB_SPLITS`), in either partition:
+    `official` reads the robot's merged 2D laser, `knee-slice` a 10 cm band at knee height of its two Velodynes, which is
+    Li2Former's JRDB input (`utils/extract_jrdb_knee.py`), with Li2Former's rule for ground truth: four returns or more.
 
     `missing_return_m` is not consulted: `segway/scan_multi` writes a missing return as 26.0 m, past the 25 m limit,
-    so `sanitize_ranges` maps it onto "nothing within range" on its own, as DROW's 29.99 m marker is."""
+    so `sanitize_ranges` maps it onto "nothing within range" on its own, as DROW's 29.99 m marker is; the slice writes
+    an empty bearing with the same marker."""
+    if mode == "knee-slice":
+        return JRDB_Dataset(JRDB_KNEE_SLICE_PATH, split=split, verbose=False, visible_min_returns=KNEE_VISIBLE_MIN_RETURNS)
     return JRDB_Dataset(split=split, verbose=False)
 
 
@@ -423,11 +428,12 @@ DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_
 #: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
-#: FROG's 0.6 m disk reaches the next person.
+#: FROG's 0.6 m disk reaches the next person. `knee-slice` is the same split from the Velodynes' knee-height band, on the
+#: same grid and limits; its frames come at the Velodynes' 14.8 Hz, which the spec's 14.99 Hz does not separate.
 JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing_deg=360.0 / 1090, rate_hz=14.99,
                    max_range_m=25.0, rated_range_m=25.0, annotated_share=0.96, people_per_annotated_frame=7.53,
                    classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(0.4,), dt_average_frames=32,
-                   grid=jrdb_laser_angles, loader=_jrdb_loader)
+                   grid=jrdb_laser_angles, loader=_jrdb_loader, partitions=("official", "knee-slice"))
 #: Sixth-Sense (Arreghini et al., ARSO 2026): the fused 360-ray scan of a 95 mm and a 329 mm laser, read as the camera's
 #: 64-ray crop -- training, val and the headline test -- and, as a second dataset for scoring only, as the full circle
 #: of its OptiTrack test recording. People per frame are the test's: 0.35 inside the camera's view, 2.38 round the circle.

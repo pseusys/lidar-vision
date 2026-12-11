@@ -1,6 +1,6 @@
 # Data model — dataset and odometry file formats
 
-*keywords:* DROW, FROG, JRDB, odom.npz, session splitting, sequence, h5, csv, det_id, timestamps, gap
+*keywords:* DROW, FROG, JRDB, knee-slice, Velodyne, Li2Former's JRDB input, odom.npz, session splitting, sequence, h5, csv, det_id, timestamps, gap
 
 What one record is, in what units, and what a rebuild invalidates.
 
@@ -331,6 +331,32 @@ Every choice follows DR-SPAAM's released code unless it says otherwise, so a num
   trainer does not, and trains a beam beside an unseen person as background (`TODO.md`).
 - `get_scan` and `time_frame_size` are `DROW_Dataset`'s, so `train.py` and `evaluate.py` read JRDB as they read DROW.
 - The split is `JRDB_SPLITS`: DR-SPAAM's 10 test recordings, and its 17 training ones less three held out as val (owner, 2026-11-14).
+
+### The knee-slice partition (`knee-slice`)
+
+Li2Former (its Section IV-A1) reads JRDB not from the 2D laser but from "a 10 cm horizontal slice around human knee position" of the 3D clouds, as a 360 deg scan, and drops labels under four points.
+`utils/extract_jrdb_knee.py` writes such a slice into `JRDB-data/knee-slice/{train,val,test}/`, in the laser's format and on its split and grid, and `--frog-mode knee-slice` reads it with Li2Former's rule (more than three returns within 0.4 m, `KNEE_VISIBLE_MIN_RETURNS`).
+Height, sensor and binning are in neither Li2Former's paper nor its code, so these are this project's, and a Li2Former JRDB figure is not the same measurement as a score on this partition.
+
+- **Frame.** Each Velodyne's cloud reaches the labels' frame by its yaw from `calibration/defaults.yaml` and then *minus* its translation: the file's transform runs lidar to camera.
+  Checked on `bytes-cafe`: 43.1% of labels have four returns as written, 30.4% mirrored, 31.0% turned 10 deg.
+  Shifting the labels, the share with a return within 0.15 m of the centre peaks within 0.5 deg and 5 cm of no shift.
+- **Floor.** One height for every recording, -0.925 m in that frame: the median of the lower Velodyne's floor measured per recording (the lowest 1 cm bin holding a quarter of the busiest, among returns 1-10 m out).
+  Per recording it is not usable as the cut.
+  The two sensors agree within 3 cm in 25 of the 27 recordings and the lower one reads -0.905 to -0.965 m in 24, but three outdoor recordings (`memorial-court`, `clark-center-2019-02-28_0`, `gates-to-clark`) read 7-13 cm lower, the tables of `gates-159-group-meeting` hid the floor from the upper sensor (-0.195 m), and in `huang-2` the upper reads 14 cm under the lower.
+  Where the floor really is 13 cm lower, the band sits 0.58-0.68 m above it.
+  The extractor prints each recording's estimates.
+  The label boxes are no guide: their bottoms sit about 19 cm above the floor.
+- **Slice.** Returns 0.45-0.55 m above that floor, both sensors, the nearest on each of the 1,091 bearings; an empty bearing reads 26.0 m, the laser's marker.
+  One scan per labelled cloud frame, at that frame's time, with that frame's own labels, so nothing is matched across sensors in time.
+  Every frame of the 27 recordings has both clouds, and bearings filled per recording run from 21.7% (`huang-lane`) to 92.1%.
+- **Coverage is short-range.** Each downward beam of a 16-beam Velodyne crosses a 10 cm band in one thin ring, and past 4 m the rings are too far apart to put four returns on a person.
+  On `bytes-cafe`, labels seen per frame (of 22.9) and the share seen by range, against the laser's partition on the same recording:
+
+  | partition | seen per frame | <2 m | 2-4 m | 4-7 m | 7-10 m | 10-25 m |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | knee slice, 4+ returns | 9.88 | 100% | 62% | 3% | 2% | 1% |
+  | 2D laser, 6+ returns | 7.85 | 67% | 53% | 8% | 2% | 1% |
 
 ### What to download
 

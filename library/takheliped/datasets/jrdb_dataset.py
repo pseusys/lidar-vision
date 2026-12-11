@@ -22,6 +22,9 @@ Three things follow DR-SPAAM, so a number here is scored the way its published J
     are dropped before anything reads them, which is how DR-SPAAM's evaluation treats them -- never a miss, and a
     detection beside one is a false positive.
 
+The same files written from a knee-height slice of the Velodynes instead (`utils/extract_jrdb_knee.py`) are read the
+same way, from `KNEE_SLICE_PATH` and with Li2Former's visibility rule.
+
 Every scan is labelled except where the label stream (14.8 Hz) falls behind the laser's (15.0 Hz), so `idet2iscan`
 maps each annotation to its own scan.
 """
@@ -49,6 +52,11 @@ VISIBLE_RADIUS_M = 0.4
 #: DR-SPAAM's JRDB training calls a beam background only beyond this distance of every label, seen or not: its
 #: `person_radius_large`. Nearer, a beam that is not a seen person's is ignored (`train.py`'s `jrdb_targets`).
 BACKGROUND_BEYOND_M = 0.8
+#: Where `utils/extract_jrdb_knee.py` writes the `knee-slice` partition: this split read from a 10 cm band at knee height
+#: of the two Velodynes instead of the 2D lasers, which is Li2Former's JRDB input.
+KNEE_SLICE_PATH = _DATASET_PATH / "knee-slice"
+#: Li2Former ignores a label under four points of that slice: ground truth there has more than three returns near it.
+KNEE_VISIBLE_MIN_RETURNS = 3
 
 #: DR-SPAAM's split of JRDB's 27 training recordings, the only ones with a laser: its 10 test recordings, and its 17
 #: training ones less three held out as val (owner, 2026-11-14) -- an outdoor, a crowded and a meeting-room one.
