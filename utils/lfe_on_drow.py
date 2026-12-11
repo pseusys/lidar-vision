@@ -24,11 +24,9 @@ from typing import Sequence, Tuple
 import h5py
 import numpy as np
 
+from lfe_upstream import DROW_DATA
 from takheliped.utils.drow_utils import laser_angles
 from train_takheliped import DROW, MATCH_RADIUS_M, load_frames, score_detections
-
-REPO = Path(__file__).resolve().parent.parent
-DATA = REPO / "library" / "takheliped" / "include" / "lfe_upstream" / "drow"
 
 #: Their `DataLoader`'s constants for a 450-beam scan.
 PERSON_RADIUS_M = 0.35
@@ -118,7 +116,7 @@ def export(out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("export", help="write DROW's official splits in their layout").add_argument("--out", type=Path, default=DATA)
+    commands.add_parser("export", help="write DROW's official splits in their layout").add_argument("--out", type=Path, default=DROW_DATA)
     scoring = commands.add_parser("score", help="score one of their test scripts' outputs")
     scoring.add_argument("npz", type=Path)
     scoring.add_argument("--split", choices=("train", "test"), required=True)

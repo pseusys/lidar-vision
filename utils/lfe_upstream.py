@@ -26,6 +26,8 @@ from typing import Mapping
 
 REPO = Path(__file__).resolve().parent.parent
 UPSTREAM = REPO / "library" / "takheliped" / "include" / "lfe_upstream"
+#: Where DROW in their layout, and the models and detections trained on it, are kept.
+DROW_DATA = UPSTREAM / "drow"
 PYTHON = REPO / ".venv-lfe" / "Scripts" / "python.exe"
 
 

@@ -12,15 +12,16 @@ scored on FROG train and test by `evaluate.py`, so LFE has the same ratio on the
     python queue_lfe_drow.py --list
     python queue_lfe_drow.py
 
-Hours, not days: 53k parameters on DROW's ~10k annotated training scans. Launch detached through the Task Scheduler,
+About two hours: 26 s an epoch for the segmentation head and 16 s for PPN on the CPU, at most 100 each, on
+DROW's 11,232 training scans with a person in them. Launch detached through the Task Scheduler,
 behind `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """
-from lfe_on_drow import DATA
+from lfe_upstream import DROW_DATA as DATA
 from queue_phase4 import GATE, RESULTS
 from run_queue import Job, main
 
 DATASETS = {name: DATA / f"drow_{name}.h5" for name in ("train_val", "train", "test")}
-#: Each head: their training script, their test script, the model's name, and the score's name.
+#: Each head: their training script, their test script, and the model's name.
 HEADS = {"seg": ("train_segmentation.py", "test_segmentation.py", "LFE_seg_drow"),
          "ppn": ("train_localization.py", "test_localization.py", "LFE_PPN_drow")}
 MODELS = {head: DATA / f"{model}.h5" for head, (_, _, model) in HEADS.items()}
