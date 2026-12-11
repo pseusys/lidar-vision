@@ -27,7 +27,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | **DROW** `official` | **73.48** +- 2.61 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | -- | -- | -- [^ss] | F1 55.7[^alg] |
 | - DROW `balanced` | 75.91 (1), *pending* sd<br>*pending* speed[^same] | | | | | | | | | |
 | **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | -- | -- | -- | -- | -- | -- [^ss] | -- [^alg] |
-| - JRDB, a knee-height slice of its 3D cloud | *pending*, one seed running[^knee] | | | *81.4*[^knee] | | | | | | |
+| - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>*pending* speed | | | *81.4*[^knee] | | | | | | |
 | **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | -- [^third] | -- [^third] | -- [^third] | -- [^third] | -- [^third] | -- | -- | 71.68[^ssmodel]<br>CPU 5.49 / GPU *pending* | -- [^alg] |
 | - Sixth-Sense `balanced` | *pending* (one seed of phase 4's memory: 73.02)[^sssub]<br>*pending* speed[^same] | | | | | | | | | |
 | - Sixth-Sense `geometry-balanced` | *pending* (one seed of phase 4's memory: 74.56, tracker labels)[^sssub]<br>*pending* speed[^same] | | | | | | | | | |
@@ -51,7 +51,7 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^same]: The same network as the row above on the same sensor, so its speed should match the row's; it is timed all the same, since the decode's cost follows the candidates.
 [^jrdbdrow]: DROW3 at `T=1` trained here on DR-SPAAM's JRDB recipe, one seed, read on the same test labels as this project's row.
 [^jia]: Jia et al., ICRA 2021, Table II: the same 2D-laser input and the same 10 test sequences, but trained on 17 sequences where this project trains on 14, under their "3D annotation" supervision, so not directly comparable.
-[^knee]: Li2Former's JRDB input: a 10 cm horizontal slice at knee height cut from JRDB's 3D point cloud, labels under four points ignored. This project's row on it, one seed of the adopted recipe, is running (agreed 2026-12-11; the slice is described in `memory/data-model.md`). Li2Former's paper figure sits here because it was measured on this input and on no other.
+[^knee]: Li2Former's JRDB input: a 10 cm horizontal slice at knee height cut from JRDB's 3D point cloud, labels under four points ignored. This project's row on it is one seed of the adopted recipe (2026-12-11) on a slice of its own, since Li2Former did not publish its slice's height or binning (`memory/data-model.md`); labels with four slice returns, 51,708 on test. Li2Former's paper figure sits here because it was measured on this input and on no other.
 [^ssrow]: The memory trained on the full circle, scored on the wrapped circle against OptiTrack, with the stalled front laser's rows left unscored (`memory/interpreting-evaluation.md`). Speed is phase 4's network on the same input.
 [^ssmodel]: The authors' released model scored here on the same view, rows and labels.
 [^third]: No third-party detector was trained on Sixth-Sense, and no plan trains one.
@@ -64,7 +64,7 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 | DROW `official`, ours | the range paste's whole detector, seeds 1-4 (built, waiting on the owner's go) | ~30 h |
 | every sub-row's deviation, ours | seeds 1-2 of FROG `balanced` and DROW `balanced`; three seeds of the full-circle memory on Sixth-Sense `balanced` and `geometry-balanced` | ~15 + ~13 + ~10 h |
 | every sub-row's speed, ours | one matched CPU and GPU sweep beside the rows' | ~2 h |
-| JRDB's knee-height slice, ours | seed 0 running (2026-12-11); more seeds only on the owner's call | ~4 h a seed |
+| JRDB's knee-height slice, ours | seed 0 done (2026-12-11); more seeds and its speed only on the owner's call | ~3.5 h a seed |
 | DR-SPAAM and Li2Former on DROW | DR-SPAAM retrained, queued behind the knee slice (2026-12-11), stopping itself after any epoch that projects past 30 h; Li2Former under its published recipe is proposed, not agreed | ~10-30 h of training |
 | DROW3 on FROG | its cutout retrained on FROG | ~half a day of work, training not measured |
 | third-party speed off FROG | every third-party detector timed on DROW's and JRDB's scans, CPU and GPU, DR-SPAAM streaming | ~3-4 h |

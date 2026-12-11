@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's knee-height slice, one seed: 78.01% whole, 73.16% at stage 2 (2026-12-11)
+
+*keywords: item 160, knee-slice, queue_jrdb_knee.py, knee_score, knee_calibration, 78.01, 73.16, Li2Former's JRDB input, 81.4*
+
+**What ran**: phase 4's JRDB seed 0 with `--frog-mode knee-slice` and nothing else changed (stage 2, its two fold
+networks, the out-of-fold memory, calibrated on val and scored as phase 4 reads JRDB), 04:04-07:25, the first half of
+`queue_knee_then_drspaam.py`. The memory's job ended "exit 1": its results were written at 07:10:35 and the runner killed
+the lingering process 600 s later, the known teardown hang; nothing was lost.
+
+| JRDB test, person AP | at 0.5 m | at 0.3 m | stage 2 alone | peak F1 | FP / frame | labels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| knee slice, seed 0 | **78.01%** | 75.62% | 73.16% | 70.17 | 2.913 | 51,708 |
+| the 2D lasers, seed 0 (phase 4) | 75.58% | | 71.64% | | | 52,049 |
+
+**Reading.** The memory adds 4.85 pp on the slice against 3.94 on the lasers at the same seed. The two rows differ in
+sensor and in label rule (four slice returns against six laser returns), so they are not a ranking of the inputs; the
+slice sees more people within 4 m and none far (`memory/data-model.md`). Li2Former's 81.4% was measured on its own
+slice, whose height and binning are unpublished. One seed, as agreed; no CPU ms/frame yet. **More seeds and the speed
+wait on the owner's call**, row 160 stays open for that.
+
 ## LFE trained on DROW by its authors' own code: 22.70% (PPN) and 17.91% (Peaks), train / test 1.55 and 1.77; row 103 closed (2026-12-11)
 
 *keywords: item 103, LFE on DROW, lfe_on_drow.py, lfe_upstream.py, queue_lfe_drow.py, .venv-lfe, 2DLaserPeopleBenchmark, train/test ratio, 1.55, 1.77, 1.70, calc_pr_curve, 11-point AP, released LFE on FROG train 78.22 71.66*

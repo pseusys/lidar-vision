@@ -559,6 +559,7 @@ operating point, never AP. Peak F1 and EER are the whole detector's; the operati
 | FROG `official` (3) | **87.56 +- 0.11** | 86.44 +- 0.09 | 79.87 | 79.56 | 82.79 +- 0.10 | 77.3 / 82.5 | 0.744 |
 | DROW `official` (5) | **73.48 +- 2.61** | 66.76 +- 2.33 | 69.36 | 68.49 | 57.96 +- 2.10 | 71.2 / 66.8 | 0.222 |
 | JRDB, circular padding (3) | **76.03 +- 1.01** | 71.22 +- 0.76 | 69.87 | 69.72 | 71.25 +- 1.09 | 72.8 / 66.9 | 1.885 |
+| JRDB's knee-height slice (1; 2026-12-11) | **78.01** | 75.62 | 70.17 | 69.85 | 73.16 | 65.2 / 73.0 | 2.913 |
 | Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 +- 4.75 | 66.15 | 64.18 | 62.35 +- 1.51 | 33.1 / 93.5 | 4.526 |
 | Sixth-Sense, camera crop vs OptiTrack (3) | 29.62 +- 3.82 | 26.41 +- 3.84 | 43.48 | 39.17 | 40.07 +- 1.71 | 23.7 / 77.2 | 0.867 |
 | FROG `balanced` (1) | **84.14** | 83.04 | 77.82 | 77.75 | 77.89 | 78.1 / 77.3 | 0.560 |
@@ -569,6 +570,11 @@ Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.9
 69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
 67.94 / 58.87 / 65.06 and 60.91 / 63.93 / 62.21, its crop 25.92 / 29.41 / 33.54 and 38.44 / 41.84 / 39.94.
 
+- **JRDB's knee-height slice, one seed** (`data-model.md` for the slice): 78.01% whole and 73.16% at stage 2, where
+  JRDB's laser seed 0 reads 75.58 / 71.64%, the memory adding 4.85 pp against 3.94. A different sensor and a different
+  label rule (four slice returns against six laser returns; 51,708 test labels against 52,049), so not a ranking of
+  the two inputs. Li2Former's 81.4% was on its own slice, whose height and binning it did not publish. No CPU
+  ms/frame yet: the input is JRDB's 1,091 beams, as the laser row's.
 - **Phase 3's single-seed figures were high draws on two datasets.** DROW's 75.48% was seed 0, second best of five; the
   spread is mostly stage 2's, whose ranking the whole detector follows across seeds 1-4. Sixth-Sense's memory gain of
   +7.03 pp on the circle was seed 0's; over three seeds it is +1.6 pp (+7.03 / -5.06 / +2.85), inside the spread.
