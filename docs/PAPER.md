@@ -242,6 +242,7 @@ The softmax head (+2.7 pp at five seeds), the background transplant, beam roll a
 Several repairs did not hold, each inside DROW's seed spread or worse: a range normalised per scan (28.59%), a per-scan logit level (27.84%), half the training scans cropped to a random window of the scan (26.0%), a field of view gated in metres, a corridor-shaped synthetic room, a coarse temporal convolution in stage 2, whose gain the memory took back, and 35 s training chunks.
 More training places of DROW's kind would not have closed the gap either: half of the training places read 31.3% and all of them 29.0%, a flat curve.
 One instrument failed rather than a repair: blanking everything beyond 0.75 m of a person at inference, to measure how much the network leans on context, moved the two seeds in opposite directions and raised FROG's scores, because a scan that is mostly "no return" lies outside anything either model trained on; no conclusion is drawn from it.
+What remains is not ours alone: LFE, trained on DROW by its authors' own code, reads 22.7% (LFE-PPN) and 17.9% (LFE-Peaks) on test at train / test ratios of 1.55 and 1.77, where its released weights hold 1.13 and 1.10 on FROG and our adopted stage 2 reads 1.70 on DROW, against the cutout's 1.05.
 **DROW stays a fair test of cross-recording transfer** — its test places are not its training places, which is the deployment question — and it is the dataset on which this architecture had to change to pass it.
 
 **On DROW's `balanced` split the person result holds and one class does not.**

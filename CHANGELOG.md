@@ -38,6 +38,69 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LFE trained on DROW by its authors' own code: 22.70% (PPN) and 17.91% (Peaks), train / test 1.55 and 1.77; row 103 closed (2026-12-11)
+
+*keywords: item 103, LFE on DROW, lfe_on_drow.py, lfe_upstream.py, queue_lfe_drow.py, .venv-lfe, 2DLaserPeopleBenchmark, train/test ratio, 1.55, 1.77, 1.70, calc_pr_curve, 11-point AP, released LFE on FROG train 78.22 71.66*
+
+**Why** (owner, 2026-11-08, agreed for phase 5 on 2026-11-17; the plan approved 2026-12-11, "Rest approved"): a
+*published* full-scan model failing to transfer on DROW would show DROW suits full-scan models poorly whoever designed
+them. One seed, both heads, their code as released, the result left as it is.
+
+**What ran** (`queue_lfe_drow.py`, 01:24-04:00; two hours of it the released weights scored on FROG train): DROW's
+official split written in their HDF5 layout (`lfe_on_drow.py export`; labels on the returns 98.6% / 99.7% as written
+against 24.9% / 39.6% mirrored), both heads trained by `train_segmentation.py` and `train_localization.py` (the seg head
+stopped itself at epoch 38 of 100, PPN at 95), run on DROW test and train by their test scripts, scored by
+`score_detections`; and the released ONNX graphs scored on FROG train and test by `evaluate.py`.
+
+| person AP at 0.5 m | DROW test | DROW train | train / test | FROG test | FROG train | train / test |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LFE-PPN | **22.70%** | 35.22% | **1.55** | 69.52% | 78.22% | 1.13 |
+| LFE-Peaks | **17.91%** | 31.73% | **1.77** | 65.17% | 71.66% | 1.10 |
+
+**Reading.** LFE's DROW ratios sit where our adopted stage 2's does (1.70, five seeds) and far from DROW3's cutout's
+(1.05), while on FROG all of them stay near 1.1: by the rule the check was set up with, full-scan models transfer less
+well on DROW whoever designed them. LFE's test AP is under even our pre-fix stage 2's 29.5%, and its lower ratio comes
+with a far lower train AP (31.7-35.2% against 63.6%), so it is no sign of better transfer. The released FROG test
+reading is within 0.1 pp of 2026-09-11's (69.6 / 65.1%), so the table's FROG cells stand.
+
+**The scoring checked against theirs.** Their matching, re-implemented because `calc_pr_curve.py` crashes on a scan
+with detections and no people: 22.68 / 35.92% (PPN) and 17.99 / 32.46% (Peaks); their 11-point AP: 26.9 / 37.6% and
+24.5 / 34.3%. **Their defects, reported and left in:** `SegDataGenerator` never shuffles; a test script that finds
+nothing in a file crashes; `calc_pr_curve.py`'s crash above; each test script writes one fixed file, so the queue
+collects each run's output before the next. One fault of ours on the way: the first launch failed its gate, because the
+queue imported torch through `lfe_on_drow.py` (`test_queue_imports`); `DROW_DATA` moved to the torch-free
+`lfe_upstream.py` and the queue was relaunched.
+
+**Written into** `docs/COMPARISON.md` (the two DROW cells and their footnote), `docs/PAPER.md` (one sentence in the DROW
+section) and `memory/performance-log.md` (a section of its own). No CPU ms/frame: LFE's DROW timing belongs to the
+third-party sweep. **Row 103 deleted from `TODO.md`.**
+
+## JRDB's knee-height slice extracted; DR-SPAAM's DROW retrain built; both queued behind each other (2026-12-11)
+
+*keywords: item 160, item 135, extract_jrdb_knee.py, knee-slice, KNEE_SLICE_PATH, KNEE_VISIBLE_MIN_RETURNS, FLOOR_M -0.925, queue_jrdb_knee.py, queue_drspaam_drow.py, queue_knee_then_drspaam.py, --time-budget-h, over its time budget, evaluate.py --stream, verify_memory SKIP_TREE*
+
+**Why** (owner, 2026-12-11): 160, 103 and 135 do not depend on the architecture; 135 last, and 160 dropped rather
+than forced if its slice would not come out clean.
+
+**The knee slice came out clean** (`memory/data-model.md`, "The knee-slice partition"): both Velodynes in the labels'
+frame (yaw, then minus the calibration translation), returns 0.45-0.55 m above one floor height, the nearest on each of
+DR-SPAAM's 1,091 bearings, the frame's own labels, Li2Former's four-return rule at load. The floor was first measured
+per recording and per sensor; on the real clouds that misread a meeting room (its tables, -0.195 m for the upper
+sensor) and `huang-2` (the sensors 14 cm apart), so it is one height, -0.925 m, the median of the lower sensor's
+estimates. All 27 recordings, every frame with both clouds. On `bytes-cafe`: 43.1% of labels have four returns as
+written against 30.4% mirrored, the fit peaks within 0.5 deg and 5 cm of no shift, and 9.88 labels a frame are seen
+against the 2D laser's 7.85, all within 4 m.
+
+**DR-SPAAM's retrain** is DROW3's validated recipe with only what their DR-SPAAM config changes, the network and ten
+scans. `train.py --time-budget-h` re-projects the run after every epoch and stops resumable once the projection passes
+the budget (30 h), a run-queue guard with no retry; `evaluate.py --stream` scores the streaming form.
+
+**Launched 04:00 as `queue_knee_then_drspaam.py`**: the knee slice's queue (phase 4's JRDB seed 0 with `--frog-mode
+knee-slice`, ~4 h), then DR-SPAAM's, each its own run and gate, the second whatever the first returns. One job list
+would not have done it: the runner takes every ready job in declaration order, so DR-SPAAM's training would have
+started after the knee slice's first job. Also: `verify_memory.py` now skips `.worktrees` and `.venv-lfe`, which made
+11 false errors on the main tree.
+
 ## Sixth-Sense written up: its split's flaws, its test file's faults, the memory fed the full circle; rows 181, 182 and 184 closed (2026-12-10)
 
 *keywords: item 184 (c), item 181, item 182, docs/PAPER.md, The same detector on Sixth-Sense, stall-unscored, window memory, 74.50 4.11, authors 71.68 64.53, balanced 73.02, geometry-balanced 74.56, range paste recommended*

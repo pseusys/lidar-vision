@@ -461,6 +461,40 @@ generalisation lever: what it takes away from what can be memorised, not what it
 memorising pay is in [`dataset-properties.md`](dataset-properties.md): a third of train from a stationary robot, val
 essentially one recording, test all driving runs. Details and the per-seed table: `CHANGELOG.md`, 2026-11-08.
 
+### A published full-scan model on DROW: LFE, trained by its authors' own code (2026-12-11)
+
+LFE was published on FROG only, so the section above leaves open whether a full-scan model someone else designed transfers on DROW where ours did not.
+Both of its heads were trained on DROW's official split by the authors' scripts as released (`robotics-upo/2DLaserPeopleBenchmark`, Keras, in `.venv-lfe`), one seed, and run on DROW test and train by their own test scripts.
+The detections those write are scored by `score_detections`, as `evaluate.py` scores LFE.
+DROW is written in their HDF5 layout by `utils/lfe_on_drow.py export`, and its labels sit on the returns as written: 98.6% of training labels have a return within 0.35 m, against 24.9% mirrored.
+Person AP at 0.5 m:
+
+| | DROW test | DROW train | train / test | FROG test | FROG train | train / test |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LFE-PPN | **22.70%** | 35.22% | **1.55** | 69.52% | 78.22% | 1.13 |
+| LFE-Peaks | **17.91%** | 31.73% | **1.77** | 65.17% | 71.66% | 1.10 |
+| our stage 2 as adopted (per-beam norm, softmax head), five seeds | 42.77% | | 1.70 | | | |
+| our stage 2 before the per-beam norm | 29.5% | 63.6% | 2.16 | 80.9% | 93.7% | 1.16 |
+| DROW3's cutout, retrained here | 63.2% | 66.5% | 1.05 | | | |
+
+LFE's FROG columns are the authors' released weights; the test reading is within 0.1 pp of the 2026-09-11 one above (69.6 / 65.1%).
+
+- **A published full-scan model does not transfer on DROW either.**
+  LFE keeps a FROG ratio of 1.10-1.13, as our stage 2 did (1.16), and on DROW its ratio rises to 1.55-1.77, where our adopted stage 2 sits (1.70) and far from the cutout's 1.05.
+  By the rule this check was set up with, that reads as full-scan models transferring less well on DROW whoever designed them, not as a defect of our architecture alone.
+  Its test AP is under even our pre-fix stage 2's.
+- **Its ratio is no sign of better transfer**: LFE fits DROW's training scans far less well, 31.7-35.2% against our pre-fix 63.6%, so a ratio has to be read beside the train AP that makes it.
+- **The scoring is the authors' as well as ours.**
+  Their own matching (`calc_pr_curve.py`'s) gives 22.68 / 35.92% (PPN) and 17.99 / 32.46% (Peaks) as area under the curve, and their 11-point AP (`benchmark.py`) 26.9 / 37.6% and 24.5 / 34.3%.
+  The seg head raises a peak at any score for only 50.6% of DROW's test people; PPN reaches 91%.
+- **Their code as released, defects reported and left in.**
+  `SegDataGenerator` never shuffles (`static-detector-diagnosis.md`).
+  The seg trainer stopped itself at epoch 38 of 100, PPN at 95.
+  A test script that finds nothing in a whole file crashes.
+  `calc_pr_curve.py` crashes on a scan with detections and no people, which DROW's test has and their FROG test file does not, so the cross-check above re-implements its matching.
+  Each test script writes one fixed file, so the queue collects each run's output before the next run overwrites it.
+- No CPU ms/frame here: LFE's DROW timing belongs to the third-party sweep (`docs/COMPARISON.md`).
+
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
 **2026-11-03.** Their own network, trained here because no weights exist to score, against
