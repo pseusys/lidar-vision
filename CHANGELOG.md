@@ -63,7 +63,11 @@ is only scored from its published weights, so all three attempts exited 2 and bo
 queue tests had checked the command's values, not that `train.py` parses them. `drspaam` is now a trainable choice;
 the queue's test runs every job's command through its script's parser (`--help` last), and a new test trains a tiny
 DR-SPAAM with `train.py` and rebuilds it through `evaluate.py`'s loader, the path the scoring jobs take.
-`queue_drspaam_drow.py` relaunched alone.
+`queue_drspaam_drow.py` relaunched alone. **Its second launch ran out of memory** half way through epoch 1 (batch
+1,035 of 2,209): at ten scans a cutout frame is ~1 MB, and the frame cache would have held DROW train's 17,665 of
+them, ~17 GB on a 16 GB host (`memory/gotchas.md` already warned to price a full pass first). It now trains with
+`--no-frame-cache`, the same preprocessing recomputed on access; its first epoch ran at 1.5 batches/s while filling
+the cache, ~25 min an epoch, so 40 epochs project to ~17-20 h, inside the 30 h budget. Relaunched again.
 
 ## LFE trained on DROW by its authors' own code: 22.70% (PPN) and 17.91% (Peaks), train / test 1.55 and 1.77; row 103 closed (2026-12-11)
 

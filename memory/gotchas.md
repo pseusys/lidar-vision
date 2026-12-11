@@ -261,6 +261,9 @@ Platform and environment traps that have cost real debugging time.
   Val is never cached now.
   If you add a split or a dataset, check what a full pass over it costs *before* running — and check whether anything still consumes that pass at all.
   `--no-frame-cache` trades the RAM back for recomputation on every access.
+  **A cutout frame costs `beams x T x samples x 4` bytes**, 0.1 MB a scan on DROW: DR-SPAAM's ten scans make it ~1 MB,
+  so DROW train's 17,665 frames would need ~17 GB; its first retrain ran out of memory half way through epoch 1
+  (2026-12-11) and now runs uncached.
 
 - **`pip install onnx` silently upgrades numpy past this project's pin.**
   It pulls `ml_dtypes`, which requires `numpy>=2.0.0`, over `takheliped`'s `numpy~=1.24`.

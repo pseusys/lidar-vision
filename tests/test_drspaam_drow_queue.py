@@ -32,6 +32,9 @@ def test_the_training_job_is_drow3s_recipe_with_dr_spaams_network_and_window():
     shared = [f for f in DRSPAAM_RECIPE if f not in ("--detector", "drow", "--time-frame", "1", "--drow-cutout", "drspaam")]
     assert all(f in cli for f in shared) and "--person-only" in cli and _flag(cli, "--patience") == "0"
     assert "--resumable" in cli and _flag(cli, "--time-budget-h") == "30"
+    # Ten scans make a cutout frame ~1 MB (450 x 10 x 56 float32): DROW train's 17,665 cached would be ~17 GB, and the
+    # first launch ran out of memory half way through epoch 1 (2026-12-11).
+    assert "--no-frame-cache" in cli
     assert Path(_flag(cli, "--out")) == q.WEIGHTS == JOBS["drspaam_drow_recipe"].outputs[0]
 
 

@@ -42,8 +42,10 @@ def _scored(form: str, *flags: str) -> Job:
                     *flags, "--no-bench", "--out", str(out)))
 
 
+#: Uncached: at ten scans a cutout frame is ~1 MB, so caching DROW train's 17,665 would need ~17 GB of this host's 16.
 JOBS = [Job(name="drspaam_drow_recipe", outputs=(WEIGHTS,),
-            cli=("train.py", *RECIPE, "--resumable", "--time-budget-h", str(BUDGET_H), "--out", str(WEIGHTS))),
+            cli=("train.py", *RECIPE, "--no-frame-cache", "--resumable", "--time-budget-h", str(BUDGET_H),
+                 "--out", str(WEIGHTS))),
         _scored("windowed"), _scored("streaming", "--stream")]
 
 
