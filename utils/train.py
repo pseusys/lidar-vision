@@ -73,6 +73,7 @@ import argparse
 import math
 import os
 import random
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Dict, Union
@@ -341,7 +342,7 @@ def _build_model(args):
         return DrowDetector(dropout=dr, time_frame_size=tf, verbose=False, person_only=getattr(args, "person_only", False),
                             cutout=getattr(args, "cutout_name", "drow"))
     if det == "drspaam":
-        return DrSpaamDetector(dropout=dr, num_scans=tf)
+        return DrSpaamDetector(dropout=dr, num_scans=tf, pedestrian_only=getattr(args, "person_only", False))
     if det == "li2former":
         return Li2FormerDetector(dropout=dr, num_scans=tf)
     if det == "li2former_official":
@@ -1669,6 +1670,8 @@ def _arch_metadata(net) -> dict:
     for attr in ("n_time", "num_scans", "channels", "n_spatial_stages", "person_only", "cutout_name"):
         if hasattr(net, attr):
             meta[attr] = getattr(net, attr)
+    if hasattr(net, "pedestrian_only"):     # DR-SPAAM's own name for the one-logit head, which `evaluate.py` reads back
+        meta["person_only"] = net.pedestrian_only
     return meta
 
 
@@ -1810,6 +1813,7 @@ def _default_args(**overrides) -> SimpleNamespace:
         min_lr=1e-6,
         lr_decay_from_epoch=0.0,
         resumable=False,
+        time_budget_h=None,
         subsample=1.0,
         batch_size=4,
         frame_cache=True,
@@ -1885,6 +1889,9 @@ def train_model(args) -> dict:
         "plateau" — ReduceLROnPlateau on val_loss (requires val split)
         "none"    — constant learning rate
     """
+    time_budget_h = getattr(args, "time_budget_h", None)
+    if time_budget_h is not None and not getattr(args, "resumable", False):
+        raise ValueError("--time-budget-h stops a run part way, so it needs --resumable to keep what the run has done")
     # Device
     force_cpu = getattr(args, "force_cpu", False)
     if force_cpu:
@@ -2047,6 +2054,7 @@ def train_model(args) -> dict:
                      desc="Epochs", unit="ep", dynamic_ncols=True)
 
     final_epoch = start_epoch
+    first_epoch, loop_start = start_epoch + 1, time.monotonic()
     for epoch in epoch_bar:
         tl, tc, tv = train_epoch(
             net, train_frame_ds, optimizer,
@@ -2162,6 +2170,17 @@ def train_model(args) -> dict:
         if stop:
             epoch_bar.close()
             break
+        if time_budget_h is not None and epoch < last_epoch:
+            # `--time-budget-h`: the time an epoch has taken so far, projected over this launch's epochs, against the
+            # budget -- checked after every epoch, so the first one is the timed epoch. The state is on disk by now.
+            hours = (time.monotonic() - loop_start) / 3600
+            projected = hours / (epoch - first_epoch + 1) * (last_epoch - first_epoch + 1)
+            if projected > time_budget_h:
+                tqdm.write(f"Stopping after epoch {epoch}: {hours:.2f} h for {epoch - first_epoch + 1} epoch(s) projects "
+                           f"{projected:.1f} h to epoch {last_epoch}, over its time budget of {time_budget_h:g} h. "
+                           f"{resume_path} keeps the run; the same command with a larger --time-budget-h continues it.")
+                epoch_bar.close()
+                raise SystemExit(3)
 
     history["stopped_epoch"] = final_epoch
 
@@ -2484,6 +2503,10 @@ def main():
     parser.add_argument("--resumable", action="store_true", default=False,
                         help="Write the run's whole state to <out>.resume.pth after every epoch, and continue from it "
                              "when it exists, to --epochs in total: a stopped run loses only the epoch in progress")
+    parser.add_argument("--time-budget-h", type=float, default=None,
+                        help="With --resumable: after each epoch, project this launch's time from the epochs so far and "
+                             "stop, state kept, if it is over this many hours -- so one timed epoch decides whether a "
+                             "long recipe runs on")
     parser.add_argument("--init-weights", type=Path, default=None,
                         help="Initialise model weights from a checkpoint (e.g. a "
                              "FROG-trained model) without touching optimizer state "

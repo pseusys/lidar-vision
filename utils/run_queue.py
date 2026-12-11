@@ -39,7 +39,9 @@ START_WAIT_SECONDS = 120
 START_RETRIES = 10
 UNSTARTABLE = "the machine could not start its process"
 NUMBER_WORDS = {1: "one attempt", 2: "two attempts", 3: "three attempts"}
-TRAINING_GUARDS = ("not finite at chunk", "candidates' val AP moved", "the training loss is")
+#: The phrases a run prints when it stops by design rather than by accident -- a diverged loss, or a run over its time
+#: budget (`train.py --time-budget-h`) -- so the job earns no further attempt and the chain stops for a decision.
+TRAINING_GUARDS = ("not finite at chunk", "candidates' val AP moved", "the training loss is", "over its time budget")
 FINISH_MARKERS = (r"^wrote", "Traceback")
 LOG_STAMP = "%Y%m%d-%H%M%S"
 REPO = Path(__file__).resolve().parent.parent

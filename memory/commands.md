@@ -23,6 +23,7 @@ Do not use bare `python3` or `make venv` — see `gotchas.md`.
 pip install ./library                                       # library + downloads (DROW, FROG, bundled DROW/DR-SPAAM/LFE weights, Li2Former's and Sixth-Sense's pinned code, Sixth-Sense's 3.5 GB of recordings)
 .venv/Scripts/python.exe -I utils/unpack_jrdb.py            # JRDB, downloaded by hand: the five 2019 train archives from ~/Downloads (--source) into include/JRDB-data/train_dataset/; rerun resumes
 .venv/Scripts/python.exe -I utils/extract_jrdb.py           # then the bags into DROW's format, include/JRDB-data/{train,val,test}/, ~3 min; skips what exists (--force rewrites)
+.venv/Scripts/python.exe utils/extract_jrdb_knee.py         # and the Velodynes' knee-height slice, the knee-slice partition, include/JRDB-data/knee-slice/, ~5 min; same --force
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
 python -c "import takheliped; from takheliped.detectors import AlgorithmicDetector; print('OK')"   # confirms the C++ extension built
 ```
@@ -621,6 +622,14 @@ python lfe_upstream.py train_segmentation.py --as drow_x.py --set DATASET_FILE=.
 # their environment, once, from the repo root (a Python 3.9 interpreter is needed: their AdamW is Keras 2's):
 #   git clone --depth 1 https://github.com/robotics-upo/2DLaserPeopleBenchmark library/takheliped/include/lfe_upstream
 #   py -3.9 -m venv .venv-lfe && .venv-lfe/Scripts/python.exe -m pip install "tensorflow==2.15.1" "numpy<2" h5py scikit-learn matplotlib tqdm
+# JRDB's knee-height slice (the knee-slice partition, extract_jrdb_knee.py first): phase 4's JRDB seed 0 on it with
+# nothing else changed, calibrated and scored as phase 4 reads JRDB. About 4 h; launch detached.
+python queue_jrdb_knee.py --list
+# DR-SPAAM retrained on DROW: DROW3's recipe with DR-SPAAM's network and ten scans, stopped after any epoch whose
+# projection passes 30 h (--time-budget-h, resumable), last weights scored on test windowed and streaming (--stream).
+python queue_drspaam_drow.py --list
+# the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
+python queue_knee_then_drspaam.py
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)
