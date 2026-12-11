@@ -52,6 +52,11 @@ Python module that builds `Job`s and calls `main`, and the runner owns retries, 
 and the progress lines. It takes `--list`, `--steps` and `--progress`. Every launcher incident recorded in `CHANGELOG.md` came
 from the eight hand-copied copies, so write a queue module and do not copy a launcher again.
 
+**A queue's test runs each job's command with `--help` appended**, so the script's own parser checks every flag and
+choice before `--help` is reached. Checking the command's values against the queue module does not: on 2026-12-11
+DR-SPAAM's retrain passed its queue tests and then spent three attempts on `train.py: error: argument --detector:
+invalid choice: 'drspaam'`, because `train.py` had never listed it (`tests/test_drspaam_drow_queue.py`).
+
 **A job declares the files it writes LAST, and this is not a style preference.** `spawn_process` polls
 `finished(job) or _printed_its_last(log)` and, once either is true, waits `EXIT_GRACE_SECONDS` (600) and then **kills the
 child**. The grace exists for the ROCm teardown hang, where a job lingers after writing everything. It also means a job

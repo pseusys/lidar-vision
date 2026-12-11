@@ -55,6 +55,23 @@ def test_a_budget_needs_a_run_that_can_be_continued(monkeypatch, tmp_path):
         train_model(_published_recipe(tmp_path, epochs=2, time_budget_h=1.0))
 
 
+def test_evaluate_rebuilds_the_dr_spaam_train_py_saved(monkeypatch, tmp_path):
+    """The queue's scoring reads `train.py`'s checkpoint, not the published one: the same network, ten scans, one logit."""
+    monkeypatch.setattr(train_mod, "_setup_datasets", lambda a: (_TinyDrow(), _TinyDrow(), _cfg()))
+    args = _published_recipe(tmp_path, detector="drspaam", time_frame=10, cutout_name="drow", epochs=1)
+    train_model(args)
+    seen = {}
+
+    def fake_evaluate_auc(net, dataset, cfg, **kw):
+        seen["net"] = net
+        return dict(agnostic=0.5, wc=0.0, wa=0.0, wp=0.5)
+    monkeypatch.setattr(ev, "evaluate_auc", fake_evaluate_auc)
+    ev.eval_nn_model("drspaam", args.out, None, _cfg(), stream=True)
+    net, saved = seen["net"], train_mod.torch.load(args.out, map_location="cpu", weights_only=False)["model"]
+    assert isinstance(net, DrSpaamDetector) and net.pedestrian_only and net.num_scans == 10
+    assert all(train_mod.torch.equal(value, saved[key]) for key, value in net.state_dict().items())
+
+
 def test_evaluate_scores_a_dr_spaam_streaming_when_asked(monkeypatch):
     seen = {}
 

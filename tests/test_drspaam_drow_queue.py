@@ -1,8 +1,11 @@
 """DR-SPAAM on DROW's queue: the training job is DROW3's validated run of DR-SPAAM's DROW recipe with only what their
 DR-SPAAM config changes -- the network and ten scans -- under a 30-hour budget, and the last weights are scored on test
 both windowed and streaming."""
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
@@ -30,6 +33,15 @@ def test_the_training_job_is_drow3s_recipe_with_dr_spaams_network_and_window():
     assert all(f in cli for f in shared) and "--person-only" in cli and _flag(cli, "--patience") == "0"
     assert "--resumable" in cli and _flag(cli, "--time-budget-h") == "30"
     assert Path(_flag(cli, "--out")) == q.WEIGHTS == JOBS["drspaam_drow_recipe"].outputs[0]
+
+
+@pytest.mark.parametrize("name", sorted(JOBS))
+def test_every_job_parses_with_its_own_scripts_arguments(name):
+    """`--help` goes last: argparse checks every option before it, so an unknown flag or choice fails here and not
+    three attempts into the queue (the training job's `--detector drspaam` did, 2026-12-11)."""
+    job = JOBS[name]
+    result = subprocess.run([sys.executable, *job.cli, "--help"], cwd=job.cwd, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]
 
 
 def test_the_last_weights_are_scored_on_test_windowed_and_streaming():

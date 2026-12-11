@@ -2,14 +2,16 @@
 """
 Training and evaluation script for the trainable person detectors.
 
-DR-SPAAM uses its published pre-trained weights and is not trained here; use
-evaluate.py --drspaam to evaluate it. DROW3 is trainable, so that DR-SPAAM's own
-DROW recipe can be re-run here as a known answer (memory/commands.md).
+DR-SPAAM's published weights are scored by evaluate.py --drspaam; it is trainable
+here too, for the like-for-like retrain on DROW (utils/queue_drspaam_drow.py). DROW3
+is trainable, so that DR-SPAAM's own DROW recipe can be re-run here as a known
+answer (memory/commands.md).
 
 Trainable detectors
 -------------------
   spacetime_cnn -- SpaceTimeCNNDetector (2-D conv over N_beams x T grid)
   drow          -- DrowDetector, DROW3's cutout network
+  drspaam       -- DrSpaamDetector, DR-SPAAM's cutout network with its spatial attention
 
 It is non-recursive (CNN only, no RNN/attention) and consumes raw, unaligned,
 single-channel range scans -- see RESEARCH.md for why.
@@ -2338,10 +2340,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    # Trainable detectors -- DR-SPAAM uses published weights, LFE detectors are ONNX-only
+    # Trainable detectors -- LFE detectors are ONNX-only
     _TRAINABLE = [
         "algorithmic",
         "drow",
+        "drspaam",
         "li2former",
         "li2former_official",
         "spacetime_cnn",

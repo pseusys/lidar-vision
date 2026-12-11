@@ -58,6 +58,13 @@ slice sees more people within 4 m and none far (`memory/data-model.md`). Li2Form
 slice, whose height and binning are unpublished. One seed, as agreed; no CPU ms/frame yet. **More seeds and the speed
 wait on the owner's call**, row 160 stays open for that.
 
+**DR-SPAAM's half stopped at once** (07:38): `train.py --detector` did not offer `drspaam`, its docstring saying DR-SPAAM
+is only scored from its published weights, so all three attempts exited 2 and both scoring jobs were blocked. My
+queue tests had checked the command's values, not that `train.py` parses them. `drspaam` is now a trainable choice;
+the queue's test runs every job's command through its script's parser (`--help` last), and a new test trains a tiny
+DR-SPAAM with `train.py` and rebuilds it through `evaluate.py`'s loader, the path the scoring jobs take.
+`queue_drspaam_drow.py` relaunched alone.
+
 ## LFE trained on DROW by its authors' own code: 22.70% (PPN) and 17.91% (Peaks), train / test 1.55 and 1.77; row 103 closed (2026-12-11)
 
 *keywords: item 103, LFE on DROW, lfe_on_drow.py, lfe_upstream.py, queue_lfe_drow.py, .venv-lfe, 2DLaserPeopleBenchmark, train/test ratio, 1.55, 1.77, 1.70, calc_pr_curve, 11-point AP, released LFE on FROG train 78.22 71.66*
