@@ -134,23 +134,24 @@ def drow(seed: int) -> Tuple[List[Job], Job]:
 
 
 # ---- JRDB: each seed trains its stage 2 and two fold networks, val-best weights
-def jrdb_stage3_name(seed: int) -> str:
+def jrdb_stage3_name(seed: int, name: str = JRDB_NAME) -> str:
     merge = f"_{_tag(JRDB_DECODE)}" if JRDB_DECODE else ""
-    return f"{JRDB_NAME}{merge}_oof_nofeat_long_slots64_stage3_s{seed}"
+    return f"{name}{merge}_oof_nofeat_long_slots64_stage3_s{seed}"
 
 
-def jrdb(seed: int) -> Tuple[List[Job], Job]:
-    full, folds = CHECKPOINTS / f"{JRDB_NAME}_s{seed}", [CHECKPOINTS / f"{JRDB_NAME}_fold{k}_s{seed}" for k in range(2)]
+def jrdb(seed: int, name: str = JRDB_NAME, flags: Tuple[str, ...] = JRDB) -> Tuple[List[Job], Job]:
+    """One seed's stage 2, its two fold networks and its memory; `name` and `flags` give another partition its own runs."""
+    full, folds = CHECKPOINTS / f"{name}_s{seed}", [CHECKPOINTS / f"{name}_fold{k}_s{seed}" for k in range(2)]
     jobs = [Job(name=run.name, outputs=(run / "step2_results.json",),
-                cli=("train_takheliped.py", "step2", *JRDB, *LIMIT, *JRDB_RECIPE, *ENCLOSED, *JRDB_CIRCULAR, *fold, "--seed", str(seed),
+                cli=("train_takheliped.py", "step2", *flags, *LIMIT, *JRDB_RECIPE, *ENCLOSED, *JRDB_CIRCULAR, *fold, "--seed", str(seed),
                      "--out-dir", str(run), "--resume"))
             for run, fold in [(full, ()), *((run, ("--fold", str(k), "--folds", "2")) for k, run in enumerate(folds))]]
     trained = tuple(run.name for run in (full, *folds))
     if JRDB_DECODE:
-        jobs.append(stamp(f"{JRDB_NAME}_s{seed}_stamp", full / BEST, [run / BEST for run in folds], JRDB_DECODE, trained))
-        trained = (f"{JRDB_NAME}_s{seed}_stamp",)
-    memory = stage3(jrdb_stage3_name(seed), stamped(full / BEST, JRDB_DECODE), [stamped(run / BEST, JRDB_DECODE) for run in folds],
-                    *JRDB, *FLOOR, *JRDB_FROZEN, "--chunk-s", "10", seed=seed, needs=trained)
+        jobs.append(stamp(f"{name}_s{seed}_stamp", full / BEST, [run / BEST for run in folds], JRDB_DECODE, trained))
+        trained = (f"{name}_s{seed}_stamp",)
+    memory = stage3(jrdb_stage3_name(seed, name), stamped(full / BEST, JRDB_DECODE), [stamped(run / BEST, JRDB_DECODE) for run in folds],
+                    *flags, *FLOOR, *JRDB_FROZEN, "--chunk-s", "10", seed=seed, needs=trained)
     return jobs, memory
 
 
