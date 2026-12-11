@@ -39,6 +39,13 @@ def test_the_floor_is_found_under_the_clutter_not_on_a_table_top():
     assert knee.floor_height(np.concatenate([floor, tables, wall, under_the_robot])) == pytest.approx(FLOOR, abs=0.01)
 
 
+def test_the_floor_the_slice_is_cut_from_is_the_robots_own():
+    """The robot stands on the floor, so the floor sits at one height in its frame: per-recording estimates read a
+    sloping street or a room of tables instead (an upper-sensor estimate at -0.195 m in a meeting room)."""
+    assert knee.FLOOR_M == pytest.approx(-0.925)
+    assert knee.BAND_M == (0.45, 0.55)
+
+
 def test_the_slice_keeps_the_nearest_return_of_each_bearing_inside_the_band():
     band = FLOOR + 0.5
     points = np.array([[2.0, 0.0, band], [3.0, 0.0, band], [0.0, 4.0, band], [-5.0, 0.0, band],

@@ -8,8 +8,12 @@ which sensor and which binning are in neither the paper nor its code, so they ar
   - both Velodynes, each moved into the 3D labels' frame by its yaw from `calibration/defaults.yaml` and then its
     translation from there subtracted -- the file's transform is lidar to camera, and that this order and sign put the
     returns inside the label boxes was measured (memory/data-model.md);
-  - each sensor's floor measured per recording from its own returns, so a few centimetres of calibration error in one
-    sensor's height cannot move its band; the label boxes are no guide, their bottoms sit ~19 cm above the floor;
+  - the floor at one height in the robot's frame, -0.925 m, since the robot stands on it: the median over JRDB's 27
+    recordings of the lower Velodyne's floor, measured from its returns. The two sensors agree within 3 cm in 25 of
+    them and the lower one reads -0.905 to -0.965 m in 24, but three outdoor recordings read 7-13 cm lower, a meeting
+    room's tables hid the floor from the upper sensor (-0.195 m) and in another the upper reads 14 cm under the lower,
+    so each recording's estimate is reported, not cut at. The label boxes are no guide: their bottoms sit ~19 cm above
+    the floor;
   - the band 0.45-0.55 m above that floor, and in it the nearest return on each of the 1,091 bearings of DR-SPAAM's
     grid, so the slice drops into everything the laser's partition uses; an empty bearing reads the laser's 26.0 m
     marker, a return past the 25 m limit is read as none, as the laser's are;
@@ -41,6 +45,8 @@ from takheliped.datasets.jrdb_dataset import JRDB_SPLITS, KNEE_SLICE_PATH, N_BEA
 
 #: Each Velodyne's yaw and vertical translation in `calibration/defaults.yaml` (its x and y translations are zero).
 VELODYNES: Dict[str, Tuple[float, float]] = {"upper_velodyne": (0.085, -0.33529), "lower_velodyne": (0.0, 0.13511)}
+#: The floor's height in the 3D labels' frame (the docstring), and the knee band above it.
+FLOOR_M = -0.925
 BAND_M = (0.45, 0.55)
 NO_RETURN_M = 26.0
 #: The floor is looked for among returns this far out horizontally: nearer, a sensor sees the robot itself.
@@ -111,7 +117,7 @@ def _clouds(reader: Reader, frame_of: Mapping[Tuple[str, float], int], limit: in
 
 def read_recording(bag: Path, frames: Sequence[Mapping]) -> Tuple[np.ndarray, np.ndarray, List[int], Dict[str, float], np.ndarray, np.ndarray]:
     """The slice of every frame of `frames` (frames_pc.json) with both clouds: their times, scans `[N, N_BEAMS]`, which
-    frames they are, each sensor's floor, and the wheels' odometry times and poses."""
+    frames they are, the floor each sensor measures here (reported, not cut at), and the wheels' odometry."""
     frame_of = {(pc["name"], round(pc["timestamp"], 4)): k for k, f in enumerate(frames) for pc in f["pointclouds"]}
     with Reader(bag) as reader:
         sample: Dict[str, List[np.ndarray]] = {sensor: [] for sensor in VELODYNES}
@@ -121,7 +127,7 @@ def read_recording(bag: Path, frames: Sequence[Mapping]) -> Tuple[np.ndarray, np
         pending: Dict[int, Dict[str, np.ndarray]] = {}
         slices: Dict[int, np.ndarray] = {}
         for frame, sensor, points in _clouds(reader, frame_of):
-            pending.setdefault(frame, {})[sensor] = knee_scan(points, floors[sensor])
+            pending.setdefault(frame, {})[sensor] = knee_scan(points, FLOOR_M)
             if len(pending[frame]) == len(VELODYNES):
                 slices[frame] = np.minimum.reduce(list(pending.pop(frame).values()))
         odom_t, odom = [], []
@@ -159,7 +165,7 @@ def extract(source: Path, dest: Path, splits: Mapping[str, Sequence[str]] = JRDB
                            bearings_filled=round(filled, 4), seconds=round(time.monotonic() - start, 1))
             summaries.append(summary)
             print(f"{split:5s} {name}: {len(scans)} of {len(frames)} frames with both clouds, {len(people)} of {len(labels)} "
-                  f"labelled frames kept, floors {summary['floors_m']}, {100 * filled:.1f}% of bearings filled, "
+                  f"labelled frames kept, floors measured {summary['floors_m']}, {100 * filled:.1f}% of bearings filled, "
                   f"{summary['seconds']:.0f} s", flush=True)
     return summaries
 

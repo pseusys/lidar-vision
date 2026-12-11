@@ -23,6 +23,7 @@ Do not use bare `python3` or `make venv` — see `gotchas.md`.
 pip install ./library                                       # library + downloads (DROW, FROG, bundled DROW/DR-SPAAM/LFE weights, Li2Former's and Sixth-Sense's pinned code, Sixth-Sense's 3.5 GB of recordings)
 .venv/Scripts/python.exe -I utils/unpack_jrdb.py            # JRDB, downloaded by hand: the five 2019 train archives from ~/Downloads (--source) into include/JRDB-data/train_dataset/; rerun resumes
 .venv/Scripts/python.exe -I utils/extract_jrdb.py           # then the bags into DROW's format, include/JRDB-data/{train,val,test}/, ~3 min; skips what exists (--force rewrites)
+.venv/Scripts/python.exe utils/extract_jrdb_knee.py         # and the Velodynes' knee-height slice, the knee-slice partition, include/JRDB-data/knee-slice/, ~5 min; same --force
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
 python -c "import takheliped; from takheliped.detectors import AlgorithmicDetector; print('OK')"   # confirms the C++ extension built
 ```
