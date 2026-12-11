@@ -610,6 +610,17 @@ python queue_sixth_sense_paste.py --list
 # The paste screened on FROG: the adopted seed-0 stage 2 with --paste 0.5 and, as a control, retrained unchanged;
 # averaged, then the stored reference, the control and the paste scored band by band. About 1.5 h; launch detached.
 python queue_frog_paste.py --list
+# LFE trained on DROW by its authors' own code, one seed: DROW's official splits written in their HDF5 layout, both heads
+# trained by their scripts as released in `.venv-lfe` (Python 3.9, TensorFlow 2.15, CPU), their test scripts run on DROW
+# test and train and scored here; the released FROG weights scored on FROG train and test. Hours; launch detached.
+# Needs their repository cloned into library/takheliped/include/lfe_upstream and `.venv-lfe` made (below).
+python queue_lfe_drow.py --list
+python lfe_on_drow.py export                                # the three DROW files, into lfe_upstream/drow
+python lfe_on_drow.py score <their npz> --split test        # one of their test scripts' outputs, scored at 0.5 m
+python lfe_upstream.py train_segmentation.py --as drow_x.py --set DATASET_FILE=... MODEL_NAME=... --collect PATTERN TO
+# their environment, once, from the repo root (a Python 3.9 interpreter is needed: their AdamW is Keras 2's):
+#   git clone --depth 1 https://github.com/robotics-upo/2DLaserPeopleBenchmark library/takheliped/include/lfe_upstream
+#   py -3.9 -m venv .venv-lfe && .venv-lfe/Scripts/python.exe -m pip install "tensorflow==2.15.1" "numpy<2" h5py scikit-learn matplotlib tqdm
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)
