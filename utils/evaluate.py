@@ -321,8 +321,10 @@ def eval_nn_model(det_name: str, weights_path: Path,
                   return_detections: bool = False,
                   tracker_kwargs: Optional[dict] = None,
                   v2d_conf: Optional[dict] = None,
-                  upstream_grid: bool = False) -> dict:
-    """Load checkpoint and compute AUC on CPU.
+                  upstream_grid: bool = False,
+                  stream: bool = False) -> dict:
+    """Load checkpoint and compute AUC on CPU. `stream` plays every scan through a stateful detector's `stream()`
+    instead of re-encoding a window per frame (`evaluate_auc`), which is DR-SPAAM's published algorithm.
 
     `upstream_grid` additionally scores the same inference pass three more ways -- Li2Former's own suppression
     and their own `calPrecisionRecall`, in both combinations with ours. It is one pass, not
@@ -370,7 +372,8 @@ def eval_nn_model(det_name: str, weights_path: Path,
                          return_detections=return_detections,
                          return_raw=upstream_grid,
                          tracker_kwargs=tracker_kwargs,
-                         v2d_conf=v2d_conf)
+                         v2d_conf=v2d_conf,
+                         stream=stream)
     print(f"  Agnostic (any) : {aucs['agnostic']:.1%}")
     print(f"  Wheelchair(wc) : {aucs['wc']:.1%}")
     print(f"  Walker    (wa) : {aucs['wa']:.1%}")
@@ -1106,6 +1109,10 @@ def main():
                              "proposals the sweep meant to count.")
     parser.add_argument("--eval-r",  type=float, default=0.5,
                         help="Detection radius for AUC / precision-recall (default: 0.5 m)")
+    parser.add_argument("--stream", action="store_true",
+                        help="Score a stateful detector (DR-SPAAM) as a stream: every scan in order through its own "
+                             "stream(), state carried and cleared at a sequence boundary -- the published algorithm -- "
+                             "instead of a window re-encoded per frame. Slow: it walks every scan, not only annotated ones.")
     parser.add_argument("--upstream-grid", action="store_true",
                         help="Also score the same pass with Li2Former's own suppression and their own "
                              "calPrecisionRecall, as a 2x2 over the two halves. One "
@@ -1354,7 +1361,8 @@ def main():
                         global_normalize=args.eval_global_normalize,
                         local_normalize_window=args.eval_local_normalize_window,
                         tracker_kwargs=_tracker_kwargs,
-                        upstream_grid=args.upstream_grid)
+                        upstream_grid=args.upstream_grid,
+                        stream=args.stream)
             except Exception as exc:
                 print(f"  [ERROR] {exc}\n")
 
