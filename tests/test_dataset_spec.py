@@ -97,8 +97,8 @@ class TestJrdbIsReadAsDrSpaamReadsIt:
         jrdb = tak.DATASETS["jrdb"]
         assert (jrdb.classes, jrdb.other_detections, jrdb.label_radii_m) == (("pedestrian",), (), (0.4,))
 
-    def test_its_partition_is_the_one_split_table(self):
-        assert tak.DATASETS["jrdb"].partitions == ("official",)
+    def test_its_partitions_are_the_one_split_read_from_two_sensors(self):
+        assert tak.DATASETS["jrdb"].partitions == ("official", "knee-slice")
 
 
 class TestTheBeamGrid:
