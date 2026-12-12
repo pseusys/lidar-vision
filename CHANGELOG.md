@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DR-SPAAM retrained on DROW by its authors' recipe: 67.40% streaming, 65.94% windowed, one seed; row 135 closed (2026-12-12)
+
+*keywords: item 135, DR-SPAAM retrained on DROW, queue_drspaam_drow.py, drspaam_drow_recipe, 67.40, 65.94, --time-budget-h, --stream, --no-frame-cache, --resumable, paused, suspended, resumed after reboot, temporal reference on DROW*
+
+**What ran**: `queue_drspaam_drow.py`: DR-SPAAM's own network and ten scans on the DROW recipe DROW3 `T=1` was retrained on here, person class, 40 epochs uncached at ~25 min an epoch, under a 30 h budget it never approached; its last weights scored on every annotated DROW test frame, windowed (43 min on the CPU) and streaming (2 h 10 min).
+Training ran from 08:19 on 2026-12-11 to epoch 24, was suspended in place at the owner's request during epoch 25, was lost to a host reboot at 23:04, and was relaunched 2026-12-12 03:33.
+`--resumable` continued it from epoch 24's state, and the learning-rate decay resumed at exactly its step and rate (59,643 and 9.44e-6 in epoch 27's resume file), so the pause lost only epoch 25's first nine minutes and the relaunch's start-up.
+Training ended 10:39, scoring 13:31, chain DONE.
+
+| DROW test, person AP at 0.5 m | windowed | streaming |
+| --- | ---: | ---: |
+| DR-SPAAM, retrained here, one seed | 65.94% | **67.40%** |
+| DR-SPAAM, its released weights, through the same pipeline | 67.84% | 69.08% |
+| DROW3 `T=1`, retrained here on the same recipe | 63.20% | -- |
+
+**Reading.**
+The retrain sits 1.7-1.9 pp under the released weights in both forms, and streaming adds about what it adds for them (+1.46 against +1.24 pp): the training path reproduces DR-SPAAM.
+Against the paper's 70.3% it is 2.9 pp under, as DROW3's retrain was 3.4 pp under its published 66.6%.
+Ten scans and the attention add 4.2 pp over DROW3 at one frame on the same path, the temporal gain measured like for like.
+This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference, against 4.4 above the released weights.
+Validation loss sat at 0.118-0.125 from epoch 7 to 40 except epoch 19 (0.132) and epochs 25-27 right after the relaunch (up to 0.140), and ended at 0.122.
+No CPU ms/frame of its own: it is the same network as the released weights, timed with the other third-party speeds off FROG.
+Written into COMPARISON (a "retrained here" line in DR-SPAAM's DROW cell; the What-is-left row narrowed to Li2Former), PAPER, ARCHITECTURE's DROW references and the performance log; row 135 deleted.
+
 ## JRDB's knee-height slice, one seed: 78.01% whole, 73.16% at stage 2 (2026-12-11)
 
 *keywords: item 160, knee-slice, queue_jrdb_knee.py, knee_score, knee_calibration, 78.01, 73.16, Li2Former's JRDB input, 81.4*

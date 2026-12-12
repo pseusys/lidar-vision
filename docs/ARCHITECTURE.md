@@ -697,6 +697,7 @@ Everything else is section 5.1's value. The FROG -> DROW zero-shot and fine-tune
 | DROW3 at one frame, retrained here on DR-SPAAM's recipe | 63.20% | not timed at one frame |
 | DROW3, its published weights | 66.48% | 320.93 |
 | DR-SPAAM, its published weights, streaming | 69.08% | 1,195.88 |
+| DR-SPAAM retrained here on its own DROW recipe, streaming, one seed | 67.40% | the same network |
 | *published:* DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- |
 
 The cutout detectors are timed on FROG's 720 beams, so they pay for more cutouts than DROW's 450 would cost; timing

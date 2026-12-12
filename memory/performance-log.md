@@ -1,6 +1,6 @@
 # Performance log
 
-*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DROW3, state of the art, Aycard, AlgorithmicDetector, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here, DROW walker one recording, class_confusion.py, walker confusion, walkers called wheelchairs, walker AP within 4 m
+*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DR-SPAAM retrained on DROW, DROW3, state of the art, Aycard, AlgorithmicDetector, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here, DROW walker one recording, class_confusion.py, walker confusion, walkers called wheelchairs, walker AP within 4 m
 
 The standing comparison: published state of the art against this project's own architectures, **one row per model, latest measurement only**.
 
@@ -101,7 +101,7 @@ the matched speed sweep are in section "Phase 4" below.
 ¹⁶ **DROW-native, 2026-11-16/17** (`CHANGELOG.md`), at DROW's own radii (0.35 / 0.6 / 0.4 m) and its 29.99 m limit, every annotated test frame.
 The plain cells are the frozen architecture: stage 2 at five seeds, 28.92%; the whole detector at seeds 0-1, each on its stage 2's val-chosen weights (`average_checkpoints.py --val-chosen`), 43.82%.
 **The drop-in is the per-beam norm at kernel 5 with DROW's softmax head over its three classes, and it is not adopted** -- the A1 / A2 call is the owner's: stage 2 42.77% at five seeds, the whole detector 62.35% at seeds 0-1, which are the high pair of the five, so that cell is a same-seed comparison with the 43.82% beside it rather than the drop-in's level.
-The like-for-like reference for a temporal detector is DR-SPAAM's published weights scored by this harness, 69.08%; no DR-SPAAM has been retrained on DROW here, and DROW3 `T=1` retrained here reads 63.20%.
+The like-for-like reference for a temporal detector is DR-SPAAM retrained here on its authors' DROW recipe, one seed: **67.40%** streaming and 65.94% windowed (2026-12-12), against its published weights' 69.08% through this harness; DROW3 `T=1` retrained on the same path reads 63.20%.
 CPU on the protocol below, with the per-beam stage 2 and the binary head: 20.04 ms per frame, against DR-SPAAM's 1,195.88.
 **One-seed screens since (2026-11-19 to 11-23, not yet in the cells)**: the whole detector on the softmax drop-in with half the training scans enclosed reads 65.76%, and with real training backgrounds transplanted in place of the room **73.66%** -- above DR-SPAAM's and DROW3's published figures -- with beam roll 69.94% and densified bursts 67.53%; all three in one stage 2 (60.64% alone) read **75.09%** whole, 1.3 pp under Li2Former's published 76.4%. The cells wait for phase 4's seeds (`CHANGELOG.md`).
 
@@ -460,6 +460,25 @@ better model; it is the only thing standing between DROW's stage 2 and its train
 generalisation lever: what it takes away from what can be memorised, not what it adds. The composition that makes
 memorising pay is in [`dataset-properties.md`](dataset-properties.md): a third of train from a stationary robot, val
 essentially one recording, test all driving runs. Details and the per-seed table: `CHANGELOG.md`, 2026-11-08.
+
+### DR-SPAAM retrained on DROW by its authors' recipe (2026-12-12)
+
+The temporal half of the like-for-like reference: DR-SPAAM's own network and ten scans, trained here on the DROW recipe DROW3 `T=1` was retrained on (`queue_drspaam_drow.py`), person class, 40 epochs, last weights, one seed, scored on every annotated DROW test frame.
+
+| person AP at 0.5 m, DROW test | windowed | streaming |
+| --- | ---: | ---: |
+| DR-SPAAM, retrained here | 65.94% | **67.40%** |
+| DR-SPAAM, its released weights | 67.84% | 69.08% |
+| DROW3 `T=1`, retrained here on the same path | 63.20% | -- |
+| *published:* DR-SPAAM's paper / its repository's retrain | | *70.3% / 72.3%* |
+
+- **The retrain lands 1.7-1.9 pp under the released weights** in both forms, and streaming adds 1.46 pp to windowed against the released weights' 1.24: the training path reproduces the detector, and the streaming form is the one to quote.
+- **DROW3's retrain sat 3.4 pp under its published 66.6%, and DR-SPAAM's sits 2.9 pp under the paper's 70.3%** (4.9 under the repository's 72.3%): the pipeline cost the reproductions section above describes, at about the same size.
+- **Ten scans and the attention add 4.2 pp** over DROW3 at one frame on the same training path, 67.40% against 63.20%: the temporal gain measured like for like rather than across two papers.
+- **This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference**, against 4.4 pp above the released weights.
+- No CPU ms/frame of its own: it is the same network as the released weights, whose DROW timing is queued with the other third-party speeds.
+- Validation loss sat at 0.118-0.125 from epoch 7 to 40, as flat as DROW3's, except epoch 19 (0.132) and epochs 25-27 right after the relaunch (up to 0.140), and ended at 0.122.
+- The run was paused at the owner's request during epoch 25 and lost to a host reboot, and `--resumable` continued it from epoch 24's state at the exact step and learning rate its decay gives (59,643 and 9.44e-6 after epoch 27).
 
 ### A published full-scan model on DROW: LFE, trained by its authors' own code (2026-12-11)
 

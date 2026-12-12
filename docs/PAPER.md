@@ -225,7 +225,7 @@ The memory is the same on all three.
 **DROW.**
 On the published split the whole detector reads **73.48%** over five seeds.
 The published figures there are DROW3's 71.7% (Beyer et al.), DR-SPAAM's 70.3% (Jia et al.) and Li2Former's 76.4% (Yang et al.), which this sits 2.9 pp under.
-Those went through their authors' pipelines; through ours, on the same frames, DR-SPAAM's released weights read 69.08% and DROW3's 66.48%, and DROW3 retrained here at one frame reads 63.20%.
+Those went through their authors' pipelines; through ours, on the same frames, DR-SPAAM's released weights read 69.08% and DROW3's 66.48%, and trained here on DR-SPAAM's DROW recipe, one seed each, DR-SPAAM reads 67.40% and DROW3 at one frame 63.20%.
 This pipeline therefore appears to cost published models 1-5 pp, and the like-for-like margins are wider than the published ones.
 A DROW seed is worth far more than a FROG one, sd 2.61 pp against 0.11, and the spread is mostly stage 2's, whose ranking across seeds the whole detector follows.
 The memory adds 15.5 pp here against 4.8 on FROG, over the weakest stage 2 of the three datasets, which is the direction FROG's in-fold memories showed as their stage 2 improved.

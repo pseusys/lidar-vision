@@ -627,6 +627,7 @@ python lfe_upstream.py train_segmentation.py --as drow_x.py --set DATASET_FILE=.
 python queue_jrdb_knee.py --list
 # DR-SPAAM retrained on DROW: DROW3's recipe with DR-SPAAM's network and ten scans, stopped after any epoch whose
 # projection passes 30 h (--time-budget-h, resumable), last weights scored on test windowed and streaming (--stream).
+# About 17 h of training uncached at ~25 min an epoch, then ~45 min windowed and ~2 h 10 min streaming on the CPU.
 python queue_drspaam_drow.py --list
 # the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
 python queue_knee_then_drspaam.py
