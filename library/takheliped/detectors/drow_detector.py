@@ -15,7 +15,6 @@ from torch.nn import Module, Conv1d, BatchNorm1d
 from torch.nn.functional import leaky_relu, max_pool1d, dropout, avg_pool1d, softmax
 from torch.nn.init import kaiming_normal_, constant_
 from torch.backends import cudnn
-from torch.autograd import Variable
 
 from numpy import array
 
@@ -161,7 +160,8 @@ class DrowDetector(Module, Detector):
     def forward_one(self, xb):
         self.eval()
         with no_grad():
-            logits, votes = self(Variable(move(from_numpy(xb), self.GPU)))
+            # Wherever the network sits -- `GPU` at `init`, or moved after -- so one call serves the CPU and the GPU alike.
+            logits, votes = self(from_numpy(xb).to(next(self.parameters()).device))
             probs = sigmoid(logits) if self.person_only else softmax(logits, dim=-1)
             return probs.data.cpu().numpy(), votes.data.cpu().numpy()
 

@@ -433,6 +433,28 @@ class TestSpawnProcess:
 
         assert spawn_process(Job(name="probe", cli=("-c", code), outputs=(output,), cwd=tmp_path), tmp_path / "probe.log") == 0
 
+    def test_a_job_runs_under_the_runners_interpreter_by_default(self, tmp_path):
+        log = tmp_path / "probe.log"
+
+        spawn_process(self._job(tmp_path, "import sys; print(sys.executable)"), log)
+
+        assert Path(log.read_text(encoding="utf-8").strip()).resolve() == Path(sys.executable).resolve()
+
+    def test_a_job_that_names_an_interpreter_runs_under_it(self, tmp_path, monkeypatch):
+        """LFE's export needs TensorFlow's venv and its GPU timing the DirectML one: a job names the Python it runs under."""
+        seen = {}
+
+        class Started:
+            def wait(self, timeout=None):
+                return 0
+
+        monkeypatch.setattr("run_queue.Popen", lambda argv, **kw: seen.update(argv=argv) or Started())
+        other = tmp_path / "other" / "python.exe"
+
+        spawn_process(Job(name="probe", cli=("script.py", "--x"), cwd=tmp_path, python=other), tmp_path / "probe.log")
+
+        assert seen["argv"] == [str(other), "-u", "script.py", "--x"]
+
 
 class TestStayAwake:
     """The chain must not be killed by the host going to sleep (2026-10-17).

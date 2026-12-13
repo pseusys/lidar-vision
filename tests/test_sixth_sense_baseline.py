@@ -58,6 +58,25 @@ class TestTheViewsEachSplitCanBeScoredOn:
 
 
 class TestTheTiming:
+    def test_warm_up_rows_are_run_and_not_recorded(self, monkeypatch):
+        import sixth_sense_baseline
+        import torch
+
+        calls = []
+        monkeypatch.setattr(sixth_sense_baseline, "peaks", lambda pred: [])
+        model = lambda x: calls.append(x.shape) or {"presence": torch.zeros(1, 4), "distance": torch.zeros(1, 4)}  # noqa: E731
+
+        result = sixth_sense_baseline.latency(model, np.zeros((10, 3, 4), np.float32), 3, rows=5, device="cpu", warmup=3)
+
+        assert len(calls) == 8
+        assert result["frames"] == 5
+
+    def test_the_gpu_warms_up_longer_than_the_published_cpu_row(self):
+        """ROCm compiles its kernels on first use; the CPU row of 2026-12-05 warmed up on one row, and keeps it."""
+        from sixth_sense_baseline import LATENCY_WARMUP
+
+        assert LATENCY_WARMUP["cpu"] == 1 and LATENCY_WARMUP["cuda"] >= 20
+
     def test_each_phase_and_their_sum_per_row_are_summarised(self):
         result = summarise({"network": [1.0, 2.0, 3.0], "suppression": [1.0, 1.0, 4.0]})
         assert result["network"]["median"] == 2.0 and result["suppression"]["median"] == 1.0

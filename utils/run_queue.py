@@ -57,13 +57,18 @@ OLD_STAGE3_DEFAULTS = ("--slots", "256", "--candidate-features")
 
 @dataclass(frozen=True)
 class Job:
-    """One command the queue runs: what to run, which files prove it finished, and which jobs must finish before it starts."""
+    """One command the queue runs: what to run, which files prove it finished, and which jobs must finish before it starts.
+
+    `python` is the interpreter it runs under, the runner's own unless named: a third party's environment (LFE's TensorFlow,
+    onnxruntime's DirectML build) cannot share this project's venv.
+    """
 
     name: str
     cli: tuple[str, ...]
     outputs: tuple[Path, ...] = ()
     needs: tuple[str, ...] = ()
     cwd: Path = UTILS
+    python: Path | None = None
 
 
 class Outcome(StrEnum):
@@ -135,7 +140,7 @@ def report(results: Mapping[str, Result]) -> str:
 def spawn_process(job: Job, log: Path) -> int:
     """Run one job as a child process writing to `log`, polling until it exits, writes its outputs, or prints a traceback."""
     with log.open("w", encoding="utf-8") as stream:
-        process = Popen([executable, "-u", *job.cli], cwd=str(job.cwd), stdout=stream, stderr=STDOUT)
+        process = Popen([str(job.python or executable), "-u", *job.cli], cwd=str(job.cwd), stdout=stream, stderr=STDOUT)
     while not _exited_within(process, POLL_SECONDS):
         if finished(job) or _printed_its_last(log):
             if not _exited_within(process, EXIT_GRACE_SECONDS):

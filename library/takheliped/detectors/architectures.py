@@ -284,14 +284,14 @@ class DrSpaamDetector(nn.Module):
 
     @torch.no_grad()
     def forward_one(self, xb) -> Tuple[np.ndarray, np.ndarray]:
-        """Numpy-in, numpy-out inference (single scan)."""
+        """Numpy-in, numpy-out inference (single scan), on whichever device the network sits."""
         self.eval()
-        x = torch.from_numpy(np.asarray(xb, dtype=np.float32))
+        x = torch.from_numpy(np.asarray(xb, dtype=np.float32)).to(next(self.parameters()).device)
         logits, votes = self(x)
         if self.pedestrian_only:
             # 1-class sigmoid output → expand to 4-class format (wp slot = class 3)
             prob  = torch.sigmoid(logits)           # (N, 1)
-            confs = torch.zeros(logits.shape[0], 4)
+            confs = torch.zeros(logits.shape[0], 4, device=logits.device)
             confs[:, 3] = prob[:, 0]
             return confs.cpu().numpy(), votes.cpu().numpy()
         return F.softmax(logits, dim=-1).cpu().numpy(), votes.cpu().numpy()

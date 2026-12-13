@@ -16,14 +16,17 @@ the body tracker inside the camera's view and has no OptiTrack.
 (`STALL_S`, 2026-12-05): their model reads each row alone, so both variants score the same rows. Their own scorer stays
 on the released file, as released.
 
-`--latency N` instead times their model under this project's CPU protocol: batch 1, `--threads` threads, N consecutive
-test rows after one warm-up, their network and their peak suppression timed apart. The 30-scan history is read from
+`--latency N` instead times their model under this project's protocol: batch 1, `--threads` threads, N consecutive
+test rows after a warm-up, their network and their peak suppression timed apart. The 30-scan history is read from
 the file, where a robot would build it by moving 29 past scans into the current pose, so the figure is a floor.
+`--device cuda` times it on the GPU: the network's phase then includes moving the row there and the prediction back,
+since their suppression reads it with `.numpy()`, and the warm-up is 20 rows, since ROCm compiles its kernels on first use.
 
     python sixth_sense_baseline.py --out ../results/sixth_sense_baseline.json
     python sixth_sense_baseline.py --split val --out ../results/sixth_sense_baseline_val.json
     python sixth_sense_baseline.py --partition official-sanitized --out ../results/sixth_sense_baseline_sanitized.json
     python sixth_sense_baseline.py --latency 2000 --threads 4 --out ../results/sixth_sense_released_latency/latency_cpu_t4.json
+    python sixth_sense_baseline.py --latency 2000 --threads 4 --device cuda --out ../results/latency/sixth_sense_gpu_t4.json
 """
 import argparse
 import json
@@ -43,6 +46,9 @@ from takheliped.datasets.sixth_sense_dataset import (
 )
 
 UPSTREAM = Path(__file__).resolve().parents[1] / "library" / "takheliped" / "include" / "sixth_sense_upstream"
+#: Untimed rows before the timed ones: one on the CPU, as the published row of 2026-12-05 ran; on the GPU enough for ROCm
+#: to have compiled its kernels.
+LATENCY_WARMUP = dict(cpu=1, cuda=20)
 #: Their threshold grid starts here; a peak below it is in none of their operating points.
 LOWEST_THRESHOLD = 0.1
 
@@ -61,18 +67,20 @@ def summarise(timings: Dict[str, List[float]]) -> Dict[str, object]:
     return result
 
 
-def latency(model: torch.nn.Module, history: h5py.Dataset, length: int, rows: int) -> Dict[str, object]:
-    """Their network and their suppression, one row at a time on the CPU, the first row a warm-up."""
+def latency(model: torch.nn.Module, history: h5py.Dataset, length: int, rows: int, device: str = "cpu",
+            warmup: int = 1) -> Dict[str, object]:
+    """Their network and their suppression, one row at a time on `device`, the first `warmup` rows untimed. On the GPU the
+    network's phase moves the row there and the prediction back, which their suppression needs and a robot pays."""
     timings: Dict[str, List[float]] = {"network": [], "suppression": []}
     with torch.no_grad():
-        for i in range(rows + 1):
+        for i in range(rows + warmup):
             x = torch.from_numpy(np.asarray(history[i:i + 1, :length], np.float32))
             t0 = time.perf_counter()
-            pred = model(x)
+            pred = {k: v.cpu() for k, v in model(x.to(device)).items()}
             t1 = time.perf_counter()
             peaks(pred)
             t2 = time.perf_counter()
-            if i:
+            if i >= warmup:
                 timings["network"].append(1000 * (t1 - t0))
                 timings["suppression"].append(1000 * (t2 - t1))
     return summarise(timings)
@@ -160,7 +168,6 @@ def main() -> None:
 
     if args.latency:
         torch.set_num_threads(args.threads)
-        args.device = "cpu"
     model, config = their_model(args.upstream, args.device)
     name = SIXTH_SENSE_SPLITS[args.split][0]
     path = args.data / name.split("_20")[0] / f"{name}.h5"
@@ -168,10 +175,11 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.latency:
         with h5py.File(path, "r") as f:
-            result = latency(model, f["scan_virtual_history"], length, args.latency)
-        result.update(device="cpu", threads=torch.get_num_threads(), recording=name, history_read_from_file=True)
+            result = latency(model, f["scan_virtual_history"], length, args.latency, args.device,
+                             LATENCY_WARMUP["cuda" if args.device.startswith("cuda") else "cpu"])
+        result.update(device=args.device, threads=torch.get_num_threads(), recording=name, history_read_from_file=True)
         args.out.write_text(json.dumps(result, indent=1), encoding="utf-8")
-        print(f"cpu, {torch.get_num_threads()} threads: " + "  ".join(f"{k} {v['median']:.2f} ms (p99 {v['p99']:.2f})"
+        print(f"{args.device}, {torch.get_num_threads()} threads: " + "  ".join(f"{k} {v['median']:.2f} ms (p99 {v['p99']:.2f})"
                                                                  for k, v in result.items() if isinstance(v, dict)), flush=True)
         return
     wanted = readings(args.split)

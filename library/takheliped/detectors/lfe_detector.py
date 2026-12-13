@@ -23,13 +23,16 @@ the output head:
 Key constraints
 ---------------
 - Single scan only (no temporal history).
-- Trained on 720-beam FROG scans; inference on 450-beam DROW scans requires
-  zero-padding to 720 beams (accuracy may degrade).
+- The released graphs were trained on 720-beam FROG scans; a scan from another
+  laser is resampled onto that grid. A graph trained on another grid -- their
+  DROW-trained models, 450 beams over 225 deg to 15 m -- is handed its own
+  `trained_angles` and `scan_far`.
+- Any onnxruntime provider: the CPU by default, DirectML for this host's GPU.
 - Both models return detections as class-agnostic (pedestrian) confidence only.
 """
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -49,15 +52,15 @@ _PERSON_RADIUS   = 0.4    # metres — assumed person half-width. Confirmed agai
 _TRAINED_N_BEAMS = 720    # beam count the ONNX models were trained on
 
 
-def _normalize_scan(scan: np.ndarray) -> np.ndarray:
+def _normalize_scan(scan: np.ndarray, far: float = _SCAN_FAR) -> np.ndarray:
     """
     Normalise raw range values to [0, 1].
 
-    Closer obstacles → higher value (1.0 at SCAN_NEAR, 0.0 at SCAN_FAR).
-    Missing / max-range readings are mapped to 0.0.
+    Closer obstacles → higher value (1.0 at SCAN_NEAR, 0.0 at `far`, the range
+    limit the graph was trained with). Missing / max-range readings are mapped to 0.0.
     """
-    clipped = np.clip(scan, _SCAN_NEAR, _SCAN_FAR)
-    return (1.0 - clipped / _SCAN_FAR).astype(np.float32)
+    clipped = np.clip(scan, _SCAN_NEAR, far)
+    return (1.0 - clipped / far).astype(np.float32)
 
 
 # LFE's trained angular convention: 720 beams, -90 deg to +90 deg, endpoint
@@ -68,9 +71,10 @@ _TRAINED_ANGLES = np.linspace(-np.pi / 2, np.pi / 2, _TRAINED_N_BEAMS,
                               endpoint=False, dtype=np.float64)
 
 
-def _resample_to_trained(scan: np.ndarray, angles: np.ndarray):
+def _resample_to_trained(scan: np.ndarray, angles: np.ndarray, trained: np.ndarray = _TRAINED_ANGLES):
     """
-    Resample a scan onto LFE's trained 720-beam, -90..+90 deg angular grid.
+    Resample a scan onto the grid its graph was trained on: by default the released
+    graphs' 720-beam, -90..+90 deg one.
 
     Cross-dataset transfer previously zero-padded a shorter scan (e.g.
     DROW's 450 beams) into the first N of 720 slots and left the rest as
@@ -98,21 +102,22 @@ def _resample_to_trained(scan: np.ndarray, angles: np.ndarray):
     uncovered edge — none of DROW/FROG/JRDB do.)
 
     Returns (resampled_scan, resampled_angles) -- resampled_angles is
-    always _TRAINED_ANGLES; returned alongside for a uniform call signature
+    always `trained`; returned alongside for a uniform call signature
     with the pre-resampling code.
     """
-    if len(scan) == _TRAINED_N_BEAMS and np.allclose(angles, _TRAINED_ANGLES, atol=1e-3):
+    if len(scan) == len(trained) and np.allclose(angles, trained, atol=1e-3):
         return scan, angles
     # np.interp requires ascending xp; DROW/FROG/JRDB angle arrays already
     # are (linspace from min to max), but sort defensively rather than
     # assume every future caller's angle convention agrees.
     order = np.argsort(angles)
-    resampled = np.interp(_TRAINED_ANGLES, angles[order], scan[order])
-    return resampled.astype(scan.dtype), _TRAINED_ANGLES
+    resampled = np.interp(trained, angles[order], scan[order])
+    return resampled.astype(scan.dtype), trained
 
 
-def _load_onnx(path: Path):
-    """Load an ONNX InferenceSession (CPU provider)."""
+def _load_onnx(path: Path, providers: Sequence[str] = ("CPUExecutionProvider",), threads: Optional[int] = None):
+    """Load an ONNX InferenceSession on `providers`: the CPU unless told otherwise. `threads` holds its intra-op pool to a
+    count, as the CPU protocol holds torch's; unset, onnxruntime takes every core."""
     try:
         import onnxruntime as ort
     except ImportError as e:
@@ -127,9 +132,11 @@ def _load_onnx(path: Path):
             "Re-install the library to re-download them:\n"
             "  pip install ./library"
         )
-    return ort.InferenceSession(
-        str(path), providers=["CPUExecutionProvider"]
-    )
+    if threads is None:
+        return ort.InferenceSession(str(path), providers=list(providers))
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    return ort.InferenceSession(str(path), sess_options=options, providers=list(providers))
 
 
 def _merge_nearby(
@@ -239,8 +246,14 @@ class LFEPeaksDetector:
         peak_width:      int   = 1,
         merge_radius:    float = 0.30,
         merge_radius_slope: float = 0.0,
+        trained_angles:  np.ndarray = _TRAINED_ANGLES,
+        scan_far:        float = _SCAN_FAR,
+        providers:       Sequence[str] = ("CPUExecutionProvider",),
+        threads:         Optional[int] = None,
     ):
-        self._session        = _load_onnx(onnx_path)
+        self._session        = _load_onnx(onnx_path, providers, threads)
+        self._trained_angles = trained_angles
+        self._scan_far       = scan_far
         self._input_name     = self._session.get_inputs()[0].name
         self._output_name    = self._session.get_outputs()[0].name
         self._peak_height    = peak_height
@@ -268,15 +281,15 @@ class LFEPeaksDetector:
         """
         from scipy.signal import find_peaks
 
-        scan_p, angles_p = _resample_to_trained(scan, angles)
-        norm   = _normalize_scan(scan_p)
+        scan_p, angles_p = _resample_to_trained(scan, angles, self._trained_angles)
+        norm   = _normalize_scan(scan_p, self._scan_far)
 
         # ONNX models expect (batch, steps, channels) — Keras Conv1D layout
-        inp = norm.reshape(1, _TRAINED_N_BEAMS, 1)
+        inp = norm.reshape(1, len(angles_p), 1)
         out = self._session.run(
             [self._output_name], {self._input_name: inp}
         )[0]                                        # (1, N, 1) or (1, N)
-        prob = out.squeeze()                        # (_TRAINED_N_BEAMS,) — every
+        prob = out.squeeze()                        # (N,) on the trained grid — every
         # position is real (resampled) data now, no crop needed
 
         peaks, _ = find_peaks(
@@ -351,8 +364,14 @@ class LFEPPNDetector:
         score_thresh: float = 0.3,
         nms_radius:   float = 0.30,
         nms_radius_slope: float = 0.0,
+        trained_angles: np.ndarray = _TRAINED_ANGLES,
+        scan_far:     float = _SCAN_FAR,
+        providers:    Sequence[str] = ("CPUExecutionProvider",),
+        threads:      Optional[int] = None,
     ):
-        self._session      = _load_onnx(onnx_path)
+        self._session      = _load_onnx(onnx_path, providers, threads)
+        self._trained_angles = trained_angles
+        self._scan_far     = scan_far
         self._input_name   = self._session.get_inputs()[0].name
         self._output_name  = self._session.get_outputs()[0].name
         self._score_thresh = score_thresh
@@ -362,11 +381,11 @@ class LFEPPNDetector:
         out_shape   = self._session.get_outputs()[0].shape
         n_anchors   = out_shape[2] if isinstance(out_shape[2], int) else self._N_ANCHORS_FALLBACK
         self._n_anchors     = n_anchors
-        self._depth_spacing = (_SCAN_FAR - _SCAN_NEAR) / (n_anchors - 1)
+        self._depth_spacing = (scan_far - _SCAN_NEAR) / (n_anchors - 1)
 
         # Pre-compute anchor depths
         self._anchor_depths = np.linspace(
-            _SCAN_NEAR, _SCAN_FAR, self._n_anchors, dtype=np.float32
+            _SCAN_NEAR, scan_far, self._n_anchors, dtype=np.float32
         )
 
     def detect(
@@ -386,10 +405,10 @@ class LFEPPNDetector:
         -------
         list of (confidence, x, y) in robot-frame Cartesian coordinates
         """
-        scan_p, angles_p = _resample_to_trained(scan, angles)
-        norm   = _normalize_scan(scan_p)
+        scan_p, angles_p = _resample_to_trained(scan, angles, self._trained_angles)
+        norm   = _normalize_scan(scan_p, self._scan_far)
 
-        inp = norm.reshape(1, _TRAINED_N_BEAMS, 1)
+        inp = norm.reshape(1, len(angles_p), 1)
         out = self._session.run(
             [self._output_name], {self._input_name: inp}
         )[0]                        # (1, N_sectors, M, 3) or (N_sectors, M, 3)
@@ -400,12 +419,12 @@ class LFEPPNDetector:
         n_sectors = out.shape[0]
 
         # Sector centre angles: take the middle beam of each sector. Every
-        # index is valid now (angles_p always has _TRAINED_N_BEAMS real
+        # index is valid now (angles_p always has the trained grid's real
         # entries, resampled — not the original, shorter-for-DROW array),
         # so this no longer needs the defensive n_orig clip that used to
         # collapse every out-of-range sector onto one repeated angle.
         sector_beam_indices = np.arange(n_sectors) * self._SECTOR_STRIDE + self._SECTOR_STRIDE // 2
-        sector_beam_indices = np.clip(sector_beam_indices, 0, _TRAINED_N_BEAMS - 1)
+        sector_beam_indices = np.clip(sector_beam_indices, 0, len(angles_p) - 1)
         sector_angles = angles_p[sector_beam_indices]
 
         # Channel 0 is ALREADY a probability: the exported graph ends with

@@ -311,6 +311,32 @@ def eval_algorithmic(dataset, cfg, eval_r: float = 0.5) -> dict:
 # 3. NN model AUC evaluation
 # ──────────────────────────────────────────────────────────────────────────────
 
+def load_network(det_name: str, weights_path: Path, dataset_name: str) -> Tuple[torch.nn.Module, Optional[int]]:
+    """The network a checkpoint holds, and the scan stride it was trained at (`None` for DR-SPAAM's published weights,
+    which carry none). `cpu_latency.py` times the same networks this scores, so both build them here."""
+    if det_name == "drspaam" and weights_path == DrSpaamDetector.DEFAULT_WEIGHTS:
+        return DrSpaamDetector.load_published(), None
+    # Full-scan architectures save their own capacity hyperparameters
+    # (channels, n_spatial_stages, ...) in the checkpoint — read them
+    # back rather than always building at _default_args()'s hardcoded
+    # sizes, or a checkpoint saved with reduced capacity (e.g. the
+    # overfitting-reduction experiments) would shape-mismatch on load.
+    raw_ckpt = torch.load(weights_path, map_location="cpu")
+    arch_keys = ("channels", "n_spatial_stages", "person_only", "cutout_name")
+    overrides = {k: raw_ckpt[k] for k in arch_keys if k in raw_ckpt}
+    for window in ("n_time", "num_scans"):
+        if window in raw_ckpt:
+            overrides["time_frame"] = raw_ckpt[window]  # checkpoint key -> _default_args field name
+    args = _default_args(detector=det_name, dataset=dataset_name, **overrides)
+    net = _build_model(args)
+    net.load_state_dict(raw_ckpt["model"])
+    print(f"  Loaded checkpoint from {weights_path}  (epoch {raw_ckpt.get('epoch', 0)}, "
+          f"dtime {raw_ckpt.get('dtime', 'unset -> 1')}, "
+          f"arch overrides: {overrides or 'none'})")
+    # The stride the weights were trained at, not evaluate_auc's old hardcoded 1 -- see --eval-dtime's help.
+    return net, int(raw_ckpt.get("dtime", 1))
+
+
 def eval_nn_model(det_name: str, weights_path: Path,
                   dataset, cfg, eval_r: float = 0.5,
                   batch_size: int = 16, dtime: Optional[int] = None,
@@ -331,32 +357,9 @@ def eval_nn_model(det_name: str, weights_path: Path,
     four: the extra cells re-decode the per-beam outputs this one already produced, which is what makes the
     baseline cell this function's own number rather than a re-implementation of it.
     """
-    if det_name == "drspaam" and weights_path == DrSpaamDetector.DEFAULT_WEIGHTS:
-        net = DrSpaamDetector.load_published()
-        if dtime is None:
-            dtime = 1          # published weights carry no dtime of their own
-    else:
-        # Full-scan architectures save their own capacity hyperparameters
-        # (channels, n_spatial_stages, ...) in the checkpoint — read them
-        # back rather than always building at _default_args()'s hardcoded
-        # sizes, or a checkpoint saved with reduced capacity (e.g. the
-        # overfitting-reduction experiments) would shape-mismatch on load.
-        raw_ckpt = torch.load(weights_path, map_location="cpu")
-        arch_keys = ("channels", "n_spatial_stages", "person_only", "cutout_name")
-        overrides = {k: raw_ckpt[k] for k in arch_keys if k in raw_ckpt}
-        for window in ("n_time", "num_scans"):
-            if window in raw_ckpt:
-                overrides["time_frame"] = raw_ckpt[window]  # checkpoint key -> _default_args field name
-        args = _default_args(detector=det_name, dataset=cfg.name, **overrides)
-        net  = _build_model(args)
-        net.load_state_dict(raw_ckpt["model"])
-        if dtime is None:
-            # The stride the weights were trained at, not evaluate_auc's old
-            # hardcoded 1 -- see --eval-dtime's help.
-            dtime = int(raw_ckpt.get("dtime", 1))
-        print(f"  Loaded checkpoint from {weights_path}  (epoch {raw_ckpt.get('epoch', 0)}, "
-              f"dtime {raw_ckpt.get('dtime', 'unset -> 1')}, "
-              f"arch overrides: {overrides or 'none'})")
+    net, trained_dtime = load_network(det_name, weights_path, cfg.name)
+    if dtime is None:
+        dtime = trained_dtime or 1          # published weights carry no dtime of their own
     net.eval()
     print(f"Evaluating {det_name} on CPU (eval batch_size={batch_size}, dtime={dtime}, "
           f"diff_channels={diff_channels}, global_normalize={global_normalize}, "

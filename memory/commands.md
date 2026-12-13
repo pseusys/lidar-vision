@@ -631,6 +631,24 @@ python queue_jrdb_knee.py --list
 python queue_drspaam_drow.py --list
 # the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
 python queue_knee_then_drspaam.py
+# Every third-party detector's speed on its own dataset's scans, on the CPU and on the GPU: batch 1, 4 threads, the test
+# split's longest recording (2,000 scans, JRDB's 900), against each laser's period (FROG 25, DROW 78.7, JRDB 66.7 ms).
+# DR-SPAAM is its released ten-scan network, windowed (`drspaam`) and streamed as published (`drspaam_stream`); torch
+# runs on the GPU through ROCm in .venv. Outputs go to results/latency/latency_<dataset>_<device>_t<threads>.json, which
+# appears only once the table is whole (rows written mid-run go to a .partial.json beside it, and a relaunch resumes).
+python cpu_latency.py --dataset drow --device gpu [--detectors drow drspaam_stream] [--frames 20 --out <scratch>.json]
+# LFE on DROW is their DROW-trained Keras models as ONNX graphs, with their sigmoid transforms inside as in their
+# released FROG graphs; checked against Keras on 64 DROW test scans and not written if they differ by more than 1e-4.
+# Run once, under their environment, with tf2onnx added: .venv-lfe/Scripts/python.exe -m pip install tf2onnx onnxruntime
+../.venv-lfe/Scripts/python.exe lfe_to_onnx.py
+# LFE on the GPU runs on onnxruntime's DirectML provider, which .venv's onnxruntime lacks and cannot share a venv with.
+# Its own venv, once, from the repo root (numpy pinned for the C++ extension's ABI; torch on the CPU, for the imports):
+#   py -3.12 -m venv .venv-ort-dml && .venv-ort-dml/Scripts/python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+#   .venv-ort-dml/Scripts/python.exe -m pip install numpy==1.26.4 scipy h5py tqdm scikit-learn opencv-python onnxruntime-directml
+../.venv-ort-dml/Scripts/python.exe cpu_latency.py --dataset drow --device gpu --detectors lfe_peaks lfe_ppn
+# all of it as one detached queue on an idle host: the CPU's published forms, the GPU, Sixth-Sense's model on the GPU,
+# then windowed DR-SPAAM on the CPU last. About 4-5 h; launch detached.
+python queue_third_party_speed.py --list
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)

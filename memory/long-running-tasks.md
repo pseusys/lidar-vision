@@ -69,6 +69,8 @@ teardown hang as a matter of course) and neither could a growing log; what caugh
 directory against another's. `tests/test_queue_declarations.py` pins the rule. **When writing a queue module, read the
 subcommand's write order and declare its last files** -- and when a job finishes suspiciously early, diff its outputs
 against a seed that worked.
+A script that saves as it goes has to keep its declared file for the end: `cpu_latency.py` writes rows to a `.partial.json`
+after each detector and the declared table once all are tried, or a five-detector job would end ten minutes after its first.
 
 **`run_queue.ordered()` sorts in levels, and declaration order only decides between jobs at the same level.** It is Kahn's
 algorithm emitting every currently-ready job before any job that depends on one, so **a single `needs` reorders the whole

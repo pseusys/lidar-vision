@@ -50,8 +50,8 @@ KEYWORD_INDEX = f"{MEMORY_DIR}{POSIX_SEP}{KEYWORDS_FILENAME}"
 # Archived changelogs are indexed as a group rather than file by file.
 UNINDEXED_DIRS = {"changelog-archive", "scripts", "experiments"}
 # `.claude` and `.worktrees` hold git worktrees, whole second copies of this tree whose gitignored folders are absent;
-# `.venv-lfe` is the LFE authors' own environment, third-party code like `.venv`.
-SKIP_TREE = {".git", ".venv", ".venv312", ".venv-lfe", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
+# `.venv-lfe` is the LFE authors' own environment and `.venv-ort-dml` onnxruntime's DirectML one, third-party code like `.venv`.
+SKIP_TREE = {".git", ".venv", ".venv312", ".venv-lfe", ".venv-ort-dml", "venv", "node_modules", "__pycache__", ".mypy_cache", ".pytest_cache",
              ".claude", ".worktrees"}
 
 # A knowledge-base document sits directly inside memory/, so its path splits
