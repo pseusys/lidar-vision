@@ -282,16 +282,21 @@ def decode(net, scan, angles, confs, votes) -> None:
     votes_to_detections(radius * -np.sin(bearing), radius * np.cos(bearing), np.asarray(confs)[None], **V2D)
 
 
-def takheliped_row(dataset: str, device: str) -> Optional[Dict[str, Dict]]:
+def takheliped_row(dataset: str, device: str, source: Optional[Path] = None) -> Optional[Dict[str, Dict]]:
     """TAKHeLiPeD's three stages on FROG's CPU, from the measurement that already took them under this protocol.
 
     That run timed the whole frame as well as its stages, so its own total travels with the row rather than being
     rebuilt from the stages here -- it is the measured end-to-end tail, which no arithmetic on the stages recovers. It
-    is a FROG CPU measurement, so it joins no other table.
+    is a FROG CPU measurement, so it joins no other table. `source` names one taken beside this run, in the same
+    session; a named one that is missing is an error, since dropping the row would pass for a table without it.
     """
-    if (dataset, device) != ("frog", "cpu") or not TAKHELIPED_LATENCY.exists():
+    if (dataset, device) != ("frog", "cpu"):
         return None
-    d = json.loads(TAKHELIPED_LATENCY.read_text())
+    if source is None:
+        if not TAKHELIPED_LATENCY.exists():
+            return None
+        source = TAKHELIPED_LATENCY
+    d = json.loads(source.read_text())
     period = PERIOD_MS["frog"]
 
     def phase(key):
@@ -401,6 +406,9 @@ def main() -> None:
                     help="default: every detector with a cell on the dataset that runs on the device")
     ap.add_argument("--out", type=Path, default=None, help="default: results/latency/latency_<dataset>_<device>_t<threads>.json")
     ap.add_argument("--redo", action="store_true", help="re-time detectors the output already holds, instead of skipping them")
+    ap.add_argument("--takheliped", type=Path, default=None,
+                    help="FROG CPU only: TAKHeLiPeD's latency_cpu_t<threads>.json taken in this session "
+                         "(default: the adopted recipe's published one)")
     args = ap.parse_args()
 
     frames = args.frames or FRAMES[args.dataset]
@@ -427,7 +435,7 @@ def main() -> None:
             rows = merge(rows, {name: dict(phases={}, total=summarise([], PERIOD_MS[args.dataset]),
                                            failed=f"{type(failure).__name__}: {failure}")})
         persist()
-    takheliped = takheliped_row(args.dataset, args.device)
+    takheliped = takheliped_row(args.dataset, args.device, args.takheliped)
     if takheliped:
         rows = merge(rows, dict(takheliped=takheliped))
 

@@ -132,6 +132,19 @@ class TestOurRowJoinsOnlyTheTableItWasTimedFor:
     def test_no_other_table_takes_a_frog_cpu_row(self, dataset, device):
         assert takheliped_row(dataset, device) is None
 
+    def test_a_measurement_named_for_this_run_replaces_the_published_one(self, monkeypatch, tmp_path):
+        published, fresh = tmp_path / "published.json", tmp_path / "fresh.json"
+        row = '{"frames": 2000, "total": {"median": %s, "p99": 22.0, "mean": 19.3}}'
+        published.write_text(row % 19.15)
+        fresh.write_text(row % 12.23)
+        monkeypatch.setattr(cpu_latency, "TAKHELIPED_LATENCY", published)
+
+        assert takheliped_row("frog", "cpu", fresh)["total"]["median"] == 12.23
+
+    def test_a_named_measurement_that_is_missing_fails_instead_of_dropping_the_row(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            takheliped_row("frog", "cpu", tmp_path / "never_written.json")
+
 
 class TestWhatEachTableTimes:
     """A dataset's table times the detectors with an accuracy cell on it, and a CPU-only one is refused on the GPU."""
