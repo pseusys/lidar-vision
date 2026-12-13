@@ -252,6 +252,20 @@ Platform and environment traps that have cost real debugging time.
 - **`.venv` has no DirectML, on purpose.**
   `torch-directml==0.2.5.dev240914` pins torch 2.4.1 and cannot share a venv with AMD's ROCm build (torch 2.9.1), so the one environment carries ROCm and its GPU appears as `torch.cuda`; `detect_device()` picks it up as CUDA/ROCm.
   Its CPU path is ~10x slower than torch 2.4.1's on stage 3's small per-step operations (`CHANGELOG.md` 2026-09-14), so CPU is no fallback for recurrent training.
+- **`.venv`'s torch does its CPU matrix products on a slow, unthrottled BLAS, so it is not the build to time a CPU on.**
+  AMD's ROCm wheel links `_rocm_sdk_core/bin/rocm-openblas.dll`: OpenBLAS 0.3.30 built for the `generic` target (no
+  AVX2 kernels) and threaded with its own pthreads pool of 16.
+  `torch.set_num_threads(4)` reaches torch's OpenMP pool and oneDNN's convolutions, not that pool, and `threadpoolctl`
+  does not list it; only `OPENBLAS_NUM_THREADS` caps it (read at load).
+  Found 2026-12-13, on an idle host, 300 FROG frames, `--threads 4`: DROW3 (convolutions only) reads 318-321 ms on
+  exactly 4 cores whatever the cap; streaming DR-SPAAM (its attention is matrix products) reads 338 ms on **10.5 cores**,
+  474 ms with the pool capped at 4 and 1,465 ms at 1.
+  PyTorch's stock CPU wheel (`torch==2.9.1` from `download.pytorch.org/whl/cpu`, MKL, its threads following
+  `set_num_threads`) reads DR-SPAAM 175.5 ms and DROW3 360 ms on 4 cores, and the whole TAKHeLiPeD 12.23 ms against
+  19.94 in `.venv` (memory stage 4.06 against 9.37).
+  So every CPU number measured in `.venv` mixes a model's own cost with how much of it is matrix products.
+  `.venv-ort-dml` carries the stock wheel.
+  Evidence and scripts: `results/latency/blas_ab_2026-12-13/` (gitignored).
 - **`pip install -e ../library` can silently point at an unrelated old checkout.**
   If imports resolve to code that doesn't match what's on disk, `pip uninstall takheliped` and reinstall from the current path.
 - **`library/takheliped/utils/torch_utils.py` is not where `detect_device()` lives.**
