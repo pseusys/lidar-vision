@@ -38,6 +38,15 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's knee-height slice closed at one seed; row 160 closed (2026-12-13)
+
+*keywords: item 160, knee-slice, closed at one seed, 78.01, not timed*
+
+The owner's call, on the recommendation of 2026-12-12: the slice was optional from the start ("the real 2D lasers matter more", 2026-11-26), and its seed 0 already answers what it was for.
+It reads 78.01% whole and 73.16% at stage 2 against the lasers' 75.58 / 71.64% at the same seed, a different sensor and label rule, so no ranking (the entry of 2026-12-11 below).
+No more seeds, and no speed of its own: it is the JRDB row's network on the JRDB row's grid; COMPARISON's cell says so and its What-is-left row is gone.
+The extraction (`extract_jrdb_knee.py`, the `knee-slice` partition, `memory/data-model.md`) stays, as does the slice on disk.
+
 ## DR-SPAAM retrained on DROW by its authors' recipe: 67.40% streaming, 65.94% windowed, one seed; row 135 closed (2026-12-12)
 
 *keywords: item 135, DR-SPAAM retrained on DROW, queue_drspaam_drow.py, drspaam_drow_recipe, 67.40, 65.94, --time-budget-h, --stream, --no-frame-cache, --resumable, paused, suspended, resumed after reboot, temporal reference on DROW*
