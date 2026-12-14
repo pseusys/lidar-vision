@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 5's plan settled: the residue first, every speed from one session, the sub-row seeds and the rule-based detector's removal designed (2026-12-14)
+
+*keywords: item 137, item 159, item 187, item 188, item 190, item 191, residue before phase 5, A49.a, A48.6, A32c, speed protocol, one matched session, stock CPU wheel, .venv-ort-dml, two interleaved rounds, every seed, balanced-stall-unscored, sixth-sense-window-tracker, pybind11 dropped, research only*
+
+**The owner's calls of the day**, each written into its `TODO.md` row:
+
+- Row 187's DROW whole detector with the range paste over seeds 1-4 launched on the owner's go.
+- Row 159, Li2Former retrained on DROW by its published recipe: agreed behind a probe, its stop conditions confirmed ("Agreed."): batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h; a smaller batch is never substituted silently.
+- Row 191, Sixth-Sense's network trained by its authors' released code on FROG, DROW and JRDB, agreed for phase 5.
+- Row 190, the rule-based detector: removed from the research code and docs only ("for now"); `deploy/` and the C++ library its nodes link stay, so the robot is unchanged.
+- FROG's adopted candidate caches stay ("Let's leave these caches then").
+- **The residue before phase 5** ("if possible"): A49.a and A48.6 take the host first after row 187's queue; A32c's port, whose cost was never measured, is the agent's first work after A49.a but does not hold phase 5's GPU queues back.
+
+**Row 188's queue, designed and approved** ("Good, plans approved"):
+- FROG `balanced` seeds 1-2 each train their own full stage 2 first, since only seed 0's exists.
+- DROW `balanced` takes the range paste at seeds 0-2, all three new, since seed 0's 75.91% is without it.
+- Sixth-Sense's two splits at seeds 0-2 with the memory trained on the full circle.
+  `balanced` is read as its main row; `geometry-balanced`, whose test is not all OptiTrack, inside the camera's window on the tracker's labels.
+- About 50 hours and 25 GB of caches.
+  It runs after row 187's queue, and its DROW arm comes back to the owner first if 187's seeds say the paste does not hold.
+
+**Row 190's removal, designed and approved**:
+- Gone: the Python wrapper, the pybind11 binding and the library's whole C++ build (`pip install ./library` compiles nothing), every research path that ran the detector, the comparison's column and its mentions in the docs.
+- Kept: the robot's nodes and the C++ library they link, with its author's credit and the algorithm's description in `memory/deployment.md`.
+- None of the robot's Python nodes imports the binding.
+
+**How every speed in the comparison table is measured** (the owner asked for it written down; `memory/interpreting-evaluation.md`, "The comparison table's speeds"):
+- One matched session, by hand on an idle host at Normal priority, once every network the table holds is trained -- so not before Li2Former's retrain and Sixth-Sense's network on the other datasets.
+- Every CPU row, TAKHeLiPeD's included, under PyTorch's stock CPU wheel (`.venv-ort-dml`).
+  Every GPU row under ROCm, except LFE's graphs, which run on DirectML.
+- Batch 1, 4 threads.
+  2,000 consecutive frames of the longest test recording, JRDB's whole 900, and windowed DR-SPAAM and Li2Former at 300.
+- Every seed's memory, two interleaved rounds of everything, the second reversed.
+  A cell is the median of its runs' medians, its p99 set against the laser's period.
+- The partial round of 2026-12-13 is a check on that session, not a cell.
+  Row 137 is folded into it.
+
+Written into `TODO.md` (the residue rows between phase 4 and phase 5; rows 137, 188 and 190), `docs/COMPARISON.md` (the speed rule, what is left), `memory/interpreting-evaluation.md`, `memory/commands.md` (the sweep's CPU interpreter) and `memory/performance-log.md` (its speed section superseded for the table).
+
 ## Housekeeping: idle scheduled tasks and DROW's geometry-balanced caches deleted; row 189 closed (2026-12-14)
 
 *keywords: item 189, housekeeping, Unregister-ScheduledTask, lidar_*, _densified_gb_, geometry-balanced caches, 4.28 GB, a71, a72, frog_freeze_rec kept*

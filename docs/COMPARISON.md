@@ -15,6 +15,8 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
   A third-party model is trained or scored at one seed, so it has none.
 - **Speed**: median milliseconds per frame, scan in and detections out, at batch 1, on the host described below.
   **CPU** on 4 threads, **GPU** on the RX 9060 XT; the CPU is the speed that counts (owner, 2026-10-19).
+  Every speed comes from **one matched session at the end of phase 5**, by hand on an idle host: two interleaved rounds, every seed, the CPU under PyTorch's stock CPU wheel and the GPU under ROCm (decided 2026-12-14; the full protocol is `memory/interpreting-evaluation.md`, "The comparison table's speeds").
+  The speeds in the table today come from earlier sessions, their CPU rows under `.venv`'s ROCm build, whose CPU matrix products ignore the thread cap; that session replaces every one of them.
   Only cells timed on this host compare with each other; a speed quoted from a paper was measured on other hardware and is never ranked against them.
 - **Marks**: a plain figure is measured here; an *italic* one is the authors' own and **not directly comparable**, for the reason its footnote gives; *pending* is phase-5 work, listed below the table; -- is a cell nobody plans to fill, with its reason.
 
@@ -41,13 +43,13 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^li2frog]: Li2Former has no FROG figure, published or measured. The `Li2FormerDetector` class timed here at 1,675 ms is this project's single-layer variant, not the authors' network, so it is not quoted as theirs.
 [^lfe]: The authors' released ONNX graphs scored here; the authors' own figure in brackets. LFE was published on FROG only.
 [^stb]: The authors' figure on their robot's CPU, an Intel i7-10700, at the full 720 rays.
-[^ss]: Sixth-Sense's model was released for its own dataset and is scored on Sixth-Sense only.
+[^ss]: Sixth-Sense's model was released for its own dataset and is scored on Sixth-Sense only so far; its authors' training code run on the other datasets is agreed for phase 5 (below).
 [^alg]: Prof. O. Aycard's rule-based detector returns detections without a confidence, so it has an F1 at its one operating point and no AP. It was scored on DROW and FROG only.
 [^paste]: Without the range paste. The paste is now a drop-in for DROW (2026-12-10); its five seeds of the whole detector are seed 0 (77.25%) and seeds 1-4, queued (`utils/queue_drow_paste_whole.py`). This cell takes their mean once they run.
 [^drowpub]: The authors' published weights scored here; the paper's figure in brackets. DR-SPAAM in its streaming form; which published row its released weights belong to, the paper's 70.3 or the repository's retrained 72.3, is not settled (`memory/performance-log.md`).
 [^drspaamre]: DR-SPAAM trained here on its authors' DROW recipe, the one DROW3 at `T=1` was retrained on here, with its own network and ten scans: one seed, 40 epochs, last weights, read in its streaming form (65.94% windowed); through the same pipeline it sits 1.7 pp under its released weights, where DROW3's retrain sits 3.4 pp under the 66.6% DR-SPAAM's paper gives it; ten scans and the attention add 4.2 pp over that retrain's 63.20% (`memory/performance-log.md`).
 [^dsp]: The third-party detectors were timed on FROG's 720 beams only. Their times on DROW's 450 and JRDB's 1,091 beams, CPU and GPU, are phase-5 work.
-[^li2drow]: The authors' network trained here under a recipe that was not theirs read 48.1%; retraining it under their published recipe is proposed for phase 5, not yet agreed. Their paper's figure in brackets.
+[^li2drow]: The authors' network trained here under a recipe that was not theirs read 48.1%; retraining it under their published recipe is agreed for phase 5, behind a probe of its memory and time. Their paper's figure in brackets.
 [^lfedrow]: LFE trained on DROW by its authors' own code as released, one seed, its result left as it is. Their test scripts' detections are scored here as `evaluate.py` scores LFE; their own matching gives the same AP within 0.7 pp. Train / test 1.55 (PPN) and 1.77 (Peaks), where the released weights hold 1.13 and 1.10 on FROG, our adopted stage 2 1.70 on DROW and DROW3's cutout 1.05 (`memory/performance-log.md`). The authors published no DROW figure.
 [^same]: The same network as the row above on the same sensor, so its speed should match the row's; it is timed all the same, since the decode's cost follows the candidates.
 [^jrdbdrow]: DROW3 at `T=1` trained here on DR-SPAAM's JRDB recipe, one seed, read on the same test labels as this project's row.
@@ -62,12 +64,12 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| DROW `official`, ours | the range paste's whole detector, seeds 1-4 (built, waiting on the owner's go) | ~30 h |
-| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced` and DROW `balanced`; three seeds of the full-circle memory on Sixth-Sense `balanced` and `geometry-balanced` | ~15 + ~13 + ~10 h |
-| every sub-row's speed, ours | one matched CPU and GPU sweep beside the rows' | ~2 h |
-| Li2Former on DROW | retrained under its published recipe: proposed, not agreed | training not measured |
+| DROW `official`, ours | the range paste's whole detector, seeds 1-4 (running since 2026-12-14) | ~30 h |
+| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced`, each on its own stage 2; DROW `balanced` with the range paste at seeds 0-2, since seed 0's 75.91 is without it; three seeds of the full-circle memory on Sixth-Sense `balanced` (read as its row) and `geometry-balanced` (inside the camera's window, on the tracker's labels) -- one queue after the paste's DROW seeds (agreed 2026-12-14) | ~15 + ~23 + ~12 h |
+| every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row (`memory/interpreting-evaluation.md`) | ~5-6 h |
+| Li2Former on DROW | retrained under its published recipe, agreed 2026-12-14 behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h | training not measured |
+| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14) | ~1 day of work, training small |
 | DROW3 on FROG | its cutout retrained on FROG | ~half a day of work, training not measured |
-| third-party speed off FROG | every third-party detector timed on DROW's and JRDB's scans, CPU and GPU, DR-SPAAM streaming | ~3-4 h |
 
 ## The host
 

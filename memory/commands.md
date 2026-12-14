@@ -199,13 +199,16 @@ cd utils
 $s2 = "../checkpoints_three_horizon/a69_no_aggregator_s0/step2_calibration.averaged.pth"
 foreach ($r in 1..3) { foreach ($a in @("dim128:a70_baseline_s0", "dim64:a71_dim64_s0")) {
   $n, $d = $a -split ":"
-  .\..\.venv\Scripts\python.exe tracking_baselines.py latency --device cpu --threads 4 `
+  .\..\.venv-ort-dml\Scripts\python.exe tracking_baselines.py latency --device cpu --threads 4 `
     --stage2 $s2 --memory "../checkpoints_three_horizon/$d/step3a_object_memory.best.pth" `
     --out "../results/lat_${n}_r${r}"
 } }
 ```
 
-**Four things make it valid, and dropping any one invalidates it.** The arms must be **interleaved within one
+**Five things make it valid, and dropping any one invalidates it.** The CPU rows run under **PyTorch's stock CPU wheel**
+(`.venv-ort-dml`), never `.venv`, whose ROCm build does its CPU matrix products on an OpenBLAS that ignores `--threads`
+(`gotchas.md`; decided 2026-12-14, the comparison table's whole protocol in `interpreting-evaluation.md`).
+The arms must be **interleaved within one
 session**, because rows from different sessions drift ~3% and that is how the wrong `gru_cpu` row (23.87 ms
 against a true 20.57) was produced. The host must be **idle** -- do not run the sweep while anything trains, and do
 not run anything else while the sweep runs. Each run needs **its own `--out`**, because the tool names its file

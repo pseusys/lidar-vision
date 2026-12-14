@@ -120,6 +120,49 @@ the same session**, and a sequential queue runs every job in its own session by 
   The Hungarian arm's three rounds agreed to 0.01 ms on the means, which is what made a 0.10 ms memory difference readable as
   noise rather than signal.
 
+## The comparison table's speeds: one session, one CPU build, every cell (decided 2026-12-14)
+
+**Every speed in `docs/COMPARISON.md` comes from one matched session, run by hand once every network it times is trained.**
+The two sections around this one say why a session matters: a latency row compares only with rows measured beside it, and a queue runs every job in a session of its own.
+A third reason surfaced on 2026-12-13 (`gotchas.md`): `.venv`'s ROCm build of torch does its CPU matrix products on a generic-target OpenBLAS that ignores the thread cap, so a CPU row timed there measures the build as much as the detector.
+That day's queue read DROW3 on FROG at 447 ms against 318-321 by hand on an idle host, and streaming DR-SPAAM at 338 ms on 10.5 cores against 175.5 on 4 under PyTorch's stock CPU wheel; TAKHeLiPeD read 19.94 against 12.23.
+
+**When.**
+After the last network the table holds is trained: this project's further seeds on its own splits, Li2Former's retrain on DROW, and Sixth-Sense's network on the other datasets.
+Nothing is timed before then, so no cell ever needs a second session.
+A timing from an earlier session, the partial round of 2026-12-13 included, is a check on this one and never a cell.
+
+**The host.**
+Idle, and the sweep started by hand from a terminal at Normal priority, never from a queue or the Task Scheduler, whose tasks run at BelowNormal.
+No training, no queue and no other Python process; Steam and Edge closed; VS Code's C/C++ extension not indexing.
+Each step logs the host's CPU load, averaged over three seconds, just before it starts, and a step that started with the host more than 10% busy is run again at the end of its round.
+
+**The builds.**
+
+- **CPU rows**, every detector's including TAKHeLiPeD's: PyTorch's stock CPU wheel in `.venv-ort-dml` (torch 2.9.1+cpu, MKL with Intel's OpenMP, both of which follow `--threads 4`), and onnxruntime's CPU provider for the LFE graphs.
+- **GPU rows**: torch's detectors under `.venv`'s ROCm build on the RX 9060 XT, synchronised around every timed phase; the LFE graphs through onnxruntime's DirectML provider in `.venv-ort-dml`; Sixth-Sense's released model on ROCm.
+
+**What one run times.**
+Scan in, detections out, at batch 1, every run on 4 threads, the GPU runs' host side included.
+The test split's longest recording, its scans in order: 2,000 consecutive frames on FROG, DROW and Sixth-Sense, and on JRDB its longest test recording whole, 900 timed frames.
+Windowed DR-SPAAM and Li2Former run 300 frames a round: they are 20 to 100 times over every frame budget, so a closer figure would decide nothing.
+Untimed first: 5 frames on the CPU and 20 on the GPU for `cpu_latency.py`, 1 and 20 for Sixth-Sense's released model, and the first frame on either device for `tracking_baselines.py latency`.
+Each frame's phases are added before any percentile is taken.
+
+**Which runs.**
+
+- **TAKHeLiPeD**: every seed's memory on every row and sub-row, as phase 4 timed them, each with its own `--out` (`tracking_baselines.py latency`); Sixth-Sense on the wrapped circle, the view it is deployed in.
+- **Third-party detectors**: every detector with a cell on the dataset, on its own scans (`cpu_latency.py --dataset <d> --device cpu|gpu`), and Sixth-Sense's released model (`sixth_sense_baseline.py --latency 2000`).
+- **Two rounds of everything**: the CPU's two, then the GPU's and DirectML's two, each second round in the reverse order of its first, so a drift through the session shows up as rounds that disagree rather than as one detector's bias.
+
+**What a cell reports.**
+The median over its runs' medians, every seed and both rounds of the row; the p99 the same way, set against the laser's period: FROG 25 ms, DROW 78.7, JRDB 66.7, Sixth-Sense 100.
+The phases are reported beside the total wherever a detector has them.
+Where a row's two rounds disagree by more than 5%, that row gets a third round at the end of the session, and its cell is the median over all its runs.
+
+**The smoke.**
+Before the session, 20 frames of every run in both builds, on real scans; no smoke figure is kept.
+
 ## The architecture search was not exhaustive, and the write-up must say so (owner's call, 2026-10-23)
 
 **Every "we tested X and it did not help" in this project means one arm at one seed, judged against a 1.32 pp

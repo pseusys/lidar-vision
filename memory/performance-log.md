@@ -1331,6 +1331,9 @@ The `gap` rows are ours to fill and are **not** fillable by pointing our current
 
 ## Speed — ms/frame on this host, one protocol
 
+**Superseded for the comparison table by the protocol of 2026-12-14** (`interpreting-evaluation.md`, "The comparison table's speeds"): one matched session at the end of phase 5, every CPU row under PyTorch's stock CPU wheel.
+The CPU rows below predate it and were timed under `.venv`'s torch, which by 2026-12-13 did its CPU matrix products on an OpenBLAS that ignores the thread cap (`gotchas.md`); they stand as this section's history and not as cells.
+
 **Re-measured 2026-10-11 under one protocol** (`utils/cpu_latency.py`). That is the point of this table
 rather than a detail of it: the rows below it were produced by **two different scripts**, on synthetic input, at an unstated
 thread count and with no percentile, so they could not be compared with each other — the one thing a speed table exists to
