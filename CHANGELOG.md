@@ -38,6 +38,16 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Housekeeping: idle scheduled tasks and DROW's geometry-balanced caches deleted; row 189 closed (2026-12-14)
+
+*keywords: item 189, housekeeping, Unregister-ScheduledTask, lidar_*, _densified_gb_, geometry-balanced caches, 4.28 GB, a71, a72, frog_freeze_rec kept*
+
+On the owner's call ("Let's schedule the housekeeping"), with each deletion approved at its own prompt.
+The 37 `lidar_*` scheduled tasks of finished chains were unregistered; only the live chain's `lidar_187_whole` stays.
+DROW's four `geometry-balanced` candidate caches (`*_densified_gb_*`, 4.28 GB) were deleted, superseded by DROW's `balanced` partition; C: went from 55 to 59 GB free.
+FROG's `a71`/`a72`/`frog_freeze_rec*` caches (12.8 GB) were **kept**: they are the adopted FROG stage 2's and its folds', not superseded, and rebuilding them costs hours of decoding.
+The project stays over its 100 GB budget; the large remainder is the 54 GB of datasets.
+
 ## JRDB's knee-height slice closed at one seed; row 160 closed (2026-12-13)
 
 *keywords: item 160, knee-slice, closed at one seed, 78.01, not timed*
