@@ -513,7 +513,7 @@ split being discussed.
 * **It makes DROW's missing-return marker self-cancelling.** DROW holds no non-finite and no non-positive
   reading in any split; a missing return is a finite value at the sensor limit, 29.96-29.99 m. At a 29.99 m
   limit `sanitize_ranges` maps the 29.99 marker onto "nothing within range" and `voting_beams` lets no such
-  beam cast a vote, so no `missing_return_m` rewrite is owed the way FROG's `+inf`/61.0 needs one.
+  beam cast a vote, so no missing-return rewrite is owed the way FROG's `+inf`/61.0 needs one.
 * **It puts three times FROG's scale into stage 2 at initialisation.** `beam_features` emits metres and
   `ConvNeXtBlock` carries its input forward on an un-normalised residual path. On 256 real annotated frames at
   the adopted widths and a fixed seed, the initial logit spread rises from sd 0.167 (FROG at 10 m) to 0.301,

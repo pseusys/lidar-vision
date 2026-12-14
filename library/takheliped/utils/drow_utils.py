@@ -12,7 +12,7 @@ from scipy.ndimage import maximum_filter
 from scipy.spatial.distance import cdist
 from scipy.optimize import linear_sum_assignment
 
-from numpy import stack, zeros, arctan, arctan2, square, add, sin, cos, logical_not, concatenate, linspace, sum, mean, argmin, argsort, array, asarray, diff, where, full_like, arange, clip, unique, radians, float32, float64, int64, uint32, nan, c_, r_
+from numpy import stack, zeros, arctan, arctan2, square, add, sin, cos, logical_not, concatenate, linspace, sum, mean, argmin, argsort, array, asarray, diff, where, full_like, arange, clip, unique, radians, float32, float64, int64, uint32, nan, isfinite, c_, r_
 from numpy.typing import NDArray
 
 from cv2 import GaussianBlur
@@ -22,6 +22,21 @@ laser_increment = radians(0.5)
 laser_FoV = (laser_measures - 1) * laser_increment
 laser_minimum = -laser_FoV * 0.5
 laser_maximum = laser_FoV * 0.5
+
+#: The rewrite every baseline number here was measured with: a non-finite reading read as 10 m, FROG's annotation limit.
+LEGACY_MISSING_RETURN_M = 10.0
+
+
+def legacy_missing_returns(dataset, missing_return_m: float = LEGACY_MISSING_RETURN_M):
+    """Every non-finite reading of every sequence in `dataset.scans` rewritten to `missing_return_m`, in place; returns `dataset`.
+
+    The baselines' preprocessing, applied where their harness loads FROG, ahead of both the cutouts and the training labels,
+    which read the same scans. The loader hands back raw readings, which the three-horizon detector sanitises itself. A
+    finite no-return encoding is left alone: FROG's train/val file writes one as 61.0 m (`memory/noise-structure.md`).
+    """
+    for scans in dataset.scans:
+        scans[~isfinite(scans)] = missing_return_m
+    return dataset
 
 
 def cutout(scans, odoms, number, win_sz=1.66, thresh_dist=1, nsamp=48, UNK=29.99, laserIncrement=laser_increment):

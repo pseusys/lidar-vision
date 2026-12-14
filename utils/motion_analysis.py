@@ -51,6 +51,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.utils.drow_utils import frame_period_s, project_cartesian_from_polar
 from scipy.optimize import linear_sum_assignment
@@ -180,8 +181,8 @@ def _load(args):
         # 2.5 m/s so trajectories survive; a FROG-sized gate would shatter them.
         gate = max(args.gate_speed * (5.0 / hz), args.gate_floor)
         return ds, hz, gate, "DROW (care facility, 450 beams)"
-    ds = FROG_Dataset(split=args.split, mode="balanced",
-                      auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split=args.split, mode="balanced",
+                                             auto_download=False, verbose=False))
     hz = 1.0 / frame_period_s(ds.scan_time)
     gate = max(args.gate_speed / hz, args.gate_floor)
     return ds, hz, gate, "FROG (museum, 720 beams)"
@@ -237,8 +238,8 @@ def phantoms(args):
     and gives the other half of the comparison a method would have to exploit.
     FROG only: it needs a split known to contain no people.
     """
-    ds = FROG_Dataset(split="test", mode="transferred",
-                      auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="transferred",
+                                             auto_download=False, verbose=False))
     hz = 1.0 / frame_period_s(ds.scan_time)
     angles = frog_laser_angles(720)
     for name, make in (("LFE-Peaks", lambda: LFEPeaksDetector()),

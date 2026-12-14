@@ -52,6 +52,15 @@ _PERSON_RADIUS   = 0.4    # metres — assumed person half-width. Confirmed agai
 _TRAINED_N_BEAMS = 720    # beam count the ONNX models were trained on
 
 
+def _fill_missing(scan: np.ndarray, far: float) -> np.ndarray:
+    """Every non-finite reading read as `far`, the range limit the graph was trained with: no return, nothing there.
+
+    LFE's own preprocessing, so it reads a raw scan as it read the baselines' rewritten one: FROG's limit is the 10 m every
+    FROG baseline number was measured with, and FROG writes no return as an infinity (`memory/noise-structure.md`).
+    """
+    return np.where(np.isfinite(scan), scan, far).astype(scan.dtype, copy=False)
+
+
 def _normalize_scan(scan: np.ndarray, far: float = _SCAN_FAR) -> np.ndarray:
     """
     Normalise raw range values to [0, 1].
@@ -281,7 +290,7 @@ class LFEPeaksDetector:
         """
         from scipy.signal import find_peaks
 
-        scan_p, angles_p = _resample_to_trained(scan, angles, self._trained_angles)
+        scan_p, angles_p = _resample_to_trained(_fill_missing(scan, self._scan_far), angles, self._trained_angles)
         norm   = _normalize_scan(scan_p, self._scan_far)
 
         # ONNX models expect (batch, steps, channels) — Keras Conv1D layout
@@ -405,7 +414,7 @@ class LFEPPNDetector:
         -------
         list of (confidence, x, y) in robot-frame Cartesian coordinates
         """
-        scan_p, angles_p = _resample_to_trained(scan, angles, self._trained_angles)
+        scan_p, angles_p = _resample_to_trained(_fill_missing(scan, self._scan_far), angles, self._trained_angles)
         norm   = _normalize_scan(scan_p, self._scan_far)
 
         inp = norm.reshape(1, len(angles_p), 1)

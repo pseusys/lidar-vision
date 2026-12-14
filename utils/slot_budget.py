@@ -275,12 +275,13 @@ def collect_candidates(name, cache_dir, floor, top_p):
         return pickle.loads(f.read_bytes())
 
     from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+    from takheliped.utils.drow_utils import legacy_missing_returns
     from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 
     det = (LFEPeaksDetector(peak_height=floor) if name == "lfe-peaks"
            else LFEPPNDetector(score_thresh=floor))
-    ds = FROG_Dataset(split="test", mode="official", auto_download=False,
-                      verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="official", auto_download=False,
+                                             verbose=False))
     angles = frog_laser_angles(720)
     seqs = []
     for s in range(len(ds.det_id)):

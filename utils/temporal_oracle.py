@@ -60,6 +60,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.utils.drow_utils import frame_period_s, project_cartesian_from_polar
 from motion_analysis import build_tracks, to_world
@@ -81,7 +82,7 @@ def _detect_xy(det, scan, angles, thresh):
 
 def recall_oracle(args):
     """How many missed people sit on a trajectory that was detected elsewhere?"""
-    ds = FROG_Dataset(split="test", mode="balanced", auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="balanced", auto_download=False, verbose=False))
     det = _detector(args.detector)
     angles = frog_laser_angles(720)
 
@@ -174,8 +175,8 @@ def recall_oracle(args):
 
 def precision_oracle(args):
     """How many phantoms sit on short trajectories a perfect model would reject?"""
-    ds = FROG_Dataset(split="test", mode="transferred",
-                      auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="transferred",
+                                             auto_download=False, verbose=False))
     det = _detector(args.detector)
     angles = frog_laser_angles(720)
     hz = 1.0 / frame_period_s(ds.scan_time)

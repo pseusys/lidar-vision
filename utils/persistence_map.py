@@ -40,6 +40,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.utils.drow_utils import frame_period_s, project_cartesian_from_polar
 
@@ -178,7 +179,7 @@ def collect(name, mode, stride, thresh):
     Everything downstream is a sweep over the map's two knobs, so the detector
     runs once and the grid is free -- the pattern the rest of `utils/` uses.
     """
-    ds = FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False))
     det = _detector(name)
     angles = frog_laser_angles(720)
 
@@ -244,7 +245,7 @@ def background_pass(name, mode, thresh, cell, radius, seqs):
     map is queried *before* the current frame is observed, so a detection is
     judged against the past and not against itself.
     """
-    ds = FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False))
     angles = frog_laser_angles(720).astype(np.float64)
     sin_a, cos_a = -np.sin(angles), np.cos(angles)
     spans = spans_frames(1.0 / frame_period_s(ds.scan_time))
