@@ -94,13 +94,13 @@ lidar-vision/
 ├── docs/*.temp.md              ← temporary docs: the working view of a concept still being refined, deleted when it settles (memory/dos-and-donts.md)
 ├── deploy/conf.env             ← ROS runtime config, committed — no secrets in this project
 │
-├── library/                    ← the `takheliped` Python/C++ package
+├── library/                    ← the `takheliped` Python package, and the robot's C++ library
 │   ├── takheliped/
-│   │   ├── detectors/          ← nine detector implementations — memory/detector-architectures.md
+│   │   ├── detectors/          ← eight detector implementations — memory/detector-architectures.md
 │   │   ├── datasets/           ← DROW_Dataset, FROG_Dataset, JRDB_Dataset, LiveDataset — memory/data-model.md
 │   │   ├── utils/              ← preprocessing, odometry estimation, tracking, torch device selection
 │   │   └── include/            ← gitignored: datasets + bundled weights, downloaded on first install
-│   ├── cpp_core/                ← C++ AlgorithmicDetector (prof. O. Aycard's algorithm — credit him) + pybind11 binding
+│   ├── cpp_core/                ← C++ library the ROS nodes link: point and cluster code + prof. O. Aycard's rule-based detector (credit him), robot only
 │   └── setup.py                 ← downloads datasets/weights the first time include/ is missing
 │
 ├── utils/                       ← train.py, evaluate.py, render_video.py, one-off research scripts
@@ -208,5 +208,5 @@ Use `->` instead of `→`, plain words instead of check marks.
 Check whether CUDA/ROCm is available first; if only DirectML is, and it crashes once, say so and move on rather than iterating blindly.
 
 **I5. Use `.venv/Scripts/python.exe` directly (or activate `.venv`) — do not run bare `python3` or `make venv`/`make test` and assume they work.**
-*Because:* on this machine `python3` resolves to the Windows Store's install stub, not a real interpreter, so `make venv`'s `python3 -m venv venv` does not create a usable environment — the actual working interpreter was created by hand as `.venv` (Python 3.12, required for ABI compatibility with the prebuilt C++ extension, see `memory/gotchas.md`).
+*Because:* on this machine `python3` resolves to the Windows Store's install stub, not a real interpreter, so `make venv`'s `python3 -m venv venv` does not create a usable environment — the actual working interpreter was created by hand as `.venv` (Python 3.12, the only version the ROCm wheels are built for, see `memory/gotchas.md`).
 Fixing the Makefile itself is queued in `TODO.md`; until then, the manual venv is the source of truth.

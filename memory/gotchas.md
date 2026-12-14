@@ -1,6 +1,6 @@
 # Gotchas
 
-*keywords:* averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, ABI mismatch, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL
+*keywords:* averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, cp312-only wheels, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL
 
 Platform and environment traps that have cost real debugging time.
 
@@ -115,10 +115,8 @@ Platform and environment traps that have cost real debugging time.
   Windows' default console codepage is cp1252, not UTF-8; a `→`, `✓`, or similar in a `print()` crashes mid-run, sometimes after the expensive part of the operation already succeeded (see `AGENTS.md` I3) — use ASCII (`->`, plain words) in anything printed here.
 - **`python3` resolves to the Windows Store's "install Python" stub on this machine, not a real interpreter.**
   `make venv` / `make test` invoke it and will not create a usable environment here — use `.venv/Scripts/python.exe` directly (see `AGENTS.md` I5); fixing the Makefile is tracked in `TODO.md`.
-- **`ModuleNotFoundError: No module named 'takheliped.cpp_binding'`.**
-  The pybind11 C++ extension did not build — re-run `pip install -e ./library` (builds it via `Pybind11Extension` in `library/setup.py`) or `make build-lib` from the repo root.
-- **A Python version newer than 3.12 breaks the prebuilt C++ extension with an ABI mismatch.**
-  The bundled `.pyd`/`.so` is built against CPython 3.12's ABI; a 3.13/3.14 interpreter loads it and fails confusingly rather than refusing cleanly — always use a 3.12 interpreter (`.venv`) for this project.
+- **A Python version other than 3.12 cannot build `.venv`.**
+  Every ROCm and PyTorch wheel in `requirements.txt` is cp312-only, and pip reports it as "is not a supported wheel on this platform"; a bare `python` here is 3.14, so create and use a 3.12 interpreter (`.venv`) for this project.
 - **One process gets ~10.7 GB of the RX 9060 XT's 16 GB under ROCm on Windows.**
   Measured 2026-09-14 by allocating 256 MB blocks until failure: 10.75 GiB succeeded, then `HIP out of memory` with the driver still reporting 5.02 GiB free.
   A killed process's VRAM is also released lazily, so a run started straight after one can fail far below that; size batches for ~8 GB and do not overlap GPU jobs.

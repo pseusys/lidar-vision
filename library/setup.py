@@ -3,7 +3,6 @@ from urllib.request import urlretrieve
 from zipfile import ZipFile
 from setuptools import setup
 
-from pybind11.setup_helpers import Pybind11Extension, build_ext
 
 VERSION = "0.0.1"
 DROW_DATA       = "https://github.com/VisualComputingInstitute/DROW/releases/download/v2/DROWv2-data.zip"
@@ -23,16 +22,6 @@ SIXTH_SENSE_DATA = ("https://zenodo.org/records/14936069/files/"
                     "sixth_sense_indoor_human_spatial_awareness_dataset.zip?download=1")
 SIXTH_SENSE_COMMIT = "9212d5e0a25166240256754f92648bbd22dc4360"
 SIXTH_SENSE_SOURCE = f"https://github.com/idsia-robotics/sixth_sense_lhpe/archive/{SIXTH_SENSE_COMMIT}.zip"
-
-ext_modules = [
-    Pybind11Extension(
-        "takheliped.cpp_binding",
-        sources=[str(file) for file in Path("cpp_core/sources").glob("*.cpp")],
-        include_dirs=[str(Path("cpp_core/include/takheliped"))],
-        define_macros=[("VERSION_INFO", VERSION)],
-    ),
-]
-
 
 
 include_dir = Path("takheliped/include")
@@ -86,7 +75,4 @@ if not sixth_sense_dir.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(name))
 
-setup(
-    ext_modules=ext_modules,
-    cmdclass={"build_ext": build_ext},
-)
+setup()

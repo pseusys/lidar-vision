@@ -1,7 +1,7 @@
 # Training environment on AMD ROCm for Windows (TODO.md A43; CHANGELOG.md 2026-09-14).
 #
-# Target: Windows 11, AMD Radeon RX 9060 XT, Python 3.12 (required both by the
-# ROCm wheels and by the prebuilt C++ extension, memory/gotchas.md), AMD
+# Target: Windows 11, AMD Radeon RX 9060 XT, Python 3.12 (required by the ROCm
+# wheels, memory/gotchas.md), AMD
 # Adrenalin driver 26.2.2 (required by AMD for the 7.2.1 PyTorch release).
 # Source: AMD's "Install PyTorch on Windows" and Windows support matrix pages,
 # ROCm 7.2.1 / PyTorch 2.9.1.
@@ -37,7 +37,7 @@ rocm @ https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm-7.2.1.tar.gz
 torch @ https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl
 torchvision @ https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torchvision-0.24.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl
 
-# --- this project's library (builds the pybind11 extension) -----------------
+# --- this project's library (pure Python, nothing compiled) -----------------
 # The first install downloads ~2 GB of datasets and weights only if
 # library/takheliped/include/ is missing; it already exists in this checkout.
 # Its pyproject.toml asks for torch~=2.0 and numpy~=1.24, which the pins here

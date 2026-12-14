@@ -62,7 +62,7 @@ def test_lfe_on_frog_is_re_timed_at_the_protocols_four_threads():
 @pytest.mark.parametrize("dataset, device, wanted", [
     ("frog", "cpu", {"drow", "drspaam", "drspaam_stream", "lfe_peaks", "lfe_ppn"}),
     ("frog", "gpu", {"drow", "drspaam", "drspaam_stream", "lfe_peaks", "lfe_ppn"}),
-    ("drow", "cpu", {"algorithmic", "lfe_peaks", "lfe_ppn", "drow", "drspaam", "drspaam_stream"}),
+    ("drow", "cpu", {"lfe_peaks", "lfe_ppn", "drow", "drspaam", "drspaam_stream"}),
     ("drow", "gpu", {"lfe_peaks", "lfe_ppn", "drow", "drspaam", "drspaam_stream"}),
     ("jrdb", "cpu", {"drow", "drspaam", "drspaam_stream"}),
     ("jrdb", "gpu", {"drow", "drspaam", "drspaam_stream"}),

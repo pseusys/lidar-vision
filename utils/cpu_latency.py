@@ -15,7 +15,7 @@ three phases a deployment pays for separately:
     network      the forward pass -- on the GPU, moving the input there and the outputs back
     decode       turning per-beam scores and votes into detections (DROW's vote grid, as `evaluate.py` uses)
 
-A detector whose released form does all three inside one call -- the two LFE ONNX graphs, and the C++ `AlgorithmicDetector` --
+A detector whose released form does all three inside one call -- the two LFE ONNX graphs --
 is timed as one phase and its row says so. Each row carries the median, the 99th percentile and the share of the laser's
 real frame period: FROG's **25 ms** (the stamped median said 26.2 Hz and made every budget 1.53x too generous), DROW's
 78.7 ms, JRDB's 66.7 ms.
@@ -69,13 +69,11 @@ FRAMES = dict(frog=2000, drow=2000, jrdb=900)
 WARMUP = dict(cpu=5, gpu=20)
 HEATMAP_HEIGHT, HEATMAP_DISTANCE = 0.3, 5      # `evaluate_auc`'s own peak rule for a heatmap head
 V2D = dict(blur_sigma=2.0, blur_win=11, bin_size=0.1, vote_collect_radius=0.5, min_thresh=1e-3)   # its vote-grid settings
-SELF_CONTAINED = ("algorithmic", "lfe_peaks", "lfe_ppn")    # released forms that preprocess, run and decode in one call
-ONNX = ("lfe_peaks", "lfe_ppn")                             # run by onnxruntime, not torch
-CPU_ONLY = ("algorithmic",)                                 # a C++ rule, with no GPU form
+ONNX = ("lfe_peaks", "lfe_ppn")         # run by onnxruntime, not torch: released forms that preprocess, run and decode in one call
 TENSOR_IN = ("li2former",)      # the one detector whose `forward_one` takes a tensor; the rest take numpy and refuse one
-ORDER = ("algorithmic", "lfe_peaks", "lfe_ppn", "spacetime_cnn", "drow", "drspaam_stream", "drspaam", "li2former")
+ORDER = ("lfe_peaks", "lfe_ppn", "spacetime_cnn", "drow", "drspaam_stream", "drspaam", "li2former")
 #: What each dataset's table times: the detectors with a cell on it in `docs/COMPARISON.md`.
-TABLES = dict(frog=ORDER, drow=("algorithmic", "lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"),
+TABLES = dict(frog=ORDER, drow=("lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"),
               jrdb=("drow", "drspaam_stream", "drspaam"))
 PROVIDERS = dict(cpu="CPUExecutionProvider", gpu="DmlExecutionProvider")
 TAKHELIPED_LATENCY = REPO / "checkpoints_three_horizon" / "a61" / "latency_cpu_t4.json"
@@ -115,13 +113,11 @@ def per_frame_total(timings: Dict[str, Sequence[float]], period_ms: float) -> Di
     return summarise([sum(frame) for frame in zip(*columns)], period_ms)
 
 
-def refuse(detectors: Sequence[str], dataset: str, device: str) -> None:
-    """Stop before anything runs if a detector has no cell on this dataset, or no form on this device."""
+def refuse(detectors: Sequence[str], dataset: str) -> None:
+    """Stop before anything runs if a detector has no cell on this dataset."""
     for name in detectors:
         if name not in TABLES[dataset]:
             raise ValueError(f"{name} has no cell on {dataset}; its table times {', '.join(TABLES[dataset])}")
-        if device == "gpu" and name in CPU_ONLY:
-            raise ValueError(f"{name} runs on the CPU alone")
 
 
 def default_out(dataset: str, device: str, threads: int) -> Path:
@@ -228,15 +224,11 @@ def time_detector(name: str, dataset: str, device: str, frames: int, threads: in
     def history(index, size):
         return ds.get_scan(sequence, index, size, dtime=1)
 
-    if name in SELF_CONTAINED:
+    if name in ONNX:
         def step(index):
-            # `AlgorithmicDetector` takes one scan and that scan's pose, as `forward_all` calls it; the ONNX detectors take
-            # the scan and the laser's angles. Passing either the wrong shape crashes the C++ extension outright.
+            # The ONNX detectors take the scan and the laser's angles, and do the rest inside the one call.
             start = time.perf_counter()
-            if hasattr(net, "detect"):
-                net.detect(scans[index], angles)
-            else:
-                net.forward_one(np.asarray(scans[index], np.float64), np.asarray(ds.odoms[sequence][index]["xya"], np.float64))
+            net.detect(scans[index], angles)
             return dict(network=1000 * (time.perf_counter() - start))
     elif name == "drspaam_stream":
         def prepare(index):
@@ -352,7 +344,7 @@ def total_of(row: Dict) -> Dict[str, Optional[float]]:
     return row.get("total") or dict(median=None, p99=None, budget_p99=None)
 
 
-DISPLAY = dict(algorithmic="AlgorithmicDetector *(rule-based, C++)*", lfe_peaks="LFE-Peaks", lfe_ppn="LFE-PPN",
+DISPLAY = dict(lfe_peaks="LFE-Peaks", lfe_ppn="LFE-PPN",
                spacetime_cnn="SpaceTimeCNN", drow="DrowDetector (DROW3)",
                drspaam="DrSpaamDetector (DR-SPAAM), windowed", drspaam_stream="DrSpaamDetector (DR-SPAAM), streaming",
                li2former="Li2FormerDetector", takheliped="**TAKHeLiPeD**, whole detector")
@@ -412,8 +404,8 @@ def main() -> None:
     args = ap.parse_args()
 
     frames = args.frames or FRAMES[args.dataset]
-    detectors = args.detectors or [n for n in TABLES[args.dataset] if not (args.device == "gpu" and n in CPU_ONLY)]
-    refuse(detectors, args.dataset, args.device)
+    detectors = args.detectors or list(TABLES[args.dataset])
+    refuse(detectors, args.dataset)
     out = args.out or default_out(args.dataset, args.device, args.threads)
     rows = load_rows(out)
     queue = pending(detectors, rows, args.redo)

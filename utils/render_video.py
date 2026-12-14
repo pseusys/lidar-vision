@@ -7,7 +7,6 @@ Each frame shows:
   * GT wheelchair (wc)       -- orange circles
   * GT walker (wa)           -- purple circles
   * GT person (wp)           -- green circles
-  * AlgorithmicDetector      -- red triangles       (on by default)
   * Any trained NN detector  -- coloured circles,
                                radius proportional to agnostic confidence
                                (enabled per detector via CLI flags)
@@ -21,7 +20,7 @@ Output formats
 
 Usage
 -----
-  # FROG test set, algorithmic only, MP4
+  # FROG test set, the scan and its ground truth only, MP4
   python render_video.py --dataset frog
 
   # Add a trained DR-SPAAM detector
@@ -31,9 +30,6 @@ Usage
   python render_video.py --dataset frog \\
       --drspaam  weights_drspaam_frog.pth \\
       --spacetime-cnn weights_spacetime_cnn_frog.pth
-
-  # Disable the algorithmic detector, use only NN
-  python render_video.py --no-algo --drow weights_drow.pth
 
   # DROW dataset, single sequence, GIF output
   python render_video.py --dataset drow --seq 0 --format gif
@@ -61,10 +57,9 @@ from matplotlib.lines import Line2D
 plt.style.use("ggplot")
 
 sys.path.insert(0, str(Path(__file__).parent))
-from takheliped.detectors import AlgorithmicDetector
 from takheliped.utils.drow_utils import (
     laser_angles, laser_minimum, laser_maximum, laser_increment,
-    project_cartesian_from_polar, standard_cartesian_to_project_cartesian, votes_to_detections,
+    project_cartesian_from_polar, votes_to_detections,
     cutout, raw_scan, _win2global,
 )
 import torch
@@ -135,27 +130,6 @@ def _setup(args):
     print(f"  Scan rate: {cfg.scan_rate} Hz  |  annotation density: "
           f"{ann_density:.1%}  ->  native ~{cfg.native_fps} fps")
     return dataset, cfg
-
-
-# ---------------------------------------------------------------------------
-# AlgorithmicDetector runner (stateful: one instance per sequence)
-# ---------------------------------------------------------------------------
-
-class _AlgoRunner:
-    """Wraps AlgorithmicDetector with per-sequence state reset."""
-    def __init__(self):
-        self._instances = {}    # seq -> AlgorithmicDetector
-
-    def __call__(self, dataset, seq, det):
-        if seq not in self._instances:
-            self._instances[seq] = AlgorithmicDetector(verbose=False)
-        algo = self._instances[seq]
-        iscan = dataset.idet2iscan[seq][det]
-        scans_hist, odoms_hist = dataset.get_scan(seq, iscan, algo.time_frame)
-        result = np.array(algo.forward_one(scans_hist[-1], odoms_hist[-1]["xya"]))
-        if result.size > 0:
-            result = np.column_stack(standard_cartesian_to_project_cartesian(result[:, 0], result[:, 1]))
-        return result.reshape(-1, 2) if result.ndim == 1 and result.size > 0 else result
 
 
 # ---------------------------------------------------------------------------
@@ -232,7 +206,7 @@ def _render_frame(fig, ax, dataset, cfg, seq, det,
     """
     Draw one annotated frame onto *ax* and return the figure as an RGB array.
 
-    detectors : list of (label, color, runner_fn, is_algo)
+    detectors : list of (label, color, runner_fn)
     """
     ax.cla()
     ax.set_aspect("equal")
@@ -274,25 +248,18 @@ def _render_frame(fig, ax, dataset, cfg, seq, det,
 
     # --- detections ---
     det_counts = {}
-    for label, color, runner, is_algo in detectors:
+    for label, color, runner in detectors:
         result = runner(dataset, seq, det)
-        if is_algo:
-            xy = result
-            n  = len(xy)
-            if n > 0:
-                ax.scatter(xy[:, 0], xy[:, 1], s=100, marker="^",
-                           c=color, zorder=5)
-        else:
-            n = len(result)
-            for x_d, y_d, probs in result:
-                agnostic = float(np.sum(probs[1:]))
-                radius   = max(0.12, agnostic * 0.55)
-                ax.add_patch(plt.Circle((x_d, y_d), radius, fill=False,
-                                        edgecolor=color, lw=2.0, zorder=5))
-            if n:
-                xs_d = [d[0] for d in result]
-                ys_d = [d[1] for d in result]
-                ax.scatter(xs_d, ys_d, s=30, c=color, zorder=6)
+        n = len(result)
+        for x_d, y_d, probs in result:
+            agnostic = float(np.sum(probs[1:]))
+            radius   = max(0.12, agnostic * 0.55)
+            ax.add_patch(plt.Circle((x_d, y_d), radius, fill=False,
+                                    edgecolor=color, lw=2.0, zorder=5))
+        if n:
+            xs_d = [d[0] for d in result]
+            ys_d = [d[1] for d in result]
+            ax.scatter(xs_d, ys_d, s=30, c=color, zorder=6)
         det_counts[label] = n
 
     # Robot position
@@ -315,19 +282,12 @@ def _render_frame(fig, ax, dataset, cfg, seq, det,
                alpha=0.30, markersize=7, markeredgewidth=1.2,
                label="  outside FoV (faded)"),
     ]
-    for label, color, _, is_algo in detectors:
-        if is_algo:
-            # algorithmic detector: filled triangle
-            h = Line2D([0], [0], linestyle="none", marker="^",
-                       markerfacecolor=color, color="w",
-                       markersize=10, label=label)
-        else:
-            # NN detector: open circle (matches the drawn confidence circle)
-            h = Line2D([0], [0], linestyle="none", marker="o",
-                       markerfacecolor="none", markeredgecolor=color,
-                       markeredgewidth=2.0, color="w",
-                       markersize=10, label=label)
-        handles.append(h)
+    for label, color, _ in detectors:
+        # an open circle, matching the drawn confidence circle
+        handles.append(Line2D([0], [0], linestyle="none", marker="o",
+                              markerfacecolor="none", markeredgecolor=color,
+                              markeredgewidth=2.0, color="w",
+                              markersize=10, label=label))
     ax.legend(handles=handles, fontsize=7, loc="upper right",
               framealpha=0.80, edgecolor="#cccccc")
 
@@ -402,8 +362,6 @@ def _parse():
                    help="Stop after this many frames (0 = no limit)")
 
     # Detectors
-    p.add_argument("--no-algo",      action="store_true",
-                   help="Disable the AlgorithmicDetector")
     p.add_argument("--drow",               metavar="WEIGHTS", default=None)
     p.add_argument("--drspaam",            metavar="WEIGHTS", default=None)
     p.add_argument("--spacetime-cnn",      metavar="WEIGHTS", default=None)
@@ -450,12 +408,9 @@ def main():
     device = "cpu"   # rendering is bottlenecked by matplotlib, not inference
     print(f"  Inference device: {device}\n")
 
-    # Build detector list: (label, color, runner, is_algo)
+    # Build detector list: (label, color, runner)
     detectors = []
     color_iter = iter(_NN_COLORS)
-
-    if not args.no_algo:
-        detectors.append(("algorithmic", "#EE3333", _AlgoRunner(), True))
 
     nn_map = [
         ("drow",          args.drow),
@@ -473,10 +428,10 @@ def main():
         color   = next(color_iter, "#AAAAAA")
         runner  = _load_nn_runner(det_name, w, cfg, device)
         label   = det_name.replace("_", " ")
-        detectors.append((label, color, runner, False))
+        detectors.append((label, color, runner))
 
     if not detectors:
-        print("  [WARN] No detectors enabled. Use --no-algo only with a --<model> flag.")
+        print("  No detector given: rendering the scan and its ground truth only.")
 
     # Resolve FPS
     if args.fps is not None:

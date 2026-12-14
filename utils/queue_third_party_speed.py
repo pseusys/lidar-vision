@@ -43,7 +43,7 @@ _SIXTH_SENSE = LATENCY / f"sixth_sense_gpu_t{THREADS}.json"
 
 JOBS = [
     _timed("frog", "cpu", "drow", "lfe_peaks", "lfe_ppn", "drspaam_stream"),
-    _timed("drow", "cpu", "algorithmic", "lfe_peaks", "lfe_ppn", "drow", "drspaam_stream"),
+    _timed("drow", "cpu", "lfe_peaks", "lfe_ppn", "drow", "drspaam_stream"),
     _timed("jrdb", "cpu", "drow", "drspaam_stream"),
     *(_timed(dataset, "gpu", "drow", "drspaam_stream", "drspaam") for dataset in ("frog", "drow", "jrdb")),
     *(_timed(dataset, "gpu", "lfe_peaks", "lfe_ppn", form="onnx", python=DIRECTML_PYTHON) for dataset in ("frog", "drow")),

@@ -1,6 +1,6 @@
 # Deployment — the ROS/Docker pipeline on RobAIR
 
-*keywords:* ROS, Docker, RobAIR, deploy, launch-docker, conf.env, node, follow-me, not deployed
+*keywords:* ROS, Docker, RobAIR, deploy, launch-docker, conf.env, node, follow-me, not deployed, rule-based detector, algorithmic_detector, AlgorithmicDetector, Aycard
 
 Full build/setup documentation for the Docker image is [`../docs/ROS_IMAGE.md`](../docs/ROS_IMAGE.md).
 This file is the operational summary: what actually runs, and what silently doesn't.
@@ -61,7 +61,7 @@ stateDiagram-v2
 | `live_loader` | Ingests `scan`/`scan2`/`odom` topics, aggregates top+bottom lidar, publishes `raw_data`. | Disabled by default (`LIVE_LOADER=false`) — a robot session with it off silently has no live sensor input, only file replay. |
 | `file_loader` | Replays a DROW-format split (default `test`) as `raw_data` + annotations every 5th scan. | — |
 | `visualizer` | Publishes everything to RVIZ; `flatten` zeroes the z-coordinate. | — |
-| `algorithmic_detector` | Runs the C++ `AlgorithmicDetector`, **prof. O. Aycard's algorithm** (`detector-architectures.md`). 13 tunable constructor params in `conf.env`. | Its source is duplicated between `library/cpp_core/` and `deploy/takheliped/src/` — see `dos-and-donts.md`. |
+| `algorithmic_detector` | Runs the C++ `AlgorithmicDetector` from `library/cpp_core/`: **prof. O. Aycard's algorithm and implementation**, a two-tier leg+chest clustering-and-tracking detector (`sources/detector.cpp`, "Written by O. Aycard"), credited as his wherever it is reported. It returns positions with no confidence, so it scores as one F1 point, not AP. It was never published and so cannot be cited; it left the research comparison on 2026-12-14 and lives on the robot only. 13 tunable constructor params in `conf.env`. | Not duplicated: `deploy/takheliped/src/algorithmic_detector.cpp` is a ROS wrapper around the shared library — see `dos-and-donts.md`. |
 | `DROW_detector` | Runs the published DROW network. `threshold` (default 0.80) + `persons_only`. | No GPU on the laptop or RobAIR -> runs at ~1 Hz, not the paper's real-time rate. |
 | `data_annotator` | RVIZ-driven manual re-annotation. | Must run exclusive of every other node. |
 | `tracker` (`PersonTracker`) | Tracks one person from one detector's output; policies `first`/`closest`/`tracked`/`none`. | Always publishes a position — falls back to robot-local `(0,0)` when nothing is tracked, which looks like a valid detection if not checked. |

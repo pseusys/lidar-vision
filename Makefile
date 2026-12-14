@@ -115,7 +115,6 @@ clean-local:
 	rm -rf .venv
 	rm -rf library/cpp_core/build
 	rm -rf library/takheliped.egg-info
-	rm -rf library/takheliped/*.so
 	rm -rf library/takheliped/include
 	rm -rf deploy/out
 	rm -rf **/__pycache__
