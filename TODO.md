@@ -267,7 +267,8 @@ remains is one standing caveat rather than a queue:
 
 - The capacity-shrink experiment is **register item 75** as of 2026-11-04, against TAKHeLiPeD's stage 2 rather
   than the retired `SpaceTimeCNN`, and it is no longer expensive: stage 2 trains on annotated frames only,
-  17,665 of them on DROW against FROG's 108,356, so an arm is ~15 minutes. It is running as this is written.
+  17,665 of them on DROW against FROG's 108,356, so an arm is ~15 minutes. **Closed 2026-11-05** (`CHANGELOG.md`,
+  "Item 75: DROW's score is not capacity-limited").
 - ~~Retrain `FullScanTCN` and `TemporalUNet` at real-odometry `dtime=5`~~ **removed 2026-11-05**: item 32
   retired both detectors on 2026-10-31, so there is nothing to retrain.
 
