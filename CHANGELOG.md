@@ -86,7 +86,7 @@ All 104 pass, and so do the 172 repo-wide checks that cover a new queue or scrip
 Ruff is clean.
 The full suite runs as the queue's gate.
 
-**Not launched yet**: the owner's research process holds the host until about 22:30 (owner, 2026-12-15: "be careful with RAM").
+**Not launched yet**: it starts on the owner's command (2026-12-15), not on a schedule; two scheduled checks, at 22:47 and 23:17, found 5.8 GB of RAM free, under the 7 GB bar, and were then stopped.
 
 Written into `TODO.md` (rows 137 and 188), `docs/COMPARISON.md` (what is left), `memory/commands.md` and `memory/interpreting-evaluation.md`.
 
