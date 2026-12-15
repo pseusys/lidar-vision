@@ -7,10 +7,9 @@ All inference runs on CPU for reproducible, device-independent results.
 Sections
 --------
 1. Dataset verification  --verify : FoV coverage + annotation-alignment stats
-2. Algorithmic evaluation          : precision / recall on the test set
-3. NN model AUC          --drow / --drspaam / --spacetime-cnn / ...
+2. NN model AUC          --drow / --drspaam / --spacetime-cnn / ...
                                    : load checkpoint, compute AUC on CPU
-4. Throughput benchmark  --bench   : forward / backward timing on synthetic data
+3. Throughput benchmark  --bench   : forward / backward timing on synthetic data
 
 Usage
 -----
@@ -48,7 +47,6 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.detectors import (
-    AlgorithmicDetector,
     DrowDetector,
     DrSpaamDetector,
     Li2FormerDetector,
@@ -58,7 +56,7 @@ from takheliped.detectors import (
 )
 from takheliped.utils.drow_utils import (
     laser_angles, laser_minimum, laser_maximum, laser_increment,
-    project_cartesian_from_polar, standard_cartesian_to_project_cartesian, cutout, raw_scan,
+    project_cartesian_from_polar, cutout, raw_scan,
     _prec_rec_2d, false_positive_rate, frame_period_s, FP_THRESHOLDS,
 )
 from takheliped.utils.tracking import (
@@ -249,66 +247,7 @@ def _all_classes_rp(dataset, seq: int, det_idx: int) -> np.ndarray:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 2. Algorithmic detector evaluation
-# ──────────────────────────────────────────────────────────────────────────────
-
-def eval_algorithmic(dataset, cfg, eval_r: float = 0.5) -> dict:
-    """Run AlgorithmicDetector on the full dataset; return precision/recall."""
-    from scipy.spatial.distance import cdist
-
-    print("Running AlgorithmicDetector (CPU) ...")
-    total_gt = total_det = total_match = total_fp = 0
-
-    for seq in range(len(dataset.det_id)):
-        algo = AlgorithmicDetector(verbose=False)
-        for det in range(len(dataset.det_id[seq])):
-            iscan = dataset.idet2iscan[seq][det]
-            scans, odoms = dataset.get_scan(seq, iscan, algo.time_frame)
-            det_xy = np.array(algo.forward_one(scans[-1], odoms[-1]["xya"]))
-            if det_xy.ndim == 1:
-                det_xy = det_xy.reshape(-1, 2)
-            if det_xy.size > 0:
-                det_xy = np.column_stack(standard_cartesian_to_project_cartesian(det_xy[:, 0], det_xy[:, 1]))
-
-            all_ann = _all_classes_rp(dataset, seq, det)
-            gt_xy = (np.array([project_cartesian_from_polar(r, p) for r, p in all_ann])
-                     if len(all_ann) else np.empty((0, 2)))
-
-            n_gt  = len(gt_xy)
-            n_det = len(det_xy)
-            n_match = n_fp = 0
-            if n_det > 0 and n_gt > 0:
-                matched = np.min(cdist(det_xy, gt_xy), axis=1) < eval_r
-                n_match = int(matched.sum())
-                n_fp    = n_det - n_match
-            elif n_det > 0:
-                n_fp = n_det
-
-            total_gt    += n_gt
-            total_det   += n_det
-            total_match += n_match
-            total_fp    += n_fp
-
-    recall    = total_match / total_gt  if total_gt  > 0 else float("nan")
-    precision = total_match / total_det if total_det > 0 else float("nan")
-    f1 = (2 * precision * recall / (precision + recall)
-          if precision + recall > 0 else float("nan"))
-
-    print(f"  GT annotations : {total_gt}")
-    print(f"  Detections     : {total_det}")
-    print(f"  Near-GT hits   : {total_match}")
-    print(f"  False positives: {total_fp}")
-    print(f"  Recall         : {recall:.1%}")
-    print(f"  Precision      : {precision:.1%}")
-    print(f"  F1             : {f1:.1%}")
-    print()
-
-    return dict(recall=recall, precision=precision, f1=f1,
-                total_gt=total_gt, total_det=total_det)
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# 3. NN model AUC evaluation
+# 2. NN model AUC evaluation
 # ──────────────────────────────────────────────────────────────────────────────
 
 def load_network(det_name: str, weights_path: Path, dataset_name: str) -> Tuple[torch.nn.Module, Optional[int]]:
@@ -695,7 +634,7 @@ def eval_detector_false_positives(
     """Run a `detect(scan, angles)` detector over a person-free split and report
     how often it fires anyway.
 
-    Works for the ONNX LFE models and `AlgorithmicDetector`; PyTorch
+    Works for the ONNX LFE models; PyTorch
     checkpoints go through `eval_nn_false_positives()` instead, because their
     detections come out of the shared cutout/vote pipeline rather than a
     per-scan `detect()`.
@@ -780,7 +719,7 @@ def print_false_positives(det_name: str, stats: dict) -> None:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 4. Throughput benchmark (CPU only)
+# 3. Throughput benchmark (CPU only)
 # ──────────────────────────────────────────────────────────────────────────────
 
 def _fake_scans(n_beams: int, T: int):
@@ -941,9 +880,8 @@ def _pct(v):
     return f"{v:.1%}" if not np.isnan(v) else "  n/a  "
 
 
-def print_summary(algo_stats: Optional[dict],
-                  nn_results: Dict[str, dict]):
-    if not algo_stats and not nn_results:
+def print_summary(nn_results: Dict[str, dict]):
+    if not nn_results:
         return
     print("=" * 72)
     print("  EVALUATION SUMMARY")
@@ -952,14 +890,6 @@ def print_summary(algo_stats: Optional[dict],
     print(f"  {'Model':<{col}}  {'AUC(any)':>9}  {'AUC(wc)':>8}"
           f"  {'AUC(wa)':>8}  {'AUC(wp)':>8}")
     print("  " + "-" * 68)
-
-    if algo_stats:
-        rec  = _pct(algo_stats["recall"])
-        prec = _pct(algo_stats["precision"])
-        f1   = _pct(algo_stats["f1"])
-        print(f"  {'AlgorithmicDetector':<{col}}  {'n/a':>9}  {'n/a':>8}"
-              f"  {'n/a':>8}  {'n/a':>8}")
-        print(f"    recall={rec}  prec={prec}  F1={f1}")
 
     for name, aucs in nn_results.items():
         print(f"  {name:<{col}}  "
@@ -1087,7 +1017,7 @@ def main():
                              "stored in the checkpoint(s) being evaluated, i.e. the "
                              "partition the weights were actually trained under; "
                              "'official' for checkpoints saved before that field "
-                             "existed, and for ONNX/algorithmic detectors, which "
+                             "existed, and for the ONNX detectors, which "
                              "carry none. 'transferred' scores person-free frames "
                              "only -- wp-AUC is undefined there, so use --fp-rate. "
                              "Ignored for --dataset drow/jrdb.")
@@ -1304,7 +1234,6 @@ def main():
     if run_eval:
         dataset, cfg = _load_dataset(args)
 
-    algo_stats = None
     nn_results = {}
     fp_results = {}
 
@@ -1324,15 +1253,6 @@ def main():
             print("=== Dataset Verification ===\n")
             verify_dataset(dataset, cfg)
 
-        # 2. Algorithmic detector
-        if person_free:
-            print("=== AlgorithmicDetector: skipped ===\n"
-                  "  Its precision/recall path needs ground truth, and it has no "
-                  "detect(scan, angles) entry point to count firings through.\n")
-        else:
-            print("=== AlgorithmicDetector ===\n")
-            algo_stats = eval_algorithmic(dataset, cfg, eval_r=args.eval_r)
-
         _tracker_kwargs = dict(
             match_radius=args.tracker_radius,
             min_hits=args.tracker_min_hits,
@@ -1341,7 +1261,7 @@ def main():
             coast_decay=args.tracker_coast_decay,
         ) if args.tracker else None
 
-        # 3. NN models (cutout / full-scan, PyTorch)
+        # 2. NN models (cutout / full-scan, PyTorch)
         for det_name, weights_path in nn_weights.items():
             print(f"=== {det_name} ===\n")
             try:
@@ -1369,7 +1289,7 @@ def main():
             except Exception as exc:
                 print(f"  [ERROR] {exc}\n")
 
-        # 4. LFE ONNX models
+        # 3. LFE ONNX models
         for det_name, (cls, onnx_path) in lfe_weights.items():
             print(f"=== {det_name} ===\n")
             try:
@@ -1400,7 +1320,7 @@ def main():
         if person_free:
             print_false_positive_summary(fp_results)
         else:
-            print_summary(algo_stats, nn_results)
+            print_summary(nn_results)
         if args.out is not None:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(dumps({"dataset": args.dataset, "split": args.split,

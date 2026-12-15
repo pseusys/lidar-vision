@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The rule-based detector removed from the research side; rows 190 and A54 closed (2026-12-15)
+
+*keywords: item 190 closed, A54 closed, remove-rule-based, ff34de3, AlgorithmicDetector removed, pybind11 dropped, cpp_binding pyd deleted, library/build deleted, research only, deploy unchanged, test_rule_based_removal.py*
+
+**Merged** `remove-rule-based` (`ff34de3`), built 2026-12-14 to the plan approved that day (the entry "Phase 5's plan settled" below), once row 187's queue no longer needed the editable install:
+- Removed: the Python wrapper and its registry entry, the pybind11 binding with `setup.py`'s extension and pybind11 as a build requirement, every research path that ran the detector, the comparison's column, the performance log's rows, and its mentions in `docs/`, `README.md`, `AGENTS.md` and `memory/`.
+  `pip install ./library` compiles nothing now.
+- Kept: `deploy/` whole and the C++ library its nodes link, with the credit to its author and the algorithm's description in `memory/deployment.md`, and this file's history.
+- Deleted at the merge: the stale `cpp_binding.cp312-win_amd64.pyd` in the package and `library/build/` (25 MB), both gitignored.
+- One conflict, in `docs/COMPARISON.md`: the branch's table without the column, carrying DROW's new cell from the entry above (76.67 +- 1.06).
+
+**Checks**: the full suite passes, 3,433 tests, none failed.
+Ruff is clean on `library/`, `utils/`, `tests/` and `memory/scripts/`; its two findings in `deploy/` were there before and lie outside the enforced scope.
+The memory linter adds nothing.
+
+**A54 closes with it.**
+The formal reference it was to get from its author is no longer needed, since the detector left the research comparison, and none exists: the leads found 2026-09-28 (Vu & Aycard, ICRA 2009; Gomez, Aycard & Baber, Sensors 2023) describe other trackers.
+The robot keeps the detector, credited to him.
+
 ## Range paste over DROW's five whole-detector seeds: 76.67% +- 1.06 against 73.48% +- 2.61, every seed up; DROW's weights re-exported; rows 187 and 134's export closed (2026-12-15)
 
 *keywords: item 187 closed, item 134, queue_drow_paste_whole.py, lidar_187_whole, paste_score_drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_stage3_s1, whole detector 76.67 73.48, 5 of 5 seeds, spread 1.06 2.61, 0.3 m not shown, export_weights.py pasted pairs, phase4-2026-12-15, recommended drow_official_s4*

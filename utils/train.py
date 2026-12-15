@@ -16,10 +16,6 @@ Trainable detectors
 It is non-recursive (CNN only, no RNN/attention) and consumes raw, unaligned,
 single-channel range scans -- see RESEARCH.md for why.
 
-Eval-only
----------
-  algorithmic          -- AlgorithmicDetector (rule-based; see evaluate.py)
-
 All detectors consume raw-scan input (optionally rotation-aligned):
   aligned_raw_scan(scans_hist, odoms_hist)  ->  (T, N_beams, 1)  [default]
   raw_scan(scans_hist)                      ->  (T, N_beams, 1)  [--no-align-scans]
@@ -355,7 +351,7 @@ def _build_model(args):
     if det == "spacetime_cnn":
         return SpaceTimeCNNDetector(n_time=tf, channels=ch,
                                     n_spatial_stages=nss, dropout=dr, head=hd)
-    raise ValueError(f"'{det}' cannot be trained (algorithmic and LFE detectors are eval-only)")
+    raise ValueError(f"'{det}' cannot be trained (the LFE detectors are eval-only)")
 
 
 def _freeze_backbone(net) -> None:
@@ -2342,7 +2338,6 @@ def main():
     )
     # Trainable detectors -- LFE detectors are ONNX-only
     _TRAINABLE = [
-        "algorithmic",
         "drow",
         "drspaam",
         "li2former",
@@ -2554,20 +2549,6 @@ def main():
     args.val_split = args.val_split.strip() or None
     if args.resumable and args.resume:
         parser.error("--resumable continues to --epochs in total; --resume runs --epochs more. Pick one.")
-
-    # ------------------------------------------------------------------
-    # AlgorithmicDetector: eval-only (not an nn.Module)
-    # ------------------------------------------------------------------
-    if args.detector == "algorithmic":
-        print("AlgorithmicDetector is not trainable -- running eval only.")
-        dataset, cfg = _setup_datasets(SimpleNamespace(
-            dataset=args.dataset,
-            train_split=args.train_split,
-            val_split=None,
-        ))[:2]
-        # Algorithmic detector does not produce logits/votes; skip AUC pipeline.
-        print("(Algorithmic evaluation is available via evaluate.py --algo)")
-        return
 
     # ------------------------------------------------------------------
     # Eval-only mode

@@ -25,7 +25,6 @@ pip install ./library                                       # library + download
 .venv/Scripts/python.exe -I utils/extract_jrdb.py           # then the bags into DROW's format, include/JRDB-data/{train,val,test}/, ~3 min; skips what exists (--force rewrites)
 .venv/Scripts/python.exe utils/extract_jrdb_knee.py         # and the Velodynes' knee-height slice, the knee-slice partition, include/JRDB-data/knee-slice/, ~5 min; same --force
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
-python -c "import takheliped; from takheliped.detectors import AlgorithmicDetector; print('OK')"   # confirms the C++ extension built
 ```
 
 ## Training (`utils/train.py`, run from `utils/`)
@@ -278,7 +277,7 @@ which is how the wrong `gru_cpu` row (23.87 ms against a true 20.57) was produce
 It is **stored in the checkpoint**, so `evaluate.py` defaults to the partition the weights were trained under and refuses to score two differently-partitioned checkpoints in one pass.
 `transferred` shares `official`'s train and val exactly, so one checkpoint serves both; `balanced` does not, and its val contains a recording the published baselines trained on.
 
-`--detector` choices: `algorithmic` (eval only, not trainable), `drow` (DROW3's cutout network, trainable since 2026-11-08 so DR-SPAAM's own recipe can be re-run as a known answer), `spacetime_cnn`, `li2former`, `li2former_official`.
+`--detector` choices: `drow` (DROW3's cutout network, trainable since 2026-11-08 so DR-SPAAM's own recipe can be re-run as a known answer), `spacetime_cnn`, `li2former`, `li2former_official`.
 **`li2former` and `li2former_official` are different architectures, and only the second one's numbers may go in a Li2Former
 row**: the first is this project's reading of the paper's prose (4.70 M parameters), the second wraps the authors' released
 network (16.85 M as trained here, 29.47 M as their `__init__` builds it), downloaded into the gitignored `include/` tree by
@@ -328,7 +327,7 @@ Run `python evaluate.py --help` for the full, current flag list.
 ```bash
 python render_video.py --dataset frog                                    # MP4, native annotation-rate playback
 python render_video.py --dataset drow --split train --seq 0 --fps 5
-python render_video.py --no-algo --drow weights_drow.pth --max-frames 300
+python render_video.py --drow weights_drow.pth --max-frames 300
 ```
 
 ## Odometry (`utils/generate_frog_odometry.py`, run from `utils/`)
@@ -645,7 +644,7 @@ python cpu_latency.py --dataset drow --device gpu [--detectors drow drspaam_stre
 # Run once, under their environment, with tf2onnx added: .venv-lfe/Scripts/python.exe -m pip install tf2onnx onnxruntime
 ../.venv-lfe/Scripts/python.exe lfe_to_onnx.py
 # LFE on the GPU runs on onnxruntime's DirectML provider, which .venv's onnxruntime lacks and cannot share a venv with.
-# Its own venv, once, from the repo root (numpy pinned for the C++ extension's ABI; torch on the CPU, for the imports):
+# Its own venv, once, from the repo root (numpy pinned to the library's 1.x; torch on the CPU, for the imports):
 #   py -3.12 -m venv .venv-ort-dml && .venv-ort-dml/Scripts/python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
 #   .venv-ort-dml/Scripts/python.exe -m pip install numpy==1.26.4 scipy h5py tqdm scikit-learn opencv-python onnxruntime-directml
 ../.venv-ort-dml/Scripts/python.exe cpu_latency.py --dataset drow --device gpu --detectors lfe_peaks lfe_ppn

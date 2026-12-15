@@ -1,6 +1,6 @@
 # Performance log
 
-*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DR-SPAAM retrained on DROW, DROW3, state of the art, Aycard, AlgorithmicDetector, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here, DROW walker one recording, class_confusion.py, walker confusion, walkers called wheelchairs, walker AP within 4 m
+*keywords:* wp-AUC, AP, ms/frame, SOTA, comparison table, published baseline, PeTra, Li2Former, LFE, DR-SPAAM, DR-SPAAM retrained on DROW, DROW3, state of the art, attribution, credit, history ablation, shuffled frozen zeroed, five-frame averager, PeTra never run here, DROW walker one recording, class_confusion.py, walker confusion, walkers called wheelchairs, walker AP within 4 m
 
 The standing comparison: published state of the art against this project's own architectures, **one row per model, latest measurement only**.
 
@@ -28,7 +28,6 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | Model | Kind | DROW | FROG | JRDB |
 | --- | --- | --- | --- | --- |
 | ROS `leg_detector` | classical | check paper | 20.2% | check paper |
-| AlgorithmicDetector | rule-based, **O. Aycard**⁰ | **F1 55.7%** | **F1 1.7%** | n/a |
 | PeTra | published | gap | 50.1% *(PeTra\* 59.0%)*¹³ | gap |
 | LFE-Peaks | published | gap¹ | 65.6% | gap¹ |
 | LFE-PPN | published | gap¹ | 69.2% *(ours 69.6%)* | gap¹ |
@@ -88,10 +87,6 @@ Every FROG figure this project quoted before 2026-09-10 (15.8, 49.6, 64.9, 66.5,
 
 The table above now carries the **d = 0.5 m** column, which is what our numbers are comparable to.
 When quoting FROG, always say which `d`.
-
-⁰ **The algorithm is not this project's**: `AlgorithmicDetector` is the two-tier leg+chest clustering-and-tracking detector written by **prof. O. Aycard**, ported here from his C++ (`library/cpp_core/sources/detector.cpp`, "Written by O. Aycard").
-Credit it as his in anything published from this repo; only the pybind11 binding, the Python wrapper and the evaluation harness around it are ours.
-It is a classical reference point, not a baseline taken from any of the papers compared here (`../docs/RESEARCH.md` §2.1), and the formal reference to cite is `../TODO.md` §A.
 
 ¹⁷ **Phase 4, the final architecture at its final seeds, 2026-12-03** (`CHANGELOG.md`): mean +- sd over seeds (FROG
 `official` 3, DROW `official` 5, JRDB 3), each seed's calibrated memory and its own stage 2, every annotated test frame,
@@ -792,7 +787,6 @@ LFE's authors trained on, so unlike its val this split is an honest place to sco
 | --- | ---: | ---: | ---: | ---: |
 | LFE-Peaks | **59.8%** | 65.1% | 65.6% | **-5.3 pp** |
 | LFE-PPN | **63.5%** | 69.6% | 69.2% | **-6.1 pp** |
-| AlgorithmicDetector | F1 **1.4%** | F1 1.7% | -- | -0.3 pp |
 
 **Do not read that difference as worse generalisation**, and this is the cross-regime trap `AGENTS.md` rule 3
 exists for. `official`'s test is one recording, populated frames only, every 5th frame annotated.
@@ -1349,7 +1343,7 @@ conditions nobody wrote down.
 CPU threads**, after an untimed warm-up of five. What is timed is **scan in, detections out**, split into the phases a
 deployment pays for separately — building the input (cutouts, or the aligned raw scan), the forward pass, and decoding scores
 and votes into detections with `evaluate.py`'s own vote grid or peak rule, whichever that head uses. A detector whose released
-form does all three inside one call — the two LFE ONNX graphs, the C++ `AlgorithmicDetector` — is timed as one phase and its
+form does all three inside one call — the two LFE ONNX graphs — is timed as one phase and its
 row leaves the rest blank. **Each total is that frame's own phases added, percentiled afterwards**, never the phases'
 percentiles added: the frame that is slow to preprocess is rarely the frame that is slow to decode, and adding their separate
 tails describes a frame that never happened (it read our own tail as 27.90 ms against a measured 25.32). The budget column is
@@ -1360,7 +1354,6 @@ every budget 1.53x too generous.
 
 | detector | pre | network | decode | memory | **total** | p99 | p99 vs budget |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AlgorithmicDetector *(rule-based, C++)* | -- | 0.05 | -- | -- | **0.05 ms** | 0.07 | **0%** |
 | LFE-Peaks | -- | 1.14 | -- | -- | **1.14 ms** | 1.82 | **7%** |
 | LFE-PPN | -- | 2.06 | -- | -- | **2.06 ms** | 3.65 | **15%** |
 | TemporalUNet *(retired)* | 0.13 | 5.27 | 0.07 | -- | **5.48 ms** | 7.21 | **29%** |
@@ -1371,8 +1364,8 @@ every budget 1.53x too generous.
 | DrSpaamDetector (DR-SPAAM) | 2.52 | 1191.46 | 1.89 | -- | **1195.88 ms** | 1316.46 | **5266%** |
 | Li2FormerDetector | 2.86 | 1670.19 | 1.98 | -- | **1675.24 ms** | 1758.21 | **7033%** |
 
-**Six detectors fit the sensor and four do not, and TAKHeLiPeD is on the right side of the line.** At the 99th
-percentile `AlgorithmicDetector`, both LFE graphs, `TemporalUNet`, `FullScanTCN` and **the proposed detector at 88%** all
+**Five detectors fit the sensor and four do not, and TAKHeLiPeD is on the right side of the line.** At the 99th
+percentile both LFE graphs, `TemporalUNet`, `FullScanTCN` and **the proposed detector at 88%** all
 finish inside 25 ms. It got there by being made to fit rather than by being measured generously — the same row read **101%** until the
 candidate decode was restructured — and the comparison worth stating is with `SpaceTimeCNN`, the architecture it replaced,
 which **does not fit, at 104%**: ours additionally carries an object memory costing **9.14 ms** and a candidate decode, and
@@ -1391,16 +1384,12 @@ CPU cost per frame, which fixes the ordering without a number. **Building the cu
 against 0.13), before a single multiply of the network. This is the table's most important lesson and the reason this project's
 detector reads whole scans.
 
-**Three caveats that the rows cannot carry themselves.**
+**Two caveats that the rows cannot carry themselves.**
 
 - **DR-SPAAM's row is its windowed form, and overstates what the published detector costs.** It encodes ten scans per frame
   here; the released streaming detector encodes **one** and attends to a carried template, so a streaming row would be a
   fraction of this. The same distinction runs the other way on accuracy — streaming is worth **+1.24 pp** to it — so **our tables understate its accuracy and overstate its cost at the same time**. `DrSpaamDetector.stream()` exists;
   timing it was not in that sweep's scope and is the obvious follow-up.
-- **`AlgorithmicDetector`'s row includes its own console output.** The C++ detector prints two lines per call ("N legs have
-  been detected", "N persons have been detected") from inside the timed window, and `verbose=False` does not suppress them —
-  3,933 lines over 2,000 frames. Against a redirected file that is cheap and the row reproduces exactly (0.05 ms across two
-  independent 2,000-frame runs); against a live console it would be far worse, which is a real fact about deploying it.
 - **Li2Former's row is inference only.** It is the one detector never trained here, so it has a speed row and no accuracy row
   of ours. Its **1,675 ms** is also 2.8x the 590.6 ms the superseded table carried, most plausibly the
   thread count — that harness ran at torch's default 8 — which is one more reason those rows are not comparable with these.
@@ -1423,10 +1412,9 @@ protocol above on **five axes at once**, so no per-detector difference can be at
 | statistic | a mean and a standard deviation, no percentile | median, p99, and the p99's share of the 25 ms period |
 | window | one `--time-frame`, default **5**, for every cutout detector | each detector's own (DROW 5, DR-SPAAM **10**, Li2Former 5) |
 
-The three non-torch rows came from **`utils/_bench_manual.py`**, which times 100 iterations of a single uniform-random scan —
-and those are the rows whose cost is most data-dependent, since the C++ detector's work scales with how many leg clusters a
-scan holds (real FROG frames hold 10-24) and LFE-PPN's with how many anchors survive to its greedy merge. The six torch rows
-came from **`utils/evaluate.py --bench`** (`_build_bench_models`, `bench_model`), which never calls `torch.set_num_threads`
+The two non-torch rows came from **`utils/_bench_manual.py`**, which times 100 iterations of a single uniform-random scan —
+and LFE-PPN's is data-dependent, scaling with how many anchors survive to its greedy merge.
+The six torch rows came from **`utils/evaluate.py --bench`** (`_build_bench_models`, `bench_model`), which never calls `torch.set_num_threads`
 and passes one `T` to every detector — which is why DR-SPAAM's old row ran at **half the window its own configuration
 specifies**, and why the old footnote 10 below describes the measurement accurately and the detector wrongly.
 **Note the direction:** these rows had *twice* the threads and did *less* work per frame, so they were bound to read lower.
@@ -1439,7 +1427,6 @@ The paper's own figures in parentheses are **GPU** numbers and are not comparabl
 
 | Model | DROW (450 beams) | FROG (720 beams) | JRDB (541 beams) |
 | --- | --- | --- | --- |
-| AlgorithmicDetector | **0.04 ms** | **0.06 ms** | **0.06 ms** |
 | DrowDetector (DROW3) | **203.3 ms** | **276.4 ms** *(paper, GPU, T=1: 13.08 ms)* | **235.0 ms** |
 | DrSpaamDetector (DR-SPAAM) ¹⁰ | **201.5 ms** | **350.4 ms** *(paper, GPU: 13.95/13.99 ms)* | **298.3 ms** |
 | Li2FormerDetector | **431.7 ms** *(paper, GPU: 14.95 ms)* | **590.6 ms** | **498.3 ms** *(paper, GPU: 17.54 ms)* |

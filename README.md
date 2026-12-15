@@ -2,7 +2,7 @@
 
 A research project on **person detection from knee-height 2D LiDAR data**, of the kind carried by mobile service robots.
 Its contribution is **TAKHeLiPeD**, a streaming detector that carries an explicit, learned **object memory** across seconds to a minute of scans, so that a chair the robot has watched for half a minute stops looking like a person.
-It is benchmarked against the published DROW3, DR-SPAAM, Li2Former and LFE-Peaks/LFE-PPN detectors on FROG, and against a classical, non-learned reference point — `AlgorithmicDetector`, **prof. O. Aycard's** leg+chest clustering-and-tracking algorithm, which this repo ports and runs but did not devise.
+It is benchmarked against the published DROW3, DR-SPAAM, Li2Former and LFE-Peaks/LFE-PPN detectors, among others, on FROG, DROW, JRDB and Sixth-Sense; the table is [`docs/COMPARISON.md`](docs/COMPARISON.md).
 The surrounding pipeline (detection, tracking, a follow-me behaviour) also runs end-to-end on a real mobile robot (RobAIR) over ROS.
 
 ## The name
@@ -110,7 +110,9 @@ See [`memory/deployment.md`](memory/deployment.md) for what runs, what doesn't, 
 
 ## Credits
 
-- **`AlgorithmicDetector`** — the classical leg+chest clustering-and-tracking detector in `library/cpp_core/` is **prof. O. Aycard's** algorithm and implementation (`sources/detector.cpp`, *"Person detector using 2 lidar data — Written by O. Aycard"*). It must be credited to him in anything published from this repository; only the pybind11 binding, the Python wrapper and the evaluation harness around it are this project's.
+- **The robot's rule-based detector** — the classical leg+chest clustering-and-tracking detector in `library/cpp_core/`, run by the ROS node `algorithmic_detector`, is **prof. O. Aycard's** algorithm and implementation (`sources/detector.cpp`, *"Person detector using 2 lidar data — Written by O. Aycard"*).
+  It must be credited to him in anything published from this repository.
+  It is not part of the research comparison: it was never published, so it cannot be cited ([`memory/deployment.md`](memory/deployment.md)).
 - **DROW3, DR-SPAAM, Li2Former, LFE-Peaks and LFE-PPN** are their authors' work, reproduced here from published weights or descriptions; each is credited with its papers in [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines).
 - **TAKHeLiPeD, and the evaluation and training pipeline around all of the above**, are this project's own.
 

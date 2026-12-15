@@ -150,7 +150,7 @@ class TestWhatEachTableTimes:
     """A dataset's table times the detectors with an accuracy cell on it, and a CPU-only one is refused on the GPU."""
 
     def test_drow_times_its_third_party_cells(self):
-        assert set(TABLES["drow"]) == {"algorithmic", "lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"}
+        assert set(TABLES["drow"]) == {"lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"}
 
     def test_jrdb_times_the_cutout_detectors_alone(self):
         assert set(TABLES["jrdb"]) == {"drow", "drspaam_stream", "drspaam"}
@@ -160,14 +160,10 @@ class TestWhatEachTableTimes:
 
     def test_a_detector_with_no_cell_on_a_dataset_is_refused_before_anything_runs(self):
         with pytest.raises(ValueError, match="lfe_peaks"):
-            refuse(["drow", "lfe_peaks"], "jrdb", "cpu")
-
-    def test_the_rule_based_detector_is_refused_on_the_gpu(self):
-        with pytest.raises(ValueError, match="algorithmic"):
-            refuse(["algorithmic"], "drow", "gpu")
+            refuse(["drow", "lfe_peaks"], "jrdb")
 
     def test_a_valid_request_passes(self):
-        refuse(["drow", "drspaam_stream", "lfe_ppn"], "drow", "gpu")
+        refuse(["drow", "drspaam_stream", "lfe_ppn"], "drow")
 
 
 class TestWhichNetworkIsTimed:
@@ -460,7 +456,7 @@ class TestARunThatCanBeResumed:
         assert pending(["drow"], self.DONE, redo=True) == ["drow"]
 
     def test_the_requested_order_is_kept(self):
-        assert pending(["drspaam", "algorithmic", "drow"], self.DONE) == ["drspaam", "algorithmic"]
+        assert pending(["drspaam", "lfe_ppn", "drow"], self.DONE) == ["drspaam", "lfe_ppn"]
 
     def test_rows_from_an_earlier_run_survive_a_narrower_one(self):
         """Re-timing one detector must not delete the other eight: the output is the table, not this invocation's slice."""
