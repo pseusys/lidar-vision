@@ -81,7 +81,8 @@ It is therefore read on `geometry-balanced-stall-unscored`, inside the camera's 
 
 **Checks.**
 The queue's 20 tests check each job against the job its sub-row's seed 0 ran or its row settled on; the session's 22 tests cover the runs, the builds, the rounds, a busy host, a resume, the three tools' outputs and the cell rule.
-All 42 pass, and so do the 172 repo-wide checks that cover a new queue or script (imports, declarations, console ASCII, the runner).
+Each distinct command shape, 24 in the queue and 38 in the session, is also parsed by its own script with `--help` appended, as `memory/long-running-tasks.md` asks of a queue.
+All 104 pass, and so do the 172 repo-wide checks that cover a new queue or script (imports, declarations, console ASCII, the runner).
 Ruff is clean.
 The full suite runs as the queue's gate.
 
