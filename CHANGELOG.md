@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## FROG's loader hands back raw readings, the baselines rewrite missing returns themselves; A49.a closed, every baseline input unchanged (2026-12-15)
+
+*keywords: A49.a closed, baseline-missing-returns, 962004f, be8a4f0, FROG_Dataset missing_return_m removed, drow_utils.legacy_missing_returns, LEGACY_MISSING_RETURN_M, LFE _fill_missing, test_frog_missing_returns.py, byte check 18 of 18, 61.0 m readings, lfe_released_frog_test, lfe_released_frog_train, 69.52 not 69.6*
+
+**Merged** `baseline-missing-returns` (`962004f`, merge `be8a4f0`), built 2026-12-14 beside row 187's queue to the plan the owner approved that day ("A49.a: sure, let's do that"):
+- `FROG_Dataset` loses `missing_return_m` and hands back the readings as recorded; each dataset's range limit is already stated in `DatasetSpec` (`max_range_m`), so no loader needs to preprocess.
+- The 10 m rewrite of non-finite readings, which every baseline number on FROG was measured with, is now the baselines' own preprocessing, `drow_utils.legacy_missing_returns`.
+  It is applied where their harness loads FROG (`train.py`, `evaluate.py`, `render_video.py`, `tracking_baselines.py`'s LFE run and the analysis scripts that read FROG's scans), ahead of the cutouts and of `make_targets`, which builds the training labels from the same scans.
+- LFE fills any non-finite reading with its own far limit inside `detect`, so it reads raw scans unchanged.
+- TAKHeLiPeD's FROG loader rewrites only when asked, for LFE-Peaks' candidates; the robot's cutout is untouched.
+- Tests first: `tests/test_frog_missing_returns.py`, red at import on the old code, its LFE check confirmed failing there; it holds an AST check that every FROG load in `utils/` is rewritten or listed as raw on purpose.
+  207 targeted tests passed on the branch.
+
+**Checks at the merge**, after row 187's queue:
+
+| check | old code | merged code |
+| --- | --- | --- |
+| every FROG split's scans hashed (SHA-256) as a baseline and as the detector receive them, 9 mode/split pairs | -- | **18 of 18 identical** |
+| readings at 61.0 m, which nothing ever rewrote: `official`/`transferred` train, `balanced` train, `balanced` val | 7,459,500 / 3,977,290 / 3,482,210 | the same |
+| non-finite readings reaching a baseline, every split | 0 | 0 |
+| LFE-PPN / LFE-Peaks on FROG `official` test, 50,088 annotated frames | 0.695187509059906 / 0.6517437100410461 | the same, to the last digit |
+| LFE-PPN / LFE-Peaks on FROG `official` train, 106,400 annotated frames | 0.782159686088562 / 0.7166047692298889 | the same, to the last digit |
+
+The full suite passes, 3,441 tests; ruff is clean on the enforced scope; the memory linter adds nothing.
+No checkpoint, cache or result is invalidated, since every input is byte for byte what it was.
+
+**Found on the way, not changed:** the plan expected LFE-PPN "at exactly 69.6%", the figure `docs/COMPARISON.md`, `docs/PAPER.md` and `docs/PROPOSAL.md` quote, with LFE-Peaks at 65.1%.
+Over every annotated test frame, the way TAKHeLiPeD's 87.56% in the same row is scored, they read 69.52% and 65.17%, the values `memory/performance-log.md` already records (2026-12-11).
+The quoted pair is an older measurement; correcting it waits for the owner's call.
+
 ## The rule-based detector removed from the research side; rows 190 and A54 closed (2026-12-15)
 
 *keywords: item 190 closed, A54 closed, remove-rule-based, ff34de3, AlgorithmicDetector removed, pybind11 dropped, cpp_binding pyd deleted, library/build deleted, research only, deploy unchanged, test_rule_based_removal.py*
