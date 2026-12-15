@@ -133,3 +133,17 @@ def test_each_memory_ships_with_the_stage_2_it_was_scored_on():
     sixth = [r for r in ex.RELEASES if r.dataset == "sixth-sense"]
     assert all(r.stage2.name == phase4.WRAPPED and "_window_" in r.memory.parent.name for r in sixth)
     assert all("_gb_" not in r.memory.parent.name for r in ex.RELEASES)      # superseded by `balanced`
+
+
+def test_drows_official_seeds_are_the_range_paste_pairs_their_scores_read():
+    """The range paste is DROW's drop-in (owner, 2026-12-10), so DROW's group ships its five pasted seeds in place of
+    phase 4's, each memory with the stage 2 its score was read on."""
+    import queue_drow_paste_whole as whole
+    import queue_paste_drow_jrdb as seed0
+    scored = {Path(j.cli[j.cli.index("--memory") + 1]): Path(j.cli[j.cli.index("--stage2") + 1])
+              for j in (seed0.SCORED, *(j for j in whole.JOBS if j.name.endswith("_scored")))}
+    drow = [r for r in ex.RELEASES if (r.dataset, r.partition) == ("drow", "official")]
+    assert sorted(r.seed for r in drow) == [0, 1, 2, 3, 4]
+    assert all(scored.get(r.memory) == r.stage2 for r in drow)
+    assert all("_paste_" in r.memory.parent.name and r.memory.parent.name.endswith(f"_s{r.seed}") for r in drow)
+    assert all(r.flags == drow[0].flags and "drow" in r.flags for r in drow)

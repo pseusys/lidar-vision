@@ -38,8 +38,8 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | Li2Former | published | 76.4% *(paper, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
-| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **57.96 +- 2.10%**¹⁷ *(five seeds; before phases 1-3: 28.9%¹⁶)* | **82.79 +- 0.10%**¹⁷ *(three seeds; the freeze 82.8%¹²)* | **71.25 +- 1.08%**¹⁷ *(three seeds; one seed 2026-11-14: 59.7%¹⁵)* |
-| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **73.48 +- 2.61%**¹⁷ *(five seeds; phase 3's seed 0 alone 75.48%; before phases 1-3: 43.8%¹⁶)* | **87.56 +- 0.11%**¹⁷ *(three seeds; the freeze 86.3%¹²)* | **76.03 +- 1.01%**¹⁷ *(three seeds; one seed 2026-11-14: 59.3%¹⁵)* |
+| **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **63.19 +- 1.36%**¹⁷ *(five seeds with the range paste, DROW's drop-in; without it 57.96 +- 2.10%; before phases 1-3: 28.9%¹⁶)* | **82.79 +- 0.10%**¹⁷ *(three seeds; the freeze 82.8%¹²)* | **71.25 +- 1.08%**¹⁷ *(three seeds; one seed 2026-11-14: 59.7%¹⁵)* |
+| **TAKHeLiPeD, stages 1-3** (+ object memory) | ours, novel | **76.67 +- 1.06%**¹⁷ *(five seeds with the range paste, DROW's drop-in; without it 73.48 +- 2.61%, phase 3's seed 0 alone 75.48%; before phases 1-3: 43.8%¹⁶)* | **87.56 +- 0.11%**¹⁷ *(three seeds; the freeze 86.3%¹²)* | **76.03 +- 1.01%**¹⁷ *(three seeds; one seed 2026-11-14: 59.3%¹⁵)* |
 
 **DR-SPAAM `T=5` at 75.6% on FROG was the number to beat, and the final detector clears it by 11.96 pp** (87.56%, phase 4, three seeds; the freeze cleared it by 10.7).
 That margin was **7.7 pp** while this file still led with the old recipe's 83.3%, and the sentence outlived the number by three weeks -- which is the failure the stale-number audit existed to fix and the reason each cell here now carries the configuration it was measured on.
@@ -475,7 +475,7 @@ The temporal half of the like-for-like reference: DR-SPAAM's own network and ten
 - **The retrain lands 1.7-1.9 pp under the released weights** in both forms, and streaming adds 1.46 pp to windowed against the released weights' 1.24: the training path reproduces the detector, and the streaming form is the one to quote.
 - **DROW3's retrain sat 3.4 pp under its published 66.6%, and DR-SPAAM's sits 2.9 pp under the paper's 70.3%** (4.9 under the repository's 72.3%): the pipeline cost the reproductions section above describes, at about the same size.
 - **Ten scans and the attention add 4.2 pp** over DROW3 at one frame on the same training path, 67.40% against 63.20%: the temporal gain measured like for like rather than across two papers.
-- **This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference**, against 4.4 pp above the released weights.
+- **This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference**, against 4.4 pp above the released weights; with the range paste, 76.67% +- 1.06, it is 9.3 pp above it and 7.6 above the released weights (2026-12-15).
 - No CPU ms/frame of its own: it is the same network as the released weights, whose DROW timing is queued with the other third-party speeds.
 - Validation loss sat at 0.118-0.125 from epoch 7 to 40, as flat as DROW3's, except epoch 19 (0.132) and epochs 25-27 right after the relaunch (up to 0.140), and ended at 0.122.
 - The run was paused at the owner's request during epoch 25 and lost to a host reboot, and `--resumable` continued it from epoch 24's state at the exact step and learning rate its decay gives (59,643 and 9.44e-6 after epoch 27).
@@ -577,6 +577,7 @@ operating point, never AP. Peak F1 and EER are the whole detector's; the operati
 | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
 | FROG `official` (3) | **87.56 +- 0.11** | 86.44 +- 0.09 | 79.87 | 79.56 | 82.79 +- 0.10 | 77.3 / 82.5 | 0.744 |
 | DROW `official` (5) | **73.48 +- 2.61** | 66.76 +- 2.33 | 69.36 | 68.49 | 57.96 +- 2.10 | 71.2 / 66.8 | 0.222 |
+| DROW `official` with the range paste (5; 2026-12-15) | **76.67 +- 1.06** | 67.63 +- 2.33 | 72.83 | 70.76 | 63.19 +- 1.36 | 75.6 / 68.5 | 0.180 |
 | JRDB, circular padding (3) | **76.03 +- 1.01** | 71.22 +- 0.76 | 69.87 | 69.72 | 71.25 +- 1.09 | 72.8 / 66.9 | 1.885 |
 | JRDB's knee-height slice (1; 2026-12-11) | **78.01** | 75.62 | 70.17 | 69.85 | 73.16 | 65.2 / 73.0 | 2.913 |
 | Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 +- 4.75 | 66.15 | 64.18 | 62.35 +- 1.51 | 33.1 / 93.5 | 4.526 |
@@ -586,9 +587,13 @@ operating point, never AP. Peak F1 and EER are the whole detector's; the operati
 | *DROW `geometry-balanced` (1; superseded by `balanced`)* | *71.66* | *65.53* | *69.37* | *68.31* | *60.03* | *74.0 / 64.9* | *0.290* |
 
 Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.90; DROW 75.48 / 75.93 / 71.81 / 74.41 /
-69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
+69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85, with the range paste 77.25 / 78.08 / 75.30 / 76.13 / 76.59 and 64.47 / 64.53 / 61.32 / 63.16 / 62.48; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
 67.94 / 58.87 / 65.06 and 60.91 / 63.93 / 62.21, its crop 25.92 / 29.41 / 33.54 and 38.44 / 41.84 / 39.94.
 
+- **The range paste lifts DROW's whole detector on every seed** (2026-12-15; `CHANGELOG.md`, "Range paste over DROW's five whole-detector seeds"): 76.67 +- 1.06% against the same seeds' 73.48 +- 2.61%, +3.19 +- 2.14 pp, from +1.72 to +6.80.
+  The weakest seeds gain most, so the spread falls to 1.06 pp.
+  At 0.3 m the gain is not shown: +0.87 +- 3.39 pp, two seeds lower.
+  The headline rows above lead with it, since the paste is DROW's drop-in; phase 4's row stays as it was measured.
 - **JRDB's knee-height slice, one seed** (`data-model.md` for the slice): 78.01% whole and 73.16% at stage 2, where
   JRDB's laser seed 0 reads 75.58 / 71.64%, the memory adding 4.85 pp against 3.94. A different sensor and a different
   label rule (four slice returns against six laser returns; 51,708 test labels against 52,049), so not a ranking of

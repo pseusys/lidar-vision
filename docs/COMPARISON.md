@@ -26,7 +26,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 15.90 / GPU 14.67 ms | *73.9*[^pub]<br>CPU 320.93[^cut] / GPU *13.08*[^gpu] | *75.6*[^pub]<br>CPU 1195.88[^win] / GPU *13.95*[^gpu] | -- [^li2frog] | 69.6 (*69.2*)[^lfe]<br>CPU 2.06 / GPU *1.49*[^gpu] | 65.1 (*65.6*)[^lfe]<br>CPU 1.14 / GPU *1.76*[^gpu] | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | -- [^ss] | F1 1.7[^alg]<br>CPU 0.05 |
 | - FROG `balanced` | 84.14 (1), *pending* sd<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | | |
-| **DROW** `official` | **73.48** +- 2.61 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | -- | -- | -- [^ss] | F1 55.7[^alg] |
+| **DROW** `official` | **76.67** +- 1.06 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | -- | -- | -- [^ss] | F1 55.7[^alg] |
 | - DROW `balanced` | 75.91 (1), *pending* sd<br>*pending* speed[^same] | | | | | | | | | |
 | **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | -- | -- | -- | -- | -- | -- [^ss] | -- [^alg] |
 | - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>not timed | | | *81.4*[^knee] | | | | | | |
@@ -45,7 +45,7 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^stb]: The authors' figure on their robot's CPU, an Intel i7-10700, at the full 720 rays.
 [^ss]: Sixth-Sense's model was released for its own dataset and is scored on Sixth-Sense only so far; its authors' training code run on the other datasets is agreed for phase 5 (below).
 [^alg]: Prof. O. Aycard's rule-based detector returns detections without a confidence, so it has an F1 at its one operating point and no AP. It was scored on DROW and FROG only.
-[^paste]: Without the range paste. The paste is now a drop-in for DROW (2026-12-10); its five seeds of the whole detector are seed 0 (77.25%) and seeds 1-4, queued (`utils/queue_drow_paste_whole.py`). This cell takes their mean once they run.
+[^paste]: With the range paste, DROW's drop-in since 2026-12-10: five seeds, each against the same seed without it, which read 73.48 +- 2.61%; every seed gains, +1.72 to +6.80 pp (`memory/performance-log.md`). The speeds are phase 4's sweep of the same network, since the paste is training-only.
 [^drowpub]: The authors' published weights scored here; the paper's figure in brackets. DR-SPAAM in its streaming form; which published row its released weights belong to, the paper's 70.3 or the repository's retrained 72.3, is not settled (`memory/performance-log.md`).
 [^drspaamre]: DR-SPAAM trained here on its authors' DROW recipe, the one DROW3 at `T=1` was retrained on here, with its own network and ten scans: one seed, 40 epochs, last weights, read in its streaming form (65.94% windowed); through the same pipeline it sits 1.7 pp under its released weights, where DROW3's retrain sits 3.4 pp under the 66.6% DR-SPAAM's paper gives it; ten scans and the attention add 4.2 pp over that retrain's 63.20% (`memory/performance-log.md`).
 [^dsp]: The third-party detectors were timed on FROG's 720 beams only. Their times on DROW's 450 and JRDB's 1,091 beams, CPU and GPU, are phase-5 work.
@@ -64,7 +64,6 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| DROW `official`, ours | the range paste's whole detector, seeds 1-4 (running since 2026-12-14) | ~30 h |
 | every sub-row's deviation, ours | seeds 1-2 of FROG `balanced`, each on its own stage 2; DROW `balanced` with the range paste at seeds 0-2, since seed 0's 75.91 is without it; three seeds of the full-circle memory on Sixth-Sense `balanced` (read as its row) and `geometry-balanced` (inside the camera's window, on the tracker's labels) -- one queue after the paste's DROW seeds (agreed 2026-12-14) | ~15 + ~23 + ~12 h |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row (`memory/interpreting-evaluation.md`) | ~5-6 h |
 | Li2Former on DROW | retrained under its published recipe, agreed 2026-12-14 behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h | training not measured |

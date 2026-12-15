@@ -38,6 +38,59 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Range paste over DROW's five whole-detector seeds: 76.67% +- 1.06 against 73.48% +- 2.61, every seed up; DROW's weights re-exported; rows 187 and 134's export closed (2026-12-15)
+
+*keywords: item 187 closed, item 134, queue_drow_paste_whole.py, lidar_187_whole, paste_score_drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_stage3_s1, whole detector 76.67 73.48, 5 of 5 seeds, spread 1.06 2.61, 0.3 m not shown, export_weights.py pasted pairs, phase4-2026-12-15, recommended drow_official_s4*
+
+**The run** (`lidar_187_whole`, 2026-12-14 03:42 to 2026-12-15 06:35, every job once, none failed or retried):
+- The eight pasted day folds and their val choices first, done by 08:09.
+- Then the four memories, 4.6-5.8 h each, about 2.1 h of each building its candidate caches.
+  They stopped at epochs 17, 26, 16 and 23, keeping epochs 9, 18, 8 and 15.
+- Then four calibrations and four scores, 13 min each, about 10 of them the runner's exit wait.
+- Every memory, calibration and score exited 1 after writing its outputs: this host's teardown hang, which the runner ends after 600 s, as it has for every memory job on file.
+
+DROW `official` test, every annotated frame, person AP at 0.5 m unless named.
+Mean +- sd over five seeds, each against phase 4's same seed without the paste; seed 0 is the run of 2026-12-09:
+
+| | phase 4, without the paste | with the paste | difference, seed by seed |
+| --- | ---: | ---: | --- |
+| **whole detector** | 73.48 +- 2.61 | **76.67 +- 1.06** | **+3.19 +- 2.14**, 5 of 5 (+1.77 / +2.15 / +3.49 / +1.72 / +6.80) |
+| the same at 0.3 m | 66.76 +- 2.33 | 67.63 +- 2.33 | +0.87 +- 3.39, 3 of 5 (-1.29 / +1.75 / +0.84 / -2.93 / +5.97) |
+| every fifth annotated frame | 71.99 +- 2.69 | 75.54 +- 1.05 | +3.55 +- 2.34, 5 of 5 |
+| peak F1 | 69.36 | 72.83 | +3.47 +- 1.86, 5 of 5 |
+| EER | 68.49 | 70.76 | +2.27 +- 2.68, 4 of 5 |
+| precision / recall, calibrated | 71.2 / 66.8 | 75.6 / 68.5 | |
+| false persons per frame, calibrated | 0.222 | 0.180 | |
+| its candidates, stage 2 | 57.96 +- 2.10 | 63.19 +- 1.36 | +5.23 +- 1.58, 5 of 5 |
+| the memory's best val AP | 64.67 +- 0.68 | 66.39 +- 1.96 | +1.72 +- 1.46, 4 of 5 |
+
+Every seed, whole detector without / with the paste: 75.48 / 77.25, 75.93 / 78.08, 71.81 / 75.30, 74.41 / 76.13, 69.79 / 76.59.
+
+**What it says.**
+- **The paste holds through the memory on every seed.**
+  The memory keeps +3.19 pp of stage 2's +5.23, about 60%, where seed 0 alone kept about half.
+  The smallest seed's gain, +1.72, is still positive.
+- **The spread falls from 2.61 to 1.06 pp.**
+  The weakest seeds without the paste gain most (seed 4 +6.80, seed 2 +3.49), and phase 4 traced DROW's spread to stage 2's, which the paste narrows too (2.10 to 1.36).
+- **At 0.3 m the gain is not shown**: +0.87 +- 3.39, two seeds lower.
+  The paste finds more people within 0.5 m; it does not place them more tightly.
+- **No CPU cost**: the paste is training-only and the network is unchanged.
+  Phase 4's 19.37 ms per frame on the CPU stands until the phase-5 speed session times every row again.
+- **Row 188's DROW arm goes ahead as designed.**
+  It was to come back to the owner first only if these seeds said the paste does not hold.
+
+**DROW's weights re-exported** (row 134's last export item):
+- `export_weights.py` now takes DROW's five seeds from the pasted pairs, each memory with the stage 2 its score read, in place of phase 4's.
+  Test first: `test_export_weights.py` gains one test, red on the old exporter; 47 pass with the paste queues' tests and the console check, and ruff is clean.
+- Written to `weights_archive/phase4-2026-12-15/` and its ZIP (57 MB), each pair loaded back.
+  The 22 files outside DROW's group are byte for byte the 2026-12-10 export's; that directory's manifest now says it is superseded.
+- The recommended seed, the median val AP, is now seed 4 (67.56% val, 76.59% test), where phase 4's was seed 0.
+- `drow_balanced` stays the one seed without the paste until row 188's pasted seeds replace it.
+- Still not published: each dataset's licence decides that.
+
+Written into `docs/COMPARISON.md` (DROW's cell, 76.67 +- 1.06; its footnote; the what-is-left row gone), `memory/performance-log.md` (the headline rows lead with the paste; phase 4's table gains a pasted DROW row) and `TODO.md` (row 187 deleted; row 134 left with publishing alone).
+`docs/PAPER.md` and `docs/ARCHITECTURE.md` still quote 73.48%, pending the owner's call on how the paper presents a drop-in.
+
 ## Phase 5's plan settled: the residue first, every speed from one session, the sub-row seeds and the rule-based detector's removal designed (2026-12-14)
 
 *keywords: item 137, item 159, item 187, item 188, item 190, item 191, residue before phase 5, A49.a, A48.6, A32c, speed protocol, one matched session, stock CPU wheel, .venv-ort-dml, two interleaved rounds, every seed, balanced-stall-unscored, sixth-sense-window-tracker, pybind11 dropped, research only*

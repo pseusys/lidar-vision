@@ -17,7 +17,8 @@ recipe regenerates them. Every path a checkpoint stored is written relative to t
 machine it was trained on.
 
 `--all` exports the release itself (owner, 2026-11-25): every seed phase 4 reported, on every dataset, and each second
-partition's one seed, one directory per dataset and partition. The seed whose memory reads the median val AP of its
+partition's one seed, one directory per dataset and partition. DROW's five seeds are the ones trained with the range
+paste, its drop-in since 2026-12-10, each the pair its score read. The seed whose memory reads the median val AP of its
 group is marked recommended, never the best one. `index.json` lists each group's seeds, val APs, recommended seed, the
 flags its test was read with and its dataset's licence. `--zip` packs the directory beside it. Neither is published
 until every dataset's licence allows it.
@@ -66,17 +67,27 @@ class Release:
 
 
 def _releases() -> List[Release]:
-    """Every seed phase 4 reported on FROG, DROW and JRDB, Sixth-Sense's memory trained on the full circle (its adopted
-    memory, 2026-12-07) read on the wrapped circle, and the second partitions' one seed each: FROG `balanced`, and DROW
-    `balanced`, which superseded `geometry-balanced`."""
+    """Every seed phase 4 reported on FROG and JRDB, DROW's same five seeds trained with the range paste in place of
+    phase 4's, Sixth-Sense's memory trained on the full circle (its adopted memory, 2026-12-07) read on the wrapped
+    circle, and the second partitions' one seed each: FROG `balanced`, and DROW `balanced`, which superseded
+    `geometry-balanced`."""
     import queue_drow_balanced as drow_balanced
+    import queue_drow_paste_whole as drow_paste
+    import queue_paste_drow_jrdb as drow_paste_s0
     import queue_phase4 as phase4
     from queue_position_norm_k5 import VAL_CHOSEN
     from queue_sixth_sense_window_memory import window_memory
+    pasted = {}
+    for job in (drow_paste_s0.SCORED, *(j for j in drow_paste.JOBS if j.name.endswith("_scored"))):
+        memory = Path(job.cli[job.cli.index("--memory") + 1])
+        pasted[int(memory.parent.name.rsplit("_s", 1)[1])] = (Path(job.cli[job.cli.index("--stage2") + 1]), memory)
     releases = []
     for name, stage2, flags in phase4.FINALS:
         dataset = flags[flags.index("--dataset") + 1] if "--dataset" in flags else "frog"
-        releases.append(Release(dataset, "official", int(name.rsplit("_s", 1)[1]), stage2, phase4.memory_of(name), tuple(flags)))
+        seed, memory = int(name.rsplit("_s", 1)[1]), phase4.memory_of(name)
+        if dataset == "drow":
+            stage2, memory = pasted[seed]
+        releases.append(Release(dataset, "official", seed, stage2, memory, tuple(flags)))
     for seed in (0, *phase4.SEEDS["sixth-sense"]):
         window = window_memory(seed)
         releases.append(Release("sixth-sense", "official", seed, window.stage2, window.memory,

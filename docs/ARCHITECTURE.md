@@ -1027,4 +1027,5 @@ rebuilds both networks with neither pickle nor a dataset. Fold networks are not 
 them. A release (`export_weights.py --all --zip`) collects every seed of every dataset and each second partition's
 one seed, marks the median-val seed of each group as recommended, and goes into `weights_archive/<release>/` with an
 `index.json`, a `MANIFEST.md`, as in section 5.3, and a ZIP beside it. It is not published until each dataset's
-licence is checked. The first, `phase4-2026-12-10`, holds 16 pairs in 57 MB.
+licence is checked. The first, `phase4-2026-12-10`, holds 16 pairs in 57 MB; `phase4-2026-12-15` replaces it,
+DROW's group there being its five seeds trained with the range paste.
