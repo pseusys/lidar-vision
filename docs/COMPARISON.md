@@ -63,8 +63,8 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced`, each on its own stage 2; DROW `balanced` with the range paste at seeds 0-2, since seed 0's 75.91 is without it; three seeds of the full-circle memory on Sixth-Sense `balanced` (read as its row) and `geometry-balanced` (inside the camera's window, on the tracker's labels) -- one queue after the paste's DROW seeds (agreed 2026-12-14) | ~15 + ~23 + ~12 h |
-| every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row (`memory/interpreting-evaluation.md`) | ~5-6 h |
+| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced`, each on its own stage 2; DROW `balanced` with the range paste at seeds 0-2, since seed 0's 75.91 is without it; three seeds of the full-circle memory on Sixth-Sense `balanced` (read as its row) and `geometry-balanced` (inside the camera's window, on the tracker's labels) -- one queue, `utils/queue_sub_row_seeds.py` (agreed 2026-12-14, built 2026-12-15) | ~15 + ~23 + ~12 h |
+| every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` | ~5-6 h |
 | Li2Former on DROW | retrained under its published recipe, agreed 2026-12-14 behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h | training not measured |
 | Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14) | ~1 day of work, training small |
 | DROW3 on FROG | its cutout retrained on FROG | ~half a day of work, training not measured |
