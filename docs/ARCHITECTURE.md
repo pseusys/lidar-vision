@@ -6,8 +6,9 @@ single knee-height 2-D LiDAR.
 > **STATUS: FINAL 2026-12-03 on FROG, DROW and JRDB** (phase 4, `CHANGELOG.md`).
 > FROG `official`, three seeds: **87.56%** wp-AUC (sd 0.11 pp), **15.90 ms** median on the CPU against a 25 ms frame
 > period (p99 18.71), **0.353** phantoms per person-free frame at the calibrated operating threshold.
-> DROW `official`, five seeds: **73.48%** (sd 2.61), 19.37 ms against 78.7 ms. JRDB, three seeds: **76.03%** (sd 1.01),
-> 22.66 ms against 66.7 ms. Every seed and every reading: `memory/performance-log.md`, section "Phase 4".
+> DROW `official`, five seeds: **76.67%** (sd 1.06) with the range paste, its drop-in since 2026-12-10, and 73.48%
+> (sd 2.61) without it; 19.37 ms against 78.7 ms. JRDB, three seeds: **76.03%** (sd 1.01), 22.66 ms against 66.7 ms.
+> Every seed and every reading: `memory/performance-log.md`, section "Phase 4".
 >
 > **The architecture was frozen on FROG on 2026-10-30** at 86.29% (section 5, whose tables are the freeze's and stay
 > reproducible from its artifact). Phase 4 changed how its memory is trained, not what it is: out-of-fold candidates
@@ -641,7 +642,12 @@ stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `offici
 
 ### 6.2 DROW — proposed 2026-11-25, final at five seeds 2026-12-03
 
-> **Phase 4** (`memory/performance-log.md`): the proposal below at five seeds reads **73.48 +- 2.61%** whole
+> **With the range paste** (2026-12-15, `memory/performance-log.md`; DROW's drop-in since 2026-12-10, section 4.1):
+> **76.67 +- 1.06%** whole (77.25 / 78.08 / 75.30 / 76.13 / 76.59) and **63.19 +- 1.36%** at stage 2, AP at 0.3 m
+> 67.63%; per class at stage 2, wheelchair 80.99 and walker 55.63%. It is training-only, so the network and its speed
+> are the ones below.
+>
+> **Phase 4**, without it (`memory/performance-log.md`): the proposal below at five seeds reads **73.48 +- 2.61%** whole
 > (75.48 / 75.93 / 71.81 / 74.41 / 69.79) and **57.96 +- 2.10%** at stage 2, AP at 0.3 m 66.76%; CPU 19.37 ms median,
 > 21.06 ms p99, against a 78.7 ms scan period. Seed 0's 75.48%, which the tables below quote, was the second best of five.
 > Per class at stage 2: pedestrian 57.96, wheelchair 77.63, walker 45.83, any class 67.83%.

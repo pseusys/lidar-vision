@@ -30,7 +30,7 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | ROS `leg_detector` | classical | check paper | 20.2% | check paper |
 | PeTra | published | gap | 50.1% *(PeTra\* 59.0%)*¹³ | gap |
 | LFE-Peaks | published | gap¹ | 65.6% | gap¹ |
-| LFE-PPN | published | gap¹ | 69.2% *(ours 69.6%)* | gap¹ |
+| LFE-PPN | published | gap¹ | 69.2% *(ours 69.5%, every annotated test frame)* | gap¹ |
 | ST-Block (Arreghini et al., IDSIA) | published, 2026 | n/a | 66.4% *(arXiv 2607.21309, Table II, FROG at 0.5 m: full 720-ray input, peak F1 72.0, EER 72.0, **3.36 ms on a robot's CPU** (Intel i7-10700); 65.9% at 180 rays in 2.87 ms. A ~40k-parameter full-scan network with factorized circular spatial and causal temporal convolutions over 3 s of motion-compensated scans, trained on their own 360° data; checked against the PDF 2026-11-26)* | n/a |
 | DROW3 | published | 71.7% *(the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
 | DR-SPAAM | published | 70.3% *(paper, Table I; the later repository reports 72.3% for a **retrained** model -- this cell is uncited until the provenance audit in `TODO.md` settles which)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell)* |
@@ -1302,7 +1302,7 @@ The rate is within 10% of identical either way.
 Empty scenes do not create the failure, they only stop concealing it.
 
 **AP and false-positive burden rank the two detectors oppositely.**
-LFE-PPN wins on AP (69.6% vs 65.1%) while emitting **2.5x** as many phantoms per frame on the same data — AP rewards the recall it holds at high thresholds and never charges for absolute phantom count.
+LFE-PPN wins on AP (69.5% vs 65.2%) while emitting **2.5x** as many phantoms per frame on the same data — AP rewards the recall it holds at high thresholds and never charges for absolute phantom count.
 A ranking taken from FROG's published benchmark is not a ranking for deployment.
 
 **The phantoms persist, so they are furniture and not noise**: 88.3% (Peaks) and 77.6% (PPN) recur within 0.3 m in the next frame, against 99.8% for real people.

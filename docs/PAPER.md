@@ -54,13 +54,13 @@ Published FROG detectors, authors' own ONNX weights, objectness threshold 0.3, A
 
 | | AP<br>populated | FP/frame<br>populated | FN/frame<br>populated | FP:FN<br>populated | AP<br>person-free | FP/frame<br>person-free | FN/frame<br>person-free | frames with<br>a phantom |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **LFE-Peaks** | 65.1% *(pub. 65.6%)* | 1.76 | 0.63 | 2.77 | undefined ¹ | 1.39 | 0 by construction ² | **51.0%** |
-| **LFE-PPN** | 69.6% *(pub. 69.2%)* | 5.03 | 0.38 | 13.4 | undefined ¹ | 3.17 | 0 by construction ² | **64.0%** |
+| **LFE-Peaks** | 65.2% *(pub. 65.6%)* | 1.76 | 0.63 | 2.77 | undefined ¹ | 1.39 | 0 by construction ² | **51.0%** |
+| **LFE-PPN** | 69.5% *(pub. 69.2%)* | 5.03 | 0.38 | 13.4 | undefined ¹ | 3.17 | 0 by construction ² | **64.0%** |
 
 ¹ Average precision is undefined on a person-free split, not low: no true positives means precision is 0 at every threshold and recall has no denominator. A number here would name something the quantity is not.
 ² A false negative needs something to miss. With no annotated people, `FN / (TP + FN)` has a zero denominator — which is itself informative: the person-free split cannot see the *cost* of any false-positive reduction, so the populated columns must be read beside it.
 
-*Populated: `frog_16-41`, every 5th frame (10,034 frames, 30,737 annotated people). Person-free: all 72,533 such frames of `frog_10-31`, `frog_14-57`, `frog_15-53` — 30.2 minutes at 40.1 Hz, so the FP columns are 56 and 127 phantoms per second respectively. Published figures are the FROG benchmark's `d = 0.5 m` column, not its leading mAP-over-[0.3:0.05:0.5] column. Detections are matched to people one-to-one by Hungarian assignment gated at 0.5 m, so a second detection on an already-matched person is a false positive rather than a second true positive.*
+*Populated: `frog_16-41`: AP over every annotated frame (50,088), as the next section's table reads this project's detector; the error columns over every 5th (10,034 frames, 30,737 annotated people), as is every column of the tracker table further down. Person-free: all 72,533 such frames of `frog_10-31`, `frog_14-57`, `frog_15-53` — 30.2 minutes at 40.1 Hz, so the FP columns are 56 and 127 phantoms per second respectively. Published figures are the FROG benchmark's `d = 0.5 m` column, not its leading mAP-over-[0.3:0.05:0.5] column. Detections are matched to people one-to-one by Hungarian assignment gated at 0.5 m, so a second detection on an already-matched person is a false positive rather than a second true positive.*
 
 **The LFE-PPN row was re-measured on 2026-09-11 and every figure in it moved.** Its `nms_radius` was recalibrated from the paper's implied 0.8 m to 0.30 m — the value that actually reproduces its published AP at *both* association distances the benchmark reports — and the false-positive tables were never re-run against it. A smaller suppression radius keeps more detections, so LFE-PPN now resolves adjacent people its old radius merged (its miss rate falls) while emitting far more phantoms and duplicates. LFE-Peaks is unaffected: its own recalibration, 0.40 m to 0.30 m, changes its detection count by 3%. `CHANGELOG.md` carries the full correction.
 
@@ -103,8 +103,8 @@ so every temporal claim below belongs to the memory.
 
 | | wp-AUC | phantoms per person-free frame | frames holding a phantom | ms/frame, CPU (4 threads) |
 | --- | --- | --- | --- | --- |
-| LFE-Peaks, authors' weights | 65.1% | 1.39 | 51.0% | 1.14 |
-| LFE-PPN, authors' weights | 69.6% | 3.17 | 64.0% | 2.06 |
+| LFE-Peaks, authors' weights | 65.2% | 1.39 | 51.0% | 1.14 |
+| LFE-PPN, authors' weights | 69.5% | 3.17 | 64.0% | 2.06 |
 | DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 1195.88 ² |
 | **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 9.76 + 1.78 ⁴ |
 | **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **15.90** *(p99 18.71)* ⁵ |
@@ -207,12 +207,16 @@ Person AP at 0.5 m, every annotated test frame, mean ± sd over seeds where ther
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | FROG, published | 3 | 82.79 ± 0.10% | **87.56 ± 0.11%** | +4.77 pp | 15.90 / 18.71 ms | 25.0 ms |
 | FROG, `balanced` | 1 | 77.89% | **84.14%** | +6.25 pp | 14.98 / 16.92 ms | 25.0 ms |
-| DROW, published | 5 | 57.96 ± 2.10% | **73.48 ± 2.61%** | +15.52 pp | 19.37 / 21.06 ms | 78.7 ms |
-| DROW, `balanced` | 1 | 60.27% | **75.91%** | +15.64 pp | not timed ⁶ | 78.7 ms |
+| DROW, published, with the range paste ⁷ | 5 | 63.19 ± 1.36% | **76.67 ± 1.06%** | +13.48 pp | 19.37 / 21.06 ms | 78.7 ms |
+| DROW, published, without it | 5 | 57.96 ± 2.10% | 73.48 ± 2.61% | +15.52 pp | 19.37 / 21.06 ms | 78.7 ms |
+| DROW, `balanced`, without it | 1 | 60.27% | **75.91%** | +15.64 pp | not timed ⁶ | 78.7 ms |
 | JRDB, DR-SPAAM's test, val held out | 3 | 71.25 ± 1.09% | **76.03 ± 1.01%** | +4.78 pp | 22.66 / 25.19 ms | 66.7 ms |
 
 *⁶ Its geometry-only predecessor, on the same scans, timed 19.10 / 20.61 ms in the same sweep as the other rows. The
 fixed splits are one seed each: a screen of whether the fix moves the number, not a finalised figure.*
+*⁷ The range paste, DROW's drop-in since 2026-12-10 ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1), lays training objects from within 2 m out at 2-7 m; it is training-only, so the network and its speed are unchanged.
+Each seed is read against the same seed without it, and every one gains, +1.72 to +6.80 pp.
+`balanced` is without it until its pasted seeds are trained.*
 
 **The recipe differs by dataset, and the difference is a stated rule rather than a search per dataset.**
 On DROW and JRDB, stage 2 uses ConvNeXt's own per-position LayerNorm in place of the scan-wide normalisation, a depthwise kernel of 5 in place of 7, and a wall augmentation in training: a synthetic room on JRDB, and on DROW a real empty DROW scan laid under the training scan.
@@ -223,12 +227,12 @@ JRDB's scan is a full circle, so its convolutions pad circularly.
 The memory is the same on all three.
 
 **DROW.**
-On the published split the whole detector reads **73.48%** over five seeds.
-The published figures there are DROW3's 71.7% (Beyer et al.), DR-SPAAM's 70.3% (Jia et al.) and Li2Former's 76.4% (Yang et al.), which this sits 2.9 pp under.
+On the published split the whole detector reads **76.67%** over five seeds with the range paste, DROW's drop-in, and 73.48% without it.
+The published figures there are DROW3's 71.7% (Beyer et al.), DR-SPAAM's 70.3% (Jia et al.) and Li2Former's 76.4% (Yang et al.), which this now reaches: 0.3 pp above it, inside the seed spread, where without the paste it sat 2.9 pp under.
 Those went through their authors' pipelines; through ours, on the same frames, DR-SPAAM's released weights read 69.08% and DROW3's 66.48%, and trained here on DR-SPAAM's DROW recipe, one seed each, DR-SPAAM reads 67.40% and DROW3 at one frame 63.20%.
 This pipeline therefore appears to cost published models 1-5 pp, and the like-for-like margins are wider than the published ones.
-A DROW seed is worth far more than a FROG one, sd 2.61 pp against 0.11, and the spread is mostly stage 2's, whose ranking across seeds the whole detector follows.
-The memory adds 15.5 pp here against 4.8 on FROG, over the weakest stage 2 of the three datasets, which is the direction FROG's in-fold memories showed as their stage 2 improved.
+A DROW seed is worth far more than a FROG one, sd 1.06 pp against 0.11, and 2.61 without the paste; the spread is mostly stage 2's, which the paste narrows too (2.10 to 1.36 pp).
+The memory adds 13.5 pp here (15.5 without the paste) against 4.8 on FROG, over the weakest stage 2 of the three datasets, which is the direction FROG's in-fold memories showed as their stage 2 improved.
 
 **DROW did not start here, and how it got here is part of the result.**
 The architecture as frozen on FROG, given DROW's own sensor range and label radii and nothing else, read **28.92%** at stage 2 over five seeds and 43.82% whole over two, where DROW3's cutout retrained here at one frame reads 63.20%.
@@ -239,6 +243,7 @@ The cause was a deviation from ConvNeXt in our own blocks: each normalised over 
 ConvNeXt's own per-position norm took stage 2 from 29.03% to 37.95% on two seeds, and at a kernel of 5 to 40.05% over five, for 1.5 pp on FROG.
 The train/test geometry shift was most of what remained: on the geometry-balanced repartition the same stage 2 reaches 0.90 of the cutout on two seeds, against 0.63 on the published split.
 The softmax head (+2.7 pp at five seeds), the background transplant, beam roll and the interpolated labels then took seed 0 to 60.64%, and phase 4's five seeds read 57.96%.
+Last came the range paste, which lays training objects from within 2 m out at 2-7 m, where DROW's training scans hold few: 63.19% over the same five seeds, every one up.
 Several repairs did not hold, each inside DROW's seed spread or worse: a range normalised per scan (28.59%), a per-scan logit level (27.84%), half the training scans cropped to a random window of the scan (26.0%), a field of view gated in metres, a corridor-shaped synthetic room, a coarse temporal convolution in stage 2, whose gain the memory took back, and 35 s training chunks.
 More training places of DROW's kind would not have closed the gap either: half of the training places read 31.3% and all of them 29.0%, a flat curve.
 One instrument failed rather than a repair: blanking everything beyond 0.75 m of a person at inference, to measure how much the network leans on context, moved the two seeds in opposite directions and raised FROG's scores, because a scan that is mostly "no return" lies outside anything either model trained on; no conclusion is drawn from it.
@@ -246,12 +251,13 @@ What remains is not ours alone: LFE, trained on DROW by its authors' own code, r
 **DROW stays a fair test of cross-recording transfer** — its test places are not its training places, which is the deployment question — and it is the dataset on which this architecture had to change to pass it.
 
 **On DROW's `balanced` split the person result holds and one class does not.**
-The whole detector reads 75.91% on one seed, inside the published split's five-seed range of 69.79-75.93%, so removing the leak, the geometry shift and the class imbalance together does not move the person result.
+The whole detector reads 75.91% on one seed without the paste, inside the published split's five-seed range without it, 69.79-75.93%, so removing the leak, the geometry shift and the class imbalance together does not move the person result.
 The other classes are read at stage 2, since the memory takes person candidates only.
 
 | DROW, stage 2 | pedestrian | wheelchair | walker | any class |
 | --- | ---: | ---: | ---: | ---: |
-| published split, 5 seeds | 57.96% | 77.63% | 45.83%, 581 test walkers | 67.83% |
+| published split, 5 seeds, with the range paste | 63.19% | 80.99% | 55.63%, 581 test walkers | not read |
+| published split, 5 seeds, without it | 57.96% | 77.63% | 45.83%, 581 test walkers | 67.83% |
 | `balanced`, 1 seed | 60.27% | 69.55% | **7.64%**, 390 test walkers | 67.99% |
 
 **DROW's walker AP measures how near a split's walkers are.**
@@ -361,7 +367,8 @@ We use **SORT** (Bewley et al., *ICIP* 2016) with its track management followed 
 | | 20 | 50.6% | 1.88 | 1.27 | 1.48 | 1.41 | 51.9% |
 | | 50 | 22.4% | 0.72 | 2.29 | 0.32 | 0.57 | 34.7% |
 
-*Both detectors at their recalibrated merge radius of 0.30 m (`CHANGELOG.md`, 2026-09-11).*
+*Both detectors at their recalibrated merge radius of 0.30 m (`CHANGELOG.md`, 2026-09-11).
+Every column here, AP included, is read on every 5th populated frame, so the `none` rows read 65.1 / 69.6% where the results table's AP over every annotated frame reads 65.2 / 69.5%.*
 
 **There is no operating point to find.** Both curves are monotone: false positives fall and false negatives rise without turning, so `min_hits` is not a parameter with an optimum but an exchange rate — and the rate *worsens* the harder it is pushed. For LFE-Peaks it buys 3.85 false positives per false negative added at `min_hits = 3`, 2.39 at 10, and 1.18 at 50.
 
@@ -546,7 +553,7 @@ Three things worth knowing before running these.
 **This section is draft progress, not limitations** -- what is written and what is not. What the study cannot
 claim is collected above, in the "Limitations" section.
 
-Written and measured: the theory, the dataset design on all three datasets, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself** at its final seeds: on FROG stage 2 at 82.79% and the whole detector at **87.56%** (three seeds, sd 0.11 pp), on DROW **73.48%** (five), on JRDB **76.03%** (three), each fixed split at one seed, its phantom rate on empty scenes, its cost against each sensor's period, and the ablations, made on the freeze, that locate its mechanism.
+Written and measured: the theory, the dataset design on all three datasets, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself** at its final seeds: on FROG stage 2 at 82.79% and the whole detector at **87.56%** (three seeds, sd 0.11 pp), on DROW **76.67%** (five, with the range paste; 73.48% without it), on JRDB **76.03%** (three), each fixed split at one seed, its phantom rate on empty scenes, its cost against each sensor's period, and the ablations, made on the freeze, that locate its mechanism.
 
 **Two `balanced` figures were removed from this draft on 2026-10-10, because the measurement behind them never happened.** It carried LFE-Peaks at 59.8% and LFE-PPN at 63.5% on `balanced` test, with the claim that "the target any temporal architecture of ours must beat is fixed". No `CHANGELOG.md` entry and no file under `memory/` holds those numbers, `TODO.md` still listed the measurement as pending, and the owner confirms **nothing has ever been run on `balanced`** — the partition exists in the loader and has never been exercised. The figures are gone rather than corrected, and this note stays in their place: a number that reaches a draft without a measurement behind it is the failure this document's traceability rule exists to prevent, and it got as far as being quoted in a claim about what our own architecture must beat.
 

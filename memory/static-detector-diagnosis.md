@@ -374,7 +374,7 @@ Each arm moves one thing in today's stage 2 (C1) toward LFE's or DR-SPAAM's sett
 ## Caveats that apply to every number here
 
 - **Single operating point.** `score >= 0.3` throughout; AP integrates the whole curve. The two are not interchangeable and the recall figures here must never share a column with an AP.
-  They are, however, on exactly the same data: `--stride 5` yields 30,737 annotated people, the same count `docs/PAPER.md`'s results table scores its 65.1% / 69.6% AP on. Same frames, different quantity.
+  They are, however, on exactly the same data: `--stride 5` yields 30,737 annotated people, the frames `docs/PAPER.md`'s results table counts its errors on and its tracker table scores AP on (65.1% / 69.6%; over every annotated frame, the results table's AP, 65.2% / 69.5%). Same frames, different quantity.
 - **One recording.** FROG `official` test is `frog_16-41`, one venue. `dataset-properties.md`'s warnings about the museum carry over.
 - **`--stride 5`** on 30,737 of ~154k person-observations, systematic not random. Consistent with the `--stride 50` smoke run to within 0.2 pp on every headline figure.
 - **The 1-NN probe uses train as reference and test as query**, different recordings, so there is no leakage — but also no tuning, so 1-NN error is an honest-but-blunt instrument.

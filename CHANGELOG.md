@@ -38,6 +38,32 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LFE's FROG figures read over every annotated frame, DROW's headline the range paste's; A48.6 closed (2026-12-15)
+
+*keywords: A48.6 closed, A48 closed, LFE-PPN 69.5, LFE-Peaks 65.2, 69.6 65.1 every 5th frame, DROW headline 76.67, 73.48 without the paste, PAPER.md results table, ARCHITECTURE.md status, PROPOSAL.md 2.3, DR-SPAAM windowed 67.84 68.1*
+
+The owner's calls of 2026-12-15: "let's update the figures, both for LFE on FROG and for our architecture on DROW", and "let's close A48.6".
+
+**LFE on FROG `official` test: 69.5% (LFE-PPN) and 65.2% (LFE-Peaks), over every annotated frame**, the way this project's own 87.56% beside them is read; the 69.6 / 65.1% quoted until now were read on every 5th frame (2026-09-11).
+- Changed: `docs/COMPARISON.md`'s FROG cells and their footnote; `docs/PAPER.md`'s first results table, whose caption now says the error columns stay on every 5th frame, and the table setting LFE beside this project's detector; `docs/PROPOSAL.md` section 2.3; `memory/performance-log.md`'s headline row and its sentence ranking the two by AP; `memory/static-detector-diagnosis.md`'s pointer to the paper's table.
+- Kept: every table whose other rows or columns were read on every 5th frame, since one cell moved alone would compare two protocols.
+  These are the paper's tracker table (its caption now states it), the 2026-09-11 reproduction table and the 2026-11-03 `balanced` table in the performance log, the decomposition of stage 2's lead, the merge-radius sweeps in `memory/rejected-ideas.md` and the diagnosis tables of `memory/static-detector-diagnosis.md`.
+
+**DROW's headline is now 76.67 +- 1.06% with the range paste, and 73.48 +- 2.61% is quoted as the result without it.**
+`docs/COMPARISON.md` and `memory/performance-log.md` already led with it (the entry below on the five seeds).
+- `docs/PAPER.md`: the results table leads with the pasted row (stage 2 63.19 +- 1.36%, the memory's gain +13.48 pp) above phase 4's, now labelled "without it"; `balanced`'s one seed is labelled as without it too.
+  The DROW text reads 0.3 pp above Li2Former's published 76.4%, where it sat 2.9 pp under, a seed sd of 1.06 pp (2.61 without the paste), and a memory gain of 13.5 pp (15.5 without).
+  The account of how DROW got here gains the paste as its last step; the per-class table gains the pasted seeds (pedestrian 63.19, wheelchair 80.99, walker 55.63%; any class not read); the status list quotes 76.67%.
+- `docs/ARCHITECTURE.md`: the status block and section 6.2 lead with the pasted figures, phase 4's kept beneath as "without it".
+
+**A48.6 closes as already settled, with no run.**
+- DROW: the windowed `T > 1` re-measurement after the heading fixes was made on 2026-10-10 (the entry "our DR-SPAAM was a windowed approximation"): 67.84% against the 68.1% on record, so the fixes moved DR-SPAAM by at most about 0.3 pp, and through the shared `cutout()` bound DROW3 and Li2Former too.
+  The retrain of 2026-12-12 read 65.94% windowed and 67.40% streaming on the corrected odometry.
+- FROG: nothing to re-measure, since no DR-SPAAM is trained on FROG here and FROG's cell is the authors' own figure.
+- The streaming form's time, which it absorbed from A47, is part of the comparison's one matched speed session (row 137).
+
+With item 6 closed, the whole A48 section leaves `TODO.md`: its findings are in the entries of 2026-09-15 (the re-runs), 2026-10-10 (item 6) and 2026-11-27 (the displacement oracle).
+
 ## FROG's loader hands back raw readings, the baselines rewrite missing returns themselves; A49.a closed, every baseline input unchanged (2026-12-15)
 
 *keywords: A49.a closed, baseline-missing-returns, 962004f, be8a4f0, FROG_Dataset missing_return_m removed, drow_utils.legacy_missing_returns, LEGACY_MISSING_RETURN_M, LFE _fill_missing, test_frog_missing_returns.py, byte check 18 of 18, 61.0 m readings, lfe_released_frog_test, lfe_released_frog_train, 69.52 not 69.6*

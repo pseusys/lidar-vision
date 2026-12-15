@@ -24,7 +24,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 
 | dataset | **TAKHeLiPeD** (ours) | DROW3 | DR-SPAAM | Li2Former | LFE-PPN | LFE-Peaks | PeTra | ST-Block | Sixth-Sense's model |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 15.90 / GPU 14.67 ms | *73.9*[^pub]<br>CPU 320.93[^cut] / GPU *13.08*[^gpu] | *75.6*[^pub]<br>CPU 1195.88[^win] / GPU *13.95*[^gpu] | -- [^li2frog] | 69.6 (*69.2*)[^lfe]<br>CPU 2.06 / GPU *1.49*[^gpu] | 65.1 (*65.6*)[^lfe]<br>CPU 1.14 / GPU *1.76*[^gpu] | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | -- [^ss] |
+| **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 15.90 / GPU 14.67 ms | *73.9*[^pub]<br>CPU 320.93[^cut] / GPU *13.08*[^gpu] | *75.6*[^pub]<br>CPU 1195.88[^win] / GPU *13.95*[^gpu] | -- [^li2frog] | 69.5 (*69.2*)[^lfe]<br>CPU 2.06 / GPU *1.49*[^gpu] | 65.2 (*65.6*)[^lfe]<br>CPU 1.14 / GPU *1.76*[^gpu] | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | -- [^ss] |
 | - FROG `balanced` | 84.14 (1), *pending* sd<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | |
 | **DROW** `official` | **76.67** +- 1.06 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | -- | -- | -- [^ss] |
 | - DROW `balanced` | 75.91 (1), *pending* sd<br>*pending* speed[^same] | | | | | | | | |
@@ -41,7 +41,7 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^win]: DR-SPAAM's windowed form, which encodes ten scans a frame; the published detector streams one and attends to a carried template, so this overstates its cost. Its streaming form is to be timed with the rest.
 [^gpu]: The authors' GPU figure on their own hardware, kept to show the hardware gap. Never compare it with a GPU figure timed here.
 [^li2frog]: Li2Former has no FROG figure, published or measured. The `Li2FormerDetector` class timed here at 1,675 ms is this project's single-layer variant, not the authors' network, so it is not quoted as theirs.
-[^lfe]: The authors' released ONNX graphs scored here; the authors' own figure in brackets. LFE was published on FROG only.
+[^lfe]: The authors' released ONNX graphs scored here over every annotated test frame; the authors' own figure in brackets. LFE was published on FROG only.
 [^stb]: The authors' figure on their robot's CPU, an Intel i7-10700, at the full 720 rays.
 [^ss]: Sixth-Sense's model was released for its own dataset and is scored on Sixth-Sense only so far; its authors' training code run on the other datasets is agreed for phase 5 (below).
 [^paste]: With the range paste, DROW's drop-in since 2026-12-10: five seeds, each against the same seed without it, which read 73.48 +- 2.61%; every seed gains, +1.72 to +6.80 pp (`memory/performance-log.md`). The speeds are phase 4's sweep of the same network, since the paste is training-only.

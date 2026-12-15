@@ -135,8 +135,8 @@ Measured on the LFE detectors with the authors' own weights and operating thresh
 
 | | AP, frames with people | false detections per frame, frames with people | false detections per frame, empty frames | false detections still there one frame later |
 | --- | --- | --- | --- | --- |
-| LFE-Peaks | 65.1% | 1.76 | 1.39 | 88.3% |
-| LFE-PPN | 69.6% | 5.03 | 3.17 | 77.6% |
+| LFE-Peaks | 65.2% | 1.76 | 1.39 | 88.3% |
+| LFE-PPN | 69.5% | 5.03 | 3.17 | 77.6% |
 
 The false detections do not flicker: they sit on furniture and come back every frame. Over a second or two, a person standing still and a chair look identical. That is why short temporal windows help so little, and why the useful evidence must come from longer horizons.
 
