@@ -2,6 +2,7 @@
 comparison table's speeds"): every run it times, in which build, how its rounds are ordered, what a busy host or two
 disagreeing rounds cost, and how a cell is read from its runs."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -222,3 +223,22 @@ def test_cpu_load_is_a_share_of_the_whole_machine():
         pytest.skip("GetSystemTimes is Windows'")
     busy = s.cpu_busy(0.2)
     assert 0.0 <= busy <= 1.0
+
+
+def _shape(cli):
+    """A command with its paths and numbers blanked: the flags and the choices it passes are what argparse checks."""
+    return tuple("<path>" if ("\\" in a or "/" in a) else "<n>" if a.replace(".", "", 1).isdigit() else a for a in cli)
+
+
+SHAPES = {}
+for _run_ in s.RUNS:
+    SHAPES.setdefault(_shape(s.command(_run_, 1)[1]), _run_)
+
+
+@pytest.mark.parametrize("name", sorted(r.name for r in SHAPES.values()))
+def test_every_command_shape_parses_with_its_own_scripts_arguments(name):
+    """`--help` goes last, so the tool's own parser checks every option the session passes it, under the runner's
+    interpreter: the session's two builds run the same scripts."""
+    [run] = [r for r in s.RUNS if r.name == name]
+    result = subprocess.run([sys.executable, *s.command(run, 1)[1], "--help"], cwd=UTILS, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]

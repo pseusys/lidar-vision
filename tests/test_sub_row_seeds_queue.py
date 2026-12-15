@@ -9,8 +9,11 @@ the run the row above it settled on, in everything but its seed and its own name
   the memory trained on the full circle as official's seeds were (`queue_sixth_sense_window_memory.py`), read on the
   stall-unscored test the owner chose for Sixth-Sense.
 """
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 UTILS = Path(__file__).resolve().parents[1] / "utils"
 if str(UTILS) not in sys.path:
@@ -258,3 +261,23 @@ def test_the_gate_is_phase_4s():
 
 def test_the_queue_validates():
     validate(q.JOBS)
+
+
+def _shape(cli):
+    """A command with its paths and numbers blanked: the flags and the choices it passes are what argparse checks."""
+    return tuple("<path>" if ("\\" in a or "/" in a) else "<n>" if a.replace(".", "", 1).isdigit() else a for a in cli)
+
+
+#: One job per command shape: 110 `--help` runs would import torch 110 times to check the same few dozen commands.
+SHAPES = {}
+for _job_ in q.JOBS:
+    SHAPES.setdefault(_shape(_job_.cli), _job_)
+
+
+@pytest.mark.parametrize("name", sorted(j.name for j in SHAPES.values()))
+def test_every_command_shape_parses_with_its_own_scripts_arguments(name):
+    """`--help` goes last: argparse checks every option before it, so an unknown flag or choice fails here and not three
+    attempts into the queue (`memory/long-running-tasks.md`)."""
+    job = _job(name)
+    result = subprocess.run([sys.executable, *job.cli, "--help"], cwd=job.cwd, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stderr[-2000:]
