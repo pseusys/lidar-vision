@@ -38,6 +38,57 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## TAKHeLiPeD's seeds on every sub-row, and the comparison's speed session, built; row 188's queue ready to launch (2026-12-15)
+
+*keywords: item 188, item 137, sub-row seeds, queue_sub_row_seeds, speed_session, one matched session, FROG balanced, DROW balanced, range paste, Sixth-Sense balanced, geometry-balanced, full-circle memory, stall-unscored, GetSystemTimes, pyyaml, .venv-ort-dml*
+
+**The queue**, `utils/queue_sub_row_seeds.py`, is row 188's plan as approved on 2026-12-14: 110 jobs behind phase 4's gate.
+
+- **FROG `balanced`, seeds 1-2.**
+  Each trains its own full stage 2 first, seed 0's command (`queue_balanced.py`) at its seed, averaged on the partition's val.
+  Then phase 4's fold networks and memory with the partition, calibrated, its phantoms counted on its own test's person-free frames, and scored.
+- **DROW `balanced` with the range paste, seeds 0-2.**
+  Seed 0's `balanced` run (`queue_drow_balanced.py`) with `--paste 0.5` on its three stage 2s; the full stage 2 and val's choice are the paste screen's own jobs, on file for seed 0.
+  Each seed's memory is calibrated and scored, and its full stage 2 read per class.
+- **Sixth-Sense `balanced` and `geometry-balanced`, seeds 0-2.**
+  Phase 4's crop networks on the partition, seed 0's on file, each wrapped round the circle, and the memory trained on the full circle as official's seeds were.
+  Every reading is whole and by stage 2 alone, so the memory's gain gets a seed spread as well.
+- Seed 0's networks on file are skipped as done, every reading goes to `results/sub_row_*.json`, and no job times anything.
+
+**One reading the plan did not spell out.**
+`geometry-balanced`'s test holds the OptiTrack recording whose front laser stalls (`lab_2025_01_29-16_39_36`), beside a corridor session.
+It is therefore read on `geometry-balanced-stall-unscored`, inside the camera's window on the tracker's labels, as the owner chose `-stall-unscored` for Sixth-Sense's test (2026-12-06); `balanced` is read on `balanced-stall-unscored` round the wrapped circle against OptiTrack.
+
+**The session's script**, `utils/speed_session.py`, committed with the queue as the plan said, runs the comparison's one matched session (`memory/interpreting-evaluation.md`).
+
+- It declares 80 runs.
+  On each device there are 26 TAKHeLiPeD runs, every seed's memory on every row and sub-row, and 14 third-party runs: DROW3, both DR-SPAAM forms and both LFE heads on FROG and DROW, DROW3 and DR-SPAAM on JRDB, and Sixth-Sense's released model.
+- CPU runs use the stock wheel in `.venv-ort-dml` and GPU runs use ROCm in `.venv`, except LFE's graphs, which run on DirectML.
+  Every run uses 4 threads and 2,000 frames, except JRDB's 900 and windowed DR-SPAAM's 300.
+- The CPU's two rounds come first, then the GPU's, and each second round reverses its first.
+  A cell whose two rounds disagree by more than 5% gets a third round at the end of the session.
+  A cell is the median of its runs' medians.
+- A run whose file exists is not run again, so an interrupted session resumes.
+  Every step goes to a journal, `results/speed_session/session.jsonl`.
+  `--smoke` runs everything at 20 frames and deletes its files.
+- **One adaptation of the protocol:** a step that would start with the host more than 10% busy is moved to the end of its round instead of being timed and then re-run.
+  The figure kept is the same, and no time is spent on the busy run.
+  A step still busy at the end of its round is timed and marked `busy`.
+- The load is read through Windows' `GetSystemTimes`.
+  This host localises its performance-counter names, and neither venv has `psutil`.
+- `.venv-ort-dml` lacked `yaml`, which Sixth-Sense's released model needs to read its config.
+  `pyyaml==6.0.3`, `.venv`'s version, was installed there and added to the venv's recipe (`memory/commands.md`).
+
+**Checks.**
+The queue's 20 tests check each job against the job its sub-row's seed 0 ran or its row settled on; the session's 22 tests cover the runs, the builds, the rounds, a busy host, a resume, the three tools' outputs and the cell rule.
+All 42 pass, and so do the 172 repo-wide checks that cover a new queue or script (imports, declarations, console ASCII, the runner).
+Ruff is clean.
+The full suite runs as the queue's gate.
+
+**Not launched yet**: the owner's research process holds the host until about 22:30 (owner, 2026-12-15: "be careful with RAM").
+
+Written into `TODO.md` (rows 137 and 188), `docs/COMPARISON.md` (what is left), `memory/commands.md` and `memory/interpreting-evaluation.md`.
+
 ## LFE's FROG figures read over every annotated frame, DROW's headline the range paste's; A48.6 closed (2026-12-15)
 
 *keywords: A48.6 closed, A48 closed, LFE-PPN 69.5, LFE-Peaks 65.2, 69.6 65.1 every 5th frame, DROW headline 76.67, 73.48 without the paste, PAPER.md results table, ARCHITECTURE.md status, PROPOSAL.md 2.3, DR-SPAAM windowed 67.84 68.1*

@@ -605,6 +605,11 @@ python queue_paste_drow_jrdb.py --list
 # DROW's whole detector with the paste over seeds 1-4: each phase-4 seed's two day folds trained again with --paste 0.5,
 # the memory on them, calibrated and scored as phase 4 read that seed. About 30 h; launch detached, on the owner's go.
 python queue_drow_paste_whole.py --list
+# TAKHeLiPeD's seeds on every sub-row of the comparison table: FROG `balanced` seeds 1-2 (each its own full stage 2
+# first), DROW `balanced` with the paste at seeds 0-2, Sixth-Sense `balanced` and `geometry-balanced` at seeds 0-2 with
+# the memory trained on the full circle, each read as its sub-row's seed 0 or its row was. No latency job: the speed
+# session times them. About 50 h and 25 GB of caches; launch detached.
+python queue_sub_row_seeds.py --list
 # The paste screened on Sixth-Sense: phase 4's seed-0 stage 2 with --paste 0.5, scored by stage 2 alone on the OptiTrack
 # crop, the wrapped circle and the tracker crop, band by band at 2 / 4 / 7 m, beside the reference re-scored the same
 # way; then `geometry-balanced`'s seed-0 stage 2 with the paste, scored on its tracker crop the same way. About 30
@@ -646,11 +651,20 @@ python cpu_latency.py --dataset drow --device gpu [--detectors drow drspaam_stre
 # LFE on the GPU runs on onnxruntime's DirectML provider, which .venv's onnxruntime lacks and cannot share a venv with.
 # Its own venv, once, from the repo root (numpy pinned to the library's 1.x; torch on the CPU, for the imports):
 #   py -3.12 -m venv .venv-ort-dml && .venv-ort-dml/Scripts/python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
-#   .venv-ort-dml/Scripts/python.exe -m pip install numpy==1.26.4 scipy h5py tqdm scikit-learn opencv-python onnxruntime-directml
+#   .venv-ort-dml/Scripts/python.exe -m pip install numpy==1.26.4 scipy h5py tqdm scikit-learn opencv-python onnxruntime-directml pyyaml==6.0.3
+# (pyyaml for Sixth-Sense's released model, which the speed session times on the stock wheel; added 2026-12-15)
 ../.venv-ort-dml/Scripts/python.exe cpu_latency.py --dataset drow --device gpu --detectors lfe_peaks lfe_ppn
 # all of it as one detached queue on an idle host: the CPU's published forms, the GPU, Sixth-Sense's model on the GPU,
 # then windowed DR-SPAAM on the CPU last. About 4-5 h; launch detached.
 python queue_third_party_speed.py --list
+# The comparison table's one matched speed session, by hand from a terminal on an idle host at the end of phase 5 --
+# never from a queue (interpreting-evaluation.md, "The comparison table's speeds"). Every run in the table: every seed's
+# memory on every row and sub-row and every third-party cell, CPU under .venv-ort-dml, GPU under .venv (LFE on DirectML).
+# The smoke first; the session resumes where it stopped, a run whose file exists not run again. About 5-6 h.
+python speed_session.py --list
+python speed_session.py --smoke
+python speed_session.py
+python speed_session.py --report                                  # the cells -> results/speed_session/cells.json
 
 # the published schedule on DROW's stage 2 (40 epochs on a fixed decay, last weights), two seeds; then the levers
 # that need no code, two seeds each (DROW's person radius, LFE's input, DROW's three radii on the multi-class head)

@@ -123,6 +123,7 @@ the same session**, and a sequential queue runs every job in its own session by 
 ## The comparison table's speeds: one session, one CPU build, every cell (decided 2026-12-14)
 
 **Every speed in `docs/COMPARISON.md` comes from one matched session, run by hand once every network it times is trained.**
+`utils/speed_session.py` runs it: `--smoke` first, then the session, then `--report` for the cells; every run it times is declared there, and a network trained later is added to it rather than timed apart.
 The two sections around this one say why a session matters: a latency row compares only with rows measured beside it, and a queue runs every job in a session of its own.
 A third reason surfaced on 2026-12-13 (`gotchas.md`): `.venv`'s ROCm build of torch does its CPU matrix products on a generic-target OpenBLAS that ignores the thread cap, so a CPU row timed there measures the build as much as the detector.
 That day's queue read DROW3 on FROG at 447 ms against 318-321 by hand on an idle host, and streaming DR-SPAAM at 338 ms on 10.5 cores against 175.5 on 4 under PyTorch's stock CPU wheel; TAKHeLiPeD read 19.94 against 12.23.
@@ -135,7 +136,8 @@ A timing from an earlier session, the partial round of 2026-12-13 included, is a
 **The host.**
 Idle, and the sweep started by hand from a terminal at Normal priority, never from a queue or the Task Scheduler, whose tasks run at BelowNormal.
 No training, no queue and no other Python process; Steam and Edge closed; VS Code's C/C++ extension not indexing.
-Each step logs the host's CPU load, averaged over three seconds, just before it starts, and a step that started with the host more than 10% busy is run again at the end of its round.
+Each step logs the host's CPU load, averaged over three seconds, just before it starts.
+A step that would start with the host more than 10% busy is not timed then but moved to the end of its round, which keeps the same measurement a re-run would and spends no time on the busy one; a step still busy there is timed and marked `busy` in the session's journal.
 
 **The builds.**
 
@@ -161,7 +163,7 @@ The phases are reported beside the total wherever a detector has them.
 Where a row's two rounds disagree by more than 5%, that row gets a third round at the end of the session, and its cell is the median over all its runs.
 
 **The smoke.**
-Before the session, 20 frames of every run in both builds, on real scans; no smoke figure is kept.
+Before the session, 20 frames of every run in both builds, on real scans; no smoke figure is kept (`speed_session.py --smoke`).
 
 ## The architecture search was not exhaustive, and the write-up must say so (owner's call, 2026-10-23)
 
