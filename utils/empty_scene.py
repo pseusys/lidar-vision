@@ -136,7 +136,7 @@ def populated_frames(split: Split, mode: str, name: str, limit: int) -> np.ndarr
     sibling = PEOPLE_FROM.get((mode, name))
     if sibling is None:
         return split.data.gt_valid.any(axis=1)
-    ds = FROG_Dataset(split=sibling, mode=mode, auto_download=False, verbose=False, missing_return_m=None)
+    ds = FROG_Dataset(split=sibling, mode=mode, auto_download=False, verbose=False)
     sessions = [len(s) for s in ds.scans][:len(split.lengths)] if limit else [len(s) for s in ds.scans]
     if sessions != [int(n) for n in split.lengths]:
         raise ValueError(f"the populated split's recordings are {sessions}, the person-free split's are {list(split.lengths)}; "

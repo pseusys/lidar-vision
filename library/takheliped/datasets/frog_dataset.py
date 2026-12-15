@@ -368,21 +368,6 @@ def _download_file(url: str, dest: Path) -> None:
     print(f"\r  Saved -> {dest}" + " " * 30)
 
 
-LEGACY_MISSING_RETURN_M = 10.0
-
-
-def encode_missing_returns(scans: np.ndarray, missing_return_m: Optional[float]) -> np.ndarray:
-    """Non-finite readings rewritten to ``missing_return_m``, or the raw readings when it is ``None``.
-
-    The rewrite is legacy preprocessing that every baseline number in this repo was measured with (10 m, the annotation limit),
-    and it is incomplete: ``frog_11-36_12-43_train_val.h5`` writes no return as a finite 61.0 m, which it never touches
-    (`memory/noise-structure.md`). The three-horizon detector passes ``None`` and sanitises readings itself.
-    """
-    if missing_return_m is None:
-        return scans
-    return np.where(np.isfinite(scans), scans, missing_return_m).astype(scans.dtype, copy=False)
-
-
 def frog_laser_angles(n: int = 720) -> np.ndarray:
     """
     Return the beam angles (radians) for the FROG Hokuyo UTM-30LX scanner.
@@ -457,7 +442,6 @@ class FROG_Dataset(Logging):
         auto_download: bool = True,
         session_gap_s: float = SESSION_GAP_S,
         runup_scans: int = None,
-        missing_return_m: Optional[float] = LEGACY_MISSING_RETURN_M,
     ):
         Logging.__init__(self, verbose)
         self.time_frame = time_frame_size
@@ -508,8 +492,7 @@ class FROG_Dataset(Logging):
                         recordings_wanted=wanted_recordings[key],
                         frame_rule=frame_rule,
                         session_gap_s=session_gap_s,
-                        runup=runup,
-                        missing_return_m=missing_return_m)]
+                        runup=runup)]
         n_seq = len(seq_data)
 
         # np.array([ndarray, ...], dtype=object) unpacks into inner dimensions
@@ -575,7 +558,6 @@ class FROG_Dataset(Logging):
         recordings_wanted: Optional[FrozenSet[int]] = None,
         frame_rule: str = "all",
         session_gap_s: float = SESSION_GAP_S, runup: int = 0,
-        missing_return_m: Optional[float] = LEGACY_MISSING_RETURN_M,
     ) -> List[Tuple]:
         """
         Load one HDF5 file and return a list of per-*session* 8-tuples.
@@ -625,8 +607,6 @@ class FROG_Dataset(Logging):
             circle_idx = h5["circle_idx"][:].astype(np.int64)     # (N,)
             circle_num = h5["circle_num"][:].astype(np.int64)     # (N,)
             split_field = h5["split"][:] if "split" in h5 else None
-
-        scans = encode_missing_returns(scans, missing_return_m)
 
         N = len(scans)
         wp_per_scan = cls._build_wp_per_scan(circles, circle_idx, circle_num, N)

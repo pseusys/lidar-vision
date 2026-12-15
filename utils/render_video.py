@@ -94,9 +94,10 @@ _SCAN_S = 2
 def _setup(args):
     if args.dataset == "frog":
         from takheliped.datasets import FROG_Dataset, frog_laser_angles
+        from takheliped.utils.drow_utils import legacy_missing_returns
         _mode = getattr(args, "frog_mode", "official")
         print(f"Loading FROG dataset (mode='{_mode}', split='{args.split}') ...")
-        dataset = FROG_Dataset(split=args.split, mode=_mode)
+        dataset = legacy_missing_returns(FROG_Dataset(split=args.split, mode=_mode))
         cfg = SimpleNamespace(
             name="frog",
             angles_fn=frog_laser_angles,

@@ -31,6 +31,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.utils.drow_utils import frame_period_s, project_cartesian_from_polar
 
 from motion_analysis import build_tracks, to_world
@@ -59,8 +60,8 @@ def dataset_rate(mode: str) -> float:
 
 def collect_recall(args):
     """One detector pass over annotated frames -> per-trajectory (frame, hit)."""
-    ds = FROG_Dataset(split="test", mode="balanced", auto_download=False,
-                      verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="balanced", auto_download=False,
+                                             verbose=False))
     det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
 
@@ -138,8 +139,8 @@ def collect_discrimination(args):
     by whether it was assigned to an annotated person. Returns per-track
     (length, n_tp, n_fp) plus the totals needed to turn counts into rates.
     """
-    ds = FROG_Dataset(split="test", mode=args.mode, auto_download=False,
-                      verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode=args.mode, auto_download=False,
+                                             verbose=False))
     det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
     hz = 1.0 / frame_period_s(ds.scan_time)
@@ -236,8 +237,8 @@ def report_discrimination(tracks, n_tp, n_fp, n_gt, n_frames, hz, args):
 
 def collect_precision(args):
     """One detector pass over person-free frames -> phantom track frame lists."""
-    ds = FROG_Dataset(split="test", mode="transferred", auto_download=False,
-                      verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="transferred", auto_download=False,
+                                             verbose=False))
     det = _detector(args.detector, args.merge_radius)
     angles = frog_laser_angles(720)
     hz = 1.0 / frame_period_s(ds.scan_time)

@@ -155,8 +155,13 @@ Platform and environment traps that have cost real debugging time.
   The same day, chain C waited for `CHAIN B DONE|CHAIN B STOPPED`, and `progress.txt` still held `CHAIN B STOPPED` from a failed first launch, so chain C started at once, beside a GPU run it was meant to follow. Give each launch a fresh progress file, or wait on a marker that only the current attempt can write.
 - **Chain training runs with `&&`, never `;`.**
   The same 2026-09-16 chain used `;`, so the second run started even though the first had already crashed, and an hour of GPU went to an arm whose partner had produced nothing. `&&` stops the chain at the first failure, which is what every other chain in this project uses.
-- **The FROG loader still clamps missing returns to 10 m by default, and misses one encoding.**
-  `FROG_Dataset(missing_return_m=10.0)` is the legacy default every baseline number was measured with: non-finite readings become a real-looking 10 m, so any statistic over "valid" beams silently includes them. It never touches train/val's finite **61.0 m** no-return encoding. The three-horizon trainer passes `missing_return_m=None` and sanitises readings in the network (`sanitize_ranges`). A new analysis that wants the truth should do the same, or read `h5["scans"]` directly. The 1.30 cm consecutive-scan disagreement of 2026-09-16 is biased low for this reason.
+- **The baselines' missing-return rewrite turns no return into a real-looking 10 m, and misses one encoding.**
+  `FROG_Dataset` hands back raw readings since 2026-12-14.
+  The baselines' harness rewrites every non-finite one to the legacy 10 m every baseline number was measured with (`drow_utils.legacy_missing_returns`), so any statistic over "valid" beams of a rewritten dataset silently includes them.
+  The rewrite never touches train/val's finite **61.0 m** no-return encoding.
+  The three-horizon detector reads raw scans and sanitises them in the network (`sanitize_ranges`).
+  A new analysis that wants the truth should not call the rewrite, or should read `h5["scans"]` directly.
+  The 1.30 cm consecutive-scan disagreement of 2026-09-16 is biased low for this reason.
 - **The median scan interval misreads both datasets' rates: FROG is 40 Hz, not 26.2 Hz; DROW is 12.7 Hz, not 10 Hz.**
   DROW's timestamps are rounded to 0.05 s, so its intervals are a mix of 0.05 s and 0.10 s, and the median lands on 0.10.
   FROG's scans are stamped in bunches: about 0.038 s, 0.038 s, then under 0.1 ms. No two consecutive scans are identical, and the mean over linked intervals is 25.0 ms in every file, matching the UTM-30LX's 25 ms per scan. The median lands on 0.038 s.
@@ -419,7 +424,7 @@ which is what `--help` itself calls.
 
 ## `np.array_equal` on raw FROG scans is always `False`
 
-FROG writes a missing return as `+inf` or NaN, and `missing_return_m=None` passes them through -- 3.4 M
+FROG writes a missing return as `+inf` or NaN, and the loader passes them through -- 3.4 M
 non-finite readings in the test split alone. `NaN != NaN`, so
 
     np.array_equal(decimated_scans, full_scans[:, ::2])      # False, and means nothing

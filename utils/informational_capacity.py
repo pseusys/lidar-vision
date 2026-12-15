@@ -86,6 +86,7 @@ sys.path.insert(0, "..")
 sys.path.insert(0, "../library")
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.utils.drow_utils import aligned_raw_scan
 
 N_BEAMS = 720
@@ -153,7 +154,7 @@ def main():
 
     # The train split, and only the train split: choosing a (T, dtime) by
     # peeking at val or test would leak the very thing the sweep then measures.
-    ds = FROG_Dataset(split="train", mode=args.frog_mode, auto_download=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="train", mode=args.frog_mode, auto_download=False))
     angles = frog_laser_angles(N_BEAMS)
     rng = np.random.RandomState(RNG_SEED)
 

@@ -109,10 +109,11 @@ def _load_dataset(args):
     time_frame_size = getattr(args, "eval_time_frame", 5)
     if args.dataset == "frog":
         from takheliped.datasets import FROG_Dataset, frog_laser_angles
+        from takheliped.utils.drow_utils import legacy_missing_returns
         mode = getattr(args, "frog_mode", None) or "official"
         print(f"Loading FROG dataset (mode='{mode}', split='{args.split}') ...")
-        ds = FROG_Dataset(split=args.split, mode=mode,
-                          time_frame_size=time_frame_size)
+        ds = legacy_missing_returns(FROG_Dataset(split=args.split, mode=mode,
+                                                 time_frame_size=time_frame_size))
         cfg = SimpleNamespace(
             name="frog",
             angles_fn=frog_laser_angles,

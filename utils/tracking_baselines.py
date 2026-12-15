@@ -665,6 +665,7 @@ def run_arms(args) -> None:
     import torch
     from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
     from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
+    from takheliped.utils.drow_utils import legacy_missing_returns
     from train_takheliped import LFE_MISSING_RETURN_M, detect_device, evaluate, evaluation_segments, load_split, object_memory
 
     device, _ = detect_device()
@@ -696,7 +697,7 @@ def run_arms(args) -> None:
             if path.exists():
                 continue
             if ds is None:
-                ds = FROG_Dataset(split=split_name, mode="official", auto_download=False, verbose=False, missing_return_m=LFE_MISSING_RETURN_M)
+                ds = legacy_missing_returns(FROG_Dataset(split=split_name, mode="official", auto_download=False, verbose=False), LFE_MISSING_RETURN_M)
                 angles = frog_laser_angles(720)
             t0 = time.time()
             det = detector()
@@ -785,7 +786,7 @@ def run_report(args) -> None:
         log(f"  GOSPA {m:28s} at {chosen:.2f}: {g['gospa']:.3f} (localisation {g['localisation']:.3f}, missed {g['missed']:.3f}, false {g['false']:.3f})")
 
     # E20 and E21: per annotated person, on every annotated test frame
-    ds = FROG_Dataset(split="test", mode="official", auto_download=False, verbose=False, missing_return_m=None)
+    ds = FROG_Dataset(split="test", mode="official", auto_download=False, verbose=False)
     angles = frog_laser_angles(720)
     d = test.data
     every = stride_frames(test, 1)

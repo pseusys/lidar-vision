@@ -59,15 +59,18 @@ Sources: Hokuyo's [UTM-30LX product page](https://www.hokuyo-aut.jp/search/singl
 
 **How missing returns are handled now (implemented 2026-09-17, owner's call):**
 
-- The three-horizon detector reads **raw** scans (`FROG_Dataset(missing_return_m=None)`). The network applies one dataset-agnostic rule, `sanitize_ranges`: a reading that is non-finite, non-positive, or at or beyond `max_range_m` (`--max-range-m`, default 10 m) reads as `max_range_m`. The validity input channel is gone.
+- The three-horizon detector reads **raw** scans, as the loader hands them back. The network applies one dataset-agnostic rule, `sanitize_ranges`: a reading that is non-finite, non-positive, or at or beyond `max_range_m` (`--max-range-m`, default 10 m) reads as `max_range_m`. The validity input channel is gone.
 - **Why no validity channel and no healing:** invalid readings are open space in both datasets (verdict above). "No return" and "a return beyond the limit" mean the same thing to a detector with a range limit, so one value carries both.
 - **Equivalence on FROG at 10 m:** the loader's old clamp plus the old 10 m clip produced exactly this input, with a validity channel that was always 1. So old one-tap checkpoints fold exactly into the new network (`fold_legacy_calibration`), and FROG results do not need re-running for this change.
-- The baselines (LFE, DROW, DR-SPAAM) still get the loader's legacy clamp by default (`LEGACY_MISSING_RETURN_M` = 10 m), which is what every baseline number was measured with. Moving it into each baseline's own preprocessing is a TODO.
+- The baselines (LFE, DROW, DR-SPAAM) get the legacy rewrite, every non-finite reading read as 10 m (`LEGACY_MISSING_RETURN_M`), which is what every baseline number was measured with.
+  Since 2026-12-14 the rewrite is theirs, not the loader's: their harness applies `drow_utils.legacy_missing_returns` where it loads FROG, ahead of the cutouts and the training labels alike, which read the same scans.
+  LFE also fills its own non-finite readings at the range limit its graph was trained with, so it reads a raw scan as it reads a rewritten one.
 
-**FROG is annotated only out to 10 m.** The paper covers "the people in the field of view of the sensor (180°), at a maximum distance of 10 m" ([FROG, arXiv 2306.08531](https://arxiv.org/abs/2306.08531)). The authors' own detector, [`upo_laser_people_detector`](https://github.com/robotics-upo/upo_laser_people_detector), defaults `scan_far` to 10 m. So the loader's 10.0 is the annotation limit.
+**FROG is annotated only out to 10 m.** The paper covers "the people in the field of view of the sensor (180°), at a maximum distance of 10 m" ([FROG, arXiv 2306.08531](https://arxiv.org/abs/2306.08531)). The authors' own detector, [`upo_laser_people_detector`](https://github.com/robotics-upo/upo_laser_people_detector), defaults `scan_far` to 10 m. So the baselines' 10.0 is the annotation limit.
 The recording itself is not cut at 10 m: about 226k finite readings lie between 30 and 60 m. Its non-finite readings are real missing returns, and they behave as open space (verdict above).
 
-**Two encodings in one dataset.** `frog_11-36_12-43_train_val.h5` contains no inf at all; it writes no return as exactly 61.0 m (7.46M readings, 3.0 % of FROG's readings). The test file and the three extras use `+inf` (17.6M), plus 155 NaN and 689 `-inf`. Today both reach the network as a valid 10 m: the loader clamps inf, and `beam_features` clips 61.0. **Removing the loader clamp alone would give train and test different inputs.**
+**Two encodings in one dataset.** `frog_11-36_12-43_train_val.h5` contains no inf at all; it writes no return as exactly 61.0 m (7.46M readings, 3.0 % of FROG's readings). The test file and the three extras use `+inf` (17.6M), plus 155 NaN and 689 `-inf`. Both reach the network as a valid 10 m: `sanitize_ranges` reads inf and 61.0 alike as its limit.
+**A rewrite of non-finite readings alone gives train and test different inputs**: the baselines' 10 m rewrite leaves train/val's 61.0 m as it is, and only a range limit applied after it, as LFE's clip and `sanitize_ranges` apply one, makes the two encodings agree.
 
 **Timestamps are bunched** (sensor table): 27.5 % of linked intervals are under a quarter of the 25 ms period. Stage 3 divides by them.
 

@@ -45,6 +45,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.utils.drow_utils import project_cartesian_from_polar
 from evaluate import _subsample_dataset
@@ -63,8 +64,8 @@ def _xy(dets, thresh):
 
 def persistence(args, angles):
     """How often does a false positive recur in the very next frame?"""
-    ds = FROG_Dataset(split="test", mode="transferred",
-                      auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="transferred",
+                                             auto_download=False, verbose=False))
     runs = []
     for seq in range(len(ds.det_id)):
         ids = np.asarray(ds.det_id[seq], dtype=np.int64)
@@ -96,8 +97,8 @@ def persistence(args, angles):
               flush=True)
 
     # The reference point that makes those numbers readable.
-    ds_pop = FROG_Dataset(split="test", mode="official",
-                          auto_download=False, verbose=False)
+    ds_pop = legacy_missing_returns(FROG_Dataset(split="test", mode="official",
+                                                 auto_download=False, verbose=False))
     matched, total, prev_gt = 0, 0, np.empty((0, 2), dtype=np.float32)
     for k, i in enumerate(np.asarray(ds_pop.det_id[0], dtype=np.int64)[:args.run_frames]):
         xy = np.array([project_cartesian_from_polar(r, p)
@@ -114,8 +115,8 @@ def persistence(args, angles):
 
 def breakdown(args, angles):
     """Split a populated split's false positives into duplicates and phantoms."""
-    ds = FROG_Dataset(split="test", mode="official",
-                      auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode="official",
+                                             auto_download=False, verbose=False))
     _subsample_dataset(ds, args.stride)
     n_frames = sum(len(d) for d in ds.det_id)
     print(f"official test, {n_frames} scored frames (every {args.stride}th), "

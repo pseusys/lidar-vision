@@ -65,6 +65,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.utils.drow_utils import (
     _prec_rec_2d, project_cartesian_from_polar, false_positive_rate,
@@ -193,13 +194,13 @@ def main():
 
     angles = frog_laser_angles(720)
 
-    ds_off = FROG_Dataset(split="test", mode="official",
-                          auto_download=False, verbose=False)
+    ds_off = legacy_missing_returns(FROG_Dataset(split="test", mode="official",
+                                                 auto_download=False, verbose=False))
     period = _frame_period_s(ds_off)
     _subsample_dataset(ds_off, args.stride)
     n_gt = sum(len(wp) for seq in ds_off.det_wp for wp in seq)
-    ds_tr = FROG_Dataset(split="test", mode="transferred",
-                         auto_download=False, verbose=False)
+    ds_tr = legacy_missing_returns(FROG_Dataset(split="test", mode="transferred",
+                                                auto_download=False, verbose=False))
 
     print(f"official    : {sum(len(d) for d in ds_off.det_id)} scored frames "
           f"(every {args.stride}th), {n_gt} people, "

@@ -56,7 +56,7 @@ from takheliped.detectors.takheliped import (
 )
 from takheliped.utils.tracking import SortTracker, odom_xya_delta_to_tracker_frame
 from takheliped.utils.drow_utils import (_prec_rec_2d, _win2global, frame_period_s,
-                                         laser_angles as drow_laser_angles, project_cartesian_from_polar,
+                                         laser_angles as drow_laser_angles, legacy_missing_returns, project_cartesian_from_polar,
                                          swap_vote_frame, votes_to_detections)
 from train import AdaptiveFocus, _safe_auc, beam_heatmap, compute_loss, detect_device, make_targets
 
@@ -108,7 +108,7 @@ FP_BUDGET_TOLERANCE = 1e-9
 TIMED_FRAMES = 2000
 EXTRA_TEST_RADII_M = (0.3,)
 FOCAL_GAMMA = 2.0
-LFE_MISSING_RETURN_M = 10.0     # the FROG loader's legacy clamp, kept for LFE-Peaks' candidates only
+LFE_MISSING_RETURN_M = 10.0     # the baselines' legacy rewrite of missing returns, kept for LFE-Peaks' candidates only
 MIN_DT_S = 1e-3
 MAX_DT_S = 1.0
 DT_MODES = ("exact", "averaged")   # what a decimated stream tells the model about its gaps
@@ -316,7 +316,10 @@ class DatasetSpec:
 
 
 def _frog_loader(split: str, missing_return_m: Optional[float], mode: str):
-    return FROG_Dataset(split=split, mode=mode, auto_download=False, verbose=False, missing_return_m=missing_return_m)
+    """FROG's raw readings, which the detector sanitises itself; rewritten to `missing_return_m` only when one is given,
+    for LFE-Peaks' candidates."""
+    ds = FROG_Dataset(split=split, mode=mode, auto_download=False, verbose=False)
+    return ds if missing_return_m is None else legacy_missing_returns(ds, missing_return_m)
 
 
 #: DROW's partition built in the loader rather than read from disk: `official` with the training bursts densified.

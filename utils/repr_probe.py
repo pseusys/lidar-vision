@@ -48,6 +48,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 
 PERSON_R = 0.4
 NEG_R = 1.0             # a negative beam must be this far from every person
@@ -157,7 +158,7 @@ def _depth_lfe(w):
 
 def sample(split, mode, stride, rng_seed, hw_fixed):
     """-> dict of representation -> (N, NSAMP), plus labels and ranges."""
-    ds = FROG_Dataset(split=split, mode=mode, auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split=split, mode=mode, auto_download=False, verbose=False))
     angles = frog_laser_angles(720).astype(np.float64)
     sin_a, cos_a = -np.sin(angles), np.cos(angles)
     rs = np.random.default_rng(rng_seed)

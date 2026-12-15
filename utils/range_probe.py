@@ -43,6 +43,7 @@ sys.path.insert(0, str(_HERE.parent / "library"))
 sys.path.insert(0, str(_HERE))
 
 from takheliped.datasets.frog_dataset import FROG_Dataset, frog_laser_angles
+from takheliped.utils.drow_utils import legacy_missing_returns
 from takheliped.detectors import LFEPeaksDetector, LFEPPNDetector
 from takheliped.detectors.lfe_detector import _normalize_scan, _SCAN_FAR
 
@@ -67,7 +68,7 @@ def _prob_map(det, scan):
 
 def collect(name, mode, stride):
     """One detector pass -> one record per annotated person."""
-    ds = FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False)
+    ds = legacy_missing_returns(FROG_Dataset(split="test", mode=mode, auto_download=False, verbose=False))
     det = _detector(name)
     angles = frog_laser_angles(720).astype(np.float64)
     sin_a, cos_a = -np.sin(angles), np.cos(angles)
