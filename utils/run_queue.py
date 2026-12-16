@@ -13,16 +13,21 @@ Launch it detached, as `memory/long-running-tasks.md` shows, so it outlives the 
     schtasks /run /tn "lidar_queue"
 
 Progress goes to `checkpoints_three_horizon/progress.txt` in the format the watchers already poll (`QUEUE <job> ... <stamp>`).
+
+A queue may hand `main` a `Guard`: a job is then stopped when the host runs short of memory, disk or time, never retried, and
+the queue carries on with whatever does not depend on it; a job that would end past the guard's hard stop never starts.
 """
 
 from argparse import ArgumentParser
 from contextlib import contextmanager
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from functools import partial
 from enum import StrEnum
 from pathlib import Path
 from re import MULTILINE, search
+from shutil import disk_usage
 from subprocess import STDOUT, Popen, TimeoutExpired
 from sys import executable
 from time import sleep as _sleep
@@ -39,9 +44,11 @@ START_WAIT_SECONDS = 120
 START_RETRIES = 10
 UNSTARTABLE = "the machine could not start its process"
 NUMBER_WORDS = {1: "one attempt", 2: "two attempts", 3: "three attempts"}
-#: The phrases a run prints when it stops by design rather than by accident -- a diverged loss, or a run over its time
-#: budget (`train.py --time-budget-h`) -- so the job earns no further attempt and the chain stops for a decision.
-TRAINING_GUARDS = ("not finite at chunk", "candidates' val AP moved", "the training loss is", "over its time budget")
+#: The line `spawn_process` appends to a job's log when the resource guard stops it.
+GUARD_STOP = "stopped by the resource guard"
+#: The phrases a run prints when it stops by design rather than by accident -- a diverged loss, a run over its time budget
+#: (`train.py --time-budget-h`), or the resource guard -- so the job earns no further attempt and blocks what needs it.
+TRAINING_GUARDS = ("not finite at chunk", "candidates' val AP moved", "the training loss is", "over its time budget", GUARD_STOP)
 FINISH_MARKERS = (r"^wrote", "Traceback")
 LOG_STAMP = "%Y%m%d-%H%M%S"
 REPO = Path(__file__).resolve().parent.parent
@@ -60,7 +67,8 @@ class Job:
     """One command the queue runs: what to run, which files prove it finished, and which jobs must finish before it starts.
 
     `python` is the interpreter it runs under, the runner's own unless named: a third party's environment (LFE's TensorFlow,
-    onnxruntime's DirectML build) cannot share this project's venv.
+    onnxruntime's DirectML build) cannot share this project's venv. `estimate_h` is its expected wall time, which a `Guard`
+    reads: the job may run to `time_factor` times it, and does not start if it would end past the hard stop.
     """
 
     name: str
@@ -69,6 +77,92 @@ class Job:
     needs: tuple[str, ...] = ()
     cwd: Path = UTILS
     python: Path | None = None
+    estimate_h: float | None = None
+
+
+def host_free_ram_gb() -> float:
+    """The host's available physical memory in GB; infinity where Windows cannot say, so the guard never fires blind."""
+    try:
+        from ctypes import Structure, byref, c_ulong, c_ulonglong, sizeof, windll
+    except ImportError:                                              # pragma: no cover - not Windows
+        return float("inf")
+
+    class MemoryStatus(Structure):
+        _fields_ = [("length", c_ulong), ("load", c_ulong), ("total", c_ulonglong), ("available", c_ulonglong),
+                    ("total_page", c_ulonglong), ("available_page", c_ulonglong), ("total_virtual", c_ulonglong),
+                    ("available_virtual", c_ulonglong), ("available_extended", c_ulonglong)]
+
+    status = MemoryStatus()
+    status.length = sizeof(MemoryStatus)
+    return status.available / 2**30 if windll.kernel32.GlobalMemoryStatusEx(byref(status)) else float("inf")
+
+
+def host_free_disk_gb() -> float:
+    """Free space in GB on the disk holding the repository, where every checkpoint and cache is written."""
+    return disk_usage(REPO).free / 2**30
+
+
+@dataclass(frozen=True)
+class Guard:
+    """The resource guard (owner, 2026-12-16): the limits past which a job is stopped rather than left to spend the night.
+
+    Free memory under `min_free_ram_gb` for `ram_grace_s`, the disk under `min_free_disk_gb` free, more than `max_written_gb`
+    gone from it since the job started -- read off the free space, so another writer counts against it too -- or a job past
+    `time_factor` times its estimate. `hard_stop` is the time after which nothing runs. The probes are seams for the tests.
+    """
+
+    min_free_ram_gb: float = 2.0
+    ram_grace_s: float = 120.0
+    min_free_disk_gb: float = 60.0
+    max_written_gb: float = 40.0
+    time_factor: float = 1.5
+    hard_stop: datetime | None = None
+    free_ram_gb: Callable[[], float] = field(default=host_free_ram_gb, repr=False)
+    free_disk_gb: Callable[[], float] = field(default=host_free_disk_gb, repr=False)
+    now: Callable[[], datetime] = field(default=datetime.now, repr=False)
+
+    def too_late(self, job: Job) -> str | None:
+        """Why this job must not start, if the hard stop forbids it: it has passed, or the job's estimate runs past it."""
+        if self.hard_stop is None:
+            return None
+        now = self.now()
+        if now >= self.hard_stop:
+            return f"the hard stop at {self.hard_stop:%Y-%m-%d %H:%M} has passed"
+        if job.estimate_h is not None and now + timedelta(hours=job.estimate_h) > self.hard_stop:
+            return f"its {job.estimate_h:g} h estimate would end past the hard stop at {self.hard_stop:%Y-%m-%d %H:%M}"
+        return None
+
+
+class Watch:
+    """One running job's guard, sampled on every poll: the reason the job must stop, or None while it may go on."""
+
+    def __init__(self, guard: Guard, job: Job) -> None:
+        self.guard, self.job = guard, job
+        self.started = guard.now()
+        self.disk_at_start = guard.free_disk_gb()
+        self.low_since: datetime | None = None
+
+    def verdict(self) -> str | None:
+        guard, now = self.guard, self.guard.now()
+        ram = guard.free_ram_gb()
+        if ram >= guard.min_free_ram_gb:
+            self.low_since = None
+        else:
+            self.low_since = self.low_since or now
+            if (now - self.low_since).total_seconds() >= guard.ram_grace_s:
+                return f"free RAM under {guard.min_free_ram_gb:g} GB for {guard.ram_grace_s:g} s ({ram:.1f} GB)"
+        disk = guard.free_disk_gb()
+        if disk < guard.min_free_disk_gb:
+            return f"the disk under {guard.min_free_disk_gb:g} GB free ({disk:.1f} GB)"
+        written = self.disk_at_start - disk
+        if written > guard.max_written_gb:
+            return f"the job wrote {written:.1f} GB, over its {guard.max_written_gb:g} GB"
+        hours = (now - self.started).total_seconds() / 3600
+        if self.job.estimate_h is not None and hours > guard.time_factor * self.job.estimate_h:
+            return f"{hours:.1f} h, past {guard.time_factor:g}x its {self.job.estimate_h:g} h estimate"
+        if guard.hard_stop is not None and now >= guard.hard_stop:
+            return f"the hard stop at {guard.hard_stop:%Y-%m-%d %H:%M} passed"
+        return None
 
 
 class Outcome(StrEnum):
@@ -137,22 +231,34 @@ def report(results: Mapping[str, Result]) -> str:
     return "\n".join(rows)
 
 
-def spawn_process(job: Job, log: Path) -> int:
-    """Run one job as a child process writing to `log`, polling until it exits, writes its outputs, or prints a traceback."""
+def spawn_process(job: Job, log: Path, guard: Guard | None = None) -> int:
+    """Run one job as a child process writing to `log`, polling until it exits, writes its outputs, or prints a traceback.
+    Under a `guard` it is killed as soon as the guard names a reason, and the reason is appended to its log."""
     with log.open("w", encoding="utf-8") as stream:
         process = Popen([str(job.python or executable), "-u", *job.cli], cwd=str(job.cwd), stdout=stream, stderr=STDOUT)
+    watch = Watch(guard, job) if guard is not None else None
     while not _exited_within(process, POLL_SECONDS):
         if finished(job) or _printed_its_last(log):
             if not _exited_within(process, EXIT_GRACE_SECONDS):
                 process.kill()
             break
+        reason = watch.verdict() if watch is not None else None
+        if reason is not None:
+            process.kill()
+            code = process.wait()
+            with log.open("a", encoding="utf-8") as stream:
+                stream.write(f"\n{GUARD_STOP}: {reason}\n")
+            return code
     return process.wait()
 
 
 def run(jobs: Sequence[Job], *, spawn: Spawn = spawn_process, progress: Path = PROGRESS, log_root: Path = QUEUE_LOGS,
-        gate: Job | None = None, steps: Sequence[str] = (), sleep: Callable[[float], None] = _sleep) -> dict[str, Result]:
+        gate: Job | None = None, steps: Sequence[str] = (), sleep: Callable[[float], None] = _sleep,
+        guard: Guard | None = None) -> dict[str, Result]:
     """Run every job whose dependencies are met and whose outputs are missing, in dependency order, and record each outcome."""
     validate(jobs)
+    if guard is not None and spawn is spawn_process:
+        spawn = partial(spawn_process, guard=guard)
     note = _notes(progress)
     note("chain START" + (f" steps {','.join(steps)}" if steps else ""))
     results: dict[str, Result] = {}
@@ -170,6 +276,9 @@ def run(jobs: Sequence[Job], *, spawn: Spawn = spawn_process, progress: Path = P
         elif finished(job):
             results[job.name] = Result(Outcome.SKIPPED, reason="already done")
             note(f"{job.name} SKIP, already done")
+        elif guard is not None and (late := guard.too_late(job)) is not None:
+            results[job.name] = Result(Outcome.FAILED, reason=late)
+            note(f"{job.name} NOT STARTED, {late}")
         else:
             results[job.name] = _attempt(job, spawn, log_root, note, attempts=MAX_ATTEMPTS, sleep=sleep)
             halted = job.name if results[job.name].reason == UNSTARTABLE else None
@@ -215,7 +324,8 @@ def stay_awake(setter=None):
                 pass
 
 
-def main(jobs: Sequence[Job], *, gate: Job | None = None, argv: Sequence[str] | None = None, spawn: Spawn = spawn_process) -> int:
+def main(jobs: Sequence[Job], *, gate: Job | None = None, argv: Sequence[str] | None = None, spawn: Spawn = spawn_process,
+         guard: Guard | None = None) -> int:
     """The entry point a queue module calls: parse the options the PowerShell launchers took, run the queue, print the table."""
     parser = ArgumentParser(description="Run this queue's jobs, skipping the ones whose outputs already exist.")
     parser.add_argument("--steps", nargs="+", default=[], help="run only these jobs; the others count as satisfied")
@@ -231,7 +341,8 @@ def main(jobs: Sequence[Job], *, gate: Job | None = None, argv: Sequence[str] | 
     with stay_awake() as held:
         if not held:
             print("could not ask the host to stay awake; a sleep will kill this queue", flush=True)
-        results = run(jobs, spawn=spawn, progress=args.progress, log_root=args.log_root, gate=gate, steps=args.steps)
+        results = run(jobs, spawn=spawn, progress=args.progress, log_root=args.log_root, gate=gate, steps=args.steps,
+                      guard=guard)
     print(report(results))
     return 0 if all(result.outcome in (Outcome.DONE, Outcome.SKIPPED) for result in results.values()) else 1
 

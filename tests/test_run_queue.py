@@ -6,14 +6,16 @@ run whose training guard had already fired. The process spawn is a seam, so none
 """
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
-from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, MAX_ATTEMPTS, START_FAILURE, START_RETRIES, START_WAIT_SECONDS, Job,
-                       Outcome, guard_fired, main, report, run, spawn_process, stay_awake, validate)
+from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, GUARD_STOP, MAX_ATTEMPTS, START_FAILURE, START_RETRIES,
+                       START_WAIT_SECONDS, Guard, Job, Outcome, Watch, guard_fired, main, report, run, spawn_process, stay_awake,
+                       validate)
 
 TIMESTAMP_LENGTH = len("2026-10-09T13:30:00")
 
@@ -454,6 +456,177 @@ class TestSpawnProcess:
         spawn_process(Job(name="probe", cli=("script.py", "--x"), cwd=tmp_path, python=other), tmp_path / "probe.log")
 
         assert seen["argv"] == [str(other), "-u", "script.py", "--x"]
+
+
+class Clock:
+    """A wall clock the test moves by hand."""
+
+    def __init__(self, start: datetime = datetime(2026, 12, 19, 12, 0)) -> None:
+        self.time = start
+
+    def __call__(self) -> datetime:
+        return self.time
+
+    def advance(self, seconds: float) -> None:
+        self.time += timedelta(seconds=seconds)
+
+
+class Host:
+    """Free memory and free disk the test sets by hand, in GB."""
+
+    def __init__(self, ram: float = 8.0, disk: float = 170.0) -> None:
+        self.ram, self.disk = ram, disk
+
+    def guard(self, clock: Clock, **kwargs) -> Guard:
+        return Guard(free_ram_gb=lambda: self.ram, free_disk_gb=lambda: self.disk, now=clock, **kwargs)
+
+
+class TestResourceGuard:
+    """Phase 5's guard (owner, 2026-12-16): a run the host cannot carry ends itself rather than spending the night.
+
+    A job is stopped when free memory stays under 2 GB for 2 minutes, the disk falls under 60 GB free or the job has
+    written more than 40 GB, or it runs past 1.5x its estimate; nothing starts that would end past the hard stop. A
+    stopped job is not retried, and the queue carries on with whatever does not depend on it.
+    """
+
+    def test_a_healthy_host_never_stops_a_job(self):
+        clock, host = Clock(), Host()
+        watch = Watch(host.guard(clock), Job(name="trains", cli=(), estimate_h=2.0))
+
+        for _ in range(20):
+            clock.advance(30)
+            assert watch.verdict() is None
+
+    def test_memory_low_for_less_than_the_grace_is_tolerated(self):
+        clock, host = Clock(), Host(ram=1.5)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        assert watch.verdict() is None
+        clock.advance(90)
+        assert watch.verdict() is None
+
+    def test_memory_low_for_the_whole_grace_stops_the_job(self):
+        clock, host = Clock(), Host(ram=1.5)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        watch.verdict()
+        clock.advance(120)
+
+        assert "RAM" in (watch.verdict() or "")
+
+    def test_memory_that_recovers_restarts_the_grace(self):
+        clock, host = Clock(), Host(ram=1.5)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        watch.verdict()
+        clock.advance(90)
+        host.ram = 4.0
+        watch.verdict()
+        host.ram = 1.5
+        clock.advance(30)
+        watch.verdict()
+        clock.advance(90)
+
+        assert watch.verdict() is None
+
+    def test_a_disk_under_its_floor_stops_the_job(self):
+        clock, host = Clock(), Host(disk=80.0)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        host.disk = 59.0
+
+        assert "disk" in (watch.verdict() or "")
+
+    def test_a_job_that_wrote_more_than_its_share_is_stopped_while_the_disk_is_still_roomy(self):
+        clock, host = Clock(), Host(disk=170.0)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        host.disk = 129.0
+
+        assert "wrote" in (watch.verdict() or "")
+
+    def test_a_job_past_one_and_a_half_times_its_estimate_is_stopped(self):
+        clock, host = Clock(), Host()
+        watch = Watch(host.guard(clock), Job(name="trains", cli=(), estimate_h=2.0))
+
+        clock.advance(2.9 * 3600)
+        assert watch.verdict() is None
+        clock.advance(0.2 * 3600)
+
+        assert "estimate" in (watch.verdict() or "")
+
+    def test_a_job_without_an_estimate_is_never_stopped_for_time_alone(self):
+        clock, host = Clock(), Host()
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        clock.advance(100 * 3600)
+
+        assert watch.verdict() is None
+
+    def test_a_job_still_running_at_the_hard_stop_is_stopped(self):
+        clock, host = Clock(), Host()
+        watch = Watch(host.guard(clock, hard_stop=clock.time + timedelta(hours=1)), Job(name="trains", cli=()))
+
+        clock.advance(3601)
+
+        assert "hard stop" in (watch.verdict() or "")
+
+    def test_a_stopped_process_is_killed_and_says_why_in_its_log(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("run_queue.POLL_SECONDS", 0.05)
+        clock, host = Clock(), Host()
+        guard = host.guard(clock)
+        host.disk = 10.0
+        log = tmp_path / "probe.log"
+        started = datetime.now()
+
+        spawn_process(Job(name="probe", cli=("-c", "import time; time.sleep(60)"), cwd=tmp_path), log, guard=guard)
+
+        assert (datetime.now() - started).total_seconds() < 30
+        assert GUARD_STOP in log.read_text(encoding="utf-8")
+
+    def test_a_guard_stop_is_not_retried_and_blocks_only_what_depends_on_it(self, tmp_path):
+        stopped = Reply(outputs=False, log=f"epoch 3\n{GUARD_STOP}: free RAM under 2 GB for 120 s\n", code=1)
+        machine = FakeMachine({"big": stopped})
+        jobs = [_job("big", tmp_path), _job("reads_big", tmp_path, needs=("big",)), _job("small", tmp_path)]
+
+        results = _run(jobs, tmp_path, machine)
+
+        assert machine.calls == ["big", "small"]
+        assert results["big"].outcome is Outcome.FAILED
+        assert results["reads_big"].outcome is Outcome.BLOCKED
+        assert results["small"].outcome is Outcome.DONE
+
+    def test_a_job_that_would_end_past_the_hard_stop_never_starts_and_blocks_its_dependents(self, tmp_path):
+        clock, host = Clock(), Host()
+        guard = host.guard(clock, hard_stop=clock.time + timedelta(hours=5))
+        machine = FakeMachine()
+        jobs = [_job("long", tmp_path, estimate_h=8.0), _job("reads_long", tmp_path, needs=("long",)),
+                _job("short", tmp_path, estimate_h=2.0)]
+
+        results = _run(jobs, tmp_path, machine, guard=guard)
+
+        assert machine.calls == ["short"]
+        assert results["long"].outcome is Outcome.FAILED and "hard stop" in results["long"].reason
+        assert results["reads_long"].outcome is Outcome.BLOCKED
+
+    def test_once_the_hard_stop_has_passed_nothing_starts_at_all(self, tmp_path):
+        clock, host = Clock(), Host()
+        guard = host.guard(clock, hard_stop=clock.time - timedelta(minutes=1))
+        machine = FakeMachine()
+
+        results = _run([_job("unknown_length", tmp_path)], tmp_path, machine, guard=guard)
+
+        assert machine.calls == []
+        assert results["unknown_length"].outcome is Outcome.FAILED
+
+    def test_the_entry_point_hands_the_guard_to_the_run(self, tmp_path):
+        clock, host = Clock(), Host()
+        guard = host.guard(clock, hard_stop=clock.time - timedelta(minutes=1))
+        machine = FakeMachine()
+        argv = ["--progress", str(tmp_path / "progress.txt"), "--log-root", str(tmp_path / "logs")]
+
+        assert main([_job("trains", tmp_path)], argv=argv, spawn=machine, guard=guard) == 1
+        assert machine.calls == []
 
 
 class TestStayAwake:
