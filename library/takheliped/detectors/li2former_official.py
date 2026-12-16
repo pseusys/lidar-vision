@@ -63,7 +63,9 @@ import torch.nn as nn
 #
 # `NUM_CTS` is the second value that is not theirs, for the same reason and with no choice in it: 90 is
 # how many cutouts their robot's lidar yields, and a beam count is a property of the sensor, not of the
-# model.  DROW scans carry 450 beams, JRDB 541, FROG 720.  It reaches exactly two places upstream --
+# model.  DROW scans carry 450 beams, FROG 720, JRDB's two 2D lasers merged 1,091, Sixth-Sense's virtual scan 360;
+# the cap was 720 while JRDB read 541, which would have crashed a JRDB run on its first batch.  It reaches exactly
+# two places upstream --
 # `buildBackbone(num_cts=...)`, where `ConvBackbone` accepts it and never uses it, and
 # `PositionalEncodingSine(d_model, max_len=num_cts)`, whose `forward` returns `pe[:, :x.size(1), :]`
 # and so comes back *short* rather than raising when a scan is wider than the cap.  Under their
@@ -72,7 +74,7 @@ import torch.nn as nn
 # bit-identical to theirs at every position either can reach -- this raises the ceiling and changes no
 # value and no parameter (the buffer is registered, not learned).
 LI2FORMER_MODEL_KWARGS = {
-    "NUM_CTS": 720,
+    "NUM_CTS": 1091,
     "NUM_PTS": 64,
     "BACKBONE_TYPE": "ConvBackbone",
     "MAX_NUM_PTS": 1.0e6,
@@ -163,6 +165,14 @@ class OfficialLi2FormerDetector(nn.Module):
         # True only while their BatchFormer is on, when a training step predicts twice per beam.
         self.duplicates_targets_in_training = bool(
             self.net.t_encoder.add_bf or self.net.s_encoder.add_bf)
+        # The encoding is a registered buffer, so every checkpoint carries a copy, and those written before the cap
+        # was raised hold 720 rows.  It is closed-form in the position, so the model's own stands in for the saved one.
+        self._register_load_state_dict_pre_hook(self._own_position_encoding)
+
+    def _own_position_encoding(self, state_dict, prefix, *_) -> None:
+        key = prefix + "net.pe_sine.pe"
+        if key in state_dict:
+            state_dict[key] = self.net.pe_sine.pe
 
     def preprocess(self, scans: np.ndarray, angles: np.ndarray) -> np.ndarray:
         """Their cutout, for (T, N_beams) ranges and (N_beams,) angles -> (N_beams, T, N_SAMP)."""

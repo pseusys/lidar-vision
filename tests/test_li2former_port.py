@@ -187,16 +187,27 @@ class TestItAcceptsAWholeScanFromEveryDatasetHere:
     surfaces as `src + pos` inside the encoder layer.  Under `MODE: TEMPORAL` the sequence is `T`, so
     the cap never mattered; `PARALLEL` and `SERIAL` attend over the beams, where it does.
 
-    A beam count is a property of the sensor, not of the model, so each dataset gets a case.
+    A beam count is a property of the sensor, not of the model, so each dataset gets a case. JRDB's is its two 2D
+    lasers merged onto DR-SPAAM's 1,091-ray circle, the input phase 5 trains on; it read 541 here once, and the cap
+    sized to it would have crashed that run on its first batch. Sixth-Sense's is its 360-ray virtual scan.
     """
 
-    BEAM_COUNTS = {"drow": 450, "jrdb": 541, "frog": 720}
+    BEAM_COUNTS = {"drow": 450, "jrdb": 1091, "frog": 720, "sixth-sense": 360}
 
     def test_the_position_encoding_spans_the_widest_scan_in_this_repository(self, net):
         widest = max(self.BEAM_COUNTS.values())
         assert net.net.pe_sine.pe.shape[1] >= widest, (
             f"position encoding holds {net.net.pe_sine.pe.shape[1]} beams, "
-            f"FROG alone needs {widest}")
+            f"the widest scan needs {widest}")
+
+    def test_a_checkpoint_saved_under_the_old_cap_still_loads(self, net):
+        """The encoding is a registered buffer, so it is in every checkpoint, and the DROW reproduction's was saved
+        at 720 rows. It is closed-form in the position, so the saved copy carries nothing the model's own does not."""
+        state = net.state_dict()
+        state["net.pe_sine.pe"] = state["net.pe_sine.pe"][:, :720].clone()
+        fresh = OfficialLi2FormerDetector()
+        fresh.load_state_dict(state)
+        assert torch.equal(fresh.net.pe_sine.pe, net.net.pe_sine.pe)
 
     @pytest.mark.parametrize("dataset,n_beams", sorted(BEAM_COUNTS.items()))
     def test_a_forward_pass_survives_a_whole_scan(self, net, dataset, n_beams):
