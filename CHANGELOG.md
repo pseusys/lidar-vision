@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 5 extended to fill the comparison table by 2026-12-23; two cells filled from ST-Block's paper (2026-12-16)
+
+*keywords: item 136, item 159, item 191, item 192, item 193, item 194, item 195, item 196, phase 5 deadline, host moves 2026-12-24, hard stop 2026-12-22 20:00, resource guard, honest skip, authors' figures rank last, Li2Former on FROG and JRDB, 24 h bar removed, LFE on JRDB, third parties on Sixth-Sense, PeTra, ST-Block, DR-SPAAM on JRDB, FROG authors' DROW3 protocol, arXiv 2607.21309 Table I, 51.4, 48.5*
+
+**Agreed with the owner** ("Acceptable"), as the last of phase 5's plan, to fill the comparison table before the host moves on the morning of 2026-12-24.
+
+- **Calendar**: row 188's queue to about 2026-12-18 midday; the Li2Former probes; one guarded queue to a hard stop at 2026-12-22 20:00; the speed session by hand overnight; 2026-12-23 for the write-up.
+  What does not fit stays in `TODO.md` for after the move.
+- **The guard** (row 192): a job is stopped when free RAM stays under 2 GB for 2 minutes, C: falls under 60 GB free or the job writes more than 40 GB, or its time passes 1.5x its estimate; nothing starts that projects past the hard stop.
+  A stopped item is skipped with its dependents and the queue carries on.
+- **New runs**, one seed each, an honest skip where they do not fit: Li2Former on FROG and on JRDB's two 2D lasers beside DROW (row 159), LFE-PPN on JRDB (row 193), and DROW3, DR-SPAAM, both LFE heads and Li2Former on Sixth-Sense, trained on the camera's crop by each one's DROW recipe and read as TAKHeLiPeD's row is (row 194).
+  Li2Former's 24 h bar is removed: the probe gives the estimate and the guard the limit.
+- **The owner's rule on authors' figures**: a cell one can fill ranks below a cell nothing fills, and keeps the figure, with a remark, even where a run here fails.
+  So DROW3 on FROG (row 136) and Li2Former on DROW rank last, and DROW3 on FROG replicates the FROG authors' run -- `T=1`, 5 epochs at batch 8 on every training frame -- rather than thinning frames.
+- **For after the move**: PeTra and ST-Block on every row they lack (row 195), and DR-SPAAM retrained on JRDB beside its authors' 84.9% (row 196).
+
+**Filled now from the ST-Block paper** (arXiv 2607.21309, Table I, read from `references/`): ST-Block's Sixth-Sense cell, *51.4%*, the `RS` variant its FROG row uses; and *48.5%* in brackets beside Sixth-Sense's released model (71.68% here), the paper's "Baseline", the same network.
+Both are a mean of three seeds on the authors' own lab test and AP -- per-ray targets over 28 thresholds, trained on a larger collection than the released one -- so both are footnoted as not directly comparable.
+This reverses the 2026-11-26 note in `docs/RESEARCH.md` that kept the paper's Sixth-Sense figures out of the table; the owner's rule puts every authors' figure in, with its remark.
+
+Written into `TODO.md` (the phase rules, rows 136 and 159 revised, rows 192-196 added) and `docs/COMPARISON.md` (the cells, a *later* mark, the footnotes and what is left).
+
+---
+
 ## TAKHeLiPeD's seeds on every sub-row, and the comparison's speed session, built; row 188's queue ready to launch (2026-12-15)
 
 *keywords: item 188, item 137, sub-row seeds, queue_sub_row_seeds, speed_session, one matched session, FROG balanced, DROW balanced, range paste, Sixth-Sense balanced, geometry-balanced, full-circle memory, stall-unscored, GetSystemTimes, pyyaml, .venv-ort-dml*
