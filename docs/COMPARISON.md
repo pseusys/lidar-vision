@@ -82,7 +82,7 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 | Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14) | ~1 day of work, training small |
 | LFE on JRDB | its authors' code as released, on JRDB's two 2D lasers (agreed 2026-12-16) | ~half a day of work, ~2-3 h |
 | every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16) | ~1 day of work, ~10 h and Li2Former's |
-| Li2Former on JRDB, Sixth-Sense, DROW and FROG | its published recipe, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
+| Li2Former on DROW, JRDB, Sixth-Sense and FROG | its published recipe, DROW first as the check that the network here reproduces the paper, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
 | DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame; ranked last, since their 73.9% fills the cell | ~8 h |
 | PeTra and ST-Block on every row they lack; DR-SPAAM retrained on JRDB | after the move: PeTra's and ST-Block's code checked first; DR-SPAAM on its own JRDB recipe, beside its authors' 84.9% | not measured; DR-SPAAM ~20-40 h |
 

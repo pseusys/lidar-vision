@@ -51,7 +51,8 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 - **New runs**, one seed each, an honest skip where they do not fit: Li2Former on FROG and on JRDB's two 2D lasers beside DROW (row 159), LFE-PPN on JRDB (row 193), and DROW3, DR-SPAAM, both LFE heads and Li2Former on Sixth-Sense, trained on the camera's crop by each one's DROW recipe and read as TAKHeLiPeD's row is (row 194).
   Li2Former's 24 h bar is removed: the probe gives the estimate and the guard the limit.
 - **The owner's rule on authors' figures**: a cell one can fill ranks below a cell nothing fills, and keeps the figure, with a remark, even where a run here fails.
-  So DROW3 on FROG (row 136) and Li2Former on DROW rank last, and DROW3 on FROG replicates the FROG authors' run -- `T=1`, 5 epochs at batch 8 on every training frame -- rather than thinning frames.
+  So DROW3 on FROG (row 136) ranks last, and replicates the FROG authors' run -- `T=1`, 5 epochs at batch 8 on every training frame -- rather than thinning frames.
+  Li2Former on DROW would rank last too, but runs first of the Li2Former runs (owner: "Agreed, let's run Li2Former on DROW first"), as the one check that the network here reproduces the paper.
 - **For after the move**: PeTra and ST-Block on every row they lack (row 195), and DR-SPAAM retrained on JRDB beside its authors' 84.9% (row 196).
 
 **Filled now from the ST-Block paper** (arXiv 2607.21309, Table I, read from `references/`): ST-Block's Sixth-Sense cell, *51.4%*, the `RS` variant its FROG row uses; and *48.5%* in brackets beside Sixth-Sense's released model (71.68% here), the paper's "Baseline", the same network.
