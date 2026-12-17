@@ -14,8 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
 from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, GUARD_STOP, MAX_ATTEMPTS, START_FAILURE, START_RETRIES,
-                       START_WAIT_SECONDS, Guard, Job, Outcome, Watch, guard_fired, main, report, run, spawn_process, stay_awake,
-                       validate)
+                       START_WAIT_SECONDS, Guard, Job, Outcome, Watch, guard_fired, host_free_commit_gb, main, report, run,
+                       spawn_process, stay_awake, validate)
 
 TIMESTAMP_LENGTH = len("2026-10-09T13:30:00")
 
@@ -472,21 +472,23 @@ class Clock:
 
 
 class Host:
-    """Free memory and free disk the test sets by hand, in GB."""
+    """Free memory, free commit and free disk the test sets by hand, in GB."""
 
-    def __init__(self, ram: float = 8.0, disk: float = 170.0) -> None:
-        self.ram, self.disk = ram, disk
+    def __init__(self, ram: float = 8.0, commit: float = 10.0, disk: float = 170.0) -> None:
+        self.ram, self.commit, self.disk = ram, commit, disk
 
     def guard(self, clock: Clock, **kwargs) -> Guard:
-        return Guard(free_ram_gb=lambda: self.ram, free_disk_gb=lambda: self.disk, now=clock, **kwargs)
+        return Guard(free_ram_gb=lambda: self.ram, free_commit_gb=lambda: self.commit, free_disk_gb=lambda: self.disk,
+                     now=clock, **kwargs)
 
 
 class TestResourceGuard:
     """Phase 5's guard (owner, 2026-12-16): a run the host cannot carry ends itself rather than spending the night.
 
-    A job is stopped when free memory stays under 2 GB for 2 minutes, the disk falls under 60 GB free or the job has
-    written more than 40 GB, or it runs past 1.5x its estimate; nothing starts that would end past the hard stop. A
-    stopped job is not retried, and the queue carries on with whatever does not depend on it.
+    A job is stopped when free memory stays under 2 GB or free commit under 1 GB for 2 minutes (the commit bar added
+    2026-12-17), the disk falls under 60 GB free or the job has written more than 40 GB, or it runs past 1.5x its
+    estimate; nothing starts that would end past the hard stop. A stopped job is not retried, and the queue carries on
+    with whatever does not depend on it.
     """
 
     def test_a_healthy_host_never_stops_a_job(self):
@@ -528,6 +530,56 @@ class TestResourceGuard:
         clock.advance(90)
 
         assert watch.verdict() is None
+
+    def test_commit_low_for_less_than_the_grace_is_tolerated(self):
+        """A cache build dips commit for minutes and passes: 1.37 GB was the night of 2026-12-16's lowest."""
+        clock, host = Clock(), Host(commit=0.8)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        assert watch.verdict() is None
+        clock.advance(90)
+        assert watch.verdict() is None
+
+    def test_commit_low_for_the_whole_grace_stops_the_job(self):
+        """Commit, not RAM, is what a Windows process dies of: an allocation past it fails with RAM still free."""
+        clock, host = Clock(), Host(ram=5.0, commit=0.8)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        watch.verdict()
+        clock.advance(120)
+
+        assert "commit" in (watch.verdict() or "")
+
+    def test_commit_that_recovers_restarts_the_grace(self):
+        clock, host = Clock(), Host(commit=0.8)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        watch.verdict()
+        clock.advance(90)
+        host.commit = 3.0
+        watch.verdict()
+        host.commit = 0.8
+        clock.advance(30)
+        watch.verdict()
+        clock.advance(90)
+
+        assert watch.verdict() is None
+
+    def test_memory_and_commit_keep_their_own_clocks(self):
+        """Low RAM giving way to low commit is two short dips, not one long one."""
+        clock, host = Clock(), Host(ram=1.5)
+        watch = Watch(host.guard(clock), Job(name="trains", cli=()))
+
+        watch.verdict()
+        clock.advance(90)
+        host.ram, host.commit = 4.0, 0.8
+        watch.verdict()
+        clock.advance(60)
+
+        assert watch.verdict() is None
+
+    def test_the_commit_probe_reads_this_host(self):
+        assert 0.0 < host_free_commit_gb() < float("inf")
 
     def test_a_disk_under_its_floor_stops_the_job(self):
         clock, host = Clock(), Host(disk=80.0)

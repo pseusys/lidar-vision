@@ -80,8 +80,8 @@ class Job:
     estimate_h: float | None = None
 
 
-def host_free_ram_gb() -> float:
-    """The host's available physical memory in GB; infinity where Windows cannot say, so the guard never fires blind."""
+def _memory_status_gb(field: str) -> float:
+    """One field of Windows' memory status in GB; infinity where Windows cannot say, so the guard never fires blind."""
     try:
         from ctypes import Structure, byref, c_ulong, c_ulonglong, sizeof, windll
     except ImportError:                                              # pragma: no cover - not Windows
@@ -94,7 +94,17 @@ def host_free_ram_gb() -> float:
 
     status = MemoryStatus()
     status.length = sizeof(MemoryStatus)
-    return status.available / 2**30 if windll.kernel32.GlobalMemoryStatusEx(byref(status)) else float("inf")
+    return getattr(status, field) / 2**30 if windll.kernel32.GlobalMemoryStatusEx(byref(status)) else float("inf")
+
+
+def host_free_ram_gb() -> float:
+    """The host's available physical memory in GB."""
+    return _memory_status_gb("available")
+
+
+def host_free_commit_gb() -> float:
+    """How much more the host can commit, RAM and page file together, in GB: what an allocation fails against."""
+    return _memory_status_gb("available_page")
 
 
 def host_free_disk_gb() -> float:
@@ -106,18 +116,22 @@ def host_free_disk_gb() -> float:
 class Guard:
     """The resource guard (owner, 2026-12-16): the limits past which a job is stopped rather than left to spend the night.
 
-    Free memory under `min_free_ram_gb` for `ram_grace_s`, the disk under `min_free_disk_gb` free, more than `max_written_gb`
-    gone from it since the job started -- read off the free space, so another writer counts against it too -- or a job past
-    `time_factor` times its estimate. `hard_stop` is the time after which nothing runs. The probes are seams for the tests.
+    Free memory under `min_free_ram_gb`, or free commit under `min_free_commit_gb`, for `memory_grace_s` each; the disk
+    under `min_free_disk_gb` free, more than `max_written_gb` gone from it since the job started -- read off the free space,
+    so another writer counts against it too -- or a job past `time_factor` times its estimate. `hard_stop` is the time
+    after which nothing runs. The probes are seams for the tests. Commit is the bar a Windows process dies of -- an
+    allocation past it fails with RAM still free -- and was added for that on 2026-12-17 (owner).
     """
 
     min_free_ram_gb: float = 2.0
-    ram_grace_s: float = 120.0
+    min_free_commit_gb: float = 1.0
+    memory_grace_s: float = 120.0
     min_free_disk_gb: float = 60.0
     max_written_gb: float = 40.0
     time_factor: float = 1.5
     hard_stop: datetime | None = None
     free_ram_gb: Callable[[], float] = field(default=host_free_ram_gb, repr=False)
+    free_commit_gb: Callable[[], float] = field(default=host_free_commit_gb, repr=False)
     free_disk_gb: Callable[[], float] = field(default=host_free_disk_gb, repr=False)
     now: Callable[[], datetime] = field(default=datetime.now, repr=False)
 
@@ -140,17 +154,22 @@ class Watch:
         self.guard, self.job = guard, job
         self.started = guard.now()
         self.disk_at_start = guard.free_disk_gb()
-        self.low_since: datetime | None = None
+        self.low_since: dict[str, datetime | None] = {"RAM": None, "commit": None}
+
+    def _low_too_long(self, name: str, free: float, floor: float, now: datetime) -> bool:
+        """Whether `free` has stayed under `floor` for the whole grace, each memory bar on its own clock."""
+        if free >= floor:
+            self.low_since[name] = None
+            return False
+        self.low_since[name] = self.low_since[name] or now
+        return (now - self.low_since[name]).total_seconds() >= self.guard.memory_grace_s
 
     def verdict(self) -> str | None:
         guard, now = self.guard, self.guard.now()
-        ram = guard.free_ram_gb()
-        if ram >= guard.min_free_ram_gb:
-            self.low_since = None
-        else:
-            self.low_since = self.low_since or now
-            if (now - self.low_since).total_seconds() >= guard.ram_grace_s:
-                return f"free RAM under {guard.min_free_ram_gb:g} GB for {guard.ram_grace_s:g} s ({ram:.1f} GB)"
+        for name, free, floor in (("RAM", guard.free_ram_gb(), guard.min_free_ram_gb),
+                                  ("commit", guard.free_commit_gb(), guard.min_free_commit_gb)):
+            if self._low_too_long(name, free, floor, now):
+                return f"free {name} under {floor:g} GB for {guard.memory_grace_s:g} s ({free:.1f} GB)"
         disk = guard.free_disk_gb()
         if disk < guard.min_free_disk_gb:
             return f"the disk under {guard.min_free_disk_gb:g} GB free ({disk:.1f} GB)"
