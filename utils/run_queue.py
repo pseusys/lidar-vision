@@ -102,9 +102,46 @@ def host_free_ram_gb() -> float:
     return _memory_status_gb("available")
 
 
+def parse_page_files(entries: Sequence[str]) -> list[tuple[str, float]]:
+    """The drive and maximum size in GB of each page file Windows' `PagingFiles` setting sizes by hand, as
+    `s:\\pagefile.sys 5000 15000` (MB); one Windows sizes itself (`?:`, or `0 0`) has no maximum to read, so none."""
+    files = []
+    for entry in entries:
+        parts = entry.split()
+        if len(parts) == 3 and not parts[0].startswith("?") and int(parts[2]) > 0:
+            files.append((parts[0][:3], int(parts[2]) / 1024))
+    return files
+
+
+def page_file_growth_gb(files: Sequence[tuple[str, float]], current_gb: float,
+                        free_disk_gb: Callable[[str], float]) -> float:
+    """How far the page files can still grow: to their maximum, and no further than their drives have room for."""
+    if not files:
+        return 0.0
+    room = sum(maximum for _, maximum in files) - current_gb
+    disk = sum(free_disk_gb(drive) for drive in {drive for drive, _ in files})
+    return max(0.0, min(room, disk))
+
+
+def _configured_page_files() -> list[tuple[str, float]]:
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management") as key:
+            entries, _ = winreg.QueryValueEx(key, "PagingFiles")
+    except (ImportError, OSError):                                   # pragma: no cover - not Windows
+        return []
+    return parse_page_files(entries)
+
+
 def host_free_commit_gb() -> float:
-    """How much more the host can commit, RAM and page file together, in GB: what an allocation fails against."""
-    return _memory_status_gb("available_page")
+    """How much more the host can commit, RAM and page file together, in GB: what an allocation fails against.
+
+    The commit limit's headroom now, plus the room its page file still has to grow into: Windows trims an idle page
+    file and regrows it on demand, and this host's had been trimmed from 12 GB to 7.9 GB by 2026-12-17's evening."""
+    current = _memory_status_gb("total_page") - _memory_status_gb("total")
+    growth = page_file_growth_gb(_configured_page_files(), current, lambda drive: disk_usage(drive).free / 2**30)
+    return _memory_status_gb("available_page") + growth
 
 
 def host_free_disk_gb() -> float:

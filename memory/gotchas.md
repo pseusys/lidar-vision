@@ -140,10 +140,14 @@ Platform and environment traps that have cost real debugging time.
   access violation inside a CPU convolution once five or six networks had been built in its process; each subset
   passed alone, and the same forward passed in a fresh process.
   Read free commit (`FreeVirtualMemory` of `Win32_OperatingSystem`), not free RAM, before a torch test beside a job.
-  **The commit limit cannot grow: the page file fills S:.**
-  S: is a 15.6 GB partition holding only `pagefile.sys` (12 GB of its 5-15 GB range) and ~2.7 GB of system folders, so the
-  limit reads ~27.6 GB, 3 GB under the 30.6 GB of the night before, and the night of 2026-12-16 reached 1.37 GB free during
-  DROW's cache builds with RAM above 4 GB; closing Steam gave back 1.5 GB.
+  **The commit limit moves: the page file on S: is trimmed when idle and regrown on demand.**
+  S: is a 15.6 GB partition holding only `pagefile.sys` (set to 5-15 GB) and ~2.7 GB of system folders; the page file
+  read 12 GB on 2026-12-17's morning and 7.9 GB by its evening, so the limit fell from 30.6 GB to 23.7 GB and the raw
+  headroom read 0.31 GB while S: still had 5.3 GB for it to regrow into.
+  Free commit therefore counts that room (`run_queue.host_free_commit_gb`: the headroom plus the growth left to the
+  configured maximum, capped by the drive), or a healthy job reads as starved.
+  The night of 2026-12-16 reached 1.37 GB of raw headroom during DROW's cache builds with RAM above 4 GB; closing Steam
+  gave back 1.5 GB.
   The owner's call (2026-12-17): leave the page file, close Steam or Edge before a resource-demanding job, and treat a job
   that fills RAM and page file both as one to abandon -- the resource guard stops a job under 1 GB of free commit for
   2 minutes.

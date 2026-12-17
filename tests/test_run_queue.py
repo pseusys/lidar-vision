@@ -14,8 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
 from run_queue import (ES_CONTINUOUS, ES_SYSTEM_REQUIRED, GUARD_STOP, MAX_ATTEMPTS, START_FAILURE, START_RETRIES,
-                       START_WAIT_SECONDS, Guard, Job, Outcome, Watch, guard_fired, host_free_commit_gb, main, report, run,
-                       spawn_process, stay_awake, validate)
+                       START_WAIT_SECONDS, Guard, Job, Outcome, Watch, guard_fired, host_free_commit_gb, main,
+                       page_file_growth_gb, parse_page_files, report, run, spawn_process, stay_awake, validate)
 
 TIMESTAMP_LENGTH = len("2026-10-09T13:30:00")
 
@@ -580,6 +580,35 @@ class TestResourceGuard:
 
     def test_the_commit_probe_reads_this_host(self):
         assert 0.0 < host_free_commit_gb() < float("inf")
+
+
+class TestPageFileGrowth:
+    """Windows trims an idle page file and regrows it on demand, so the commit limit's headroom alone reads low.
+
+    2026-12-17 19:59: 0.31 GB of commit free, a 7.9 GB page file of a configured 15 GB, and 5.3 GB free on S: to grow
+    into -- a commit bar on the headroom alone would have stopped a healthy job.
+    """
+
+    FILES = ["s:\\pagefile.sys 5000 15000"]
+
+    def test_the_drive_and_the_maximum_are_read_from_the_setting(self):
+        assert parse_page_files(self.FILES) == [("s:\\", 15000 / 1024)]
+
+    def test_a_page_file_windows_sizes_itself_is_not_counted(self):
+        assert parse_page_files(["?:\\pagefile.sys"]) == []
+        assert parse_page_files(["c:\\pagefile.sys 0 0"]) == []
+
+    def test_a_trimmed_page_file_counts_the_disk_it_can_regrow_into(self):
+        growth = page_file_growth_gb(parse_page_files(self.FILES), current_gb=7.75, free_disk_gb=lambda drive: 5.3)
+        assert growth == pytest.approx(5.3)
+
+    def test_growth_stops_at_the_configured_maximum(self):
+        growth = page_file_growth_gb(parse_page_files(self.FILES), current_gb=12.0, free_disk_gb=lambda drive: 100.0)
+        assert growth == pytest.approx(15000 / 1024 - 12.0)
+
+    def test_a_page_file_at_its_maximum_has_no_room_left(self):
+        growth = page_file_growth_gb(parse_page_files(self.FILES), current_gb=15000 / 1024, free_disk_gb=lambda drive: 100.0)
+        assert growth == 0.0
 
     def test_a_disk_under_its_floor_stops_the_job(self):
         clock, host = Clock(), Host(disk=80.0)
