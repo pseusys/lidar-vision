@@ -140,6 +140,13 @@ Platform and environment traps that have cost real debugging time.
   access violation inside a CPU convolution once five or six networks had been built in its process; each subset
   passed alone, and the same forward passed in a fresh process.
   Read free commit (`FreeVirtualMemory` of `Win32_OperatingSystem`), not free RAM, before a torch test beside a job.
+  **The commit limit cannot grow: the page file fills S:.**
+  S: is a 15.6 GB partition holding only `pagefile.sys` (12 GB of its 5-15 GB range) and ~2.7 GB of system folders, so the
+  limit reads ~27.6 GB, 3 GB under the 30.6 GB of the night before, and the night of 2026-12-16 reached 1.37 GB free during
+  DROW's cache builds with RAM above 4 GB; closing Steam gave back 1.5 GB.
+  The owner's call (2026-12-17): leave the page file, close Steam or Edge before a resource-demanding job, and treat a job
+  that fills RAM and page file both as one to abandon -- the resource guard stops a job under 1 GB of free commit for
+  2 minutes.
 - **`pip install` of a new package can silently replace numpy.** On 2026-11-26 `pip install motmetrics` resolved to
   pandas 3.1.1 and upgraded numpy 1.26.4 -> 2.5.5, which the library (`numpy~=1.24`) and its compiled extension cannot
   take; pip warned and installed anyway. Two screens were running, both on the old numpy: pip could not delete their

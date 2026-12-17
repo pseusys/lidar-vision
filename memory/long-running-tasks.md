@@ -123,6 +123,11 @@ screening arm and wrong for a reproduction; say which one it is when reporting t
    killed the launcher's whole process tree, and an interactive session's end kills anything it owns.
 4. **Say the time.** Print the current time with the launch line, in the report and in `checkpoints_three_horizon/progress.txt`, so
    a stale report is obvious at a glance.
+5. **Free the memory other programs hold before any resource-demanding job** (owner, 2026-12-17): close Steam
+   (`steam.exe -shutdown`) and Edge when they hold memory, at the launch and again at any check that finds free commit under
+   ~2 GB.
+   The page file is not grown instead: it fills S:, and a job that fills RAM and page file both is a reason to abandon the run,
+   which the resource guard's commit bar does, not to give it more (`gotchas.md`).
 
 ## While it runs
 
