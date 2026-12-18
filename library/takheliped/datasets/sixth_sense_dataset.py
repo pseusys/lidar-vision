@@ -287,12 +287,13 @@ def circle_angles(n_rays: int = N_RAYS) -> NDArray:
     return RAY_ANGLES
 
 
-def crop_window(centre: float) -> Tuple[NDArray, float]:
-    """The 64 fused rays around bearing `centre`, wrapping round the seam, and the bearing of their frame's x axis --
-    midway between the two middle rays -- so that ray `k` of the crop lies at `crop_angles()[k]` in that frame."""
+def crop_window(centre: float, n_rays: int = CROP_RAYS) -> Tuple[NDArray, float]:
+    """The `n_rays` fused rays around bearing `centre`, wrapping round the seam, and the bearing of their frame's x axis
+    -- the middle of the crop -- so that ray `k` of the crop lies at `crop_angles(n_rays)[k]` in that frame. An even
+    width's axis lies midway between its two middle rays, the same for 64 rays and for 66."""
     middle = int(round((centre + np.pi) / np.radians(1.0))) % N_RAYS
-    rays = (middle - CROP_RAYS // 2 + np.arange(CROP_RAYS)) % N_RAYS
-    frame = float(-np.pi + np.radians(middle - 0.5))
+    rays = (middle - n_rays // 2 + np.arange(n_rays)) % N_RAYS
+    frame = float(-np.pi + np.radians(middle - n_rays // 2 + (n_rays - 1) / 2))
     return rays, frame
 
 
@@ -318,11 +319,12 @@ class SixthSense_Dataset(Logging):
     denoise  : None, the row's own scan; `one-sided`, `one_sided` over its newest three; or `one-sided-gated`, that rule
                on the rays whose flicker over the recording exceeds `FLICKER_GATE` (`one_sided_gated`)
     time_frame_size: the scans `get_scan`'s window holds by default, DROW's `time_frame_size`
+    crop_rays: the crop's width, `CROP_RAYS`; LFE reads 66, one ray more each side, for its network's multiple of 6
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
                  verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None,
-                 partition: str = "official", time_frame_size: int = 5):
+                 partition: str = "official", time_frame_size: int = 5, crop_rays: int = CROP_RAYS):
         Logging.__init__(self, verbose)
         self.time_frame = time_frame_size
         if view not in ("crop", "circle", "window"):
@@ -383,9 +385,9 @@ class SixthSense_Dataset(Logging):
             if view == "circle":
                 scans = fused
             else:
-                windows = [crop_window(c) for c in mask_centre(mask)]
+                windows = [crop_window(c, crop_rays) for c in mask_centre(mask)]
                 frames = np.array([frame for _, frame in windows])
-                half = np.radians(CROP_RAYS / 2)
+                half = np.radians(crop_rays / 2)
                 people = [p[np.abs(_wrap(p[:, 1] - frame)) <= half] for p, frame in zip(people, frames)]
             if view == "crop":
                 scans = np.stack([fused[i, rays] for i, (rays, _) in enumerate(windows)])

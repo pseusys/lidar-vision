@@ -450,6 +450,8 @@ only, the test read twice.
 - **`crop` view, every split**: the 64 rays around each row's camera-mask centre, wrapping round the seam, in a frame
   whose x axis lies between the two middle rays (`crop_angles`: -31.5 to +31.5 deg). Labels are kept inside it and
   turned into it. The pose's yaw turns by the crop's bearing, so stage 3's room frame follows the head.
+  `crop_rays` widens it in the same frame (2026-12-18): LFE reads 66, one ray more each side, since its network's pools
+  take a multiple of 6; every other model reads the 64.
 - **`circle` view, test only**: all 360 rays against OptiTrack, the scope of the authors' figures. Train and val
   are refused: outside the camera nothing is labelled.
 - **`window` view, every split** (2026-12-04): all 360 rays as input, the crop's labels -- kept by the crop's own rule --

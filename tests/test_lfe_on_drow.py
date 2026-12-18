@@ -5,8 +5,10 @@ person scores as a hit by this project's scorer; the file holds what their `Data
 FROG converter lays it out; and their scripts are configured by their top-of-file assignments alone, the way their
 README says to, with nothing else of theirs changed.
 """
+import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import h5py
 import numpy as np
@@ -16,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
 import lfe_on_drow as lfe  # noqa: E402
 import lfe_upstream  # noqa: E402
+from takheliped.datasets.sixth_sense_dataset import RAY_ANGLES, crop_angles  # noqa: E402
 from takheliped.utils.drow_utils import laser_angles, project_cartesian_from_polar  # noqa: E402
 
 
@@ -158,3 +161,92 @@ def test_their_own_loader_reads_jrdb_as_written(tmp_path):
     assert loader.SCAN_WIDTH == 1092 and loader.NUM_SECTORS == 182
     np.testing.assert_allclose(loader.SCAN_ANGLES, np.linspace(-layout.fov / 2, layout.fov / 2, 1092, endpoint=False), atol=1e-6)
     loader.f.close()
+
+
+# Sixth-Sense: trained on the camera's crop widened to 66 rays -- their network's pools take a multiple of 6, and the
+# camera's 65 deg round up to it (owner, 2026-12-18) -- and read on the test recording's full 360-ray circle, the stalled
+# laser's rows unscored, as every other cell of the row is read.
+
+def _bearings(layout):
+    xy = lfe.to_lfe_xy(np.c_[np.full(len(layout.ours), 3.0), layout.ours], layout)
+    return np.arctan2(xy[:, 1], xy[:, 0])
+
+
+def test_sixth_senses_crop_keeps_each_ray_on_its_bearing():
+    layout = lfe.LAYOUTS["sixth-sense"]
+    assert layout.width == 66 and layout.width % 6 == 0 and layout.partition == "official"
+    np.testing.assert_allclose(layout.ours, crop_angles(66), atol=1e-7)
+    theirs = np.linspace(-layout.fov / 2, layout.fov / 2, layout.width, endpoint=False)
+    np.testing.assert_allclose(_bearings(layout), theirs, atol=1e-6)
+
+
+def test_sixth_senses_test_is_the_full_circle_with_the_stalled_rows_unscored():
+    layout = lfe.LAYOUTS["sixth-sense"]
+    circle = layout.of("test")
+    assert layout.of("train") is layout and layout.of("val") is layout
+    assert circle.width == 360 and circle.width % 6 == 0 and circle.partition == "official-stall-unscored"
+    assert circle.spec.name == "sixth-sense-circle"
+    np.testing.assert_allclose(circle.ours, RAY_ANGLES, atol=1e-7)
+    theirs = np.linspace(-circle.fov / 2, circle.fov / 2, 360, endpoint=False)
+    np.testing.assert_allclose(np.cos(_bearings(circle) - theirs), 1.0, atol=1e-9)
+
+
+def test_sixth_senses_layouts_are_the_scans_their_loader_is_given():
+    """The crop and the circle share range and person radius, so the model trained on one reads the other with the same
+    anchors a sector: Sixth-Sense's 10 m and the 0.4 m label radius this project reads it with."""
+    layout = lfe.LAYOUTS["sixth-sense"]
+    for side, scan in ((layout, lfe_upstream.SIXTH_SENSE_CROP_SCAN), (layout.of("test"), lfe_upstream.SIXTH_SENSE_CIRCLE_SCAN)):
+        assert (side.width, side.near_m, side.far_m, side.person_radius_m) == (scan[0], scan[1], scan[2], scan[4])
+        assert side.fov == pytest.approx(np.radians(scan[3]))
+        assert (side.near_m, side.far_m, side.person_radius_m) == (0.2, 10.0, 0.4)
+        assert side.data == lfe_upstream.SIXTH_SENSE_DATA == lfe_upstream.UPSTREAM / "sixth-sense"
+
+
+def test_sixth_senses_crop_is_read_66_rays_wide(monkeypatch):
+    calls = []
+    monkeypatch.setattr(lfe, "SixthSense_Dataset", lambda **kw: calls.append(kw) or "dataset")
+    spec = lfe.LAYOUTS["sixth-sense"].spec
+    assert spec.load("train", None, "official") == "dataset"
+    assert calls == [dict(split="train", partition="official", view="crop", crop_rays=66, verbose=False)]
+    np.testing.assert_allclose(spec.angles(), crop_angles(66))
+
+
+def test_sixth_sense_is_written_on_the_crop_and_tested_on_the_circle(tmp_path, monkeypatch):
+    asked = []
+
+    def frames(name, mode, spec):
+        asked.append((name, mode, spec.name))
+        return SimpleNamespace(scans=np.full((3, spec.source_beams), 4.0, np.float32), time=np.arange(3.0),
+                               annotated=np.array([0, 2]), people_polar=[np.array([[2.0, 0.1]]), np.zeros((0, 2))])
+
+    monkeypatch.setattr(lfe, "load_frames", frames)
+    layout = lfe.LAYOUTS["sixth-sense"]
+    lfe.export(tmp_path, layout)
+    widths = {}
+    for part in ("train_val", "train", "test"):
+        with h5py.File(tmp_path / f"sixth-sense_{part}.h5", "r") as f:
+            widths[part] = f["scans"].shape[1]
+    assert widths == {"train_val": 66, "train": 66, "test": 360}
+    crop = layout.spec.name
+    assert set(asked) == {("train", "official", crop), ("val", "official", crop),
+                          ("test", "official-stall-unscored", "sixth-sense-circle")}
+
+
+def test_sixth_senses_test_is_scored_against_the_circles_labels(tmp_path, monkeypatch):
+    asked = []
+    person = np.array([[2.0, 3.0]])                                 # behind the robot, which only the circle sees
+
+    def frames(name, mode, spec):
+        asked.append((name, mode, spec.name))
+        return SimpleNamespace(people_xy=[np.array([project_cartesian_from_polar(*person[0])])])
+
+    monkeypatch.setattr(lfe, "load_frames", frames)
+    detection = lfe.to_lfe_xy(person, lfe.LAYOUTS["sixth-sense"].of("test"))
+    npz, out = tmp_path / "out.npz", tmp_path / "result.json"
+    np.savez_compressed(npz, people=np.c_[[0.9], detection].astype(np.float32), idxs=np.array([0], np.uint32),
+                        nums=np.array([1], np.uint32))
+    monkeypatch.setattr(sys, "argv", ["lfe_on_drow.py", "score", str(npz), "--dataset", "sixth-sense", "--split", "test",
+                                      "--json", str(out)])
+    lfe.main()
+    assert asked == [("test", "official-stall-unscored", "sixth-sense-circle")]
+    assert json.loads(out.read_text(encoding="utf-8"))["recall"] == pytest.approx(1.0)

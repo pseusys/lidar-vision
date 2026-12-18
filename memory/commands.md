@@ -648,12 +648,17 @@ python queue_jrdb_knee.py --list
 python queue_drspaam_drow.py --list
 # the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
 python queue_knee_then_drspaam.py
-# DROW3 (T=1) and DR-SPAAM on Sixth-Sense: each on its own DROW recipe above with only the data changed, trained on
+# Sixth-Sense's cells in one queue: the two queues below, every job as each declares them, under one guard and the hard
+# stop -- 21 jobs, 34 h at their estimates. This is the one to launch, detached; the two below are its parts.
+python queue_sixth_sense_cells.py --list
+# DROW3 (T=1), DR-SPAAM and LFE on Sixth-Sense: each on its own DROW recipe above with only the data changed, trained on
 # official's 64-ray camera crop (train.py --dataset sixth-sense --frog-mode official), the last weights read on test's
 # full circle against OptiTrack with the stalled laser's rows unscored (evaluate.py --dataset sixth-sense-circle
-# --frog-mode official-stall-unscored), DR-SPAAM windowed and streaming. Every job under the resource guard and the hard
-# stop. Unmeasured until the first epochs: ~4 h and ~12 h of training, ~5 h of reading on the CPU; launch detached.
+# --frog-mode official-stall-unscored), DR-SPAAM windowed and streaming. LFE by its own scripts on the crop widened to
+# 66 rays, its test scripts on the circle, as on DROW and JRDB below. Every job under the resource guard and the hard
+# stop. Unmeasured until the first epochs: ~4 h and ~12 h of training, ~5 h of reading on the CPU, ~3.5 h for LFE.
 python queue_sixth_sense_third_party.py --list
+python lfe_on_drow.py export --dataset sixth-sense    # sixth-sense_train_val.h5 and _train.h5 at 66 rays, _test.h5 at 360
 # Sixth-Sense's own network on DROW, JRDB and FROG by their train.py: each dataset's official splits written in their
 # HDF5 layout (into sixth_sense_upstream/hdf5/<dataset>), their script run as released but for its loader in this
 # process, no TensorBoard log and no orientation term, its best weights scored on test at 0.5 m. ~9 h; launch detached.

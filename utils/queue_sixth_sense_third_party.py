@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""DROW3 (`T=1`) and DR-SPAAM on Sixth-Sense, one seed each (owner, 2026-12-16): the row's third-party cells, which until
-now only its authors' own model filled.
+"""DROW3 (`T=1`), DR-SPAAM and LFE on Sixth-Sense, one seed each (owner, 2026-12-16): the row's third-party cells, which
+until now only its authors' own model filled.
 
 Each network trains on the recipe DR-SPAAM's repository gives it for DROW, the only one either publishes, flag for flag
 (`queue_drow_validation.DRSPAAM_RECIPE`, `queue_drspaam_drow.RECIPE`); only the data changes. It trains on the official
@@ -8,6 +8,12 @@ partition's 64-ray camera crop, as TAKHeLiPeD's Sixth-Sense row does, and its la
 recording's full circle against OptiTrack, the stalled front laser's rows kept as input and left unscored, as that
 row's other cells are read. DR-SPAAM is read both windowed and streaming, as on DROW. A cutout at the circle's seam is
 padded, not wrapped round it, as their code reads JRDB's full circle.
+
+LFE's two heads are trained by their own scripts as on DROW and JRDB (`queue_lfe_drow.lfe_jobs`), on the crop widened to
+66 rays -- their network's pools take a multiple of 6, and the camera's 65 deg round up to it (owner, 2026-12-18) -- and
+their test scripts read the same full circle, which their network takes at any width (`lfe_on_drow.py`). Their PPN
+trainer keeps the scans holding three people or more: 2,149 of the 66-ray crop's 42,701 training rows, and 37 of
+val's 6,180 (their `DataLoader` on the written files, 2026-12-18).
 
     python queue_sixth_sense_third_party.py --list
     python queue_sixth_sense_third_party.py
@@ -17,8 +23,12 @@ stop. Each training's `--time-budget-h` is that same limit, so a run projected p
 there, its state kept. Launch detached through the Task Scheduler, behind `conhost.exe --headless`, as
 `memory/long-running-tasks.md` shows.
 """
+from dataclasses import replace
+
 import queue_drspaam_drow
+from lfe_upstream import SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA
 from queue_drow_validation import DRSPAAM_RECIPE, RESULTS
+from queue_lfe_drow import lfe_jobs
 from queue_phase4 import GATE
 from run_queue import HARD_STOP, REPO, Guard, Job, main
 
@@ -54,7 +64,15 @@ DROW3 = _trained("drow3_sixth_sense", DRSPAAM_RECIPE, 4)
 #: DR-SPAAM took ~25 min an epoch on DROW, uncached; ten-scan cutout frames of the crop's ~40,000 rows would take ~6 GB.
 DR_SPAAM = _trained("drspaam_sixth_sense", queue_drspaam_drow.RECIPE, 12, "--no-frame-cache")
 
-JOBS = [DROW3, _read(DROW3, "drow", "", 0.5),
+#: Hours each step of LFE's chain is given, on the CPU: on DROW's 450 beams an epoch took 26 s for the segmentation head
+#: and 16 s for PPN, at most 100 epochs each, and the crop is 66 rays; the test scripts read the circle's 8,335 scans.
+LFE_HOURS = {"export": 0.25, "seg": 1.0, "ppn": 1.0, "seg_on_test": 0.25, "ppn_on_test": 0.5,
+             "seg_test_scored": 0.25, "ppn_test_scored": 0.25}
+LFE = [replace(job, estimate_h=LFE_HOURS[job.name.removeprefix("lfe_sixth-sense_")])
+       for job in lfe_jobs("sixth-sense", SIXTH_SENSE_DATA, ("test",), scan=SIXTH_SENSE_CROP_SCAN,
+                           test_scan=SIXTH_SENSE_CIRCLE_SCAN)]
+
+JOBS = [*LFE, DROW3, _read(DROW3, "drow", "", 0.5),
         DR_SPAAM, _read(DR_SPAAM, "drspaam", "_windowed", 1.5, "--eval-time-frame", "10"),
         _read(DR_SPAAM, "drspaam", "_streaming", 3, "--eval-time-frame", "10", "--stream")]
 

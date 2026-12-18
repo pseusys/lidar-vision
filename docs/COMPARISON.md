@@ -62,7 +62,8 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^ssmodel]: The authors' released model scored here on the same view, rows and labels.
     In brackets the same network's figure in its authors' 2026 paper (Arreghini et al., arXiv 2607.21309, Table I, "Baseline"), on their own test and AP, as the footnote to ST-Block's cell describes.
 [^third]: To be trained here on `official`'s 64-ray camera crop by each model's own DROW recipe, one seed, and read as this row is: on the wrapped full circle against OptiTrack, the stalled rows unscored.
-    LFE only if its network runs on the 360-ray circle after training on 64 rays, and Li2Former only if its probe shows the run fits; otherwise an honest skip.
+    LFE on the crop widened to 66 rays, one more ray of the same scan each side, since its network's pools take a multiple of 6 (owner, 2026-12-18); its network reads the 360-ray circle at any width.
+    Li2Former only if its probe shows the run fits; otherwise an honest skip.
 
 [^li2jrdb]: Li2Former on JRDB's two 2D lasers, this row's input, on its DROW recipe, if its probe shows the run fits; otherwise an honest skip.
     Its published 81.4% is on another input, the sub-row below.
@@ -87,8 +88,8 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 | cells | the work | estimate |
 | --- | --- | ---: |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row and every network trained by then (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` from 2026-12-22 20:00 | ~8-10 h |
-| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14); built, paused until the owner's go | ~9 h |
-| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); DROW3 and DR-SPAAM built and paused behind the row above, LFE awaiting a crop width, Li2Former by its probe | ~21 h and Li2Former's |
+| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14); built, and joined with the row below into one queue, `utils/queue_sixth_sense_cells.py`, paused until the owner's go | ~9 h |
+| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); DROW3, DR-SPAAM and LFE built, LFE on a 66-ray crop, in the same queue as the row above; Li2Former by its probe | ~25 h and Li2Former's |
 | Li2Former on DROW, JRDB, Sixth-Sense and FROG | its published recipe, DROW first as the check that the network here reproduces the paper, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
 | DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame; ranked last, since their 73.9% fills the cell | ~8 h |
 | PeTra and ST-Block on every row they lack; DR-SPAAM retrained on JRDB | after the move: PeTra's and ST-Block's code checked first; DR-SPAAM on its own JRDB recipe, beside its authors' 84.9% | not measured; DR-SPAAM ~20-40 h |

@@ -38,6 +38,46 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LFE on Sixth-Sense's crop widened to 66 rays, and Sixth-Sense's cells joined into one queue, not launched (2026-12-18)
+
+*keywords: item 194, item 191, LFE on Sixth-Sense, 66-ray crop, crop_rays, crop_window, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, Layout.of, test_scan, queue_sixth_sense_cells, no orientation term, min_people 3, GlobalMaxPool1D*
+
+Two calls by the owner, 2026-12-18: LFE trains on the camera's crop widened to 66 rays, and row 191 trains with no orientation term on any of its three datasets, the departure its entry below states.
+The owner then asked for the rows left before Li2Former's retry joined into one queue, written and not started.
+
+**The 66-ray crop.**
+`SixthSense_Dataset(crop_rays=66)` reads one more ray of the same fused scan each side of the 64, in the same frame -- the camera's -- with its labels kept to 33 deg either side instead of 32.
+It is LFE's alone: their network's 2x and 3x pools take a multiple of 6, and the camera's 65 deg round up to 66; every other model keeps the 64.
+
+**LFE's two scans.**
+`lfe_on_drow.py` writes Sixth-Sense's train and val on the 66-ray crop and its test on the test recording's full 360-ray circle against OptiTrack, the stalled laser's rows unscored, as every cell of the row is read; `Layout.of` gives each split its own grid, and scoring reads the test's.
+Their `DataLoader` is given both widths (`lfe_upstream.SIXTH_SENSE_CROP_SCAN`, `SIXTH_SENSE_CIRCLE_SCAN`), both at 0.2-10 m with a 0.4 m person, so the anchors are the same 30 a sector on either.
+Their network takes any width, its global branch included: a `GlobalMaxPool1D` broadcast back over the scan, whose maximum over the circle is taken over more rays than the crop it learnt on.
+
+**Checked on the real recordings**, the export written to a scratch folder and read back by their own `DataLoader`:
+
+| | crop, 66 rays | circle, 360 rays |
+| --- | ---: | ---: |
+| scans written | 42,701 train, 6,180 val | 6,934 test, scored rows only |
+| people | 32,787 train (103 more than the 64-ray crop) | 16,717, 2.41 a scan |
+| sectors of 6 rays / anchors a sector | 11 / 30 | 60 / 30 |
+| label distance minus the scan's range on its beam, median | 0.017 m | 0.044 m |
+
+Their trainers keep the scans with people: the segmentation head 22,404 of train and 3,679 of val, and PPN, which asks for three people or more, 2,149 of train and **37 of val**.
+PPN's early stopping therefore reads 37 scans; it is their recipe, kept, and the cell's footnote will say so.
+
+**One queue.**
+`queue_sixth_sense_cells.py` holds row 191's jobs and row 194's -- LFE's chain now among them -- as each queue declares them, 21 jobs under the one guard.
+Their estimates sum to 34 h, which the guard lets each job overrun by half before stopping it.
+The runner takes them a dependency level at a time: the three exports and LFE's, then DROW3's and DR-SPAAM's trainings, then the trainings on the exports and the readings, then the scorings.
+Not launched: the owner's pause holds, and the scheduled task `lidar_fill_191_194` now runs this one queue.
+
+**Checks.** 16 new tests, all passing: the wider crop's rays and frame, its rows and pose against the 64-ray crop's, and a person on its outer ray labelled there and not in the 64; LFE's crop and circle each on their own bearings, their constants their loader's, the crop read 66 wide, the export's widths and partitions, and the test scored against the circle's labels; the queue's LFE chain on its two scans; and the joined queue holding both queues' jobs unchanged.
+
+Written into `TODO.md` (rows 191, 194 and 137), `docs/COMPARISON.md` (the Sixth-Sense row's footnote and what is left to fill), `memory/commands.md` and `memory/data-model.md`.
+
+---
+
 ## LFE on JRDB: LFE-Peaks 43.70%, LFE-PPN 5.45%, the second kept at its second epoch by its own early stopping (2026-12-18)
 
 *keywords: item 193 closed, LFE on JRDB results, LFE-Peaks 43.70, LFE-PPN 5.45, lfe_jrdb_seg_test.json, lfe_jrdb_ppn_test.json, restore_best_weights, epoch 2, 77 anchors a sector, 85 min test script*

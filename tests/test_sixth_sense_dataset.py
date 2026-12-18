@@ -134,6 +134,14 @@ class TestTheCrop:
         assert len(rays) == 64 and rays[0] == (10 - 32) % 360 and rays[-1] == 10 + 31
         np.testing.assert_allclose(RAY_ANGLES[rays[32]] - frame, crop_angles()[32], atol=1e-6)
 
+    def test_a_wider_crop_adds_a_ray_each_side_in_the_same_frame(self):
+        """LFE's crop, 66 rays (owner, 2026-12-18): one more ray of the same scan each side, the frame still the camera's."""
+        narrow, frame = crop_window(_bearing(10))
+        rays, wide_frame = crop_window(_bearing(10), 66)
+        assert len(rays) == 66 and wide_frame == frame
+        np.testing.assert_array_equal(rays[1:-1], narrow)
+        np.testing.assert_allclose(np.angle(np.exp(1j * (RAY_ANGLES[rays] - frame))), crop_angles(66), atol=1e-6)
+
 
 @pytest.fixture
 def recordings(tmp_path):
@@ -210,6 +218,26 @@ class TestTheDataset:
     def test_no_class_but_people(self, recordings):
         ds = SixthSense_Dataset(recordings, split="val", verbose=False)
         assert all(len(p) == 0 for p in ds.det_wc[0]) and all(len(p) == 0 for p in ds.det_wa[0])
+
+    def test_a_wider_crop_reads_the_same_rows_with_a_ray_more_each_side(self, recordings):
+        narrow = SixthSense_Dataset(recordings, split="train", verbose=False)
+        wide = SixthSense_Dataset(recordings, split="train", verbose=False, crop_rays=66)
+        assert wide.scans[0].shape == (30, 66)
+        np.testing.assert_array_equal(wide.scans[0][:, 1:-1], narrow.scans[0])
+        np.testing.assert_allclose(wide.odoms[0]["xya"], narrow.odoms[0]["xya"])
+
+    def test_a_wider_crop_labels_the_person_on_its_outer_ray(self, tmp_path):
+        """A person 32.5 deg from the frame's axis lies on the 66-ray crop's last ray, outside the 64-ray crop's 32 deg."""
+        camera = _bearing(100)                                       # the mask centres on ray 100: the frame at ray 99.5
+        name = SIXTH_SENSE_SPLITS["val"][0]
+        _write(tmp_path / name.split("_20")[0] / f"{name}.h5", 4, 0, lambda j: camera, lambda j: (0.0, 0.0, 0.0),
+               lambda i: [(132, 2.0), (110, 3.0)])
+        narrow = SixthSense_Dataset(tmp_path, split="val", verbose=False)
+        wide = SixthSense_Dataset(tmp_path, split="val", verbose=False, crop_rays=66)
+        assert all(p[:, 0].tolist() == [3.0] for p in narrow.det_wp[0])
+        for people in wide.det_wp[0]:
+            assert sorted(people[:, 0].tolist()) == [2.0, 3.0]
+            assert np.isclose(people[people[:, 0] == 2.0][0, 1], crop_angles(66)[-1], atol=1e-6)
 
     def test_it_hands_train_py_a_window_of_scans_as_drows_does(self, recordings):
         """`train.py`'s cutout detectors read a dataset through `get_scan`, `time_frame` and `scan_id`, DROW's."""

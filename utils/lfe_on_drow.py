@@ -18,23 +18,32 @@ JRDB is the same with one more scan their loader knows (`lfe_upstream.JRDB_SCAN`
 Their grid then starts one beam's spacing below this project's, and the same single rotation carries every label across.
 Its people are scored as every JRDB cell is, DR-SPAAM's way: the labels the laser sees, at 0.5 m.
 
+Sixth-Sense is two scans: training and val read the camera's crop widened to 66 rays -- one more ray of the same fused
+scan each side of the 64 every other model reads, the camera's 65 deg rounded up to the multiple of 6 their network's
+pools take (owner, 2026-12-18) -- and test reads the test recording's full 360-ray circle against OptiTrack, the stalled
+laser's rows unscored, as every cell of that row is read. Their network takes any width, so the model trained on the
+one reads the other; each split is written on its own grid and scored on it (`Layout.of`).
+
     python lfe_on_drow.py export                     # drow_train_val.h5, drow_train.h5, drow_test.h5
     python lfe_on_drow.py export --dataset jrdb      # jrdb_train_val.h5, jrdb_train.h5, jrdb_test.h5
+    python lfe_on_drow.py export --dataset sixth-sense
     python lfe_on_drow.py score DETECTIONS.npz --split test --json ../results/lfe_drow_seg_test.json
 """
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 import h5py
 import numpy as np
 
-from lfe_upstream import DROW_DATA, JRDB_DATA, JRDB_SCAN
+from lfe_upstream import DROW_DATA, JRDB_DATA, JRDB_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA
 from takheliped.datasets.jrdb_dataset import jrdb_laser_angles
+from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.utils.drow_utils import laser_angles
-from train_takheliped import DROW, JRDB, MATCH_RADIUS_M, DatasetSpec, load_frames, score_detections
+from train_takheliped import (DROW, JRDB, MATCH_RADIUS_M, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, DatasetSpec, load_frames,
+                              score_detections)
 
 #: Their `DataLoader`'s constants for a 450-beam scan.
 PERSON_RADIUS_M = 0.35
@@ -48,7 +57,8 @@ SHIFT = float(LFE_ANGLES[0] - np.float64(laser_angles(450)[0]))
 @dataclass(frozen=True, eq=False)
 class Layout:
     """A dataset as their `DataLoader` reads it: this project's beam bearings, the width written -- more than the scan's
-    on a closed circle, the extra beams wrapped from its start -- and their constants for it."""
+    on a closed circle, the extra beams wrapped from its start -- their constants for it, and the partition its splits
+    are read from. `test` is the test split's own layout where it is read on another scan than training's."""
     name: str
     ours: np.ndarray
     width: int
@@ -58,6 +68,12 @@ class Layout:
     person_radius_m: float
     data: Path
     spec: DatasetSpec
+    partition: str = "official"
+    test: Optional["Layout"] = None
+
+    def of(self, split: str) -> "Layout":
+        """The layout `split` is written and scored on."""
+        return self.test if split == "test" and self.test is not None else self
 
     @property
     def shift(self) -> float:
@@ -69,10 +85,26 @@ class Layout:
         return scans if extra == 0 else np.concatenate([scans, scans[:, 1:1 + extra]], axis=1)
 
 
+def _sixth_sense_crop(split: str, missing_return_m: Optional[float], mode: str):
+    """Sixth-Sense's camera crop at LFE's width, `SIXTH_SENSE_CROP_SCAN`'s 66 rays."""
+    return SixthSense_Dataset(split=split, partition=mode, view="crop", crop_rays=SIXTH_SENSE_CROP_SCAN[0], verbose=False)
+
+
+def _layout(name: str, ours: np.ndarray, scan: tuple, data: Path, spec: DatasetSpec, **kw) -> Layout:
+    """A layout from `lfe_upstream.py --scan`'s entry: (width, near m, far m, field of view in degrees, person radius m)."""
+    width, near, far, fov_deg, radius = scan
+    return Layout(name, np.asarray(ours, np.float64), int(width), near, far, float(np.radians(fov_deg)), radius, data, spec, **kw)
+
+
+SIXTH_SENSE_LFE_CROP = replace(SIXTH_SENSE, name="sixth-sense-lfe-crop", source_beams=SIXTH_SENSE_CROP_SCAN[0],
+                               fov_deg=float(SIXTH_SENSE_CROP_SCAN[3]), loader=_sixth_sense_crop)
 LAYOUTS = {"drow": Layout("drow", laser_angles(450).astype(np.float64), 450, SCAN_NEAR_M, SCAN_FAR_M, float(SCAN_FOV),
                           PERSON_RADIUS_M, DROW_DATA, DROW),
-           "jrdb": Layout("jrdb", np.asarray(jrdb_laser_angles(), np.float64), JRDB_SCAN[0], JRDB_SCAN[1], JRDB_SCAN[2],
-                          float(np.radians(JRDB_SCAN[3])), JRDB_SCAN[4], JRDB_DATA, JRDB)}
+           "jrdb": _layout("jrdb", jrdb_laser_angles(), JRDB_SCAN, JRDB_DATA, JRDB),
+           "sixth-sense": _layout("sixth-sense", crop_angles(SIXTH_SENSE_CROP_SCAN[0]), SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA,
+                                  SIXTH_SENSE_LFE_CROP,
+                                  test=_layout("sixth-sense", circle_angles(), SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA,
+                                               SIXTH_SENSE_CIRCLE, partition="official-stall-unscored"))}
 
 #: One split as `write_h5` takes it: every scan `[F, 450]`, its time `[F]`, the annotated scans' indices, their
 #: people as (range, bearing) in this project's frame, and the value written to their `split` field (0 train, 1 val).
@@ -136,7 +168,8 @@ def score(npz: Path, people_xy: Sequence[np.ndarray], radius: float = MATCH_RADI
 
 
 def _part(name: str, split_id: int, layout: Layout) -> Part:
-    split = load_frames(name, "official", layout.spec)
+    layout = layout.of(name)
+    split = load_frames(name, layout.partition, layout.spec)
     return split.scans, split.time, split.annotated, split.people_polar, split_id
 
 
@@ -147,7 +180,7 @@ def export(out: Path, layout: Layout) -> None:
     write_h5(out / names[0], [train, _part("val", 1, layout)], layout)
     write_h5(out / names[1], [train], layout)
     del train
-    write_h5(out / names[2], [_part("test", 0, layout)], layout)
+    write_h5(out / names[2], [_part("test", 0, layout)], layout.of("test"))
     for name in names:
         with h5py.File(out / name, "r") as f:
             print(f"wrote {out / name}: {len(f['scans'])} scans, {len(f['circles'])} people", flush=True)
@@ -169,7 +202,8 @@ def main() -> None:
     if args.command == "export":
         export(args.out or layout.data, layout)
         return
-    people = load_frames(args.split, "official", layout.spec).people_xy
+    layout = layout.of(args.split)
+    people = load_frames(args.split, layout.partition, layout.spec).people_xy
     result = dict(score(args.npz, people, layout=layout), npz=args.npz.name, dataset=args.dataset, split=args.split)
     print(f"{args.npz.name} on {args.dataset} {args.split}: AP {result['ap']:.2%} over {result['frames']} frames, {result['people']} people")
     if args.json is not None:

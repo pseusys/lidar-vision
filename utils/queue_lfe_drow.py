@@ -27,18 +27,22 @@ HEADS = {"seg": ("train_segmentation.py", "test_segmentation.py", "LFE_seg"),
          "ppn": ("train_localization.py", "test_localization.py", "LFE_PPN")}
 
 
-def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = ()) -> list:
+def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = (), test_scan: tuple = ()) -> list:
     """Both heads' chain on `dataset` written to `data` by `lfe_on_drow.py export`: the segmentation head, PPN on its
     backbone, each run by their test script on `splits` and scored here. `scan` is `lfe_upstream.py --scan`'s entry
-    for a dataset their loader does not know, given to every script of theirs."""
+    for a dataset their loader does not know, given to every script of theirs; `test_scan` is the test file's, where
+    it is written on another scan than training's (Sixth-Sense's full circle)."""
     files = {name: data / f"{dataset}_{name}.h5" for name in ("train_val", "train", "test")}
-    reads = ("--scan", *(str(v) for v in scan)) if scan else ()
 
-    def upstream(name: str, script: str, *settings: str, collect: tuple, needs: tuple) -> Job:
+    def reads(split: str) -> tuple:
+        entry = test_scan if split == "test" and test_scan else scan
+        return ("--scan", *(str(v) for v in entry)) if entry else ()
+
+    def upstream(name: str, script: str, *settings: str, collect: tuple, needs: tuple, split: str = "train_val") -> Job:
         """One of their scripts run as released, configured by `settings` alone, its product copied to a fixed path."""
         return Job(name=name, outputs=(data / collect[1].removeprefix(f"{dataset}/"),), needs=needs,
                    cli=("lfe_upstream.py", script, "--as", f"{dataset}_{name}.py", "--set", *settings, "--collect", *collect,
-                        *reads))
+                        *reads(split)))
 
     def trained(head: str, *settings: str, needs: tuple) -> Job:
         train, _, model = HEADS[head]
@@ -51,7 +55,7 @@ def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = ()) -> list:
         model = f"{model}_{dataset}"
         return upstream(f"lfe_{dataset}_{head}_on_{split}", test, f"DATASET_FILE={files[split]}",
                         f"MODEL_FILE={dataset}/{model}.h5", collect=(f"test/{dataset}/{model}.npz", f"{dataset}/{model}_{split}.npz"),
-                        needs=(f"lfe_{dataset}_{head}",))
+                        needs=(f"lfe_{dataset}_{head}",), split=split)
 
     def scored(head: str, split: str) -> Job:
         npz, out = data / f"{HEADS[head][2]}_{dataset}_{split}.npz", RESULTS / f"lfe_{dataset}_{head}_{split}.json"

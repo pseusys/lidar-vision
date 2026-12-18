@@ -13,8 +13,9 @@ making its folder, so that folder is made first.
         --collect "out/LFE_seg_drow_*/LFE_seg_drow_*.h5" drow/LFE_seg_drow.h5
 
 Their `DataLoader` knows two scans by their width, DROW's 450 and FROG's 720, and refuses any other. `--scan` gives it
-one more -- JRDB's, `JRDB_SCAN` -- in a copy beside theirs, `utils/data_loader_<width>.py`, and the configured script
-imports that copy; their own files stay as released. It is the one change to their code this project makes.
+one more -- JRDB's, `JRDB_SCAN`, or one of Sixth-Sense's two -- in a copy beside theirs, `utils/data_loader_<width>.py`,
+and the configured script imports that copy; their own files stay as released. It is the one change to their code this
+project makes.
 
 Nothing here imports TensorFlow or this project, so it runs from any interpreter. The repository is cloned by hand into
 `library/takheliped/include/lfe_upstream` (`memory/commands.md`).
@@ -39,6 +40,13 @@ PYTHON = REPO / ".venv-lfe" / "Scripts" / "python.exe"
 #: 1,090 apart; one more wrapped beam makes 1,092, which their 2x and 3x pools divide, at the grid's own spacing. The
 #: range is the laser driver's 25 m and the radius JRDB's 0.4 m label radius, as this project reads JRDB.
 JRDB_SCAN = (1092, 0.2, 25.0, 1092 * 360.0 / 1090, 0.4)
+SIXTH_SENSE_DATA = UPSTREAM / "sixth-sense"
+#: Sixth-Sense as their `DataLoader` is given it: trained on the camera's crop widened to 66 rays of 1 deg -- the
+#: camera's 65 deg rounded up to the multiple of 6 their network's pools take (owner, 2026-12-18) -- and tested on the
+#: fused scan's full 360. Both at the fused scan's 10 m and this project's 0.4 m Sixth-Sense label radius, so the model
+#: trained on one reads the other with the same anchors a sector.
+SIXTH_SENSE_CROP_SCAN = (66, 0.2, 10.0, 66.0, 0.4)
+SIXTH_SENSE_CIRCLE_SCAN = (360, 0.2, 10.0, 360.0, 0.4)
 
 _UNKNOWN = re.compile(r'^([ \t]*)else:[ \t]*\r?\n([ \t]*)raise Exception\("Unknown dataset"\)', re.MULTILINE)
 _IMPORT = re.compile(r"^from utils\.data_loader import DataLoader", re.MULTILINE)
