@@ -298,7 +298,8 @@ def crop_window(centre: float) -> Tuple[NDArray, float]:
 
 class SixthSense_Dataset(Logging):
     """Sixth-Sense in DROW's interface: `scans`, `scan_time`, `odoms`, `det_id`, `det_wp`, `idet2iscan` (and empty
-    `det_wc`, `det_wa`: it labels people alone). Every row is labelled.
+    `det_wc`, `det_wa`: it labels people alone), and `scan_id`, `time_frame` and `get_scan`, which `train.py`'s cutout
+    detectors read a window of scans through. Every row is labelled.
 
     Parameters
     ----------
@@ -316,12 +317,14 @@ class SixthSense_Dataset(Logging):
                per row `[R, 360]` for either view
     denoise  : None, the row's own scan; `one-sided`, `one_sided` over its newest three; or `one-sided-gated`, that rule
                on the rays whose flicker over the recording exceeds `FLICKER_GATE` (`one_sided_gated`)
+    time_frame_size: the scans `get_scan`'s window holds by default, DROW's `time_frame_size`
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
                  verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None,
-                 partition: str = "official"):
+                 partition: str = "official", time_frame_size: int = 5):
         Logging.__init__(self, verbose)
+        self.time_frame = time_frame_size
         if view not in ("crop", "circle", "window"):
             raise ValueError(f"view is 'crop', 'circle' or 'window', not {view!r}")
         if view == "circle" and split != "test":
@@ -408,9 +411,16 @@ class SixthSense_Dataset(Logging):
                 self.stalled.append(int(stalled.sum()))
         self.det_wc = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
         self.det_wa = [[np.zeros((0, 2))] * len(ids) for ids in self.det_id]
+        self.scan_id = [np.arange(len(s), dtype=np.uint32) for s in self.scans]
         self._print(f"Sixth-Sense {split} ({view}): {len(self.filenames)} recordings, {sum(len(s) for s in self.scans)} "
                     f"scans, {sum(len(p) for d in self.det_wp for p in d)} labels ({source}); label offsets {self.offsets}"
                     + ("" if self.stalled is None else f"; stalled rows {self.stalled} ({stall})"))
+
+    def get_scan(self, sequence_id: int, scan_id: int, time_window: int, dtime: int = 1) -> Tuple[NDArray, NDArray]:
+        """A (scans, odoms) window of `time_window` scans ending at `scan_id`, `dtime` apart, clamped at the start of the
+        recording: `DROW_Dataset.get_scan`, which the cutout detectors read their history through."""
+        idx = np.clip(scan_id - dtime * np.arange(time_window - 1, -1, -1), 0, scan_id)
+        return self.scans[sequence_id][idx], self.odoms[sequence_id][idx]
 
     def scored_rows(self, s: int) -> NDArray:
         """Recording `s`'s scored rows as rows of its file's labels, in `det_wp`'s order: what a reader of the raw file

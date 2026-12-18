@@ -648,6 +648,19 @@ python queue_jrdb_knee.py --list
 python queue_drspaam_drow.py --list
 # the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
 python queue_knee_then_drspaam.py
+# DROW3 (T=1) and DR-SPAAM on Sixth-Sense: each on its own DROW recipe above with only the data changed, trained on
+# official's 64-ray camera crop (train.py --dataset sixth-sense --frog-mode official), the last weights read on test's
+# full circle against OptiTrack with the stalled laser's rows unscored (evaluate.py --dataset sixth-sense-circle
+# --frog-mode official-stall-unscored), DR-SPAAM windowed and streaming. Every job under the resource guard and the hard
+# stop. Unmeasured until the first epochs: ~4 h and ~12 h of training, ~5 h of reading on the CPU; launch detached.
+python queue_sixth_sense_third_party.py --list
+# Sixth-Sense's own network on DROW, JRDB and FROG by their train.py: each dataset's official splits written in their
+# HDF5 layout (into sixth_sense_upstream/hdf5/<dataset>), their script run as released but for its loader in this
+# process, no TensorBoard log and no orientation term, its best weights scored on test at 0.5 m. ~9 h; launch detached.
+python queue_sixth_sense_model.py --list
+python sixth_sense_retrain.py export --dataset drow                       # drow_train.h5, drow_val.h5, drow_test.h5
+python sixth_sense_retrain.py train --dataset drow                        # into checkpoints_sixth_sense/sixth_sense_model_drow
+python sixth_sense_retrain.py score --dataset drow --out ../results/sixth_sense_model_drow_test.json
 # Every third-party detector's speed on its own dataset's scans, on the CPU and on the GPU: batch 1, 4 threads, the test
 # split's longest recording (2,000 scans, JRDB's 900), against each laser's period (FROG 25, DROW 78.7, JRDB 66.7 ms).
 # DR-SPAAM is its released ten-scan network, windowed (`drspaam`) and streamed as published (`drspaam_stream`); torch

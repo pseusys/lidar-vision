@@ -149,6 +149,10 @@ def host_free_disk_gb() -> float:
     return disk_usage(REPO).free / 2**30
 
 
+#: Nothing runs past this (owner, 2026-12-16): the GPU's last evening before the speed session, the host moving 2026-12-24.
+HARD_STOP = datetime(2026, 12, 22, 20, 0)
+
+
 @dataclass(frozen=True)
 class Guard:
     """The resource guard (owner, 2026-12-16): the limits past which a job is stopped rather than left to spend the night.

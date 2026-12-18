@@ -478,6 +478,10 @@ only, the test read twice.
 - `train_takheliped.py` names the views `sixth-sense` (64 beams, 64 deg) and `sixth-sense-circle` (360 beams, a full
   circle); the second is for `score` only. `sixth-sense-tracker` is the crop on the head camera's tracker labels on
   every split, test included -- train's and val's own setup (2026-12-04).
+- The cutout detectors' `train.py` reads the crop as `--dataset sixth-sense` and `evaluate.py` reads both views, with
+  `--frog-mode` naming the partition (2026-12-18). Their windows of `T` scans are the rows' own fused scans, turned by
+  the odometry's rotation in the cutout as DROW's are, not the motion-compensated history. On the circle a cutout at
+  the seam is padded as at any scan's edge (the nearest beam, then 29.99 m), not wrapped round it.
 - **Two partitions** (`partition=`, `--frog-mode`): `official`, the released model's split, and **`balanced`** (owner,
   2026-12-04), which removes official's one flaw: its val, `break_area_2025_01_21-17_35_52`, is the session of a
   training recording made 18 minutes earlier in the same room, so model selection and calibration were tuned on a

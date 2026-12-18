@@ -38,6 +38,75 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Sixth-Sense's network on DROW, JRDB and FROG: each written in their layout, their `train.py` run as released (2026-12-18)
+
+*keywords: item 191, Sixth-Sense's model, their train.py, sixth_sense_retrain, queue_sixth_sense_model, scan_virtual_history, virtual_history, ray_labels, view_mask, as_trained_here, num_workers 0, SummaryWriter, no orientation term, trained.json, set_aside_unfinished, HARD_STOP, 10 m range*
+
+Row 191, the third of the three rows the owner started on 2026-12-18.
+Their network is a seven-layer 1D FCN over a 360-ray virtual scan whose channels are the last 30 scans moved into the current pose; nothing in it is tied to their robot.
+`sixth_sense_retrain.py` writes each dataset's official splits in their HDF5 layout, runs their `core/train.py` on them as released, and scores the run.
+
+**Their layout, built by their functions.**
+Each dataset's own laser is the virtual scan: its 30 latest scans, never back past the recording's first, moved into the current pose by `relative_poses`, the odometry move the project's stage 2 already uses.
+Their own `aggregate_scan`, `impute_nan` and range cap then bin them: the nearest return per ray, one-ray gaps filled from their neighbours, 10 m wherever nothing is nearer.
+The labels are their per-ray presence and distance, from their own binning and one-ray dilation of each annotated person.
+The mask they train inside, their camera's view, is the rays the laser's beams fall on: 225 on DROW, 181 on FROG, all 360 on JRDB.
+
+**Their script, three changes around it.**
+Their 10 epochs, batch 64, Adam at 1e-3, augmentation and lowest-validation-loss weights are theirs.
+Their data loader reads in the main process, since Windows cannot hand their open HDF5 file to worker processes.
+Their TensorBoard log is not written, since the package is not installed here.
+With no orientation label on any of the three, their loss drops its orientation term; the network keeps its orientation outputs, untrained, because their epoch loop reads them.
+The last of the three changes what is learnt, and is the stated departure; the row agreed JRDB's box orientations where labelled, which `JRDB_Dataset` does not read -- awaiting the owner.
+
+**What their network cannot do here.**
+Its distance head ends at 10 m, the range of their robot's virtual scan, so a person past it stays a miss: 7.3% of DROW's labels, more on JRDB's 25 m.
+Thirty scans span 3 s on their 10 Hz robot, 2.4 s on DROW, 2.0 s on JRDB and 0.75 s on FROG; the count is theirs, kept.
+
+**Scoring.** Their network on each test scan, their peak suppression at its lowest threshold, each peak's bearing and distance matched at 0.5 m against the dataset's own test labels -- JRDB's DR-SPAAM's way -- as `sixth_sense_baseline.py` reads their released model.
+
+**The queue.** `queue_sixth_sense_model.py`, per dataset export, train and score, DROW and JRDB before FROG, under the guard with the hard stop now in `run_queue.HARD_STOP`.
+A run is finished when `trained.json` is written after their script returns, since theirs saves `best.pth` every epoch; an unfinished one is set aside before a retry, since their script refuses a folder that exists.
+Estimates, unmeasured: under 2 h each for DROW and JRDB, ~5.5 h for FROG.
+
+**Checks.** N new tests (to run): a scan on the rays of its bearings, every past scan moved into the current pose while moving, turning and both, the history stopping at its recording's first scan, the label rays, the nearer of two people, the seam, the mask, their own dataset reading the written file, their config unchanged but its files, their loss without the orientation term, one epoch of their `train.py` run here and its weights scored, an unfinished run set aside, a peak's place in this project's frame; the queue's order, outputs and parsers.
+
+Written into `TODO.md` (row 191) and `memory/commands.md`.
+
+---
+
+## DROW3 and DR-SPAAM on Sixth-Sense: the cutout path reads its views, a guarded queue built; LFE awaits a crop width (2026-12-18)
+
+*keywords: item 194, Sixth-Sense, DROW3, DR-SPAAM, queue_sixth_sense_third_party, checkpoints_sixth_sense, --dataset sixth-sense, sixth-sense-circle, official-stall-unscored, get_scan, scan_id, time_frame_size, GUARD, hard stop, --time-budget-h, the guard's limit, LFE width divisible by 6, Input(shape=(None, 1)), 66-ray crop*
+
+Row 194, the second of the three rows the owner started on 2026-12-18.
+Its first two networks, DROW3 at one scan and DR-SPAAM at ten, each on the recipe DR-SPAAM's repository gives it for DROW, flag for flag; only the data changes.
+Each trains on the official partition's 64-ray camera crop, as TAKHeLiPeD's Sixth-Sense row does.
+Its last weights are read on the test recording's full circle against OptiTrack, the stalled front laser's rows kept as input and left unscored, as that row's other cells are read.
+DR-SPAAM is read windowed and streaming, as on DROW.
+
+**The cutout path reads Sixth-Sense.**
+`train.py --dataset sixth-sense` trains on the crop, `evaluate.py` reads `sixth-sense` and `sixth-sense-circle`, and `--frog-mode` takes Sixth-Sense's partitions.
+`SixthSense_Dataset` gained what `DROW_Dataset` hands `train.py`: `get_scan`, a row's window of `T` scans with the first scan repeated at a recording's start, and `scan_id`.
+The windows are the rows' own fused scans, turned by the odometry's rotation in the cutout as DROW's are.
+A cutout at the circle's seam is padded as at any scan's edge, not wrapped round it, as DR-SPAAM's code reads JRDB's full circle.
+
+**The first queue under the guard.**
+Each job carries an estimate; `run_queue.Guard` stops one past 1.5x it and starts none that would end past the hard stop, 2026-12-22 20:00.
+Each training's `--time-budget-h` is that same limit, so a run projected past it stops after its first epoch with its state kept, instead of being stopped hours later.
+The estimates are unmeasured until the first epochs: DROW3 4 h (5.2 h on DROW, about three times the crop's beams an epoch), DR-SPAAM 12 h, uncached as on DROW, then ~5 h of reading on the CPU.
+
+**LFE is not in it yet.**
+Their network takes any width (`Input(shape=(None, 1))`), so weights trained on a crop can read the 360-ray circle.
+But it trains only on a width its 2x and 3x pools divide, and the crop's 64 is not one.
+Awaiting the owner: a 66-ray crop, one more ray of the same fused scan each side and the camera's own 65 deg rounded up to their divisor, or an honest skip.
+
+**Checks.** 18 new tests: the window of scans `train.py` asks for; both scripts parse the datasets and partitions; the crop on its own grid for training and the circle against OptiTrack for test; one epoch of DROW3 scored on the circle; and `evaluate.py`'s own command line on DROW3, DR-SPAAM windowed and DR-SPAAM streaming, each read back from the file it writes, since a scoring error there is printed and passed over. The queue: each recipe unchanged but its data, DR-SPAAM uncached at ten scans, every reading the circle with the stall unscored, the budgets equal to the guard's limits, every job estimated, and every command through its own parser.
+
+Written into `TODO.md` (row 194), `memory/commands.md` and `memory/data-model.md`.
+
+---
+
 ## LFE on JRDB's two 2D lasers: their DataLoader given JRDB as a third scan (2026-12-18)
 
 *keywords: item 193, LFE-PPN, LFE-Peaks, JRDB, queue_lfe_jrdb, lfe_jobs, lfe_on_drow, Layout, LAYOUTS, lfe_upstream, --scan, with_scan, importing_loader, JRDB_SCAN, data_loader_1092, Unknown dataset, wrapped beam, 1,092 beams*

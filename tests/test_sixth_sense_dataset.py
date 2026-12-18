@@ -211,6 +211,16 @@ class TestTheDataset:
         ds = SixthSense_Dataset(recordings, split="val", verbose=False)
         assert all(len(p) == 0 for p in ds.det_wc[0]) and all(len(p) == 0 for p in ds.det_wa[0])
 
+    def test_it_hands_train_py_a_window_of_scans_as_drows_does(self, recordings):
+        """`train.py`'s cutout detectors read a dataset through `get_scan`, `time_frame` and `scan_id`, DROW's."""
+        ds = SixthSense_Dataset(recordings, split="train", verbose=False, time_frame_size=3)
+        assert ds.time_frame == 3 and len(ds.scan_id) == 9 and list(ds.scan_id[0]) == list(range(30))
+        scans, odoms = ds.get_scan(0, 5, 3)
+        np.testing.assert_array_equal(scans, ds.scans[0][[3, 4, 5]])
+        np.testing.assert_array_equal(odoms, ds.odoms[0][[3, 4, 5]])
+        np.testing.assert_array_equal(ds.get_scan(0, 0, 3)[0], ds.scans[0][[0, 0, 0]])     # clamped at the start
+        np.testing.assert_array_equal(ds.get_scan(0, 5, 3, dtime=2)[0], ds.scans[0][[1, 3, 5]])
+
 
 def _frame_split(beams, angles, frames, seed):
     """`frames` annotated scans on `angles`, each with one person a few rays wide at 3 m."""

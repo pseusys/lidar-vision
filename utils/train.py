@@ -243,16 +243,17 @@ from takheliped.utils.drow_utils import (
     votes_to_detections, _deep2flat, _process_detections,
 )
 from takheliped.utils.tracking import SimpleTracker, odom_xya_delta_to_tracker_frame
+from takheliped.datasets.sixth_sense_dataset import PARTITION_NAMES as SIXTH_SENSE_PARTITION_NAMES
 
 
 # ---------------------------------------------------------------------------
 # Dataset / configuration helpers
 # ---------------------------------------------------------------------------
 
-#: Every partition `--frog-mode` names, on train.py and evaluate.py alike: FROG's three, then DROW's (`official` shared).
-#: Each loader refuses the other dataset's names.
-PARTITIONS = ("official", "transferred", "balanced", "geometry-balanced", "geometry-shifted", "official-places-50",
-              "official-places-25")
+#: Every partition `--frog-mode` names, on train.py and evaluate.py alike: FROG's three, then DROW's (`official` shared),
+#: then Sixth-Sense's, each with its two stalled-laser variants. Each loader refuses the other datasets' names.
+PARTITIONS = tuple(dict.fromkeys(("official", "transferred", "balanced", "geometry-balanced", "geometry-shifted",
+                                  "official-places-50", "official-places-25", *SIXTH_SENSE_PARTITION_NAMES)))
 
 
 def _setup_datasets(args):
@@ -295,6 +296,22 @@ def _setup_datasets(args):
             laser_inc=datasets.JRDB_Dataset.LASER_INCREMENT,
             background_beyond_m=BACKGROUND_BEYOND_M,
         )
+    elif args.dataset == "sixth-sense":
+        from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, crop_angles
+        # The camera's 64-ray crop on every split, where the labels are, as TAKHeLiPeD's Sixth-Sense row trains; the
+        # test's full circle is evaluate.py's `sixth-sense-circle`.
+        _mode = getattr(args, "frog_mode", "official")
+        print(f"Loading Sixth-Sense's crop ('{_mode}/{args.train_split}') ...")
+        train_ds = SixthSense_Dataset(split=args.train_split, partition=_mode, view="crop", verbose=False,
+                                      time_frame_size=_time_frame_size)
+        val_ds = None
+        if args.val_split:
+            print(f"Loading Sixth-Sense's crop ('{_mode}/{args.val_split}') ...")
+            val_ds = SixthSense_Dataset(split=args.val_split, partition=_mode, view="crop", verbose=False,
+                                        time_frame_size=_time_frame_size)
+        angles = crop_angles()
+        cfg = SimpleNamespace(name="sixth-sense", angles_fn=crop_angles, fov_min=float(angles[0]), fov_max=float(angles[-1]),
+                              laser_inc=float(np.radians(1.0)))
     else:
         from takheliped.datasets import DROW_Dataset
         # DROW's partition: its three directories (`official`) or one of the geometry tables (TODO.md row 106).
@@ -1964,7 +1981,7 @@ def train_model(args) -> dict:
     _history_mode   = getattr(args, "history_mode", "full")
     _dtime          = getattr(args, "dtime", 1)
     _frog_mode      = (getattr(args, "frog_mode", "official")
-                       if cfg.name in ("frog", "drow") else None)
+                       if cfg.name in ("frog", "drow", "sixth-sense") else None)
     _diff_channels  = getattr(args, "diff_channels", False)
     _global_normalize = getattr(args, "global_normalize", False)
     _local_normalize_window = getattr(args, "local_normalize_window", 0)
@@ -2352,7 +2369,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Detector to train/evaluate (default: spacetime_cnn)",
     )
     # Dataset
-    parser.add_argument("--dataset",     choices=["drow", "frog", "jrdb"], default="frog")
+    parser.add_argument("--dataset",     choices=["drow", "frog", "jrdb", "sixth-sense"], default="frog")
     parser.add_argument("--frog-mode",   choices=PARTITIONS,
                         default="official",
                         help="the partition; DROW's are official, geometry-balanced and "

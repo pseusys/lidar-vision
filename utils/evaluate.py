@@ -133,6 +133,17 @@ def _load_dataset(args):
             fov_max=JRDB_Dataset.LASER_MAX_ANGLE,
             laser_inc=JRDB_Dataset.LASER_INCREMENT,
         )
+    elif args.dataset in ("sixth-sense", "sixth-sense-circle"):
+        from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, circle_angles, crop_angles
+        mode = getattr(args, "frog_mode", None) or "official"
+        view = "circle" if args.dataset == "sixth-sense-circle" else "crop"
+        print(f"Loading Sixth-Sense ({view}, partition='{mode}', split='{args.split}') ...")
+        ds = SixthSense_Dataset(split=args.split, partition=mode, view=view, verbose=False,
+                                time_frame_size=time_frame_size)
+        angles_fn = circle_angles if view == "circle" else crop_angles
+        angles = angles_fn()
+        cfg = SimpleNamespace(name=args.dataset, angles_fn=angles_fn, fov_min=float(angles[0]), fov_max=float(angles[-1]),
+                              laser_inc=float(np.radians(1.0)))
     else:
         from takheliped.datasets import DROW_Dataset
         mode = getattr(args, "frog_mode", None) or "official"
@@ -994,7 +1005,8 @@ def print_false_positive_summary(fp_results: Dict[str, dict]) -> None:
     print("=" * 78 + "\n")
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """evaluate.py's command line, for `main` and for a test that checks a queue's flags against it."""
     parser = argparse.ArgumentParser(
         description="Evaluation + benchmark for all person detectors (CPU).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1002,8 +1014,10 @@ def main():
     )
 
     # Dataset
-    parser.add_argument("--dataset", choices=["drow", "frog", "jrdb"], default="drow",
-                        help="Dataset to evaluate on (default: drow)")
+    parser.add_argument("--dataset", choices=["drow", "frog", "jrdb", "sixth-sense", "sixth-sense-circle"], default="drow",
+                        help="Dataset to evaluate on (default: drow). Sixth-Sense's `sixth-sense` is the camera's "
+                             "64-ray crop, any split; `sixth-sense-circle` the test recording's full circle against "
+                             "OptiTrack, the row TAKHeLiPeD's Sixth-Sense cell is read on; --frog-mode names the partition")
     parser.add_argument("--split",   choices=["test", "train", "val"],
                         default="test",
                         help="Dataset split (default: test)")
@@ -1207,8 +1221,11 @@ def main():
                         help="Warm-up iterations before timing (default: 5)")
     parser.add_argument("--iters",      type=int, default=20,
                         help="Timed iterations per model (default: 20)")
+    return parser
 
-    args = parser.parse_args()
+
+def main():
+    args = build_parser().parse_args()
 
     # Collect which PyTorch NN models to evaluate
     nn_weights = {
