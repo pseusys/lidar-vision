@@ -20,7 +20,10 @@ import argparse
 import dataclasses
 import json
 import math
+import os
+import sys
 import time
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -104,15 +107,18 @@ def measure(step: Callable[[], None], n_steps: int, warmup: int, free_ram: Calla
         except Exception as error:
             if not is_oom(error):
                 raise
-            stopped = f"out of GPU memory at step {index}"
-            break
-        sync()
-        elapsed = clock() - started
-        done = index
-        if index > warmup:
-            times.append(elapsed)
+            # The allocator's own message says how much the step asked for, which is how far the batch is from fitting.
+            stopped = f"out of GPU memory at step {index}: {error}"
+        else:
+            sync()
+            elapsed = clock() - started
+            done = index
+            if index > warmup:
+                times.append(elapsed)
         ram, commit = free_ram(), free_commit()
         least_ram, least_commit = min(least_ram, ram), min(least_commit, commit)
+        if stopped:
+            break
         if ram < MIN_FREE_RAM_GB:
             stopped = f"host RAM under {MIN_FREE_RAM_GB:g} GB ({ram:.2f} GB) after step {index}"
             break
@@ -240,4 +246,12 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        code = main()
+    except SystemExit as leaving:        # argparse's --help and its usage errors: pass their status through
+        code = leaving.code if isinstance(leaving.code, int) else (0 if leaving.code is None else 1)
+    except BaseException:
+        traceback.print_exc()
+        code = 1
+    sys.stdout.flush()
+    os._exit(code)                          # a finished ROCm process can hang past a normal exit (memory/gotchas.md)

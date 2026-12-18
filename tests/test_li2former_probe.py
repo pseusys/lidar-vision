@@ -141,7 +141,20 @@ class TestTheMeasurement:
             raise _OutOfMemory("HIP out of memory")
         reading = _measure(step=step)
         assert reading.steps == 0
-        assert reading.stopped == "out of GPU memory at step 1"
+        assert reading.stopped.startswith("out of GPU memory at step 1")
+
+    def test_running_out_of_gpu_memory_keeps_what_the_allocator_asked_for(self):
+        """How far the batch is from fitting is the number the owner decides on; the allocator's message carries it."""
+        def step():
+            raise _OutOfMemory("HIP out of memory. Tried to allocate 7.03 GiB.")
+        assert "Tried to allocate 7.03 GiB" in _measure(step=step).stopped
+
+    def test_the_host_is_read_at_a_step_that_ran_out_of_gpu_memory(self):
+        """A probe stopped at its first step still says what the host had left, not an unread infinity."""
+        def step():
+            raise _OutOfMemory("HIP out of memory")
+        reading = _measure(step=step, ram=[5.5], commit=[4.5])
+        assert (reading.min_free_ram_gb, reading.min_free_commit_gb) == (5.5, 4.5)
 
     def test_any_other_error_is_not_swallowed(self):
         def step():
