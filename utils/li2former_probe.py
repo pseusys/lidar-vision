@@ -31,7 +31,7 @@ from typing import Callable, Optional
 from run_queue import REPO
 
 RESULTS = REPO / "results"
-DATASETS = ("drow", "frog", "jrdb")
+DATASETS = ("drow", "frog", "jrdb", "sixth-sense")
 
 #: The authors' recipe. The paper names Adam and no weight decay, so Adam's own default, none, is theirs.
 RECIPE = dict(detector="li2former_official", batch_size=16, epochs=40, lr=1e-4, min_lr=1e-6,

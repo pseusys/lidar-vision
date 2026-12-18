@@ -16,10 +16,19 @@ none that would end past the hard stop. Launch detached through the Task Schedul
 """
 from queue_drow_validation import RESULTS
 from queue_phase4 import GATE
-from run_queue import HARD_STOP, Guard, Job, main
-from sixth_sense_retrain import DONE, RUNS, files
+from run_queue import HARD_STOP, REPO, Guard, Job, main
 
 GUARD = Guard(hard_stop=HARD_STOP)
+#: `sixth_sense_retrain`'s paths, named here since importing it pulls in torch, which a queue must not hold for the
+#: whole chain (`tests/test_queue_imports.py`); the queue's test checks the two agree.
+DATA = REPO / "library" / "takheliped" / "include" / "sixth_sense_upstream" / "hdf5"
+RUNS = REPO / "checkpoints_sixth_sense"
+DONE = "trained.json"
+
+
+def files(dataset: str) -> dict:
+    return {split: DATA / dataset / f"{dataset}_{split}.h5" for split in ("train", "val", "test")}
+
 
 #: Hours each step is given, by dataset: writing (FROG's 108k training scans), training their small network, scoring.
 ESTIMATES = {"drow": (0.5, 1.0, 0.5), "jrdb": (0.5, 1.0, 0.5), "frog": (1.5, 3.0, 1.0)}

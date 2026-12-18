@@ -92,6 +92,10 @@ Thirty scans span 3 s on their 10 Hz robot, 2.4 s on DROW, 2.0 s on JRDB and 0.7
 A run is finished when `trained.json` is written after their script returns, since theirs saves `best.pth` every epoch; an unfinished one is set aside before a retry, since their script refuses a folder that exists.
 Estimates, unmeasured: under 2 h each for DROW and JRDB, ~5.5 h for FROG.
 
+**First launch, 2026-12-18 20:52, stopped by its gates.**
+The full suite failed three tests these rows broke, which a run of it before launching would have caught: `train.py`'s partitions now include Sixth-Sense's, the Li2Former probe's datasets must be `train.py`'s (it gains `sixth-sense`, the probe row 159 plans there), and the queue imported torch through `sixth_sense_retrain`, so it now names that script's paths itself, its test checking they agree.
+Fixed, 180 tests passing; nothing trained, and the owner then paused the chain until their word.
+
 **Checked on real test scans** (300 sampled from each, before launching): DROW's mask is 225 rays, FROG's 181 and JRDB's 360.
 Past scans moved into the current pose agree with it far better than left unmoved, so the odometry's sense is right.
 Twenty-nine scans back, the median gap to the current scan is 0.020 m moved and 0.160 m unmoved on DROW, and 0.010 against 0.021 m on JRDB.

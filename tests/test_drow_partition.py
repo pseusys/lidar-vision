@@ -333,8 +333,8 @@ class TestTheCutoutPathReadsThePartition:
         """Every partition the dataset classes read from disk. The densified partitions are not: TAKHeLiPeD's trainer
         builds each from its source by interpolating labels into the training split (`utils/densify_bursts.py`)."""
         import train
-        from train_takheliped import DENSIFIED_FROM
-        assert (set(DROW.partitions) | set(FROG.partitions)) - set(DENSIFIED_FROM) == set(train.PARTITIONS)
+        from train_takheliped import DENSIFIED_FROM, SIXTH_SENSE
+        assert (set(DROW.partitions) | set(FROG.partitions) | set(SIXTH_SENSE.partitions)) - set(DENSIFIED_FROM) == set(train.PARTITIONS)
 
 
 class TestEachDatasetRefusesTheOther_sPartitions:

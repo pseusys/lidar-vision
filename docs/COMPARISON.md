@@ -87,8 +87,8 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 | cells | the work | estimate |
 | --- | --- | ---: |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row and every network trained by then (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` from 2026-12-22 20:00 | ~8-10 h |
-| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14); running since 2026-12-18 | ~9 h |
-| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); DROW3 and DR-SPAAM queued behind the row above, LFE awaiting a crop width, Li2Former by its probe | ~21 h and Li2Former's |
+| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14); built, paused until the owner's go | ~9 h |
+| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); DROW3 and DR-SPAAM built and paused behind the row above, LFE awaiting a crop width, Li2Former by its probe | ~21 h and Li2Former's |
 | Li2Former on DROW, JRDB, Sixth-Sense and FROG | its published recipe, DROW first as the check that the network here reproduces the paper, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
 | DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame; ranked last, since their 73.9% fills the cell | ~8 h |
 | PeTra and ST-Block on every row they lack; DR-SPAAM retrained on JRDB | after the move: PeTra's and ST-Block's code checked first; DR-SPAAM on its own JRDB recipe, beside its authors' 84.9% | not measured; DR-SPAAM ~20-40 h |

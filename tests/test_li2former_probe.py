@@ -169,7 +169,7 @@ class TestTheCommandLine:
         (dataset,) = [action for action in train.build_parser()._actions if action.dest == "dataset"]
         assert tuple(dataset.choices) == probe.DATASETS
 
-    @pytest.mark.parametrize("dataset", ["drow", "frog", "jrdb"])
+    @pytest.mark.parametrize("dataset", ["drow", "frog", "jrdb", "sixth-sense"])
     def test_it_takes_each_dataset_train_py_trains_on(self, dataset):
         result = subprocess.run([sys.executable, "li2former_probe.py", "--dataset", dataset, "--help"], cwd=UTILS,
                                 capture_output=True, text=True, timeout=120)
