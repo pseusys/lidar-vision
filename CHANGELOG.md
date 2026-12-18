@@ -60,16 +60,21 @@ With no orientation label on any of the three, their loss drops its orientation 
 The last of the three changes what is learnt, and is the stated departure; the row agreed JRDB's box orientations where labelled, which `JRDB_Dataset` does not read -- awaiting the owner.
 
 **What their network cannot do here.**
-Its distance head ends at 10 m, the range of their robot's virtual scan, so a person past it stays a miss: 7.3% of DROW's labels, more on JRDB's 25 m.
+Its distance head ends at 10 m, the range of their robot's virtual scan, so a person past it stays a miss: 7.3% of DROW's labels, and in 300 test scans of each, 6% of DROW's people and 3.7% of JRDB's.
 Thirty scans span 3 s on their 10 Hz robot, 2.4 s on DROW, 2.0 s on JRDB and 0.75 s on FROG; the count is theirs, kept.
 
 **Scoring.** Their network on each test scan, their peak suppression at its lowest threshold, each peak's bearing and distance matched at 0.5 m against the dataset's own test labels -- JRDB's DR-SPAAM's way -- as `sixth_sense_baseline.py` reads their released model.
 
-**The queue.** `queue_sixth_sense_model.py`, per dataset export, train and score, DROW and JRDB before FROG, under the guard with the hard stop now in `run_queue.HARD_STOP`.
+**The queue.** `queue_sixth_sense_model.py`, per dataset export, train and score, each step for all three before the next and FROG last in each, under the guard with the hard stop now in `run_queue.HARD_STOP`.
 A run is finished when `trained.json` is written after their script returns, since theirs saves `best.pth` every epoch; an unfinished one is set aside before a retry, since their script refuses a folder that exists.
 Estimates, unmeasured: under 2 h each for DROW and JRDB, ~5.5 h for FROG.
 
-**Checks.** N new tests (to run): a scan on the rays of its bearings, every past scan moved into the current pose while moving, turning and both, the history stopping at its recording's first scan, the label rays, the nearer of two people, the seam, the mask, their own dataset reading the written file, their config unchanged but its files, their loss without the orientation term, one epoch of their `train.py` run here and its weights scored, an unfinished run set aside, a peak's place in this project's frame; the queue's order, outputs and parsers.
+**Checked on real test scans** (300 sampled from each, before launching): DROW's mask is 225 rays, FROG's 181 and JRDB's 360.
+Past scans moved into the current pose agree with it far better than left unmoved, so the odometry's sense is right.
+Twenty-nine scans back, the median gap to the current scan is 0.020 m moved and 0.160 m unmoved on DROW, and 0.010 against 0.021 m on JRDB.
+A label's distance sits 0.125 m (DROW) and 0.154 m (JRDB) beyond the scan's range on its rays, at the median, the legs' front against the person's centre.
+
+**Checks.** 24 new tests, all passing (19 need their downloaded repository, so they run from the main checkout, not a worktree): a scan on the rays of its bearings, every past scan moved into the current pose while moving, turning and both, the history stopping at its recording's first scan, the label rays, the nearer of two people, the seam, the mask, their own dataset reading the written file, their config unchanged but its files, their loss without the orientation term, one epoch of their `train.py` run here and its weights scored, an unfinished run set aside, a peak's place in this project's frame; the queue's order, outputs and parsers.
 
 Written into `TODO.md` (row 191) and `memory/commands.md`.
 

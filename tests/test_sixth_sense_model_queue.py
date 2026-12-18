@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "utils"))
 
 import queue_sixth_sense_model as q  # noqa: E402
 import sixth_sense_retrain as ss  # noqa: E402
-from run_queue import validate  # noqa: E402
+from run_queue import ordered, validate  # noqa: E402
 
 JOBS = {job.name: job for job in q.JOBS}
 
@@ -29,9 +29,10 @@ def test_each_dataset_is_written_trained_and_scored_in_that_order():
         assert str(scored.outputs[0]) == scored.cli[scored.cli.index("--out") + 1]
 
 
-def test_the_small_datasets_go_first():
-    names = [job.name for job in q.JOBS]
-    assert names.index("sixth_sense_model_frog_export") > names.index("sixth_sense_model_jrdb_test")
+def test_each_step_runs_for_every_dataset_before_the_next_frog_last():
+    names = [job.name for job in ordered(q.JOBS)]
+    steps = [[f"sixth_sense_model_{d}{part}" for d in ("drow", "jrdb", "frog")] for part in ("_export", "", "_test")]
+    assert names == [name for step in steps for name in step]
 
 
 def test_every_job_has_an_estimate_and_nothing_runs_past_the_hard_stop():

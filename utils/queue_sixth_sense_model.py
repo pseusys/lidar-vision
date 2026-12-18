@@ -4,8 +4,8 @@
 
 Per dataset, as `sixth_sense_retrain.py` describes: its official splits written in their HDF5 layout, their script
 trained on them as released (10 epochs, batch 64, Adam at 1e-3, no orientation term), and the lowest-validation-loss
-weights scored on the dataset's test split at 0.5 m. DROW and JRDB first, FROG last: its train split alone is 4.7 GB
-written.
+weights scored on the dataset's test split at 0.5 m. The runner takes each step for all three before the next, FROG
+last in each: its train split alone is 4.7 GB written.
 
     python queue_sixth_sense_model.py --list
     python queue_sixth_sense_model.py
