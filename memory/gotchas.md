@@ -120,6 +120,9 @@ Platform and environment traps that have cost real debugging time.
 - **One process gets ~10.7 GB of the RX 9060 XT's 16 GB under ROCm on Windows.**
   Measured 2026-09-14 by allocating 256 MB blocks until failure: 10.75 GiB succeeded, then `HIP out of memory` with the driver still reporting 5.02 GiB free.
   A killed process's VRAM is also released lazily, so a run started straight after one can fail far below that; size batches for ~8 GB and do not overlap GPU jobs.
+  **Its signature misleads: the card says it is half empty.**
+  Li2Former's probe at batch 16 met the ceiling on 2026-12-18 -- 9.55 GiB allocated, 1.10 GiB more refused, and the message's own count 5.85 GiB free.
+  Read on its face, that count was first blamed on the host's commit, wrongly; a refusal near 10.7 GiB is this ceiling, whatever the card reports free.
 - **`test_jrdb_cutout_training`'s two-epoch GPU run can crash the whole suite with an access violation, and pass alone.**
   Three times by 2026-11-25, twice in a row that morning right after a ROCm training process was force-killed, each time
   inside a ROCm kernel of `train.py`'s epoch loop (`leaky_relu`, a backward step), never in code the change under test
@@ -140,11 +143,6 @@ Platform and environment traps that have cost real debugging time.
   access violation inside a CPU convolution once five or six networks had been built in its process; each subset
   passed alone, and the same forward passed in a fresh process.
   Read free commit (`FreeVirtualMemory` of `Win32_OperatingSystem`), not free RAM, before a torch test beside a job.
-  **A HIP out-of-memory with the card half free is most likely commit too (2026-12-18).**
-  Li2Former's probe at batch 16 failed its first step on `HIP out of memory. Tried to allocate 1.10 GiB` while the
-  same message said 5.85 GiB of the card's 15.92 GiB was free and only 27.6 MiB fragmented.
-  Free commit read 0.48 GB at that moment, from 5.18 GB before the launch, with 5.7 GB of RAM still free.
-  So read free commit beside any GPU out-of-memory before concluding the network is too big for the card.
   **The commit limit moves: the page file on S: is trimmed when idle and regrown on demand.**
   S: is a 15.6 GB partition holding only `pagefile.sys` (set to 5-15 GB) and ~2.7 GB of system folders; the page file
   read 12 GB on 2026-12-17's morning and 7.9 GB by its evening, so the limit fell from 30.6 GB to 23.7 GB and the raw

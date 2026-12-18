@@ -80,18 +80,25 @@ The second run, `results/li2former_probe_drow_b16.json`:
 | | reading | bar |
 | --- | --- | --- |
 | steps | 0 of 300 | -- |
-| GPU memory reserved at the failure | 10.07 of 15.92 GB | under 14.33 GB |
-| the failing request | 1.10 GiB, with 5.85 GiB of the card still free | -- |
+| GPU memory at the failure | 9.55 GiB allocated (10.07 GB reserved), plus a 1.10 GiB request refused | under 90% of what one process gets, ~9.7 GiB |
+| the card's own count | 5.85 GiB of 15.92 still free | -- |
 | least free host RAM | 5.71 GB | 2 GB |
 | least free commit | **0.48 GB**, from 5.18 GB before the launch | 1 GB |
 
-So the card was not full: a 1.10 GiB request failed with 5.85 GiB free and 27.6 MiB fragmented.
-What ran out was most likely the host's commit, which fell under the guard's bar at the same moment (`memory/gotchas.md`).
-Batch 16 therefore fails the commit bar for certain, and the GPU bar unmeasured: how far past 10 GB the whole step goes was never reached.
+What ran out was the GPU.
+One process gets ~10.75 GiB of this card under ROCm on Windows, and past it HIP refuses with the driver still counting ~5 GiB free (`memory/gotchas.md`, measured 2026-09-14).
+9.55 GiB allocated plus the 1.10 GiB asked for is that ceiling.
+A first reading of this same day put it on the host's commit, from the card's 5.85 GiB free; that was wrong, and is corrected here and in `TODO.md`.
+Commit fell under its own bar as well, a second failure beside the first.
+Batch 16 therefore fails both bars, and the probe's GPU bar was set against the card's 15.92 GB rather than one process's ~10.75 GiB, which the re-probe corrects.
 Both runs then hung past `os._exit` for more than an hour, the known teardown hang, and were stopped by hand.
 The decision goes to the owner, as agreed: no smaller batch was tried.
 
-Written into `TODO.md` (row 159), `memory/commands.md` and `memory/gotchas.md` (an out-of-memory with the card half free).
+**Decided (owner, 2026-12-18).**
+Li2Former is re-probed at batch 16 exactly, its activations recomputed in the backward pass instead of stored, so the gradients are the recipe's.
+The re-probe waits until every cell no figure fills, ours or published, is closed for the other models.
+
+Written into `TODO.md` (rows 159 and 192), `memory/commands.md` and `memory/gotchas.md` (the per-process ceiling's entry, met again).
 
 ---
 
