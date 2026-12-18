@@ -52,6 +52,12 @@ Python module that builds `Job`s and calls `main`, and the runner owns retries, 
 and the progress lines. It takes `--list`, `--steps` and `--progress`. Every launcher incident recorded in `CHANGELOG.md` came
 from the eight hand-copied copies, so write a queue module and do not copy a launcher again.
 
+**A queue may hand `main` a `Guard`** (2026-12-18, for phase 5's queue).
+The runner then kills a job when free RAM stays under 2 GB or free commit under 1 GB, each for 2 minutes, when C: falls under 60 GB free or more than 40 GB goes from it since the job started, or when the job runs past 1.5x its `estimate_h`.
+A job whose estimate would end past `hard_stop` is never started, and is noted `NOT STARTED`.
+A killed job's log gains `stopped by the resource guard: <reason>`, a `TRAINING_GUARDS` phrase, so it is not retried and only its dependents are blocked.
+Free commit counts the page file's room to regrow (`host_free_commit_gb`), since Windows trims an idle page file and regrows it on demand.
+
 **A queue's test runs each job's command with `--help` appended**, so the script's own parser checks every flag and
 choice before `--help` is reached. Checking the command's values against the queue module does not: on 2026-12-11
 DR-SPAAM's retrain passed its queue tests and then spent three attempts on `train.py: error: argument --detector:
@@ -157,6 +163,7 @@ is what the restart check below is for.
 | process alive, log unchanged >15 min | a finished ROCm process hanging at exit, even past `os._exit` (`gotchas.md`) | kill it, so the chain moves on; 7.5 h was lost to one, and a watchdog with a wrong regex nearly lost another. Better: let the chain do it -- wait for the step's final log line, then stop the process two minutes later (that chain's `StepUntil`) |
 | process gone, no results file, no guard message | crash, kill, or a driver bugcheck | relaunch with `--resume`; it continues from the last evaluation |
 | a guard message in the log (`not finite at chunk`, `candidates' val AP moved`, `the training loss is`) | the run is **wrong**, not interrupted | stop, report immediately, do not retry |
+| `stopped by the resource guard: <reason>` in the log | the queue's `Guard` ended it: the host ran short, or the job ran past its time | report the reason; the job's item is skipped with its dependents and the queue carries on, as planned |
 | free memory under ~2 GB | something else is competing | stop the intruder before the run dies |
 | a new bugcheck in the System log | the driver crashed the machine | note it with the dump path, then relaunch |
 

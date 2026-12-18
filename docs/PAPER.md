@@ -206,17 +206,18 @@ Person AP at 0.5 m, every annotated test frame, mean ± sd over seeds where ther
 | dataset, split | seeds | stage 2 alone | whole detector | the memory's gain | CPU median / p99 | scan period |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | FROG, published | 3 | 82.79 ± 0.10% | **87.56 ± 0.11%** | +4.77 pp | 15.90 / 18.71 ms | 25.0 ms |
-| FROG, `balanced` | 1 | 77.89% | **84.14%** | +6.25 pp | 14.98 / 16.92 ms | 25.0 ms |
+| FROG, `balanced` | 3 | 77.97 ± 0.20% | **83.75 ± 0.37%** | +5.77 pp | 14.98 / 16.92 ms | 25.0 ms |
 | DROW, published, with the range paste ⁷ | 5 | 63.19 ± 1.36% | **76.67 ± 1.06%** | +13.48 pp | 19.37 / 21.06 ms | 78.7 ms |
 | DROW, published, without it | 5 | 57.96 ± 2.10% | 73.48 ± 2.61% | +15.52 pp | 19.37 / 21.06 ms | 78.7 ms |
-| DROW, `balanced`, without it | 1 | 60.27% | **75.91%** | +15.64 pp | not timed ⁶ | 78.7 ms |
+| DROW, `balanced`, with the range paste ⁷ | 3 | 62.78 ± 2.60% | **75.77 ± 2.84%** | +12.99 pp | not timed ⁶ | 78.7 ms |
+| DROW, `balanced`, without it | 1 | 60.27% | 75.91% | +15.64 pp | not timed ⁶ | 78.7 ms |
 | JRDB, DR-SPAAM's test, val held out | 3 | 71.25 ± 1.09% | **76.03 ± 1.01%** | +4.78 pp | 22.66 / 25.19 ms | 66.7 ms |
 
-*⁶ Its geometry-only predecessor, on the same scans, timed 19.10 / 20.61 ms in the same sweep as the other rows. The
-fixed splits are one seed each: a screen of whether the fix moves the number, not a finalised figure.*
+*⁶ Its geometry-only predecessor, on the same scans, timed 19.10 / 20.61 ms in the same sweep as the other rows.
+The fixed splits are three seeds each since 2026-12-18; DROW `balanced` without the paste stays the one seed it was read at, a screen of whether the fix moves the number.*
 *⁷ The range paste, DROW's drop-in since 2026-12-10 ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1), lays training objects from within 2 m out at 2-7 m; it is training-only, so the network and its speed are unchanged.
 Each seed is read against the same seed without it, and every one gains, +1.72 to +6.80 pp.
-`balanced` is without it until its pasted seeds are trained.*
+On `balanced` it is neutral: three pasted seeds read 75.77 ± 2.84% against 75.91% for one seed without it.*
 
 **The recipe differs by dataset, and the difference is a stated rule rather than a search per dataset.**
 On DROW and JRDB, stage 2 uses ConvNeXt's own per-position LayerNorm in place of the scan-wide normalisation, a depthwise kernel of 5 in place of 7, and a wall augmentation in training: a synthetic room on JRDB, and on DROW a real empty DROW scan laid under the training scan.
@@ -251,14 +252,17 @@ What remains is not ours alone: LFE, trained on DROW by its authors' own code, r
 **DROW stays a fair test of cross-recording transfer** — its test places are not its training places, which is the deployment question — and it is the dataset on which this architecture had to change to pass it.
 
 **On DROW's `balanced` split the person result holds and one class does not.**
-The whole detector reads 75.91% on one seed without the paste, inside the published split's five-seed range without it, 69.79-75.93%, so removing the leak, the geometry shift and the class imbalance together does not move the person result.
+With the range paste the whole detector reads 75.77 ± 2.84% over three seeds, against the published split's 76.67 ± 1.06%; without it, 75.91% on one seed, inside the published split's five-seed range without it, 69.79-75.93%.
+So removing the leak, the geometry shift and the class imbalance together does not move the person result.
+The paste, which gains 3.19 pp on the published split, is neutral here.
 The other classes are read at stage 2, since the memory takes person candidates only.
 
 | DROW, stage 2 | pedestrian | wheelchair | walker | any class |
 | --- | ---: | ---: | ---: | ---: |
 | published split, 5 seeds, with the range paste | 63.19% | 80.99% | 55.63%, 581 test walkers | not read |
 | published split, 5 seeds, without it | 57.96% | 77.63% | 45.83%, 581 test walkers | 67.83% |
-| `balanced`, 1 seed | 60.27% | 69.55% | **7.64%**, 390 test walkers | 67.99% |
+| `balanced`, 3 seeds, with the range paste | 62.78 ± 2.60% | 70.83 ± 3.66% | **20.51 ± 4.41%**, 390 test walkers | 70.01 ± 3.02% |
+| `balanced`, 1 seed, without it | 60.27% | 69.55% | **7.64%**, 390 test walkers | 67.99% |
 
 **DROW's walker AP measures how near a split's walkers are.**
 DROW's walkers come from 25 places, but each split's test draws them from two or three: 97% of the published test's 581 walkers come from one recording, 78% of `balanced`'s 390 from another, and 62% of `geometry-balanced`'s 179 from a third.
@@ -325,15 +329,16 @@ On the crop it is the reverse: a person stays in view a median 1-1.5 s and retur
 Fed the full circle, the memory sees people keep their slots, and gains on eight readings of nine at under half phase 4's seed spread; the ninth, seed 0 inside the camera's view, reads -0.44 pp.
 A lever discounting slot age was not built, since it would cost every dataset where an old slot is evidence for a person.
 
-**The fixed splits**, one seed each, read with phase 4's crop-trained memory:
+**The fixed splits**, three seeds each, read as the published split is, the memory fed the full circle and the frozen rows unscored:
 
-| split | view | stage 2 alone | whole detector |
-| --- | --- | ---: | ---: |
-| `balanced` | the full circle, OptiTrack | 68.83% | 73.02% |
-| `geometry-balanced` | inside the camera's view, the body tracker's labels | 75.57% | 74.56% |
+| split | view | stage 2 alone | whole detector | the memory's gain |
+| --- | --- | ---: | ---: | ---: |
+| `balanced` | the full circle, OptiTrack | 68.29 ± 0.69% | **75.71 ± 1.04%** | +7.42 ± 0.54 pp |
+| `geometry-balanced` | inside the camera's view, the body tracker's labels | 74.58 ± 0.71% | **79.16 ± 0.56%** | +4.58 ± 0.83 pp |
 
-`balanced` lies inside the published split's spread for the same memory (72.18 ± 3.65% on the circle), and its val reads stage 2 at 87.42%, as easy as the published val: the 18-minute near-replay was a real flaw and not the cause of the test's gap.
-`geometry-balanced` changes test, so it compares with no published figure; its memory reads -1.01 pp on the crop, phase 4's crop-trained memory, inside the spread.
+`balanced` lies inside the published split's spread for the same memory (74.50 ± 4.11% on the circle), and its val reads stage 2 at 87.42%, as easy as the published val: the 18-minute near-replay was a real flaw and not the cause of the test's gap.
+`geometry-balanced` changes test, so it compares with no published figure.
+On both, the memory gains on every seed, where phase 4's crop-trained memory, at one seed, read 73.02% and 74.56% whole, -1.01 pp under stage 2 on `geometry-balanced`.
 
 **The range paste is recommended for Sixth-Sense, and its test cannot show it.**
 On the published test, stage 2 with the paste ties in every view, but that test holds 162 of its 3,715 tracker-labelled people at 4-7 m, and stage 2 finds nobody past 4 m on the OptiTrack crop with or without the paste.
@@ -572,7 +577,7 @@ Not yet written, and not yet measured:
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - ~~**Sixth-Sense**, held out of this draft until its results are understood.~~ **Written** (section "The same detector on Sixth-Sense"): the memory fed the full circle gains on eight readings of nine, and the test's frozen rows are left unscored.
 - **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
-- ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 84.14% and on DROW `balanced` 75.91%, one seed each (section "The same detector on DROW and JRDB"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
+- ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 83.75 ± 0.37% and on DROW `balanced` 75.77 ± 2.84% with the range paste, three seeds each (section "The same detector on DROW and JRDB"), Sixth-Sense's two fixed splits likewise (section "The same detector on Sixth-Sense"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
 - ~~Any result for a temporal *architecture*.~~ **Measured**: the theory predicted short-window models would not fix this and long-horizon ones would, and both halves now have numbers — a five-frame window costs 0.5 pp when shuffled and a tuned tracker buys +1.32 pp, against the memory's +3.68 over the same candidates, with 95% of that gain available within 10 s of history (`memory/slot-design-evidence.md`). What is **not** measured is whether the advantage survives a stronger single-frame detector: it has already fallen from +5.68 to +3.68 pp as stage 2 went from 77.66% to 82.2%.
 - ~~The architecture itself.~~ **Built, measured and now in this document** (section "The detector this argument leads to"). [`PROPOSAL.md`](PROPOSAL.md) carries the design derived from the extensions' failures (`../memory/performance-log.md`: stage 2 alone 82.2% and the whole detector 85.9% on the recipe adopted 2026-10-06 (77.7% and 83.3-83.9% before it); its stage 2 reads one frame since its coarse temporal convolution was dropped, 2026-10-08), and this draft does not yet describe it.
 - ~~**Why stage 2 alone already beats DR-SPAAM and LFE**~~, which a reviewer will ask before anything about memory. **Answered by the attribution ladder, completed 2026-10-11; what follows is that answer, not an open question.** Measured (`../memory/static-detector-diagnosis.md`): not the decoder (DR-SPAAM's own decoder on our outputs scores ~2.6 pp *higher*), not capacity against the cutout detectors (half their parameters), not compute (fewer scans seen than any baseline); the gain is far and isolated people, and the close-pair and 1-4 m deficits seen through our own vote-grid decoder vanish under NMS, which also lifts stage 2 to ~80%. The attribution ladder (2026-10-09) then rules out the input, the size and the training protocol as the main cause: LFE's `1 - r/10` as the only input costs nothing once weights are averaged (82.34% against 82.20%), LFE's widths (64k parameters) cost ~1.4 pp, all on people beyond 6 m, and DR-SPAAM's protocol costs 1.84 pp, two thirds of it from testing the last weights rather than the best on held-out recordings -- and every arm still scores 80-82%. What remains is the network's form (a ConvNeXt U-Net with whole-scan aggregation) and its training recipe; LFE retrained with its own code, shuffling fixed, would separate LFE's architecture from LFE's training.

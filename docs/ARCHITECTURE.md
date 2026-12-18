@@ -640,6 +640,9 @@ featureless and at 64 slots, reads **84.14%** whole against 77.89% for stage 2, 
 82.49%. At the calibrated operating threshold its test's 21,149 person-free frames hold 0.193 detections each, against
 stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `official`'s 15.90.
 
+**Three seeds (2026-12-18).** Seeds 1 and 2, each on its own stage 2, read 83.40% and 83.70%: **83.75 +- 0.37%** whole and 77.97 +- 0.20% at stage 2, the memory's gain +5.77 +- 0.53 pp, so seed 0 was the high draw.
+On the person-free frames the memory leaves 8.30 +- 0.56 detections a second at a 0.5 threshold, against stage 2's 56.45 +- 7.14.
+
 ### 6.2 DROW — proposed 2026-11-25, final at five seeds 2026-12-03
 
 > **With the range paste** (2026-12-15, `memory/performance-log.md`; DROW's drop-in since 2026-12-10, section 4.1):
@@ -655,7 +658,10 @@ stage 2's 1.297. CPU 14.98 ms median, 16.92 ms p99, in the same sweep as `offici
 > **DROW `balanced`**, the fixed split (`memory/data-model.md`): no recording's segments cross a split, every split
 > 23-24% enclosed, every class's share held within 3 / 3 / 2 pp. One seed, the same recipe: **75.91%** whole, 60.27% at
 > stage 2, inside the five-seed range; wheelchair 69.55%, and **walker 7.64%** on 390 test walkers, against 4.72% on the
-> geometry-only `geometry-balanced` and 45.83% on `official`. What the walker AP measures is how near a split's walkers
+> geometry-only `geometry-balanced` and 45.83% on `official`.
+> **With the range paste, three seeds** (2026-12-18): **75.77 +- 2.84%** whole (72.56 / 77.93 / 76.82) and 62.78 +- 2.60% at stage 2.
+> The paste is neutral here, where it gains 3.19 pp on `official`; at stage 2 it lifts the walker to 20.51 +- 4.41% and reads wheelchairs at 70.83 +- 3.66%.
+> What the walker AP measures is how near a split's walkers
 > are: stage 2 finds them within 2 m on every split (84 / 93 / 67% at 0.3) and loses them past it, the wheelchair taking
 > them at 2-4 m, and 36% of `official`'s test walkers lie within 2 m against 7% of either repartition's
 > (`class_confusion.py`, `memory/performance-log.md`). Past 2 m the class does not carry: stage 2 finds 92% of its own

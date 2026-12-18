@@ -38,6 +38,42 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The resource guard in `run_queue.py`, and Li2Former's beam cap raised to JRDB's 1,091; `phase5-fill` merged (2026-12-18)
+
+*keywords: item 192, item 159, item 193, resource guard, Guard, Watch, GUARD_STOP, stopped by the resource guard, TRAINING_GUARDS, min_free_ram_gb, min_free_commit_gb, memory_grace_s, min_free_disk_gb, max_written_gb, time_factor, hard_stop, NOT STARTED, free commit, page file regrowth, PagingFiles, page_file_growth_gb, host_free_commit_gb, NUM_CTS 1091, pe_sine, load_state_dict pre-hook, phase5-fill*
+
+Written on the worktree branch `phase5-fill` beside row 188's queue, as the owner allows for code beside a queue, and fast-forwarded into `main` once that queue was done (owner, 2026-12-18: "Please, proceed").
+
+**The guard** (row 192, agreed 2026-12-16).
+A queue may hand `run_queue.main()` a `Guard`, and the runner then kills a running job when:
+
+- free RAM stays under 2 GB for 2 minutes, or free commit -- RAM plus the page file -- under 1 GB for 2 minutes, each on its own clock (owner, 2026-12-17: "I agree with increasing the cap to 1gb");
+- C: falls under 60 GB free, or more than 40 GB goes from it since the job started, read off the free space, so another writer counts against it too;
+- the job runs past 1.5x its `estimate_h`, or past the hard stop.
+
+The log gains `stopped by the resource guard: <reason>`, a `TRAINING_GUARDS` phrase, so the job is not retried and only its dependents are blocked.
+A job whose estimate would end past the hard stop is noted `NOT STARTED` and counts as failed.
+
+**Free commit counts the page file's room to regrow.**
+The commit limit is RAM plus the page file's current size, and Windows trims an idle page file -- seen here at 12 GB, 7.9 GB and its 5 GB minimum -- and regrows it on demand up to its configured maximum.
+Read raw, the bar would have stopped a healthy job whenever the file had just been trimmed: on 2026-12-17 the raw reading was 0.37 GB, against 5.69 GB with the room to regrow.
+So `host_free_commit_gb()` adds each page file's configured maximum (`PagingFiles` in the registry) less its current size, capped by its drive's free space.
+The page file itself stays as configured (owner, 2026-12-17): a job that fills RAM and the page file both is a job to abandon, and a heavy job starts with Steam and Edge closed instead (`memory/long-running-tasks.md`).
+
+**Li2Former's position encoding** (rows 159 and 193).
+Its sine table was capped at 720 beams, FROG's, and JRDB's two 2D lasers merged carry 1,091, which would have crashed a JRDB run on its first batch.
+`NUM_CTS` is now 1,091.
+The table is a registered buffer, so a checkpoint saved under the old cap carries a 720-row copy; a load pre-hook replaces it with the model's own, which is closed-form in the position and so bit-identical on every row both hold.
+
+**Checks.**
+`tests/test_run_queue.py`'s 74 tests cover each bar, the two memory clocks, the hard stop, `NOT STARTED`, the kill and its log line, and the page-file arithmetic.
+The Li2Former port's tests build the network at every dataset's beam count (DROW 450, FROG 720, JRDB 1,091, Sixth-Sense 360), and a new one loads a checkpoint truncated to the old cap.
+On the branch the full suite read 3,562 passed and 7 failed, every failure a gitignored checkpoint absent from a worktree; on `main` after the merge it reads 3,572 passed and none failed, the one flaky GPU test deselected as in every gate.
+
+Written into `TODO.md` (rows 159 and 192), `memory/long-running-tasks.md` (the guard, and its log line in the checks' table) and `memory/gotchas.md` (the commit note, 2026-12-17).
+
+---
+
 ## TAKHeLiPeD's seeds on every sub-row: FROG `balanced` 83.75 +- 0.37%, DROW `balanced` 75.77 +- 2.84%, Sixth-Sense `balanced` 75.71 +- 1.04% and `geometry-balanced` 79.16 +- 0.56% (2026-12-18)
 
 *keywords: item 188, sub-row seeds, queue_sub_row_seeds, results/sub_row_, FROG balanced 83.75 0.37, DROW balanced 75.77 2.84, range paste neutral on balanced, walker 20.51, Sixth-Sense balanced 75.71 1.04, geometry-balanced 79.16 0.56, full-circle memory, stall-unscored, teardown hang*
@@ -71,8 +107,7 @@ Every seed, whole / stage 2: FROG 84.14 / 83.40 / 83.70 and 77.89 / 78.20 / 77.8
 
 **Speeds**: none in this queue; every sub-row's CPU and GPU cell comes from the comparison's one session at the end of phase 5.
 
-Written into `TODO.md` (row 188: only the speeds left), `docs/COMPARISON.md` (the four sub-row cells, their footnotes, what is left) and `memory/performance-log.md` (the phase-4 table's sub-rows and a note).
-`docs/PAPER.md`'s sub-row tables still quote the one-seed figures; they take these at the write-up.
+Written into `TODO.md` (row 188: only the speeds left), `docs/COMPARISON.md` (the four sub-row cells, their footnotes, what is left), `memory/performance-log.md` (the phase-4 table's sub-rows and a note), `docs/PAPER.md` (the DROW and JRDB table, DROW's per-class table, Sixth-Sense's fixed splits and the open-questions list) and `docs/ARCHITECTURE.md` (FROG `balanced`'s and DROW `balanced`'s paragraphs).
 
 ---
 
