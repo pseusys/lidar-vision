@@ -509,6 +509,30 @@ LFE's FROG columns are the authors' released weights; the test reading is within
   Each test script writes one fixed file, so the queue collects each run's output before the next run overwrites it.
 - No CPU ms/frame here: LFE's DROW timing belongs to the third-party sweep (`docs/COMPARISON.md`).
 
+#### The same on JRDB's two 2D lasers (2026-12-18)
+
+Both heads trained on JRDB's train split by the same scripts, their early stopping on its three val recordings, and run on JRDB test by their test scripts.
+Their loader learns JRDB's scan as a third entry beside DROW's and FROG's, 1,092 beams with one wrapped (`lfe_upstream.py --scan`), and nothing else changes.
+Scored as every JRDB cell is, DR-SPAAM's way, against the labels the laser sees at 0.5 m.
+
+| JRDB test, 6,915 scans, 52,049 people | AP at 0.5 m | precision / recall at 0.3 | false positives a frame at 0.3 |
+| --- | ---: | ---: | ---: |
+| LFE-Peaks | **43.70%** | 29.5% / 79.6% | 14.3 |
+| LFE-PPN | **5.45%** | 9.4% / 27.7% | 20.1 |
+| DROW3 `T=1`, trained here on DR-SPAAM's JRDB recipe | 71.71% | | |
+| TAKHeLiPeD, three seeds | 76.03% +- 1.01 | | |
+
+- **The two heads swap places from DROW**, where PPN led (22.70 against 17.91%).
+- **PPN's weights are its second epoch's.**
+  Its validation loss was lowest at epoch 2 (235.0) and rose from there (to 382 at epoch 22) while its training loss halved.
+  Their early stopping, patience 20 with the best weights restored, then kept epoch 2.
+  On DROW it trained to epoch 95.
+  At JRDB's 25 m range and its 0.4 m person, their anchor grid holds 77 anchors a sector, 14,014 a scan, against DROW's 52 a sector at 15 m and 0.35 m.
+  Their test script took 85 min on JRDB test against 34 s on DROW's, going through those anchors scan by scan.
+- **The segmentation head stopped itself at epoch 27**, after 32 min.
+- The export is not where PPN failed: the same files and the same scorer give the segmentation head 43.70%.
+- Their code as released, one seed, its result left as it is.
+
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
 **2026-11-03.** Their own network, trained here because no weights exist to score, against

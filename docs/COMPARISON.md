@@ -29,7 +29,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | - FROG `balanced` | 83.75 +- 0.37 (3)<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | |
 | **DROW** `official` | **76.67** +- 1.06 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | *later*[^later] | *later*[^later] | *pending*[^ss] |
 | - DROW `balanced` | 75.77 +- 2.84 (3)[^balpaste]<br>*pending* speed[^same] | | | | | | | | |
-| **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | *pending*[^li2jrdb] | *pending*[^lfejrdb] | *pending*[^lfejrdb] | *later*[^later] | *later*[^later] | *pending*[^ss] |
+| **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | *pending*[^li2jrdb] | 5.45[^lfejrdb]<br>*pending* speed[^dsp] | 43.70[^lfejrdb]<br>*pending* speed[^dsp] | *later*[^later] | *later*[^later] | *pending*[^ss] |
 | - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>not timed | | | *81.4*[^knee] | | | | | |
 | **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | *pending*[^third] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
 | - Sixth-Sense `balanced` | 75.71 +- 1.04 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
@@ -66,7 +66,10 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 
 [^li2jrdb]: Li2Former on JRDB's two 2D lasers, this row's input, on its DROW recipe, if its probe shows the run fits; otherwise an honest skip.
     Its published 81.4% is on another input, the sub-row below.
-[^lfejrdb]: LFE to be trained on JRDB's 2D lasers by its authors' code as released, one seed, as on DROW.
+[^lfejrdb]: LFE trained on JRDB's two 2D lasers by its authors' code as released, one seed, its result left as it is, read on the same test labels as this project's row.
+    Their loader learns JRDB's scan, 1,092 beams with one wrapped, and nothing else changes.
+    PPN's validation loss was lowest at its second epoch and rose after, so their early stopping kept that epoch's weights; on DROW it trained to epoch 95 (`memory/performance-log.md`).
+    The authors published no JRDB figure.
 [^later]: Planned for after 2026-12-24, when the host moves.
     PeTra has never run here and ST-Block was read, not run; whether their code and weights were released is the first step.
 [^stbss]: Arreghini et al., arXiv 2607.21309, Table I: their `RS` variant, the one their FROG row uses, a mean of three seeds (their reference `-S` variant reads 52.6%).
@@ -84,9 +87,8 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 | cells | the work | estimate |
 | --- | --- | ---: |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row and every network trained by then (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` from 2026-12-22 20:00 | ~8-10 h |
-| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14) | ~1 day of work, training small |
-| LFE on JRDB | its authors' code as released, on JRDB's two 2D lasers (agreed 2026-12-16) | ~half a day of work, ~2-3 h |
-| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16) | ~1 day of work, ~10 h and Li2Former's |
+| Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14); running since 2026-12-18 | ~9 h |
+| every third party on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); DROW3 and DR-SPAAM queued behind the row above, LFE awaiting a crop width, Li2Former by its probe | ~21 h and Li2Former's |
 | Li2Former on DROW, JRDB, Sixth-Sense and FROG | its published recipe, DROW first as the check that the network here reproduces the paper, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
 | DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame; ranked last, since their 73.9% fills the cell | ~8 h |
 | PeTra and ST-Block on every row they lack; DR-SPAAM retrained on JRDB | after the move: PeTra's and ST-Block's code checked first; DR-SPAAM on its own JRDB recipe, beside its authors' 84.9% | not measured; DR-SPAAM ~20-40 h |

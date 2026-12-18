@@ -38,6 +38,29 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LFE on JRDB: LFE-Peaks 43.70%, LFE-PPN 5.45%, the second kept at its second epoch by its own early stopping (2026-12-18)
+
+*keywords: item 193 closed, LFE on JRDB results, LFE-Peaks 43.70, LFE-PPN 5.45, lfe_jrdb_seg_test.json, lfe_jrdb_ppn_test.json, restore_best_weights, epoch 2, 77 anchors a sector, 85 min test script*
+
+Row 193 ran from 17:16 to 20:43 on the CPU, `queue_lfe_jrdb.py` as built in the entry below, its first gate lost to a test of mine run beside it and relaunched on an idle host.
+Scored DR-SPAAM's way against the labels the laser sees, at 0.5 m, on all 6,915 test scans and 52,049 people:
+
+| JRDB test | AP at 0.5 m | precision / recall at 0.3 | false positives a frame |
+| --- | ---: | ---: | ---: |
+| LFE-Peaks | **43.70%** | 29.5% / 79.6% | 14.3 |
+| LFE-PPN | **5.45%** | 9.4% / 27.7% | 20.1 |
+
+**Reading.**
+On DROW PPN led (22.70 against 17.91%); here the segmentation head is eight times its score.
+PPN's validation loss was lowest at its second epoch (235.0) and rose from there to 382 by epoch 22, while its training loss halved; their early stopping, patience 20 with the best weights restored, kept epoch 2's.
+At JRDB's 25 m range and 0.4 m person their anchor grid holds 77 anchors a sector, 14,014 a scan, against DROW's 52 a sector; their test script took 85 min where DROW's took 34 s.
+The export is not where PPN failed: the same files and the same scorer give the segmentation head 43.70%.
+Their code as released, one seed, the result left as it is; it ranks under DROW3's 71.71% and this project's 76.03% on the same labels.
+
+Written into `docs/COMPARISON.md` (the JRDB row's two LFE cells and their footnote) and `memory/performance-log.md`; row 193 deleted from `TODO.md`.
+
+---
+
 ## Sixth-Sense's network on DROW, JRDB and FROG: each written in their layout, their `train.py` run as released (2026-12-18)
 
 *keywords: item 191, Sixth-Sense's model, their train.py, sixth_sense_retrain, queue_sixth_sense_model, scan_virtual_history, virtual_history, ray_labels, view_mask, as_trained_here, num_workers 0, SummaryWriter, no orientation term, trained.json, set_aside_unfinished, HARD_STOP, 10 m range*
