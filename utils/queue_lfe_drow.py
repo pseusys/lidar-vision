@@ -16,39 +16,58 @@ About two hours: 26 s an epoch for the segmentation head and 16 s for PPN on the
 DROW's 11,232 training scans with a person in them. Launch detached through the Task Scheduler,
 behind `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """
+from pathlib import Path
+
 from lfe_upstream import DROW_DATA as DATA
 from queue_phase4 import GATE, RESULTS
 from run_queue import Job, main
 
+#: Each head: their training script, their test script, and the model's name before its dataset's.
+HEADS = {"seg": ("train_segmentation.py", "test_segmentation.py", "LFE_seg"),
+         "ppn": ("train_localization.py", "test_localization.py", "LFE_PPN")}
+
+
+def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = ()) -> list:
+    """Both heads' chain on `dataset` written to `data` by `lfe_on_drow.py export`: the segmentation head, PPN on its
+    backbone, each run by their test script on `splits` and scored here. `scan` is `lfe_upstream.py --scan`'s entry
+    for a dataset their loader does not know, given to every script of theirs."""
+    files = {name: data / f"{dataset}_{name}.h5" for name in ("train_val", "train", "test")}
+    reads = ("--scan", *(str(v) for v in scan)) if scan else ()
+
+    def upstream(name: str, script: str, *settings: str, collect: tuple, needs: tuple) -> Job:
+        """One of their scripts run as released, configured by `settings` alone, its product copied to a fixed path."""
+        return Job(name=name, outputs=(data / collect[1].removeprefix(f"{dataset}/"),), needs=needs,
+                   cli=("lfe_upstream.py", script, "--as", f"{dataset}_{name}.py", "--set", *settings, "--collect", *collect,
+                        *reads))
+
+    def trained(head: str, *settings: str, needs: tuple) -> Job:
+        train, _, model = HEADS[head]
+        model = f"{model}_{dataset}"
+        return upstream(f"lfe_{dataset}_{head}", train, f"DATASET_FILE={files['train_val']}", f"MODEL_NAME={model}", *settings,
+                        collect=(f"out/{model}_*/{model}_*.h5", f"{dataset}/{model}.h5"), needs=needs)
+
+    def tested(head: str, split: str) -> Job:
+        _, test, model = HEADS[head]
+        model = f"{model}_{dataset}"
+        return upstream(f"lfe_{dataset}_{head}_on_{split}", test, f"DATASET_FILE={files[split]}",
+                        f"MODEL_FILE={dataset}/{model}.h5", collect=(f"test/{dataset}/{model}.npz", f"{dataset}/{model}_{split}.npz"),
+                        needs=(f"lfe_{dataset}_{head}",))
+
+    def scored(head: str, split: str) -> Job:
+        npz, out = data / f"{HEADS[head][2]}_{dataset}_{split}.npz", RESULTS / f"lfe_{dataset}_{head}_{split}.json"
+        return Job(name=f"lfe_{dataset}_{head}_{split}_scored", outputs=(out,), needs=(f"lfe_{dataset}_{head}_on_{split}",),
+                   cli=("lfe_on_drow.py", "score", str(npz), "--dataset", dataset, "--split", split, "--json", str(out)))
+
+    export = Job(name=f"lfe_{dataset}_export", outputs=tuple(files.values()),
+                 cli=("lfe_on_drow.py", "export", "--dataset", dataset, "--out", str(data)))
+    return [export,
+            trained("seg", needs=(export.name,)),
+            trained("ppn", f"BACKBONE_MODEL={dataset}/{HEADS['seg'][2]}_{dataset}.h5", needs=(f"lfe_{dataset}_seg",)),
+            *(job for head in HEADS for split in splits for job in (tested(head, split), scored(head, split)))]
+
+
 DATASETS = {name: DATA / f"drow_{name}.h5" for name in ("train_val", "train", "test")}
-#: Each head: their training script, their test script, and the model's name.
-HEADS = {"seg": ("train_segmentation.py", "test_segmentation.py", "LFE_seg_drow"),
-         "ppn": ("train_localization.py", "test_localization.py", "LFE_PPN_drow")}
-MODELS = {head: DATA / f"{model}.h5" for head, (_, _, model) in HEADS.items()}
-
-
-def _upstream(name: str, script: str, *settings: str, collect: tuple, needs: tuple) -> Job:
-    """One of their scripts run as released, configured by `settings` alone, its product copied to a fixed path."""
-    return Job(name=name, outputs=(DATA / collect[1].removeprefix("drow/"),), needs=needs,
-               cli=("lfe_upstream.py", script, "--as", f"drow_{name}.py", "--set", *settings, "--collect", *collect))
-
-
-def _trained(head: str, *settings: str, needs: tuple) -> Job:
-    train, _, model = HEADS[head]
-    return _upstream(f"lfe_drow_{head}", train, f"DATASET_FILE={DATASETS['train_val']}", f"MODEL_NAME={model}", *settings,
-                     collect=(f"out/{model}_*/{model}_*.h5", f"drow/{model}.h5"), needs=needs)
-
-
-def _tested(head: str, split: str) -> Job:
-    _, test, model = HEADS[head]
-    return _upstream(f"lfe_drow_{head}_on_{split}", test, f"DATASET_FILE={DATASETS[split]}", f"MODEL_FILE=drow/{model}.h5",
-                     collect=(f"test/drow/{model}.npz", f"drow/{model}_{split}.npz"), needs=(f"lfe_drow_{head}",))
-
-
-def _scored(head: str, split: str) -> Job:
-    npz, out = DATA / f"{HEADS[head][2]}_{split}.npz", RESULTS / f"lfe_drow_{head}_{split}.json"
-    return Job(name=f"lfe_drow_{head}_{split}_scored", outputs=(out,), needs=(f"lfe_drow_{head}_on_{split}",),
-               cli=("lfe_on_drow.py", "score", str(npz), "--split", split, "--json", str(out)))
+MODELS = {head: DATA / f"{model}_drow.h5" for head, (_, _, model) in HEADS.items()}
 
 
 def _released(split: str) -> Job:
@@ -57,12 +76,7 @@ def _released(split: str) -> Job:
                cli=("evaluate.py", "--dataset", "frog", "--split", split, "--lfe-peaks", "--lfe-ppn", "--no-bench", "--out", str(out)))
 
 
-EXPORT = Job(name="lfe_drow_export", outputs=tuple(DATASETS.values()), cli=("lfe_on_drow.py", "export"))
-JOBS = [EXPORT,
-        _trained("seg", needs=(EXPORT.name,)),
-        _trained("ppn", f"BACKBONE_MODEL=drow/{HEADS['seg'][2]}.h5", needs=("lfe_drow_seg",)),
-        *(job for head in HEADS for split in ("test", "train") for job in (_tested(head, split), _scored(head, split))),
-        *(_released(split) for split in ("test", "train"))]
+JOBS = [*lfe_jobs("drow", DATA, ("test", "train")), *(_released(split) for split in ("test", "train"))]
 
 
 if __name__ == "__main__":

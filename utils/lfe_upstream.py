@@ -12,6 +12,10 @@ making its folder, so that folder is made first.
         --set DATASET_FILE=drow/drow_train_val.h5 MODEL_NAME=LFE_seg_drow \
         --collect "out/LFE_seg_drow_*/LFE_seg_drow_*.h5" drow/LFE_seg_drow.h5
 
+Their `DataLoader` knows two scans by their width, DROW's 450 and FROG's 720, and refuses any other. `--scan` gives it
+one more -- JRDB's, `JRDB_SCAN` -- in a copy beside theirs, `utils/data_loader_<width>.py`, and the configured script
+imports that copy; their own files stay as released. It is the one change to their code this project makes.
+
 Nothing here imports TensorFlow or this project, so it runs from any interpreter. The repository is cloned by hand into
 `library/takheliped/include/lfe_upstream` (`memory/commands.md`).
 """
@@ -28,7 +32,16 @@ REPO = Path(__file__).resolve().parent.parent
 UPSTREAM = REPO / "library" / "takheliped" / "include" / "lfe_upstream"
 #: Where DROW in their layout, and the models and detections trained on it, are kept.
 DROW_DATA = UPSTREAM / "drow"
+JRDB_DATA = UPSTREAM / "jrdb"
 PYTHON = REPO / ".venv-lfe" / "Scripts" / "python.exe"
+#: JRDB as a scan their `DataLoader` knows, beside DROW's 450 and FROG's 720: (width, near m, far m, field of view in
+#: degrees, person radius m). DR-SPAAM's grid puts 1,091 beams on `linspace(-pi, pi)`, both ends the same bearing, so
+#: 1,090 apart; one more wrapped beam makes 1,092, which their 2x and 3x pools divide, at the grid's own spacing. The
+#: range is the laser driver's 25 m and the radius JRDB's 0.4 m label radius, as this project reads JRDB.
+JRDB_SCAN = (1092, 0.2, 25.0, 1092 * 360.0 / 1090, 0.4)
+
+_UNKNOWN = re.compile(r'^([ \t]*)else:[ \t]*\r?\n([ \t]*)raise Exception\("Unknown dataset"\)', re.MULTILINE)
+_IMPORT = re.compile(r"^from utils\.data_loader import DataLoader", re.MULTILINE)
 
 
 def configured(source: str, overrides: Mapping[str, object]) -> str:
@@ -41,6 +54,31 @@ def configured(source: str, overrides: Mapping[str, object]) -> str:
         start, end = matches[0].span()
         source = f"{source[:start]}{name} = {value!r}{source[end:]}"
     return source
+
+
+def with_scan(loader_source: str, scan) -> str:
+    """Their `DataLoader` source with one more scan it knows, `scan` as `JRDB_SCAN` lays it out, added beside DROW's
+    and FROG's in their own form; nothing else of it changes."""
+    width, near, far, fov_deg, radius = scan
+    matches = list(_UNKNOWN.finditer(loader_source))
+    if len(matches) != 1:
+        raise ValueError("their DataLoader's 'Unknown dataset' branch is not where it was")
+    outer, inner = matches[0].group(1), matches[0].group(2)
+    newline = "\r\n" if "\r\n" in loader_source else "\n"
+    entry = [f"{outer}elif self.SCAN_WIDTH == {int(width)}:",
+             f"{inner}self.SCAN_NEAR   = {float(near)!r}",
+             f"{inner}self.SCAN_FAR    = {float(far)!r}",
+             f"{inner}self.SCAN_FOV    = np.radians({float(fov_deg)!r})",
+             f"{inner}self.HARDCODED_PERSON_RADIUS = {float(radius)!r}"]
+    start = matches[0].start()
+    return loader_source[:start] + newline.join(entry) + newline + loader_source[start:]
+
+
+def importing_loader(script_source: str, module: str) -> str:
+    """Their script with its `DataLoader` taken from `utils.<module>` instead of `utils.data_loader`."""
+    if len(_IMPORT.findall(script_source)) != 1:
+        raise ValueError("the script does not import their DataLoader exactly once")
+    return _IMPORT.sub(f"from utils.{module} import DataLoader", script_source)
 
 
 def _value(text: str) -> object:
@@ -58,10 +96,18 @@ def main() -> int:
     parser.add_argument("--set", nargs="+", default=[], metavar="NAME=VALUE", help="assignments to replace")
     parser.add_argument("--collect", nargs=2, metavar=("PATTERN", "TO"),
                         help="after a clean exit, copy the newest file matching PATTERN (relative to their directory) to TO")
+    parser.add_argument("--scan", nargs=5, type=float, metavar=("WIDTH", "NEAR", "FAR", "FOV_DEG", "RADIUS"),
+                        help="a scan their DataLoader does not know, read through a copy of it that does (JRDB_SCAN)")
     args = parser.parse_args()
     overrides = {name: _value(value) for name, value in (item.split("=", 1) for item in args.set)}
     copy = UPSTREAM / args.copy
-    copy.write_bytes(configured((UPSTREAM / args.script).read_bytes().decode("utf-8"), overrides).encode("utf-8"))
+    source = configured((UPSTREAM / args.script).read_bytes().decode("utf-8"), overrides)
+    if args.scan is not None:
+        module = f"data_loader_{int(args.scan[0])}"
+        loader = (UPSTREAM / "utils" / "data_loader.py").read_bytes().decode("utf-8")
+        (UPSTREAM / "utils" / f"{module}.py").write_bytes(with_scan(loader, args.scan).encode("utf-8"))
+        source = importing_loader(source, module)
+    copy.write_bytes(source.encode("utf-8"))
     if "MODEL_FILE" in overrides:
         (UPSTREAM / "test" / Path(str(overrides["MODEL_FILE"])).parent).mkdir(parents=True, exist_ok=True)
     print(f"running {copy.name} under {PYTHON}", flush=True)

@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## LFE on JRDB's two 2D lasers: their DataLoader given JRDB as a third scan (2026-12-18)
+
+*keywords: item 193, LFE-PPN, LFE-Peaks, JRDB, queue_lfe_jrdb, lfe_jobs, lfe_on_drow, Layout, LAYOUTS, lfe_upstream, --scan, with_scan, importing_loader, JRDB_SCAN, data_loader_1092, Unknown dataset, wrapped beam, 1,092 beams*
+
+Row 193, the first of the three rows the owner started on 2026-12-18 ("let's start the first three").
+LFE's own scripts train both heads on JRDB's train split, with its three val recordings for their early stopping, and run each on JRDB test; this project scores what they write.
+
+**Their `DataLoader` knows two scans and refuses a third.**
+It recognises a scan by its width, DROW's 450 and FROG's 720, and raises `Unknown dataset` for any other.
+Their network also needs a width its 2x and 3x pools divide, and JRDB's 1,091 is prime.
+So `lfe_upstream.py --scan` writes a copy of their loader with one more entry in their own form, `utils/data_loader_1092.py`, and the configured script imports it.
+Their own files stay as released; it is the one change to their code.
+The entry (`lfe_upstream.JRDB_SCAN`): 1,092 beams, 0.2-25 m, the full circle, a 0.4 m person.
+The range is the laser driver's 25 m, and the radius JRDB's label radius, as this project reads JRDB.
+
+**One wrapped beam, nothing resampled.**
+DR-SPAAM's grid puts 1,091 beams on `linspace(-pi, pi)`, both ends the same bearing, so 1,090 apart.
+The beam after pi is beam 1, so it is appended as the 1,092nd, at the grid's own spacing.
+Their grid then starts one spacing below this project's, and the converter's single rotation carries every label and detection across, as on DROW.
+
+**Scoring.** Each head on JRDB test, DR-SPAAM's way -- the labels the laser sees -- at 0.5 m, as every JRDB cell is (`lfe_on_drow.py score --dataset jrdb`).
+
+**Code.** `lfe_on_drow.py` reads each dataset through a `Layout`, DROW's unchanged; `queue_lfe_drow.py`'s chain became `lfe_jobs`, which `queue_lfe_jrdb.py` calls with JRDB's files and its scan entry, DROW's job names and files as they were.
+
+**Checks.** 13 new tests: each JRDB beam keeps its index in their frame, the widened scan wraps around the circle, labels come back where they were and keep to the laser's range, their loader learns the width and nothing else, their real loader reads the written file at 182 sectors, and the queue's every command gets through its own parser.
+
+Written into `TODO.md` (row 193) and `memory/commands.md`.
+
+---
+
 ## Li2Former's probe: its authors' recipe measured before it may train; on DROW batch 16 fails at its first step (2026-12-18)
 
 *keywords: item 159, item 192, item 194, li2former_probe, probe, OfficialLi2FormerDetector, batch 16, 90% of the GPU, Reading, verdict, measure, projected_hours, eval_seconds_per_epoch, recipe_cli, train_step, frame_dataset, build_parser, weight decay*

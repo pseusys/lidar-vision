@@ -78,3 +78,83 @@ def test_their_script_is_configured_by_its_own_assignments_only():
     assert out == "import x\nDATASET_FILE = 'C:/d/drow.h5'\nMODEL_NAME = 'LFE_seg_drow'\nNUM_EPOCHS = 100\nmdl = build(MODEL_NAME)\n"
     with pytest.raises(ValueError):
         lfe_upstream.configured(source, {"BATCH_SIZE": "8"})
+
+
+# JRDB: its 1,091-beam circle (DR-SPAAM's grid, both ends at pi, so 1,090 beams apart) given their DataLoader as a
+# third scan it knows, widened by one wrapped beam to 1,092 so their network's 2x and 3x pools divide it.
+
+def test_each_jrdb_beam_keeps_its_index_in_lfes_frame():
+    layout = lfe.LAYOUTS["jrdb"]
+    theirs = np.linspace(-layout.fov / 2, layout.fov / 2, layout.width, endpoint=False)
+    xy = lfe.to_lfe_xy(np.c_[np.full(1091, 3.0), layout.ours], layout)
+    np.testing.assert_allclose(np.arctan2(np.sin(np.arctan2(xy[:, 1], xy[:, 0]) - theirs[:1091]),
+                                          np.cos(np.arctan2(xy[:, 1], xy[:, 0]) - theirs[:1091])), 0.0, atol=1e-6)
+
+
+def test_jrdbs_widened_scan_wraps_around_the_circle(tmp_path):
+    """The beam appended is the one after pi -- beam 1 -- at its own place in their grid, the spacing unchanged."""
+    layout = lfe.LAYOUTS["jrdb"]
+    assert layout.width % 6 == 0
+    theirs = np.linspace(-layout.fov / 2, layout.fov / 2, layout.width, endpoint=False)
+    np.testing.assert_allclose(np.diff(theirs), 2 * np.pi / 1090)
+    xy = lfe.to_lfe_xy(np.array([[3.0, layout.ours[1]]]), layout)
+    assert np.isclose(np.cos(np.arctan2(xy[0, 1], xy[0, 0]) - theirs[1091]), 1.0)
+    scans = np.random.default_rng(1).uniform(0.5, 20, (3, 1091)).astype(np.float32)
+    lfe.write_h5(tmp_path / "j.h5", [(scans, np.arange(3.0), np.array([0, 2]), [np.zeros((0, 2))] * 2, 0)], layout)
+    with h5py.File(tmp_path / "j.h5", "r") as f:
+        assert f["scans"].shape == (2, 1092)
+        np.testing.assert_array_equal(f["scans"][:, :1091], scans[[0, 2]])
+        np.testing.assert_array_equal(f["scans"][:, 1091], scans[[0, 2], 1])
+
+
+def test_a_jrdb_point_comes_back_where_it_was():
+    polar = np.array([[1.0, -3.0], [4.2, 0.0], [22.0, 3.1]])
+    expected = np.array([project_cartesian_from_polar(r, phi) for r, phi in polar])
+    layout = lfe.LAYOUTS["jrdb"]
+    np.testing.assert_allclose(lfe.from_lfe_xy(lfe.to_lfe_xy(polar, layout), layout), expected, atol=1e-9)
+
+
+def test_jrdbs_people_are_kept_to_its_laser_range():
+    layout = lfe.LAYOUTS["jrdb"]
+    rows = lfe.circles(np.array([[2.0, 3.1], [24.0, 0.0], [26.0, 0.0]]), layout)
+    assert len(rows) == 2
+    np.testing.assert_allclose(rows[:, 2], 0.4)
+
+
+def test_their_loader_learns_a_scan_width_and_nothing_else():
+    source = ("class DataLoader:\n\tdef __init__(self, f):\n\t\tself.SCAN_WIDTH = f\n\t\tif self.SCAN_WIDTH == 450:\n"
+              "\t\t\tself.SCAN_FAR = 15.0\n\t\telse:\n\t\t\traise Exception(\"Unknown dataset\")\n")
+    out = lfe_upstream.with_scan(source, (1092, 0.2, 25.0, 360.66, 0.4))
+    namespace = {}
+    exec(compile("import numpy as np\n" + out, "loader", "exec"), namespace)
+    loader = namespace["DataLoader"].__new__(namespace["DataLoader"])
+    loader.__init__(1092)
+    assert (loader.SCAN_NEAR, loader.SCAN_FAR, loader.HARDCODED_PERSON_RADIUS) == (0.2, 25.0, 0.4)
+    assert loader.SCAN_FOV == pytest.approx(np.radians(360.66))
+    assert out.replace(lfe_upstream.with_scan(source, (1092, 0.2, 25.0, 360.66, 0.4)), "") == ""
+    assert source.split("\t\telse:")[0] in out
+    with pytest.raises(ValueError):
+        lfe_upstream.with_scan("class DataLoader:\n\tpass\n", (1092, 0.2, 25.0, 360.66, 0.4))
+
+
+def test_their_script_reads_the_widened_loader():
+    source = "import tensorflow as tf\nfrom utils.data_loader import DataLoader\nloader = DataLoader(DATASET_FILE)\n"
+    assert lfe_upstream.importing_loader(source, "data_loader_1092") == source.replace("utils.data_loader import", "utils.data_loader_1092 import")
+    with pytest.raises(ValueError):
+        lfe_upstream.importing_loader("import x\n", "data_loader_1092")
+
+
+def test_their_own_loader_reads_jrdb_as_written(tmp_path):
+    """On their real `DataLoader`, where the repository is cloned: JRDB's file read at their 6 beams a sector."""
+    loader_py = lfe_upstream.UPSTREAM / "utils" / "data_loader.py"
+    if not loader_py.exists():
+        pytest.skip("LFE's repository is not cloned here")
+    layout = lfe.LAYOUTS["jrdb"]
+    scans = np.random.default_rng(2).uniform(0.5, 20, (2, 1091)).astype(np.float32)
+    lfe.write_h5(tmp_path / "j.h5", [(scans, np.arange(2.0), np.array([0, 1]), [np.array([[3.0, 0.5]]), np.zeros((0, 2))], 0)], layout)
+    namespace = {}
+    exec(compile(lfe_upstream.with_scan(loader_py.read_text(encoding="utf-8"), lfe_upstream.JRDB_SCAN), "loader", "exec"), namespace)
+    loader = namespace["DataLoader"](str(tmp_path / "j.h5"), points_per_sector=6)
+    assert loader.SCAN_WIDTH == 1092 and loader.NUM_SECTORS == 182
+    np.testing.assert_allclose(loader.SCAN_ANGLES, np.linspace(-layout.fov / 2, layout.fov / 2, 1092, endpoint=False), atol=1e-6)
+    loader.f.close()

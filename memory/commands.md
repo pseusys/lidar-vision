@@ -631,6 +631,11 @@ python queue_lfe_drow.py --list
 python lfe_on_drow.py export                                # the three DROW files, into lfe_upstream/drow
 python lfe_on_drow.py score <their npz> --split test        # one of their test scripts' outputs, scored at 0.5 m
 python lfe_upstream.py train_segmentation.py --as drow_x.py --set DATASET_FILE=... MODEL_NAME=... --collect PATTERN TO
+# The same on JRDB's two 2D lasers, test only. Their DataLoader knows no 1,091-beam scan, so every script of theirs reads
+# it through a copy that does (`--scan`, lfe_upstream.JRDB_SCAN): 1,092 beams, one wrapped, 0.2-25 m, a 0.4 m person.
+python queue_lfe_jrdb.py --list
+python lfe_on_drow.py export --dataset jrdb                 # the three JRDB files, into lfe_upstream/jrdb
+python lfe_on_drow.py score <their npz> --dataset jrdb --split test
 # their environment, once, from the repo root (a Python 3.9 interpreter is needed: their AdamW is Keras 2's):
 #   git clone --depth 1 https://github.com/robotics-upo/2DLaserPeopleBenchmark library/takheliped/include/lfe_upstream
 #   py -3.9 -m venv .venv-lfe && .venv-lfe/Scripts/python.exe -m pip install "tensorflow==2.15.1" "numpy<2" h5py scikit-learn matplotlib tqdm
