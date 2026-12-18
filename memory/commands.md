@@ -42,6 +42,11 @@ python train.py --detector li2former_official --dataset drow --batch-size 1 --ep
 python queue_li2former_drow.py --list                                                    # the DROW validation leg as a chain
 python queue_li2former_drow_resume.py --list                                            # the 12-epoch resume leg at lr 1e-4, arm A
 python queue_upstream_grid.py --list                                                    # their decoder and their metric, one pass per radius
+# Their published recipe (batch 16, 40 epochs, 1e-4 decayed per iteration to 1e-6) measured before it may train: 300 of
+# train.py's own steps on the GPU, the peak against 90% of the card, the least free host RAM (2 GB) and commit (1 GB),
+# and the 40 epochs projected with evaluation; writes results/li2former_probe_<dataset>_b16.json and no weights.
+# An idle host only -- it is a training job. A failing batch goes to the owner; nothing smaller is tried by itself.
+python li2former_probe.py --dataset drow
 
 # DROW3 at T=1 on DR-SPAAM's own DROW recipe (their cfgs/base_drow_drow_cfg.yaml, flag for flag): the known answer
 # DROW *training* is checked against, 66.6% on DROW test in their Table I. Last weights, scored by evaluate.py.

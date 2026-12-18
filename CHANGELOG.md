@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Li2Former's probe: its authors' recipe measured before it may train (2026-12-18)
+
+*keywords: item 159, item 192, item 194, li2former_probe, probe, OfficialLi2FormerDetector, batch 16, 90% of the GPU, Reading, verdict, measure, projected_hours, eval_seconds_per_epoch, recipe_cli, train_step, frame_dataset, build_parser, weight decay*
+
+`utils/li2former_probe.py` runs the paper's recipe (Yang et al. 2024, Section IV-A3) for a few hundred iterations on one dataset and keeps nothing but one JSON reading.
+The recipe: Adam at batch 16 for 40 epochs, 1e-4 decayed exponentially after every iteration to 1e-6, `T=5`.
+The paper names no weight decay, so the probe reads it as none, Adam's own default; `train.py`'s default is 1e-4.
+A wrong reading would change the trained network, not what the probe measures.
+
+**What it measures.**
+The steps are `train.py`'s own, on the frames `train.py` would read, so the rate and the memory are the training run's.
+It records the GPU's peak, the larger of what torch reserved and what the whole card had in use, since a real run contends with the desktop as well.
+It also records the least free host RAM and commit, and the mean seconds a step takes once the first steps, ROCm's kernel compilation, are past.
+It then times one epoch's evaluation -- val loss and val AP on 2,000 frames, and the train probe's AP on 2,000 -- and projects the whole run, the final 20,000-frame val pass included.
+
+**What it decides.**
+Its verdict applies the bars agreed with the owner (2026-12-14):
+
+- the peak under 90% of the GPU's memory;
+- 2 GB of host RAM left free;
+- free commit above the resource guard's 1 GB, below which the guard would stop the run.
+
+It stops at once if RAM or commit falls under its bar, and reads running out of GPU memory as a result, not a crash.
+A smaller batch is never tried by itself: a batch that fails goes to the owner as measured.
+The time bar is the guard's, not the probe's: the projection times 1.5 has to end before the hard stop.
+
+**`train.py` refactored to share its steps, behaviour unchanged.**
+`build_parser()` is the command line, so the probe's test can check that the recipe's flags parse to the recipe.
+`train_step()` is one optimiser step on one batch, which `train_epoch` now calls.
+`frame_dataset()` is the frame dataset `train_model` reads a split through.
+
+**Checks.**
+`tests/test_li2former_probe.py`'s 25 tests cover the recipe against the paper and against `train.py`'s parser, the schedule reaching 1e-6 at the last step, every bar, the projection's arithmetic, the measurement's warm-up, minima and stops, the out-of-memory reading, the command line, and that the probe saves no weights.
+
+Written into `TODO.md` (row 159) and `memory/commands.md`.
+
+---
+
 ## The resource guard in `run_queue.py`, and Li2Former's beam cap raised to JRDB's 1,091; `phase5-fill` merged (2026-12-18)
 
 *keywords: item 192, item 159, item 193, resource guard, Guard, Watch, GUARD_STOP, stopped by the resource guard, TRAINING_GUARDS, min_free_ram_gb, min_free_commit_gb, memory_grace_s, min_free_disk_gb, max_written_gb, time_factor, hard_stop, NOT STARTED, free commit, page file regrowth, PagingFiles, page_file_growth_gb, host_free_commit_gb, NUM_CTS 1091, pe_sine, load_state_dict pre-hook, phase5-fill*

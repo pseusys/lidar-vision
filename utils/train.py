@@ -1168,6 +1168,40 @@ class LidarFrameDataset(Dataset):
 # Training
 # ---------------------------------------------------------------------------
 
+def train_step(net, batch, optimizer, device: str, vote_weight: float,
+               class_balance: bool = True, vote_loss: str = "mse"):
+    """One optimiser step on one batch of a LidarFrameDataset: the loss tensor, and its class and vote parts."""
+    head_type = getattr(net, "head_type", "drow")
+    if head_type == "heatmap":
+        x, labels, votes, hm_tgt = batch
+    else:
+        x, labels, votes = batch
+    B, N = x.shape[:2]
+    # BEAM_BATCH models (DrSpaamDetector) need (B, N, T, S) so that spatial
+    # attention sees all N beams of one scan together.  Other models use the
+    # flattened (B*N, T, S) as before.
+    x_in = x.to(device) if getattr(net, "BEAM_BATCH", False) else x.reshape(B*N, *x.shape[2:]).to(device)
+    if head_type == "heatmap":
+        (heatmap,) = net(x_in)                               # (B*N, 1)
+        hm_flat    = hm_tgt.reshape(B * N).to(device)
+        loss       = compute_heatmap_loss(heatmap.squeeze(-1), hm_flat)
+        lc, lv     = loss.item(), 0.0
+    else:
+        logits, vpred  = net(x_in)
+        if getattr(net, "criterion", None) is not None:
+            loss, lc, lv = upstream_criterion_loss(
+                net, logits, vpred, labels.to(device), votes.to(device))
+        else:
+            l_flat       = labels.reshape(B * N).to(device)
+            v_flat       = votes.reshape(B * N, 2).to(device)
+            loss, lc, lv = compute_loss(logits, vpred, l_flat, v_flat, vote_weight,
+                                        class_balance=class_balance, vote_loss=vote_loss)
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    optimizer.step()
+    return loss, lc, lv
+
+
 def train_epoch(net, frame_ds: LidarFrameDataset, optimizer,
                 vote_weight: float, subsample: float = 1.0,
                 device: str = "cpu", batch_size: int = 4,
@@ -1187,36 +1221,9 @@ def train_epoch(net, frame_ds: LidarFrameDataset, optimizer,
     n_steps = 0
     pbar = tqdm(loader, desc="  train", unit="fr", leave=False, dynamic_ncols=True)
 
-    _beam_batch = getattr(net, "BEAM_BATCH", False)
-    _head_type  = getattr(net, "head_type", "drow")
     for batch in pbar:
-        if _head_type == "heatmap":
-            x, labels, votes, hm_tgt = batch
-        else:
-            x, labels, votes = batch
-        B, N = x.shape[:2]
-        # BEAM_BATCH models (DrSpaamDetector) need (B, N, T, S) so that spatial
-        # attention sees all N beams of one scan together.  Other models use the
-        # flattened (B*N, T, S) as before.
-        x_in  = x.to(device) if _beam_batch else x.reshape(B*N, *x.shape[2:]).to(device)
-        if _head_type == "heatmap":
-            (heatmap,) = net(x_in)                               # (B*N, 1)
-            hm_flat    = hm_tgt.reshape(B * N).to(device)
-            loss       = compute_heatmap_loss(heatmap.squeeze(-1), hm_flat)
-            lc, lv     = loss.item(), 0.0
-        else:
-            logits, vpred  = net(x_in)
-            if getattr(net, "criterion", None) is not None:
-                loss, lc, lv = upstream_criterion_loss(
-                    net, logits, vpred, labels.to(device), votes.to(device))
-            else:
-                l_flat       = labels.reshape(B * N).to(device)
-                v_flat       = votes.reshape(B * N, 2).to(device)
-                loss, lc, lv = compute_loss(logits, vpred, l_flat, v_flat, vote_weight,
-                                            class_balance=class_balance, vote_loss=vote_loss)
-        optimizer.zero_grad(set_to_none=True)
-        loss.backward()
-        optimizer.step()
+        loss, lc, lv = train_step(net, batch, optimizer, device, vote_weight,
+                                  class_balance=class_balance, vote_loss=vote_loss)
         if iteration_schedule is not None:
             iteration_schedule.step()
         total_loss += loss.item()
@@ -1848,6 +1855,30 @@ def _default_args(**overrides) -> SimpleNamespace:
 # Main training routine
 # ---------------------------------------------------------------------------
 
+def frame_dataset(dataset, cfg, net, args, train: bool) -> LidarFrameDataset:
+    """The LidarFrameDataset `train_model` reads a split through: train's cached and augmented as the flags say,
+    val's never augmented and never cached -- val is three whole held-out recordings (195,058 frames, nearly 2x the
+    training set), only a bounded stride of it is ever read, and caching all of it cost ~4.9 GB on top of train's
+    ~2.7 GB and OOM'd a 17 GB machine outright.  The representation flags are the same on both, as they must be.
+    """
+    return LidarFrameDataset(
+        dataset, cfg, getattr(net, "INPUT_MODE", "cutout"), args.vote_radius,
+        getattr(net, "N_SAMP", DrowDetector.N_SAMP),
+        cache=getattr(args, "frame_cache", True) if train else False,
+        head=getattr(args, "head", "drow"), heatmap_sigma=getattr(args, "heatmap_sigma", 2.0),
+        align_scans=getattr(args, "align_scans", True), history_mode=getattr(args, "history_mode", "full"),
+        dtime=getattr(args, "dtime", 1),
+        beam_shift_aug=getattr(args, "beam_shift_aug", 0) if train else 0,
+        diff_channels=getattr(args, "diff_channels", False),
+        global_normalize=getattr(args, "global_normalize", False),
+        local_normalize_window=getattr(args, "local_normalize_window", 0),
+        range_jitter_scale=getattr(args, "range_jitter_scale", 0.0) if train else 0.0,
+        range_jitter_offset=getattr(args, "range_jitter_offset", 0.0) if train else 0.0,
+        # The network's own window, the one `_extract_input` scores it on, and DR-SPAAM's person-only targets.
+        win_sz=getattr(net, "WIN_SZ", 1.66), thresh_dist=getattr(net, "THRESH_DIST", 1.0),
+        person_only=getattr(args, "person_only", False))
+
+
 def train_model(args) -> dict:
     """
     Run the full training pipeline for args.epochs epochs.
@@ -1929,49 +1960,17 @@ def train_model(args) -> dict:
     # amortised across epochs; pass --no-frame-cache to trade that RAM
     # (~2.6 GB for FROG's full train split in raw_scan mode) back for
     # recomputing preprocessing on every access instead.
-    _input_mode     = getattr(net, "INPUT_MODE", "cutout")
-    _nsamp          = getattr(net, "N_SAMP", DrowDetector.N_SAMP)
-    _frame_cache    = getattr(args, "frame_cache", True)
-    _head           = getattr(args, "head", "drow")
-    _heatmap_sigma  = getattr(args, "heatmap_sigma", 2.0)
     _align_scans    = getattr(args, "align_scans", True)
     _history_mode   = getattr(args, "history_mode", "full")
     _dtime          = getattr(args, "dtime", 1)
     _frog_mode      = (getattr(args, "frog_mode", "official")
                        if cfg.name in ("frog", "drow") else None)
-    _beam_shift_aug = getattr(args, "beam_shift_aug", 0)
     _diff_channels  = getattr(args, "diff_channels", False)
     _global_normalize = getattr(args, "global_normalize", False)
     _local_normalize_window = getattr(args, "local_normalize_window", 0)
-    _range_jitter_scale  = getattr(args, "range_jitter_scale", 0.0)
-    _range_jitter_offset = getattr(args, "range_jitter_offset", 0.0)
-    # The network's own window, the one `_extract_input` scores it on, and DR-SPAAM's person-only targets.
-    _window = dict(win_sz=getattr(net, "WIN_SZ", 1.66), thresh_dist=getattr(net, "THRESH_DIST", 1.0),
-                   person_only=getattr(args, "person_only", False))
     _loss = dict(class_balance=getattr(args, "class_balance", True), vote_loss=getattr(args, "vote_loss", "mse"))
-    train_frame_ds = LidarFrameDataset(
-        train_ds, cfg, _input_mode, args.vote_radius, _nsamp,
-        cache=_frame_cache, head=_head, heatmap_sigma=_heatmap_sigma,
-        align_scans=_align_scans, history_mode=_history_mode, dtime=_dtime,
-        beam_shift_aug=_beam_shift_aug, diff_channels=_diff_channels,
-        global_normalize=_global_normalize,
-        local_normalize_window=_local_normalize_window,
-        range_jitter_scale=_range_jitter_scale,
-        range_jitter_offset=_range_jitter_offset, **_window)
-    # Never cached: val is three whole held-out recordings (195,058 frames,
-    # nearly 2x the training set), and only a bounded stride of it is ever read.
-    # Caching all of it cost ~4.9 GB on top of train's ~2.7 GB and OOM'd a 17 GB
-    # machine outright.
-    val_frame_ds = (LidarFrameDataset(
-        val_ds, cfg, _input_mode, args.vote_radius, _nsamp,
-        cache=False, head=_head, heatmap_sigma=_heatmap_sigma,
-        align_scans=_align_scans, history_mode=_history_mode, dtime=_dtime,
-        beam_shift_aug=0,  # never augment validation
-        diff_channels=_diff_channels, global_normalize=_global_normalize,
-        local_normalize_window=_local_normalize_window,
-        range_jitter_scale=0.0, range_jitter_offset=0.0, **_window)  # never augment validation
-        # the three representation flags above must match train
-        if val_ds is not None else None)
+    train_frame_ds = frame_dataset(train_ds, cfg, net, args, train=True)
+    val_frame_ds = frame_dataset(val_ds, cfg, net, args, train=False) if val_ds is not None else None
 
     n_params = sum(p.numel() for p in net.parameters())
     print(f"Model: {args.detector}  --  {n_params:,} parameters\n")
@@ -2331,7 +2330,8 @@ def tune_model(args) -> dict:
 # CLI
 # ---------------------------------------------------------------------------
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """train.py's command line, for `main` and for a script that has to hand it the same flags."""
     parser = argparse.ArgumentParser(
         description="Train and evaluate person detectors on DROW or FROG.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -2546,6 +2546,11 @@ def main():
                         help="Number of Optuna trials (default: 30)")
     parser.add_argument("--tune-epochs", type=int, default=10,
                         help="Epochs per trial -- keep short (default: 10)")
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
     args.val_split = args.val_split.strip() or None
     if args.resumable and args.resume:
