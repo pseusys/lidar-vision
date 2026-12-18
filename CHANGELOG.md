@@ -38,6 +38,44 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## TAKHeLiPeD's seeds on every sub-row: FROG `balanced` 83.75 +- 0.37%, DROW `balanced` 75.77 +- 2.84%, Sixth-Sense `balanced` 75.71 +- 1.04% and `geometry-balanced` 79.16 +- 0.56% (2026-12-18)
+
+*keywords: item 188, sub-row seeds, queue_sub_row_seeds, results/sub_row_, FROG balanced 83.75 0.37, DROW balanced 75.77 2.84, range paste neutral on balanced, walker 20.51, Sixth-Sense balanced 75.71 1.04, geometry-balanced 79.16 0.56, full-circle memory, stall-unscored, teardown hang*
+
+**Row 188's queue** ran from 2026-12-16 00:02 to 2026-12-18 11:45, about 60 h against the ~50 h estimated: all 110 jobs done, seed 0's networks on file skipped, no failure.
+Every "exit 1" in its log is ROCm's known teardown hang; each was checked for a traceback (none) and for its results file (written).
+FROG's calibrations took 52 and 55 min and its scorings about 100 min each with the teardown.
+
+**The readings**, person AP at 0.5 m on every annotated test frame, %, mean +- sample sd over seeds 0-2; the whole detector is each seed's calibrated memory on its own stage 2, every reading in `results/sub_row_*.json` (FROG seed 0's in phase 4's `results/phase4_score_*`):
+
+| sub-row | read on | whole detector | stage 2 alone | memory's gain, pp | whole at 0.3 m |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FROG `balanced` | `balanced`, 110,846 frames | **83.75 +- 0.37** | 77.97 +- 0.20 | +5.77 +- 0.53 | 82.69 +- 0.35 |
+| DROW `balanced`, range paste | `balanced-densified`, 2,308 frames | **75.77 +- 2.84** | 62.78 +- 2.60 | +12.99 +- 1.45 | 68.13 +- 2.72 |
+| Sixth-Sense `balanced` | the wrapped circle against OptiTrack, stalls unscored, 6,934 frames | **75.71 +- 1.04** | 68.29 +- 0.69 | +7.42 +- 0.54 | 74.02 +- 1.15 |
+| Sixth-Sense `geometry-balanced` | the camera's window against the body tracker's labels, stalls unscored, 12,973 frames | **79.16 +- 0.56** | 74.58 +- 0.71 | +4.58 +- 0.83 | 72.01 +- 0.95 |
+
+Every seed, whole / stage 2: FROG 84.14 / 83.40 / 83.70 and 77.89 / 78.20 / 77.82; DROW 72.56 / 77.93 / 76.82 and 59.95 / 63.34 / 65.06; Sixth-Sense `balanced` 76.01 / 74.56 / 76.57 and 68.83 / 67.52 / 68.52, `geometry-balanced` 78.93 / 79.79 / 78.75 and 73.78 / 74.84 / 75.13.
+
+- **The memory gains on every seed of every sub-row.**
+- **FROG `balanced`**: seed 0, the one figure before, was the high draw.
+  On the test's 21,149 person-free frames the memory leaves 8.30 +- 0.56 phantoms a second at a 0.5 threshold, where stage 2 leaves 56.45 +- 7.14.
+- **On DROW `balanced` the range paste is neutral**: 75.77 +- 2.84% against seed 0's 75.91% without it, one seed, where on `official` it gains 3.19 pp over five.
+  At stage 2 it lifts the walker, 20.51 +- 4.41% on the 390 test walkers against 7.64% without it; wheelchairs 70.83 +- 3.66% against 69.55%, any object 70.01 +- 3.02%.
+  One seed without the paste can say no more than that; the write-up states both splits.
+  This split's spread, 2.84 pp on 2,308 frames, is the widest of the four.
+- **Sixth-Sense's two sub-rows** read above phase 4's one seed of the earlier memory, 73.02% and 74.56%, as the full-circle memory read above it on `official`.
+  The memory's in-training test, inside the window with the stalled rows scored, reads below stage 2's detections on every seed, as `official`'s did; it is not the row's reading.
+  The scoring files flag both as cross-partition, since `<partition>-stall-unscored` carries its own name: the recordings are the same, with the stalled front laser's rows left unscored, as the plan said.
+  `geometry-balanced` is read on the tracker's labels inside the camera's window, so it does not compare with `balanced` or with the row.
+
+**Speeds**: none in this queue; every sub-row's CPU and GPU cell comes from the comparison's one session at the end of phase 5.
+
+Written into `TODO.md` (row 188: only the speeds left), `docs/COMPARISON.md` (the four sub-row cells, their footnotes, what is left) and `memory/performance-log.md` (the phase-4 table's sub-rows and a note).
+`docs/PAPER.md`'s sub-row tables still quote the one-seed figures; they take these at the write-up.
+
+---
+
 ## Phase 5 extended to fill the comparison table by 2026-12-23; two cells filled from ST-Block's paper (2026-12-16)
 
 *keywords: item 136, item 159, item 191, item 192, item 193, item 194, item 195, item 196, phase 5 deadline, host moves 2026-12-24, hard stop 2026-12-22 20:00, resource guard, honest skip, authors' figures rank last, Li2Former on FROG and JRDB, 24 h bar removed, LFE on JRDB, third parties on Sixth-Sense, PeTra, ST-Block, DR-SPAAM on JRDB, FROG authors' DROW3 protocol, arXiv 2607.21309 Table I, 51.4, 48.5*

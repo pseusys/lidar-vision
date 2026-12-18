@@ -577,18 +577,28 @@ operating point, never AP. Peak F1 and EER are the whole detector's; the operati
 | JRDB's knee-height slice (1; 2026-12-11) | **78.01** | 75.62 | 70.17 | 69.85 | 73.16 | 65.2 / 73.0 | 2.913 |
 | Sixth-Sense, wrapped circle vs OptiTrack (3) | **63.95 +- 4.64** | 62.04 +- 4.75 | 66.15 | 64.18 | 62.35 +- 1.51 | 33.1 / 93.5 | 4.526 |
 | Sixth-Sense, camera crop vs OptiTrack (3) | 29.62 +- 3.82 | 26.41 +- 3.84 | 43.48 | 39.17 | 40.07 +- 1.71 | 23.7 / 77.2 | 0.867 |
-| FROG `balanced` (1) | **84.14** | 83.04 | 77.82 | 77.75 | 77.89 | 78.1 / 77.3 | 0.560 |
+| FROG `balanced` (3; 2026-12-18) | **83.75 +- 0.37** | 82.69 +- 0.35 | 77.30 | 77.19 | 77.97 +- 0.20 | 77.3 / 77.1 | 0.586 |
 | DROW `balanced` (1; geometry and labels, 2026-12-04) | **75.91** | 66.94 | 72.41 | 72.31 | 60.27 | 69.3 / 74.6 | 0.480 |
+| DROW `balanced` with the range paste (3; 2026-12-18) | **75.77 +- 2.84** | 68.13 +- 2.72 | 72.91 | 72.61 | 62.78 +- 2.60 | 68.0 / 76.8 | 0.524 |
 | *DROW `geometry-balanced` (1; superseded by `balanced`)* | *71.66* | *65.53* | *69.37* | *68.31* | *60.03* | *74.0 / 64.9* | *0.290* |
+| Sixth-Sense `balanced`, full-circle memory, wrapped circle vs OptiTrack, stalls unscored (3; 2026-12-18) | **75.71 +- 1.04** | 74.02 +- 1.15 | 80.21 | 78.80 | 68.29 +- 0.69 | 50.5 / 97.1 | 2.322 |
+| Sixth-Sense `geometry-balanced`, full-circle memory, camera window vs the tracker's labels, stalls unscored (3; 2026-12-18) | **79.16 +- 0.56** | 72.01 +- 0.95 | 73.76 | 73.57 | 74.58 +- 0.71 | 53.3 / 86.8 | 0.497 |
 
 Every seed, whole / stage 2: FROG 87.54 / 87.68 / 87.47 and 82.76 / 82.70 / 82.90; DROW 75.48 / 75.93 / 71.81 / 74.41 /
 69.79 and 60.64 / 58.65 / 57.43 / 58.25 / 54.85, with the range paste 77.25 / 78.08 / 75.30 / 76.13 / 76.59 and 64.47 / 64.53 / 61.32 / 63.16 / 62.48; JRDB 75.58 / 75.32 / 77.19 and 71.64 / 72.09 / 70.03; Sixth-Sense's circle
 67.94 / 58.87 / 65.06 and 60.91 / 63.93 / 62.21, its crop 25.92 / 29.41 / 33.54 and 38.44 / 41.84 / 39.94.
+The sub-rows (2026-12-18): FROG `balanced` 84.14 / 83.40 / 83.70 and 77.89 / 78.20 / 77.82; DROW `balanced` with the paste 72.56 / 77.93 / 76.82 and 59.95 / 63.34 / 65.06; Sixth-Sense `balanced` 76.01 / 74.56 / 76.57 and 68.83 / 67.52 / 68.52, `geometry-balanced` 78.93 / 79.79 / 78.75 and 73.78 / 74.84 / 75.13.
 
 - **The range paste lifts DROW's whole detector on every seed** (2026-12-15; `CHANGELOG.md`, "Range paste over DROW's five whole-detector seeds"): 76.67 +- 1.06% against the same seeds' 73.48 +- 2.61%, +3.19 +- 2.14 pp, from +1.72 to +6.80.
   The weakest seeds gain most, so the spread falls to 1.06 pp.
   At 0.3 m the gain is not shown: +0.87 +- 3.39 pp, two seeds lower.
   The headline rows above lead with it, since the paste is DROW's drop-in; phase 4's row stays as it was measured.
+- **Every sub-row at three seeds** (2026-12-18; `CHANGELOG.md`, "TAKHeLiPeD's seeds on every sub-row"): the memory gains over stage 2 on every seed of every sub-row, +5.77 +- 0.53 pp on FROG `balanced`, +12.99 +- 1.45 on DROW `balanced`, +7.42 +- 0.54 and +4.58 +- 0.83 on Sixth-Sense's two.
+  FROG `balanced`'s seed 0 was the high draw, 84.14% against 83.75 +- 0.37%.
+  **On DROW `balanced` the range paste is neutral**: 75.77 +- 2.84% against seed 0's 75.91% without it, where on `official` it gains 3.19 pp.
+  At stage 2 it lifts the walker, 20.51 +- 4.41% against 7.64% without it, and wheelchairs read 70.83 +- 3.66% against 69.55%; any object 70.01 +- 3.02%.
+  Sixth-Sense's sub-rows read above phase 4's one seed of the earlier memory, 73.02% and 74.56%, as the full-circle memory read above it on `official`.
+  `geometry-balanced` is read on the tracker's labels inside the camera's window, so it does not compare with `balanced` or with the row.
 - **JRDB's knee-height slice, one seed** (`data-model.md` for the slice): 78.01% whole and 73.16% at stage 2, where
   JRDB's laser seed 0 reads 75.58 / 71.64%, the memory adding 4.85 pp against 3.94. A different sensor and a different
   label rule (four slice returns against six laser returns; 51,708 test labels against 52,049), so not a ranking of

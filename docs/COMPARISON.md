@@ -26,14 +26,14 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | dataset | **TAKHeLiPeD** (ours) | DROW3 | DR-SPAAM | Li2Former | LFE-PPN | LFE-Peaks | PeTra | ST-Block | Sixth-Sense's model |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 15.90 / GPU 14.67 ms | *73.9*[^pub]<br>CPU 320.93[^cut] / GPU *13.08*[^gpu] | *75.6*[^pub]<br>CPU 1195.88[^win] / GPU *13.95*[^gpu] | *pending*[^li2frog] | 69.5 (*69.2*)[^lfe]<br>CPU 2.06 / GPU *1.49*[^gpu] | 65.2 (*65.6*)[^lfe]<br>CPU 1.14 / GPU *1.76*[^gpu] | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | *pending*[^ss] |
-| - FROG `balanced` | 84.14 (1), *pending* sd<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | |
+| - FROG `balanced` | 83.75 +- 0.37 (3)<br>CPU 14.98 / GPU 13.70 ms | | | | | | | | |
 | **DROW** `official` | **76.67** +- 1.06 (5)[^paste]<br>CPU 19.37 / GPU 14.25 ms | 66.5 (*71.7*)[^drowpub]<br>*pending* speed[^dsp] | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>*pending* speed[^dsp] | *pending*[^li2drow] (*76.4*) | 22.70[^lfedrow]<br>*pending* speed[^dsp] | 17.91[^lfedrow]<br>*pending* speed[^dsp] | *later*[^later] | *later*[^later] | *pending*[^ss] |
-| - DROW `balanced` | 75.91 (1), *pending* sd<br>*pending* speed[^same] | | | | | | | | |
+| - DROW `balanced` | 75.77 +- 2.84 (3)[^balpaste]<br>*pending* speed[^same] | | | | | | | | |
 | **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | *pending*[^li2jrdb] | *pending*[^lfejrdb] | *pending*[^lfejrdb] | *later*[^later] | *later*[^later] | *pending*[^ss] |
 | - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>not timed | | | *81.4*[^knee] | | | | | |
 | **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | *pending*[^third] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
-| - Sixth-Sense `balanced` | *pending* (one seed of phase 4's memory: 73.02)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
-| - Sixth-Sense `geometry-balanced` | *pending* (one seed of phase 4's memory: 74.56, tracker labels)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
+| - Sixth-Sense `balanced` | 75.71 +- 1.04 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
+| - Sixth-Sense `geometry-balanced` | 79.16 +- 0.56 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
 
 The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical baseline with no other figure, so it has no column.
 
@@ -51,6 +51,9 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^dsp]: The third-party detectors were timed on FROG's 720 beams only. Their times on DROW's 450 and JRDB's 1,091 beams, CPU and GPU, are phase-5 work.
 [^li2drow]: The authors' network trained here under a recipe that was not theirs read 48.1%; retraining it under their published recipe is agreed for phase 5, behind a probe of its memory and time. Their paper's figure in brackets, which stays whatever the run reads.
 [^lfedrow]: LFE trained on DROW by its authors' own code as released, one seed, its result left as it is. Their test scripts' detections are scored here as `evaluate.py` scores LFE; their own matching gives the same AP within 0.7 pp. Train / test 1.55 (PPN) and 1.77 (Peaks), where the released weights hold 1.13 and 1.10 on FROG, our adopted stage 2 1.70 on DROW and DROW3's cutout 1.05 (`memory/performance-log.md`). The authors published no DROW figure.
+[^balpaste]: With the range paste, as the row above.
+    On this split the paste is neutral: seed 0 without it read 75.91%, where on `official` the paste gains 3.19 pp.
+    It does lift the walker, read at stage 2: 20.51 +- 4.41% against 7.64% at seed 0 without it (`memory/performance-log.md`).
 [^same]: The same network as the row above on the same sensor, so its speed should match the row's; it is timed all the same, since the decode's cost follows the candidates.
 [^jrdbdrow]: DROW3 at `T=1` trained here on DR-SPAAM's JRDB recipe, one seed, read on the same test labels as this project's row.
 [^jia]: Jia et al., ICRA 2021, Table II: the same 2D-laser input and the same 10 test sequences, but trained on 17 sequences where this project trains on 14, under their "3D annotation" supervision, so not directly comparable.
@@ -68,7 +71,10 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
     PeTra has never run here and ST-Block was read, not run; whether their code and weights were released is the first step.
 [^stbss]: Arreghini et al., arXiv 2607.21309, Table I: their `RS` variant, the one their FROG row uses, a mean of three seeds (their reference `-S` variant reads 52.6%).
     It was tested on 8k OptiTrack samples in their lab after training on a larger collection than the released one, and their AP integrates 28 thresholds over per-ray targets, which on the released labels caps recall near a third; so not directly comparable.
-[^sssub]: Read with phase 4's memory at one seed, before the memory trained on the full circle was adopted. `geometry-balanced`'s test is read on the camera's crop against its tracker's labels, since its test is not all OptiTrack recordings. Both are retrained under the final recipe at three seeds.
+[^sssub]: The memory trained on the full circle, three seeds of the final recipe, the stalled front laser's rows unscored.
+    `balanced` is read as the row is, on the wrapped circle against OptiTrack.
+    `geometry-balanced`'s test is not all OptiTrack recordings, so it is read inside the camera's window against the body tracker's labels, and does not compare with the row's figure.
+    Phase 4's memory, before the full-circle memory was adopted, read 73.02% and 74.56% at one seed.
 
 ## What is left to fill
 
@@ -77,7 +83,6 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| every sub-row's deviation, ours | seeds 1-2 of FROG `balanced`, each on its own stage 2; DROW `balanced` with the range paste at seeds 0-2, since seed 0's 75.91 is without it; three seeds of the full-circle memory on Sixth-Sense `balanced` (read as its row) and `geometry-balanced` (inside the camera's window, on the tracker's labels) -- one queue, `utils/queue_sub_row_seeds.py` (agreed 2026-12-14, built 2026-12-15, running since 2026-12-16 00:02) | ~15 + ~23 + ~12 h |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row and every network trained by then (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` from 2026-12-22 20:00 | ~8-10 h |
 | Sixth-Sense's model on FROG, DROW and JRDB | its authors' released training code, through a converter into their input layout (agreed 2026-12-14) | ~1 day of work, training small |
 | LFE on JRDB | its authors' code as released, on JRDB's two 2D lasers (agreed 2026-12-16) | ~half a day of work, ~2-3 h |
