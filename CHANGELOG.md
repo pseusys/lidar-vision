@@ -38,7 +38,7 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Li2Former's probe: its authors' recipe measured before it may train (2026-12-18)
+## Li2Former's probe: its authors' recipe measured before it may train; on DROW batch 16 fails at its first step (2026-12-18)
 
 *keywords: item 159, item 192, item 194, li2former_probe, probe, OfficialLi2FormerDetector, batch 16, 90% of the GPU, Reading, verdict, measure, projected_hours, eval_seconds_per_epoch, recipe_cli, train_step, frame_dataset, build_parser, weight decay*
 
@@ -70,9 +70,28 @@ The time bar is the guard's, not the probe's: the projection times 1.5 has to en
 `frame_dataset()` is the frame dataset `train_model` reads a split through.
 
 **Checks.**
-`tests/test_li2former_probe.py`'s 25 tests cover the recipe against the paper and against `train.py`'s parser, the schedule reaching 1e-6 at the last step, every bar, the projection's arithmetic, the measurement's warm-up, minima and stops, the out-of-memory reading, the command line, and that the probe saves no weights.
+`tests/test_li2former_probe.py`'s 27 tests cover the recipe against the paper and against `train.py`'s parser, the schedule reaching 1e-6 at the last step, every bar, the projection's arithmetic, the measurement's warm-up, minima and stops, the out-of-memory reading, the command line, and that the probe saves no weights.
 
-Written into `TODO.md` (row 159) and `memory/commands.md`.
+**The DROW reading: batch 16 does not fit this host.**
+Both runs ran out of memory on their first step, so no rate was measured and nothing is projected.
+The first run kept neither the allocator's message nor the host's reading, so the probe now keeps both at a step that runs out of memory (two tests).
+The second run, `results/li2former_probe_drow_b16.json`:
+
+| | reading | bar |
+| --- | --- | --- |
+| steps | 0 of 300 | -- |
+| GPU memory reserved at the failure | 10.07 of 15.92 GB | under 14.33 GB |
+| the failing request | 1.10 GiB, with 5.85 GiB of the card still free | -- |
+| least free host RAM | 5.71 GB | 2 GB |
+| least free commit | **0.48 GB**, from 5.18 GB before the launch | 1 GB |
+
+So the card was not full: a 1.10 GiB request failed with 5.85 GiB free and 27.6 MiB fragmented.
+What ran out was most likely the host's commit, which fell under the guard's bar at the same moment (`memory/gotchas.md`).
+Batch 16 therefore fails the commit bar for certain, and the GPU bar unmeasured: how far past 10 GB the whole step goes was never reached.
+Both runs then hung past `os._exit` for more than an hour, the known teardown hang, and were stopped by hand.
+The decision goes to the owner, as agreed: no smaller batch was tried.
+
+Written into `TODO.md` (row 159), `memory/commands.md` and `memory/gotchas.md` (an out-of-memory with the card half free).
 
 ---
 

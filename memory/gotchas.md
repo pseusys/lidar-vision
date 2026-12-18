@@ -140,6 +140,11 @@ Platform and environment traps that have cost real debugging time.
   access violation inside a CPU convolution once five or six networks had been built in its process; each subset
   passed alone, and the same forward passed in a fresh process.
   Read free commit (`FreeVirtualMemory` of `Win32_OperatingSystem`), not free RAM, before a torch test beside a job.
+  **A HIP out-of-memory with the card half free is most likely commit too (2026-12-18).**
+  Li2Former's probe at batch 16 failed its first step on `HIP out of memory. Tried to allocate 1.10 GiB` while the
+  same message said 5.85 GiB of the card's 15.92 GiB was free and only 27.6 MiB fragmented.
+  Free commit read 0.48 GB at that moment, from 5.18 GB before the launch, with 5.7 GB of RAM still free.
+  So read free commit beside any GPU out-of-memory before concluding the network is too big for the card.
   **The commit limit moves: the page file on S: is trimmed when idle and regrown on demand.**
   S: is a 15.6 GB partition holding only `pagefile.sys` (set to 5-15 GB) and ~2.7 GB of system folders; the page file
   read 12 GB on 2026-12-17's morning and 7.9 GB by its evening, so the limit fell from 30.6 GB to 23.7 GB and the raw
