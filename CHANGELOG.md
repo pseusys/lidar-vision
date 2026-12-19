@@ -104,6 +104,7 @@ The guard was never close: `host_free_commit_gb` adds the room the page file can
 Once Ubisoft's download had finished (owner, 09:30), the new tests ran against the scripts as they stood before this change and 24 failed, each on the missing feature, then passed against it: 257 passed and 2 skipped over the six touched test files, `--help` parsing included.
 The worktree read the datasets through a junction to main's `include/`, removed after.
 Merged into main at 19:20, once the Sixth-Sense queue had ended, with only this file in conflict; the full suite passed on the merged tree, 3,723 tests in 13 min, ruff clean.
+LFE's JRDB and Sixth-Sense graphs were exported at 19:33, each within 9.2e-05 of Keras over 64 test scans (1.4e-06 on Sixth-Sense), and the smoke ran all 100 of the session's runs at 20 frames, 19:34-19:56, every one working.
 
 ---
 
