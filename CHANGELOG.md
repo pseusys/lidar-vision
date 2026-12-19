@@ -54,13 +54,12 @@ A second trap stood behind it: the runner also counts a job done once its declar
 **The fix, on main, for the third attempt.**
 Each split is written to a `.partial` file and moved into place once whole, and `wrote` is printed once, after the last.
 The second attempt had started on the old code and meets the same end; the third loads the fix.
-Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen failing.
-Their passing run is blocked beside the queue and runs at its end.
+Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen failing, and both passed at 09:35 once Ubisoft's download had freed the host (the second's failure on the old code was not run: that code opened the file before writing a row).
 `memory/long-running-tasks.md` now names both variants beside the runner's rule.
 
 **DROW3 on Sixth-Sense died the same morning, for another reason.**
 Its first attempt trained one epoch and died at 08:06 saving its resume state: `train.py --resumable` writes beside `--out`, in `checkpoints_sixth_sense/`, which no run had made, and neither save path creates its directory.
-The directory was made by hand within the minute, so attempt 2 saved there at 08:14 and trains on; `train.py` creating `--out`'s directory is on `phase5-fill`, its test owed at the queue's end.
+The directory was made by hand within the minute, so attempt 2 saved there at 08:14 and trains on; `train.py` creating `--out`'s directory is on `phase5-fill`, its test seen failing with DROW3's own error, then passing.
 
 **The third attempt** wrote each split whole and ended with exit 0 at 07:57, in 22 minutes: train 106,400 scans (422,563 people), val 122,405 (393,820), test 50,088 (153,655) -- FROG official's split sizes as `memory/data-model.md` records them.
 
