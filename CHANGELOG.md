@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## FROG's Sixth-Sense export cut off by the queue's runner, and fixed for its third attempt (2026-12-19)
+## Sixth-Sense's cells: its network on FROG, DROW and JRDB, DROW3 and DR-SPAAM on its circle, and FROG's export fixed on the way (2026-12-19)
 
-*keywords: item 191, sixth_sense_retrain export, write_split, .partial, FINISH_MARKERS, EXIT_GRACE_SECONDS, _printed_its_last, finished(), queue_sixth_sense_cells*
+*keywords: item 191, item 194, Sixth-Sense's network on FROG, sixth_sense_retrain export, write_split, .partial, FINISH_MARKERS, EXIT_GRACE_SECONDS, _printed_its_last, finished(), queue_sixth_sense_cells*
 
 The joined queue launched at 05:10 and passed its gate at 05:43, and Sixth-Sense's network had DROW and JRDB written in their layout by 06:16 (exit 0 each).
 FROG's export ended at 07:02 with exit 1 and no traceback.
@@ -65,7 +65,10 @@ DR-SPAAM followed into the same directory, 10:09-15:15 (exit 0): 40 epochs in 5 
 DR-SPAAM windowed on the same rows: 77.41% (18:44, 1 h 25 min at 1.36 frames a second on the CPU); **its cell, the streaming form as on the other rows: 78.16%** (19:00, 16 min at 8.25 frames a second); `train.py` creating `--out`'s directory is on `phase5-fill`, its test seen failing with DROW3's own error, then passing.
 
 **Sixth-Sense's network on DROW: 11.77% person AP** over DROW test's 2,428 annotated frames and 1,976 people (`results/sixth_sense_model_drow_test.json`, 19:01): precision 13.3% and recall 41.7% at its peak-F1 point, 2.22 false positives a frame. Low, in the range LFE's own retrains reach on DROW (22.70 and 17.91), and left as it is; trained on DROW 15:15-15:22, their 10 epochs on 17,665 training and 3,919 val rows.
-**On JRDB: 29.11%** over its 6,915 test frames and 52,049 people the lasers see (19:03): precision 17.6% and recall 58.0% at peak F1, 20.4 false positives a frame -- between LFE's two heads there (43.70 and 5.45).
+**On JRDB: 29.11%** over its 6,915 test frames and 52,049 people the lasers see (19:03): precision 17.6% and recall 58.0% at peak F1, 20.4 false positives a frame -- between LFE's two heads there (43.70 and 5.45).
+**On FROG: 62.52%** over its 50,088 test frames and 153,655 people (`results/sixth_sense_model_frog_test.json`, 19:06): precision 36.5% and recall 81.3% at peak F1, 4.34 false positives a frame -- below its released weights' 71.68 on its own recording, and the network's best of the three.
+Their 10 epochs took 7 minutes on DROW (17,665 training and 3,919 val rows, 15:15-15:22), 8 on JRDB (17,557 and 3,401) and 1 h 33 min on FROG (106,400 and 122,405, 15:30-17:03); their script logs its losses to TensorBoard alone, off here, so the test read is the first figure any of the three gave.
+All three cells sit in `docs/COMPARISON.md` and `memory/performance-log.md`; their speed waits for the CPU session.
 
 **The third attempt** wrote each split whole and ended with exit 0 at 07:57, in 22 minutes: train 106,400 scans (422,563 people), val 122,405 (393,820), test 50,088 (153,655) -- FROG official's split sizes as `memory/data-model.md` records them.
 

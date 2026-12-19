@@ -533,6 +533,39 @@ Scored as every JRDB cell is, DR-SPAAM's way, against the labels the laser sees 
 - The export is not where PPN failed: the same files and the same scorer give the segmentation head 43.70%.
 - Their code as released, one seed, its result left as it is.
 
+#### Sixth-Sense's network on FROG, DROW and JRDB (2026-12-19)
+
+Their `train.py` as released, one seed, their 10 epochs, on each dataset's official splits written in their layout: the last 30 scans moved into the current pose and binned onto 360 rays, 10 m at most, no orientation term.
+Scored at 0.5 m against each dataset's own test labels, their peak suppression at its lowest threshold.
+
+| test split | AP at 0.5 m | precision / recall at peak F1 | false positives a frame | training |
+| --- | ---: | ---: | ---: | --- |
+| FROG, 50,088 frames, 153,655 people | **62.52%** | 36.5% / 81.3% | 4.34 | 1 h 33 min |
+| JRDB, 6,915 frames, 52,049 people | **29.11%** | 17.6% / 58.0% | 20.4 | 7 min |
+| DROW, 2,428 frames, 1,976 people | **11.77%** | 13.3% / 41.7% | 2.22 | 7.5 min |
+
+- **It sits in LFE's band, not the cutout detectors'**: 22.70 / 17.91 for LFE on DROW, 43.70 / 5.45 on JRDB, 69.5 / 65.2 for LFE's released graphs on FROG.
+  Both are whole-scan designs read at a coarser grid than the laser's own beams.
+- **False positives dominate**, 20 a frame on JRDB at its lowest threshold.
+- The released model reads 71.68% on its own dataset's circle; the drop elsewhere is the recipe on another laser, one seed, left as it is.
+- Its network is 138 KB of weights; its CPU time on each of these datasets is the speed session's.
+
+#### The third parties trained on Sixth-Sense's camera crop (2026-12-19)
+
+Each trained on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as the row is: the test recording's full circle against OptiTrack, the stalled rows unscored, 6,934 frames.
+
+| Sixth-Sense test, full circle | AP at 0.5 m | training | val AP on the crop |
+| --- | ---: | --- | ---: |
+| DR-SPAAM, streaming | **78.16%** (77.41% windowed) | 40 epochs, 5 h 4 min | 88.0% |
+| DROW3 `T=1` | **77.54%** | 40 epochs, 2 h 0 min | 87.1% |
+| TAKHeLiPeD, three seeds, trained on the circle | 74.50% +- 4.11 | | |
+| Sixth-Sense's released model | 71.68% | | |
+
+- **The one row where TAKHeLiPeD does not lead**: both cutout detectors read 3-4 points above its mean, one seed against three, its seeds 4.11 apart.
+  They learnt on the crop and are read round the circle, where TAKHeLiPeD trained on the circle itself.
+  The gap is to be split part by part against DR-SPAAM, by range, crowding and inside against outside the crop, before the write-up says what it means.
+- LFE's two heads, trained on a 66-ray crop, are the queue's last jobs.
+
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
 **2026-11-03.** Their own network, trained here because no weights exist to score, against
