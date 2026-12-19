@@ -31,7 +31,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | - DROW `balanced` | 75.77 +- 2.84 (3)[^balpaste]<br>*pending* speed[^same] | | | | | | | | |
 | **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | *pending*[^li2jrdb] | 5.45[^lfejrdb]<br>*pending* speed[^dsp] | 43.70[^lfejrdb]<br>*pending* speed[^dsp] | *later*[^later] | *later*[^later] | 29.11 (1)[^ssother]<br>*pending* speed[^dsp] |
 | - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>not timed | | | *81.4*[^knee] | | | | | |
-| **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | 77.54 (1)[^thirdss]<br>*pending* speed[^dsp] | 78.16 (1)[^thirdss]<br>*pending* speed[^dsp] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
+| **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | 77.54 (1)[^thirdss]<br>*pending* speed[^dsp] | 78.16 (1)[^thirdss]<br>*pending* speed[^dsp] | *pending*[^third] | 42.54 (1)[^lfess]<br>*pending* speed[^dsp] | 78.33 (1)[^lfess]<br>*pending* speed[^dsp] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
 | - Sixth-Sense `balanced` | 75.71 +- 1.04 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
 | - Sixth-Sense `geometry-balanced` | 79.16 +- 0.56 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
 
@@ -61,8 +61,9 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^ssrow]: The memory trained on the full circle, scored on the wrapped circle against OptiTrack, with the stalled front laser's rows left unscored (`memory/interpreting-evaluation.md`). Speed is phase 4's network on the same input.
 [^ssmodel]: The authors' released model scored here on the same view, rows and labels.
     In brackets the same network's figure in its authors' 2026 paper (Arreghini et al., arXiv 2607.21309, Table I, "Baseline"), on their own test and AP, as the footnote to ST-Block's cell describes.
-[^third]: To be trained here on `official`'s 64-ray camera crop by each model's own DROW recipe, one seed, and read as this row is: on the wrapped full circle against OptiTrack, the stalled rows unscored.
+[^third]: Li2Former, to be trained here after its re-probe on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as this row is: on the wrapped full circle against OptiTrack, the stalled rows unscored.
 [^thirdss]: Trained here on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as this row is: the full circle against OptiTrack, the stalled rows unscored, 6,934 test frames. It learnt on the crop and is read round the circle, where TAKHeLiPeD trained on the circle itself; one seed against three. DR-SPAAM in its streaming form, as on the other rows (77.41% windowed).
+[^lfess]: LFE trained here by its authors' code as released, one seed, on `official`'s camera crop widened to 66 rays (their pools take a multiple of 6), and read as this row is: the full circle against OptiTrack, the stalled rows unscored, 6,934 test frames. The Peaks head stopped early at epoch 24 and kept epoch 4; PPN stopped at 52 and kept 32. As on JRDB, PPN falls far below Peaks off FROG: 9.38 false positives a frame at its peak F1 against Peaks' 1.97.
     LFE on the crop widened to 66 rays, one more ray of the same scan each side, since its network's pools take a multiple of 6 (owner, 2026-12-18); its network reads the 360-ray circle at any width.
     Li2Former only if its probe shows the run fits; otherwise an honest skip.
 
@@ -89,7 +90,7 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 | cells | the work | estimate |
 | --- | --- | ---: |
 | every speed cell, ours and the third parties' | the one matched session at the end of phase 5, CPU and GPU, every row and sub-row and every network trained by then (`memory/interpreting-evaluation.md`), run by `utils/speed_session.py` from 2026-12-22 20:00 | ~8-10 h |
-| LFE and Li2Former on Sixth-Sense | each model trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16); LFE on a 66-ray crop, the last jobs of `utils/queue_sixth_sense_cells.py`, running since 2026-12-19; Li2Former by its probe | ~2 h and Li2Former's |
+| Li2Former on Sixth-Sense | trained on the camera's crop by its own DROW recipe and read as the row is (agreed 2026-12-16), after its re-probe | Li2Former's |
 | Li2Former on DROW, JRDB, Sixth-Sense and FROG | its published recipe, DROW first as the check that the network here reproduces the paper, each dataset behind a probe: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and the run must fit before the hard stop; otherwise an honest skip; DROW's authors' figure stays whatever its run reads | by probe |
 | DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame; ranked last, since their 73.9% fills the cell | ~8 h |
 | PeTra and ST-Block on every row they lack; DR-SPAAM retrained on JRDB | after the move: PeTra's and ST-Block's code checked first; DR-SPAAM on its own JRDB recipe, beside its authors' 84.9% | not measured; DR-SPAAM ~20-40 h |

@@ -552,19 +552,23 @@ Scored at 0.5 m against each dataset's own test labels, their peak suppression a
 
 #### The third parties trained on Sixth-Sense's camera crop (2026-12-19)
 
-Each trained on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as the row is: the test recording's full circle against OptiTrack, the stalled rows unscored, 6,934 frames.
+Each trained on `official`'s 64-ray camera crop (LFE's 66, its pools taking a multiple of 6) by its own DROW recipe, one seed, and read as the row is: the test recording's full circle against OptiTrack, the stalled rows unscored, 6,934 frames.
 
 | Sixth-Sense test, full circle | AP at 0.5 m | training | val AP on the crop |
 | --- | ---: | --- | ---: |
+| LFE-Peaks, on a 66-ray crop | **78.33%** | early stop at epoch 24, epoch 4 kept, 7 min | pr-auc 0.747, their measure |
 | DR-SPAAM, streaming | **78.16%** (77.41% windowed) | 40 epochs, 5 h 4 min | 88.0% |
 | DROW3 `T=1` | **77.54%** | 40 epochs, 2 h 0 min | 87.1% |
 | TAKHeLiPeD, three seeds, trained on the circle | 74.50% +- 4.11 | | |
 | Sixth-Sense's released model | 71.68% | | |
+| LFE-PPN, on a 66-ray crop | 42.54% | early stop at epoch 52, epoch 32 kept, 5 min | |
 
-- **The one row where TAKHeLiPeD does not lead**: both cutout detectors read 3-4 points above its mean, one seed against three, its seeds 4.11 apart.
+- **The one row where TAKHeLiPeD does not lead**: three third parties read 3-4 points above its mean, one seed against three, its seeds 4.11 apart.
   They learnt on the crop and are read round the circle, where TAKHeLiPeD trained on the circle itself.
   The gap is to be split part by part against DR-SPAAM, by range, crowding and inside against outside the crop, before the write-up says what it means.
-- LFE's two heads, trained on a 66-ray crop, are the queue's last jobs.
+- LFE-Peaks leads at 53.3% precision and 92.9% recall at its peak F1, 1.97 false positives a frame.
+  Its PPN head falls to 42.54% at 9.38 false positives a frame, the split JRDB showed (43.70 against 5.45).
+- Li2Former, the row's last cell, waits on its re-probe.
 
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
