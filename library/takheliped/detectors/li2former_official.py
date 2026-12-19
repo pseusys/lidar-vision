@@ -43,11 +43,13 @@ Input / output
   votes       : (B*N, 2)             (dx, dy) offsets in window space, same convention as ours
 """
 
+from contextlib import contextmanager
 from typing import Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
+from torch.utils.checkpoint import checkpoint
 
 # Transcribed from their `src/pedestrian_tracker/scripts/cfgs/ros_li2former.yaml`, which is the only
 # configuration they publish -- the repository is their ROS deployment and carries no training code,
@@ -113,6 +115,47 @@ LI2FORMER_CUTOUT_KWARGS = {
 }
 
 
+@contextmanager
+def _statistics_kept(module: nn.Module):
+    """Every BatchNorm in `module` left with the running statistics it had, whatever runs inside: a recomputation runs
+    each one in training mode again on the batch it has already counted."""
+    kept = [(norm, [buffer.clone() for buffer in norm.buffers()])
+            for norm in module.modules() if isinstance(norm, nn.modules.batchnorm._BatchNorm)]
+    try:
+        yield
+    finally:
+        with torch.no_grad():
+            for norm, buffers in kept:
+                for buffer, value in zip(norm.buffers(), buffers):
+                    buffer.copy_(value)
+
+
+def _recomputed(module: nn.Module) -> None:
+    """`module`'s activations dropped after its training forward and recomputed in the backward pass, in place: its
+    forward is replaced on the instance, so nothing is wrapped and its checkpoint keys are unchanged.
+
+    The recomputation draws the forward's dropout masks again (`checkpoint` restores the random state) and its
+    BatchNorms leave the running statistics as the forward left them, so the step is the one it would have been.
+    Evaluation, and any forward without gradients, runs as before."""
+    forward = module.forward
+
+    def run(*args, **kwargs):
+        if not (module.training and torch.is_grad_enabled()):
+            return forward(*args, **kwargs)
+        ran = []
+
+        def again(*inputs, **named):
+            if not ran:
+                ran.append(True)
+                return forward(*inputs, **named)
+            with _statistics_kept(module):
+                return forward(*inputs, **named)
+
+        return checkpoint(again, *args, use_reentrant=False, **kwargs)
+
+    module.forward = run
+
+
 def _upstream():
     """Their package, imported on construction rather than on import.
 
@@ -168,6 +211,25 @@ class OfficialLi2FormerDetector(nn.Module):
         # The encoding is a registered buffer, so every checkpoint carries a copy, and those written before the cap
         # was raised hold 720 rows.  It is closed-form in the position, so the model's own stands in for the saved one.
         self._register_load_state_dict_pre_hook(self._own_position_encoding)
+        self.recomputes_activations = False
+
+    def recompute_activations(self) -> None:
+        """Store only the inputs of the backbone's conv blocks, of each block's conv layers and of each encoder layer for
+        the backward pass, and recompute the rest there: the same gradients for one more forward of each.
+
+        Their batch of 16 stored more than one process can hold on this GPU (2026-12-18): 36,000 cutouts a step on
+        DROW, every conv layer's output and its BatchNorm's 1.1 GiB each. The conv layers are recomputed inside their
+        blocks as well as the blocks themselves, since one block recomputed whole still holds most of them at once."""
+        backbone = self.net.backbone
+        for block in (backbone.conv_block_1, backbone.conv_block_2, backbone.conv_block_3):
+            for layer in block.conv_block:
+                _recomputed(layer)
+            _recomputed(block)
+        _recomputed(backbone.mlp)
+        for encoder in (self.net.s_encoder, self.net.t_encoder):
+            for layer in encoder.layers:
+                _recomputed(layer)
+        self.recomputes_activations = True
 
     def _own_position_encoding(self, state_dict, prefix, *_) -> None:
         key = prefix + "net.pe_sine.pe"

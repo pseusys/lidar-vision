@@ -367,6 +367,8 @@ def _build_model(args):
       --n-spatial-stages   spatial inception stages 1–4 (SpaceTimeCNN; default 3)
     """
     det = args.detector
+    if getattr(args, "recompute_activations", False) and det != "li2former_official":
+        raise ValueError(f"'{det}' cannot recompute its activations; only li2former_official does")
     dr  = getattr(args, "dropout",           0.5)
     ch  = getattr(args, "channels",          96)
     nss = getattr(args, "n_spatial_stages",  3)
@@ -382,7 +384,10 @@ def _build_model(args):
     if det == "li2former_official":
         # No hyperparameters: it is built from the authors' published configuration verbatim, and
         # --dropout/--time-frame would silently make it a different model.
-        return OfficialLi2FormerDetector()
+        net = OfficialLi2FormerDetector()
+        if getattr(args, "recompute_activations", False):
+            net.recompute_activations()
+        return net
     hd  = getattr(args, "head", "drow")
     if det == "spacetime_cnn":
         return SpaceTimeCNNDetector(n_time=tf, channels=ch,
@@ -1897,6 +1902,7 @@ def _default_args(**overrides) -> SimpleNamespace:
         subsample=1.0,
         batch_size=4,
         frame_cache=True,
+        recompute_activations=False,
         # full-scan architecture hyperparams
         channels=96,
         n_spatial_stages=3,
@@ -2518,6 +2524,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--batch-size",  type=int,   default=4,
                         help="Frames per optimizer step; effective beam batch = "
                              "batch_size x N_beams (default: 4)")
+    parser.add_argument("--recompute-activations", action="store_true",
+                        help="li2former_official only: keep only some layers' inputs for the backward pass and "
+                             "recompute the rest there -- the same gradients and running statistics in less GPU "
+                             "memory, for one more forward of each layer (its authors' batch of 16)")
     parser.add_argument("--no-frame-cache", dest="frame_cache",
                         action="store_false",
                         help="Recompute frame preprocessing on every access instead "

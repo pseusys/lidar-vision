@@ -5,11 +5,16 @@ The recipe is the paper's (Yang et al. 2024, Section IV-A3): Adam at batch 16 fo
 1e-4 decayed exponentially after every iteration to 1e-6. The steps are train.py's own (`train_step`), on the
 frames train.py would read (`frame_dataset`), so the rate and the memory are the training run's.
 
-It measures the GPU's peak memory against the card's, the least free host RAM and commit seen, the seconds an
-iteration takes once ROCm has compiled its kernels, and the seconds an epoch's evaluation takes, and projects the
-hours of the whole 40-epoch run. The verdict applies the bars agreed with the owner (2026-12-14): the peak under 90%
-of the GPU's memory with 2 GB of host RAM left free -- and free commit above the resource guard's 1 GB, which would
-otherwise stop the run. A smaller batch is never substituted: a batch that fails goes to the owner as measured.
+The network recomputes its activations in the backward pass instead of storing them (`--recompute-activations`,
+owner, 2026-12-18): stored, batch 16 passed what one process can hold on this GPU at its first step; recomputed, the
+gradients and running statistics are the same, for one more forward of each layer.
+
+It measures this process's peak GPU memory, the least free host RAM and commit seen, the seconds an iteration takes
+once ROCm has compiled its kernels, and the seconds an epoch's evaluation takes, and projects the hours of the whole
+40-epoch run. The verdict applies the bars agreed with the owner (2026-12-14): the peak under 90% of the GPU's memory
+-- one process's ~10.75 GiB, not the card's 15.92 (2026-12-18, `memory/gotchas.md`) -- with 2 GB of host RAM left
+free, and free commit above the resource guard's 1 GB, which would otherwise stop the run. A smaller batch is never
+substituted: a batch that fails goes to the owner as measured.
 
 The probe stops at once if host RAM or commit falls under its bar, and reports running out of GPU memory as a
 reading rather than a crash. It writes one JSON reading to results/ and no weights.
@@ -40,6 +45,7 @@ RECIPE = dict(detector="li2former_official", batch_size=16, epochs=40, lr=1e-4, 
               lr_schedule="exponential", weight_decay=0.0, time_frame=5, frame_cache=False)
 
 GPU_SHARE = 0.9            # the peak under 90% of the card's memory (owner, 2026-12-14)
+PROCESS_CEILING_GB = 10.75  # what one process can hold on this card, whatever it reports free (memory/gotchas.md)
 MIN_FREE_RAM_GB = 2.0      # with 2 GB of host RAM left free (owner, 2026-12-14)
 MIN_FREE_COMMIT_GB = 1.0   # and above the guard's commit bar, or the guard stops the run (owner, 2026-12-17)
 
@@ -49,7 +55,12 @@ def recipe_cli() -> tuple:
     return ("--detector", RECIPE["detector"], "--batch-size", str(RECIPE["batch_size"]),
             "--epochs", str(RECIPE["epochs"]), "--lr", f"{RECIPE['lr']:g}", "--min-lr", f"{RECIPE['min_lr']:g}",
             "--lr-schedule", RECIPE["lr_schedule"], "--weight-decay", f"{RECIPE['weight_decay']:g}",
-            "--time-frame", str(RECIPE["time_frame"]), "--no-frame-cache")
+            "--time-frame", str(RECIPE["time_frame"]), "--no-frame-cache", "--recompute-activations")
+
+
+def gpu_budget_gb(card_gb: float) -> float:
+    """The memory the run can have: one process's share of the card, the bar's 100%."""
+    return min(card_gb, PROCESS_CEILING_GB)
 
 
 def reading_path(dataset: str, batch_size: int) -> Path:
@@ -71,7 +82,8 @@ def verdict(reading: Reading) -> list:
     """Every agreed bar the reading fails; empty when the recipe fits."""
     failures = [reading.stopped] if reading.stopped else []
     if reading.peak_gpu_gb > GPU_SHARE * reading.gpu_total_gb:
-        failures.append(f"GPU peak {reading.peak_gpu_gb:.2f} GB, over 90% of the card's {reading.gpu_total_gb:.2f} GB")
+        failures.append(f"GPU peak {reading.peak_gpu_gb:.2f} GB, over 90% of the {reading.gpu_total_gb:.2f} GB "
+                        f"one process can hold")
     if reading.min_free_ram_gb < MIN_FREE_RAM_GB:
         failures.append(f"host RAM fell to {reading.min_free_ram_gb:.2f} GB free, under {MIN_FREE_RAM_GB:g} GB")
     if reading.min_free_commit_gb < MIN_FREE_COMMIT_GB:
@@ -148,7 +160,7 @@ def run(dataset: str, batch_size: int, steps: int, warmup: int, eval_frames: int
     device, using_dml = train.detect_device()
     if using_dml or not str(device).startswith("cuda"):
         raise SystemExit(f"the probe measures the ROCm GPU, and the device here is {device}")
-    args = train._default_args(**{**RECIPE, "batch_size": batch_size}, dataset=dataset)
+    args = train._default_args(**{**RECIPE, "batch_size": batch_size}, recompute_activations=True, dataset=dataset)
     train_ds, val_ds, cfg = train._setup_datasets(args)
     net = train._build_model(args).to(device)
     optimizer = train._make_optimizer(net.parameters(), lr=args.lr, weight_decay=args.weight_decay, using_dml=False,
@@ -158,8 +170,8 @@ def run(dataset: str, batch_size: int, steps: int, warmup: int, eval_frames: int
     schedule, _ = train.lr_scheduler(optimizer, args.lr_schedule, args.epochs, per_epoch, args.lr, args.min_lr)
     batches = _endless(DataLoader(train_frames, batch_size=batch_size, shuffle=True, num_workers=0))
     loss = dict(class_balance=args.class_balance, vote_loss=args.vote_loss)
-    total_gb = torch.cuda.get_device_properties(0).total_memory / 2**30
-    device_peak = [0.0]   # the whole card's use, the desktop's included, which a real run contends with as well
+    total_gb = gpu_budget_gb(torch.cuda.get_device_properties(0).total_memory / 2**30)
+    device_peak = [0.0]   # the whole card's use, the desktop's included, reported beside the process's own
 
     def card_in_use() -> float:
         free, total = torch.cuda.mem_get_info()
@@ -167,7 +179,8 @@ def run(dataset: str, batch_size: int, steps: int, warmup: int, eval_frames: int
         return device_peak[0]
 
     def peak() -> float:
-        return max(card_in_use(), torch.cuda.max_memory_reserved() / 2**30)
+        card_in_use()
+        return torch.cuda.max_memory_reserved() / 2**30
 
     def step() -> None:
         train.train_step(net, next(batches), optimizer, device, args.vote_weight, **loss)
@@ -214,7 +227,8 @@ def run(dataset: str, batch_size: int, steps: int, warmup: int, eval_frames: int
                           projected_hours=projected_hours(reading.seconds_per_step, per_epoch, args.epochs,
                                                           each_epoch, final))
     failures = verdict(reading)
-    return dict(dataset=dataset, recipe={**RECIPE, "batch_size": batch_size}, train_frames=len(train_frames),
+    return dict(dataset=dataset, recipe={**RECIPE, "batch_size": batch_size}, recompute_activations=True,
+                card_peak_gb=device_peak[0], train_frames=len(train_frames),
                 steps_per_epoch=per_epoch, warmup=warmup, **dataclasses.asdict(reading), **evaluation,
                 failures=failures, fits=not failures)
 
