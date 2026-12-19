@@ -58,6 +58,8 @@ Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen fail
 Their passing run is blocked beside the queue and runs at its end.
 `memory/long-running-tasks.md` now names both variants beside the runner's rule.
 
+**The third attempt** wrote each split whole and ended with exit 0 at 07:57, in 22 minutes: train 106,400 scans (422,563 people), val 122,405 (393,820), test 50,088 (153,655) -- FROG official's split sizes as `memory/data-model.md` records them.
+
 ---
 
 ## LFE on Sixth-Sense's crop widened to 66 rays, and Sixth-Sense's cells joined into one queue, not launched (2026-12-18)
