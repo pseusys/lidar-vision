@@ -57,8 +57,9 @@ JRDB gains LFE's two heads, on the widened 1,092-beam grid their test is written
 
 **Not yet run.**
 The tests were committed first and have not run: free commit stood at about 3 GB beside the queue's 4 GB export.
-A run of the torch-free half reached 2.67 GB in one pytest process and pushed free commit to 0.9 GB, under the queue guard's 1 GB bar; it was stopped within the minute and the queue went on.
-They run at a light phase or at the queue's end, and the branch merges after.
+A run of the torch-free half reached 2.67 GB in one pytest process and pushed the raw free commit to 0.9 GB; it was stopped within the minute.
+The guard was never close: `host_free_commit_gb` adds the room the page file can still grow into, about 7 GB on S:.
+They run at the queue's end, and the branch merges after.
 
 ---
 
