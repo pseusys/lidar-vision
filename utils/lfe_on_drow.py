@@ -24,9 +24,15 @@ pools take (owner, 2026-12-18) -- and test reads the test recording's full 360-r
 laser's rows unscored, as every cell of that row is read. Their network takes any width, so the model trained on the
 one reads the other; each split is written on its own grid and scored on it (`Layout.of`).
 
+`sixth-sense-window` trains on the whole circle the way TAKHeLiPeD's memory does (owner, 2026-12-19): training and val
+are the 360 rays in the camera's frame with the 66-ray crop's labels, turned three rays further so that crop -- rays
+144-209 as written -- lies on whole sectors of their 6-ray grid, 24 to 34, and their loss keeps to it
+(`lfe_upstream.py --window`, `lfe_window.py`); test is the same circle the crop-trained model is read on.
+
     python lfe_on_drow.py export                     # drow_train_val.h5, drow_train.h5, drow_test.h5
     python lfe_on_drow.py export --dataset jrdb      # jrdb_train_val.h5, jrdb_train.h5, jrdb_test.h5
     python lfe_on_drow.py export --dataset sixth-sense
+    python lfe_on_drow.py export --dataset sixth-sense-window
     python lfe_on_drow.py score DETECTIONS.npz --split test --json ../results/lfe_drow_seg_test.json
 """
 import argparse
@@ -38,9 +44,10 @@ from typing import Optional, Sequence, Tuple
 import h5py
 import numpy as np
 
-from lfe_upstream import DROW_DATA, JRDB_DATA, JRDB_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA
+from lfe_upstream import (DROW_DATA, JRDB_DATA, JRDB_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA,
+                          SIXTH_SENSE_TURN, SIXTH_SENSE_WINDOW)
 from takheliped.datasets.jrdb_dataset import jrdb_laser_angles
-from takheliped.datasets.sixth_sense_dataset import SixthSense_Dataset, circle_angles, crop_angles
+from takheliped.datasets.sixth_sense_dataset import N_RAYS, SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.utils.drow_utils import laser_angles
 from train_takheliped import (DROW, JRDB, MATCH_RADIUS_M, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, DatasetSpec, load_frames,
                               score_detections)
@@ -58,7 +65,9 @@ SHIFT = float(LFE_ANGLES[0] - np.float64(laser_angles(450)[0]))
 class Layout:
     """A dataset as their `DataLoader` reads it: this project's beam bearings, the width written -- more than the scan's
     on a closed circle, the extra beams wrapped from its start -- their constants for it, and the partition its splits
-    are read from. `test` is the test split's own layout where it is read on another scan than training's."""
+    are read from. `test` is the test split's own layout where it is read on another scan than training's. `turn`
+    writes a closed circle that many beams on, written beam `j` being the scan's `j + turn` and `ours` its bearing; and
+    `window`, (first, count), the written beams the labels cover, to which training keeps its loss."""
     name: str
     ours: np.ndarray
     width: int
@@ -70,6 +79,8 @@ class Layout:
     spec: DatasetSpec
     partition: str = "official"
     test: Optional["Layout"] = None
+    turn: int = 0
+    window: Optional[Tuple[int, int]] = None
 
     def of(self, split: str) -> "Layout":
         """The layout `split` is written and scored on."""
@@ -85,6 +96,12 @@ class Layout:
         return scans if extra == 0 else np.concatenate([scans, scans[:, 1:1 + extra]], axis=1)
 
 
+def _sixth_sense_circle_labelled_as_crop(split: str, missing_return_m: Optional[float], mode: str):
+    """Sixth-Sense's whole circle in the camera's frame, with the labels of LFE's 66-ray crop."""
+    return SixthSense_Dataset(split=split, partition=mode, view="crop", crop_rays=N_RAYS,
+                              label_rays=SIXTH_SENSE_CROP_SCAN[0], verbose=False)
+
+
 def _sixth_sense_crop(split: str, missing_return_m: Optional[float], mode: str):
     """Sixth-Sense's camera crop at LFE's width, `SIXTH_SENSE_CROP_SCAN`'s 66 rays."""
     return SixthSense_Dataset(split=split, partition=mode, view="crop", crop_rays=SIXTH_SENSE_CROP_SCAN[0], verbose=False)
@@ -98,13 +115,19 @@ def _layout(name: str, ours: np.ndarray, scan: tuple, data: Path, spec: DatasetS
 
 SIXTH_SENSE_LFE_CROP = replace(SIXTH_SENSE, name="sixth-sense-lfe-crop", source_beams=SIXTH_SENSE_CROP_SCAN[0],
                                fov_deg=float(SIXTH_SENSE_CROP_SCAN[3]), loader=_sixth_sense_crop)
+SIXTH_SENSE_LFE_WINDOW = replace(SIXTH_SENSE, name="sixth-sense-lfe-window", source_beams=N_RAYS, fov_deg=360.0,
+                                 loader=_sixth_sense_circle_labelled_as_crop)
+_SIXTH_SENSE_TEST = _layout("sixth-sense", circle_angles(), SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, SIXTH_SENSE_CIRCLE,
+                            partition="official-stall-unscored")
 LAYOUTS = {"drow": Layout("drow", laser_angles(450).astype(np.float64), 450, SCAN_NEAR_M, SCAN_FAR_M, float(SCAN_FOV),
                           PERSON_RADIUS_M, DROW_DATA, DROW),
            "jrdb": _layout("jrdb", jrdb_laser_angles(), JRDB_SCAN, JRDB_DATA, JRDB),
            "sixth-sense": _layout("sixth-sense", crop_angles(SIXTH_SENSE_CROP_SCAN[0]), SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_DATA,
-                                  SIXTH_SENSE_LFE_CROP,
-                                  test=_layout("sixth-sense", circle_angles(), SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA,
-                                               SIXTH_SENSE_CIRCLE, partition="official-stall-unscored"))}
+                                  SIXTH_SENSE_LFE_CROP, test=_SIXTH_SENSE_TEST),
+           "sixth-sense-window": _layout("sixth-sense-window",
+                                         crop_angles(N_RAYS) + np.radians(float(SIXTH_SENSE_TURN)),
+                                         SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, SIXTH_SENSE_LFE_WINDOW,
+                                         test=_SIXTH_SENSE_TEST, turn=SIXTH_SENSE_TURN, window=SIXTH_SENSE_WINDOW)}
 
 #: One split as `write_h5` takes it: every scan `[F, 450]`, its time `[F]`, the annotated scans' indices, their
 #: people as (range, bearing) in this project's frame, and the value written to their `split` field (0 train, 1 val).
@@ -141,7 +164,7 @@ def write_h5(path: Path, parts: Sequence[Part], layout: Layout = LAYOUTS["drow"]
     scans, times, rows, split = [], [], [], []
     for part_scans, part_times, annotated, people, split_id in parts:
         annotated = np.asarray(annotated, np.int64)
-        scans.append(layout.widen(np.asarray(part_scans, np.float32)[annotated]))
+        scans.append(layout.widen(np.roll(np.asarray(part_scans, np.float32)[annotated], -layout.turn, axis=1)))
         times.append(np.asarray(part_times, np.float64)[annotated])
         rows.extend(circles(p, layout) for p in people)
         split.append(np.full(len(annotated), split_id, np.uint8))

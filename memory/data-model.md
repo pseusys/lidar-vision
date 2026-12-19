@@ -452,6 +452,9 @@ only, the test read twice.
   turned into it. The pose's yaw turns by the crop's bearing, so stage 3's room frame follows the head.
   `crop_rays` widens it in the same frame (2026-12-18): LFE reads 66, one ray more each side, since its network's pools
   take a multiple of 6; every other model reads the 64.
+  `crop_rays=360` is the whole circle in that frame, ray `j` at `crop_angles(360)[j]` = (j - 179.5) deg, the 64-ray crop
+  its rays 148..211; `label_rays` then keeps only the labels a narrower crop would keep (2026-12-19), the way the
+  cutout detectors and LFE train on the `window` view below.
 - **`circle` view, test only**: all 360 rays against OptiTrack, the scope of the authors' figures. Train and val
   are refused: outside the camera nothing is labelled.
 - **`window` view, every split** (2026-12-04): all 360 rays as input, the crop's labels -- kept by the crop's own rule --
@@ -484,6 +487,15 @@ only, the test read twice.
   `--frog-mode` naming the partition (2026-12-18). Their windows of `T` scans are the rows' own fused scans, turned by
   the odometry's rotation in the cutout as DROW's are, not the motion-compensated history. On the circle a cutout at
   the seam is padded as at any scan's edge (the nearest beam, then 29.99 m), not wrapped round it.
+- **`train.py --dataset sixth-sense-window`** (2026-12-19) trains them the way stage 3 trains on the `window` view: the
+  circle in the camera's frame (`crop_rays=360, label_rays=64`), and only the window's 64 beams cut out and scored,
+  plus the margin a network's attention reaches (`attention_reach`: DR-SPAAM's 45 beams either side over ten scans,
+  DROW3's none), its labels `OUTSIDE_LOSS` so neither loss term reads them.
+  Every cutout and every scan of a history comes from the circle, so a pan of the head no longer turns the crop under
+  the history.
+  `evaluate.py` reads the circle as before.
+  LFE trains on the same circle turned three rays onto its 6-ray sectors, its loss masked to the 66-ray window, rays
+  144..209 (`lfe_on_drow.py export --dataset sixth-sense-window`, `lfe_upstream.py --window`).
 - **Two partitions** (`partition=`, `--frog-mode`): `official`, the released model's split, and **`balanced`** (owner,
   2026-12-04), which removes official's one flaw: its val, `break_area_2025_01_21-17_35_52`, is the session of a
   training recording made 18 minutes earlier in the same room, so model selection and calibration were tuned on a

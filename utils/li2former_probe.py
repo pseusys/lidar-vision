@@ -31,7 +31,9 @@ from typing import Callable, Optional
 from run_queue import REPO
 
 RESULTS = REPO / "results"
-DATASETS = ("drow", "frog", "jrdb", "sixth-sense")
+#: train.py's, so a probe can be asked for wherever a run could be; on `sixth-sense-window` Li2Former's own cutout, which
+#: takes the whole scan, refuses the window's beams until it is given the circle with the loss in the window.
+DATASETS = ("drow", "frog", "jrdb", "sixth-sense", "sixth-sense-window")
 
 #: The authors' recipe. The paper names Adam and no weight decay, so Adam's own default, none, is theirs.
 RECIPE = dict(detector="li2former_official", batch_size=16, epochs=40, lr=1e-4, min_lr=1e-6,

@@ -659,6 +659,13 @@ python queue_sixth_sense_cells.py --list
 # stop. Unmeasured until the first epochs: ~4 h and ~12 h of training, ~5 h of reading on the CPU, ~3.5 h for LFE.
 python queue_sixth_sense_third_party.py --list
 python lfe_on_drow.py export --dataset sixth-sense    # sixth-sense_train_val.h5 and _train.h5 at 66 rays, _test.h5 at 360
+# The same three trained the way TAKHeLiPeD's memory is (the cells since 2026-12-19): DROW3 and DR-SPAAM on
+# train.py --dataset sixth-sense-window -- the window's 64 beams cut from the circle, DR-SPAAM 45 more either side for
+# its attention, outside the loss -- and LFE on the circle with its loss masked to the 66-ray window; read as above.
+# 12 jobs, 27 h at their estimates, ~20 h at the crop queue's pace. Launch detached.
+python queue_sixth_sense_window.py --list
+python lfe_on_drow.py export --dataset sixth-sense-window   # every split at 360 rays, turned three rays onto LFE's sectors
+python lfe_upstream.py <their script> --window 144 66 ...   # their training script with its loss inside rays 144..209
 # Sixth-Sense's own network on DROW, JRDB and FROG by their train.py: each dataset's official splits written in their
 # HDF5 layout (into sixth_sense_upstream/hdf5/<dataset>), their script run as released but for its loader in this
 # process, no TensorBoard log and no orientation term, its best weights scored on test at 0.5 m. ~9 h; launch detached.

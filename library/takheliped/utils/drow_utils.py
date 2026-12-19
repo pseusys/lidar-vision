@@ -39,7 +39,8 @@ def legacy_missing_returns(dataset, missing_return_m: float = LEGACY_MISSING_RET
     return dataset
 
 
-def cutout(scans, odoms, number, win_sz=1.66, thresh_dist=1, nsamp=48, UNK=29.99, laserIncrement=laser_increment):
+def cutout(scans, odoms, number, win_sz=1.66, thresh_dist=1, nsamp=48, UNK=29.99, laserIncrement=laser_increment,
+           first=0):
     """
     Build cutout features for all beams in a single vectorised pass.
 
@@ -47,6 +48,8 @@ def cutout(scans, odoms, number, win_sz=1.66, thresh_dist=1, nsamp=48, UNK=29.99
     - scans: (T, N) range scans; index -1 is the current time.
     - odoms: sequence of T odometry dicts with an 'xya' field.
     - number: number of beams (N_beams) to process.
+    - first: the first of them; each beam's window still reads the whole scan, so beams `first` to `first + number`
+      come out as they would from all N -- what training on Sixth-Sense's camera window feeds the network.
 
     Returns: (number, T, nsamp) float32 array.
     """
@@ -54,10 +57,10 @@ def cutout(scans, odoms, number, win_sz=1.66, thresh_dist=1, nsamp=48, UNK=29.99
     out = zeros((number, T, nsamp), float32)
 
     # Per-beam depth from the current scan and angular half-width in beam indices.
-    z  = scans[-1, :number].astype(float32)           # (number,)
+    z  = scans[-1, first:first + number].astype(float32)   # (number,)
     hw = arctan(0.5 * win_sz / z) / laserIncrement    # (number,)
 
-    ibeam  = arange(number, dtype=float32)             # (number,)
+    ibeam  = arange(first, first + number, dtype=float32)  # (number,)
     t_samp = linspace(0.0, 1.0, nsamp, dtype=float32)  # (nsamp,) interpolation knots
 
     for t in range(T):

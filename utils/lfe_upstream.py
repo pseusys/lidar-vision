@@ -15,7 +15,11 @@ making its folder, so that folder is made first.
 Their `DataLoader` knows two scans by their width, DROW's 450 and FROG's 720, and refuses any other. `--scan` gives it
 one more -- JRDB's, `JRDB_SCAN`, or one of Sixth-Sense's two -- in a copy beside theirs, `utils/data_loader_<width>.py`,
 and the configured script imports that copy; their own files stay as released. It is the one change to their code this
-project makes.
+project makes, beside `--window`.
+
+`--window FIRST COUNT` trains on a scan of which only rays `FIRST` to `FIRST + COUNT` are labelled -- Sixth-Sense's camera
+window on its whole circle (owner, 2026-12-19). It puts `lfe_window.py` beside their modules and, after the configured
+script's own imports, rebinds the names it trains with to that file's forms, whose loss keeps to the window.
 
 Nothing here imports TensorFlow or this project, so it runs from any interpreter. The repository is cloned by hand into
 `library/takheliped/include/lfe_upstream` (`memory/commands.md`).
@@ -47,7 +51,12 @@ SIXTH_SENSE_DATA = UPSTREAM / "sixth-sense"
 #: trained on one reads the other with the same anchors a sector.
 SIXTH_SENSE_CROP_SCAN = (66, 0.2, 10.0, 66.0, 0.4)
 SIXTH_SENSE_CIRCLE_SCAN = (360, 0.2, 10.0, 360.0, 0.4)
+#: The circle turned this many rays on puts LFE's 66-ray crop, rays 147-212 of the camera's frame, at 144-209: sectors.
+SIXTH_SENSE_TURN = 3
+#: `--window` on that turned circle, (first, count): the rays its training files label.
+SIXTH_SENSE_WINDOW = (SIXTH_SENSE_CIRCLE_SCAN[0] // 2 - SIXTH_SENSE_CROP_SCAN[0] // 2 - SIXTH_SENSE_TURN, SIXTH_SENSE_CROP_SCAN[0])
 
+_IMPORTS = re.compile(r"^(?:from|import) [^\r\n]*", re.MULTILINE)
 _UNKNOWN = re.compile(r'^([ \t]*)else:[ \t]*\r?\n([ \t]*)raise Exception\("Unknown dataset"\)', re.MULTILINE)
 _IMPORT = re.compile(r"^from utils\.data_loader import DataLoader", re.MULTILINE)
 
@@ -89,6 +98,27 @@ def importing_loader(script_source: str, module: str) -> str:
     return _IMPORT.sub(f"from utils.{module} import DataLoader", script_source)
 
 
+def windowed(script_source: str, first: int, count: int) -> str:
+    """Their training script with, right after its own imports, the names it trains with rebound to `lfe_window.py`'s
+    forms keeping to rays `first` to `first + count`; nothing else of it changes."""
+    imports = list(_IMPORTS.finditer(script_source))
+    if not imports:
+        raise ValueError("the script imports nothing to rebind after")
+    newline = "\r\n" if "\r\n" in script_source else "\n"
+    end = imports[-1].end()
+    rebinding = (f"{newline}from utils.lfe_window import windowed{newline}"
+                 f"SegDataGenerator, LocDataGenerator, mixed_loss, loc_model_loss, logistic_adapter = "
+                 f"windowed({int(first)}, {int(count)})")
+    return script_source[:end] + rebinding + script_source[end:]
+
+
+def install_window_module() -> Path:
+    """`lfe_window.py` copied beside their modules, where the rebound script imports it from."""
+    target = UPSTREAM / "utils" / "lfe_window.py"
+    target.write_bytes((Path(__file__).resolve().parent / "lfe_window.py").read_bytes())
+    return target
+
+
 def _value(text: str) -> object:
     """A Python literal if `text` is one (`100`, `None`), else the text itself (a path, a name)."""
     try:
@@ -106,6 +136,8 @@ def main() -> int:
                         help="after a clean exit, copy the newest file matching PATTERN (relative to their directory) to TO")
     parser.add_argument("--scan", nargs=5, type=float, metavar=("WIDTH", "NEAR", "FAR", "FOV_DEG", "RADIUS"),
                         help="a scan their DataLoader does not know, read through a copy of it that does (JRDB_SCAN)")
+    parser.add_argument("--window", nargs=2, type=int, metavar=("FIRST", "COUNT"),
+                        help="train with the loss on rays FIRST to FIRST + COUNT alone (lfe_window.py)")
     args = parser.parse_args()
     overrides = {name: _value(value) for name, value in (item.split("=", 1) for item in args.set)}
     copy = UPSTREAM / args.copy
@@ -115,6 +147,9 @@ def main() -> int:
         loader = (UPSTREAM / "utils" / "data_loader.py").read_bytes().decode("utf-8")
         (UPSTREAM / "utils" / f"{module}.py").write_bytes(with_scan(loader, args.scan).encode("utf-8"))
         source = importing_loader(source, module)
+    if args.window is not None:
+        install_window_module()
+        source = windowed(source, *args.window)
     copy.write_bytes(source.encode("utf-8"))
     if "MODEL_FILE" in overrides:
         (UPSTREAM / "test" / Path(str(overrides["MODEL_FILE"])).parent).mkdir(parents=True, exist_ok=True)

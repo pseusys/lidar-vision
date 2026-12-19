@@ -30,6 +30,8 @@ from takheliped.utils.drow_utils import cutout  # noqa: E402
 from test_sixth_sense_dataset import recordings  # noqa: E402,F401
 
 WINDOW = slice(N_RAYS // 2 - CROP_RAYS // 2, N_RAYS // 2 + CROP_RAYS // 2)
+#: The synthetic scans lie 5-9 m out, ~6.6 m where their people stand at 2.5 m: a radius this wide gives the targets positives.
+RADIUS = 5.0
 
 
 @pytest.fixture
@@ -142,7 +144,7 @@ class TestTheFramesItTrainsOn:
         train_ds, _, cfg = train._setup_datasets(train._default_args(dataset="sixth-sense-window", time_frame=time_frame))
         cfg.beams = beams
         net = train._build_model(train._default_args(detector=detector, time_frame=time_frame, person_only=True))
-        args = train._default_args(detector=detector, time_frame=time_frame, person_only=True, vote_radius=0.35)
+        args = train._default_args(detector=detector, time_frame=time_frame, person_only=True, vote_radius=RADIUS)
         return train.frame_dataset(train_ds, cfg, net, args, train=False), train_ds, cfg, net
 
     def test_its_cutouts_are_the_circles_on_the_beams_it_is_fed(self, synthetic):
@@ -161,7 +163,7 @@ class TestTheFramesItTrainsOn:
         crop_ds, _, crop_cfg = train._setup_datasets(train._default_args(dataset="sixth-sense", time_frame=10))
         net = train._build_model(train._default_args(detector="drspaam", time_frame=10, person_only=True))
         crop = train.frame_dataset(crop_ds, crop_cfg, net, train._default_args(detector="drspaam", time_frame=10,
-                                                                              person_only=True, vote_radius=0.35),
+                                                                              person_only=True, vote_radius=RADIUS),
                                    train=False)
         for i in (0, 12, 29):
             _, labels, votes = frames[i]
@@ -177,9 +179,10 @@ class TestTheFramesItTrainsOn:
         net = train._build_model(train._default_args(detector="drow", time_frame=1, person_only=True))
         torch.manual_seed(0)
         cfg.beams = WINDOW
-        _, raw = train.evaluate_auc(net, val_ds, cfg, device="cpu", batch_size=4, max_frames=5, return_raw=True)
+        raw = train.evaluate_auc(net, val_ds, cfg, device="cpu", batch_size=4, max_frames=5, return_raw=True)["raw"]
         whole_cfg = SimpleNamespace(**{k: v for k, v in vars(cfg).items() if k not in ("beams", "window")})
-        _, whole = train.evaluate_auc(net, val_ds, whole_cfg, device="cpu", batch_size=4, max_frames=5, return_raw=True)
+        whole = train.evaluate_auc(net, val_ds, whole_cfg, device="cpu", batch_size=4, max_frames=5,
+                                   return_raw=True)["raw"]
         assert all(c.shape[0] == CROP_RAYS for c in raw["confs"])
         np.testing.assert_allclose(raw["angles"], crop_angles(N_RAYS)[WINDOW], atol=1e-7)
         for ours, theirs in zip(raw["confs"], whole["confs"]):

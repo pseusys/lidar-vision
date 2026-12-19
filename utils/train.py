@@ -312,6 +312,24 @@ def _setup_datasets(args):
         angles = crop_angles()
         cfg = SimpleNamespace(name="sixth-sense", angles_fn=crop_angles, fov_min=float(angles[0]), fov_max=float(angles[-1]),
                               laser_inc=float(np.radians(1.0)))
+    elif args.dataset == "sixth-sense-window":
+        from takheliped.datasets.sixth_sense_dataset import CROP_RAYS, N_RAYS, SixthSense_Dataset, crop_angles
+        # The way TAKHeLiPeD's memory trains (owner, 2026-12-19): the whole circle in the camera's frame as input, the
+        # crop its middle rays and each history scan whole, with the crop's labels; the loss keeps to `cfg.window`,
+        # the crop's rays, and `window_beams` adds what the network's attention reads either side of it.
+        _mode = getattr(args, "frog_mode", "official")
+
+        def _circle(split):
+            print(f"Loading Sixth-Sense's circle in the camera's frame ('{_mode}/{split}') ...")
+            return SixthSense_Dataset(split=split, partition=_mode, view="crop", crop_rays=N_RAYS, label_rays=CROP_RAYS,
+                                      verbose=False, time_frame_size=_time_frame_size)
+
+        train_ds = _circle(args.train_split)
+        val_ds = _circle(args.val_split) if args.val_split else None
+        angles = crop_angles(N_RAYS)
+        cfg = SimpleNamespace(name="sixth-sense-window", angles_fn=crop_angles, fov_min=float(angles[0]),
+                              fov_max=float(angles[-1]), laser_inc=float(np.radians(1.0)),
+                              window=slice(N_RAYS // 2 - CROP_RAYS // 2, N_RAYS // 2 + CROP_RAYS // 2))
     else:
         from takheliped.datasets import DROW_Dataset
         # DROW's partition: its three directories (`official`) or one of the geometry tables (TODO.md row 106).
@@ -614,7 +632,7 @@ def compute_heatmap_loss(heatmap_pred: torch.Tensor,
 
 def build_cutout(input_mode: str, scans_hist, odoms_hist, n_beams: int, angles,
                  nsamp: int = DrowDetector.N_SAMP, win_sz: float = 1.66,
-                 thresh_dist: float = 1, laser_inc: float = laser_increment):
+                 thresh_dist: float = 1, laser_inc: float = laser_increment, first: int = 0):
     """The cutout the detector asked for, by input mode.
 
     Two windows exist in this repository and they are not interchangeable: DROW's `cutout()`
@@ -627,11 +645,13 @@ def build_cutout(input_mode: str, scans_hist, odoms_hist, n_beams: int, angles,
     it into the gitignored `include/` tree instead of vendoring it (it is GPL-3.0, this is MIT).
     """
     if input_mode == "cutout_li2former":
+        if first:
+            raise ValueError("Li2Former's own cutout takes the whole scan")
         from takheliped.detectors.li2former_official import LI2FORMER_CUTOUT_KWARGS
         from takheliped.include.li2former_upstream.utils.scan_utils import scans2cutout
         return scans2cutout(scans_hist, angles, **LI2FORMER_CUTOUT_KWARGS)
     return cutout(scans_hist, odoms_hist, n_beams, win_sz=win_sz,
-                  thresh_dist=thresh_dist, nsamp=nsamp, laserIncrement=laser_inc)
+                  thresh_dist=thresh_dist, nsamp=nsamp, laserIncrement=laser_inc, first=first)
 
 
 def soft_class_target(labels: torch.Tensor, soft_labels: torch.Tensor, columns: int,
@@ -686,6 +706,20 @@ class AdaptiveFocus:
         self.history = state["history"]
 
 
+def window_beams(window: slice, net) -> slice:
+    """The beams `net` is fed when its loss keeps to `window`: the window's, and either side as many as its attention
+    reaches over its scans (`DrSpaamDetector.attention_reach`), so the window's come out as from the whole scan; a
+    single-scan cutout network reads no neighbour's output and is fed the window alone. The margin is labelled
+    `OUTSIDE_LOSS`."""
+    reach = getattr(net, "attention_reach", 0)
+    return slice(window.start - reach, window.stop + reach)
+
+
+#: The label of a beam fed to the network and left out of its loss entirely, class and vote alike: the margin either
+#: side of Sixth-Sense's camera window that DR-SPAAM's attention reads (`window_beams`). Not `-1`, which keeps its vote.
+OUTSIDE_LOSS = -2
+
+
 def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
                  labels: torch.Tensor, vote_targets: torch.Tensor,
                  vote_weight: float = 0.02, soft_labels: torch.Tensor = None,
@@ -713,7 +747,8 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
     A **negative label** is a beam the targets themselves leave out of classification, `jrdb_targets`' ring and the
     beams beside a person the laser does not see. It joins `ignore` for the classification term and, unlike an
     `ignore` beam, keeps its vote: its nearest label's centre is its target, as DR-SPAAM trains it. No DROW or FROG
-    label is ever negative, so every number trained before is unchanged.
+    label is ever negative, so every number trained before is unchanged. `OUTSIDE_LOSS` is the one negative label that
+    leaves both terms: a beam the network reads for its neighbours' sake, outside the window the labels cover.
 
     Binary mode (C=1, e.g. Li2Former): any non-background beam is treated as
     positive; loss is binary cross-entropy with class-balanced pos_weight.
@@ -793,7 +828,7 @@ def compute_loss(logits: torch.Tensor, votes: torch.Tensor,
         l_class = F.cross_entropy(logits if keep is None else logits[keep],
                                   scored if keep is None else scored[keep], weight=weight)
 
-    pos_mask = labels != 0          # the positives, and a negative label's beam (see the docstring)
+    pos_mask = (labels != 0) & (labels != OUTSIDE_LOSS)    # the positives, and a negative label's beam (see the docstring)
     if not pos_mask.any():
         l_vote = logits.new_tensor(0.0)
     elif vote_loss == "euclidean":
@@ -950,6 +985,8 @@ def _extract_input(net, scan, scans_hist, odoms_hist, angles, cfg, device,
     scans_hist, odoms_hist = _apply_history_mode(scans_hist, odoms_hist,
                                                  history_mode, seed=history_seed)
     if getattr(net, "INPUT_MODE", "cutout") == "raw_scan":
+        if getattr(cfg, "beams", None) is not None:
+            raise ValueError("a raw-scan network reads the whole scan; only a cutout network is fed a window of beams")
         if align_scans:
             r = aligned_raw_scan(scans_hist, odoms_hist, cfg.laser_inc, angles=angles)
         else:
@@ -965,9 +1002,11 @@ def _extract_input(net, scan, scans_hist, odoms_hist, angles, cfg, device,
         nsamp       = getattr(net, "N_SAMP", DrowDetector.N_SAMP)
         win_sz      = getattr(net, "WIN_SZ", 1.66)
         thresh_dist = getattr(net, "THRESH_DIST", 1)
+        beams = getattr(cfg, "beams", None)                       # Sixth-Sense's window: `window_beams`
         cut = build_cutout(getattr(net, "INPUT_MODE", "cutout"), scans_hist, odoms_hist,
-                           len(scan), angles, nsamp=nsamp, win_sz=win_sz,
-                           thresh_dist=thresh_dist, laser_inc=cfg.laser_inc)
+                           len(scan) if beams is None else beams.stop - beams.start, angles, nsamp=nsamp,
+                           win_sz=win_sz, thresh_dist=thresh_dist, laser_inc=cfg.laser_inc,
+                           first=0 if beams is None else beams.start)
         return torch.from_numpy(cut).to(device)                   # (N_beams, T, N_SAMP)
 
 
@@ -1136,6 +1175,15 @@ class LidarFrameDataset(Dataset):
         else:
             labels, vote_targets = jrdb_targets(scan, self._angles, ds.det_wp[seq][det_idx], ds.det_hidden[seq][det_idx],
                                                 self._vote_radius, self._background_beyond_m)
+        # Sixth-Sense's window (`window_beams`): the beams fed, their targets the whole scan's, the margin outside the loss.
+        beams = getattr(self._cfg, "beams", None)
+        if beams is not None:
+            if self._input_mode != "cutout" or self._head == "heatmap":
+                raise ValueError("only DROW's cutout with its own head is fed a window of beams")
+            labels, vote_targets = labels[beams].copy(), vote_targets[beams]
+            window = self._cfg.window
+            labels[:window.start - beams.start] = OUTSIDE_LOSS
+            labels[window.stop - beams.start:] = OUTSIDE_LOSS
 
         if self._input_mode == "raw_scan":
             if self._align_scans:
@@ -1151,9 +1199,11 @@ class LidarFrameDataset(Dataset):
             x = torch.from_numpy(
                 np.asarray(arr, dtype=np.float32).transpose(1, 0, 2))  # (N,T,1)
         else:
-            arr = build_cutout(self._input_mode, scans_hist, odoms_hist, len(scan),
+            arr = build_cutout(self._input_mode, scans_hist, odoms_hist,
+                               len(scan) if beams is None else beams.stop - beams.start,
                                self._angles, nsamp=self._nsamp, win_sz=self._win_sz,
-                               thresh_dist=self._thresh_dist, laser_inc=self._cfg.laser_inc)
+                               thresh_dist=self._thresh_dist, laser_inc=self._cfg.laser_inc,
+                               first=0 if beams is None else beams.start)
             x = torch.from_numpy(np.asarray(arr, dtype=np.float32))    # (N,T,S)
         result = (x, torch.from_numpy(labels), torch.from_numpy(vote_targets))
         if self._head == "heatmap":
@@ -1439,6 +1489,13 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
     n_frames = len(all_pairs)
 
     _angles = cfg.angles_fn(dataset.scans[0].shape[1])
+    # Sixth-Sense's window (`window_beams`): the network is fed `cfg.beams`, and the window's alone are decoded and scored.
+    _beams = getattr(cfg, "beams", None)
+    _scored = slice(None) if _beams is None else cfg.window
+    _kept = slice(None) if _beams is None else slice(cfg.window.start - _beams.start, cfg.window.stop - _beams.start)
+    _scored_angles = _angles[_scored]
+    if stream and _beams is not None:
+        raise ValueError("a stream reads the whole scan; a window of beams is read windowed")
 
     with torch.no_grad():
         pbar = tqdm(total=n_frames, desc="    AUC", unit="fr",
@@ -1460,7 +1517,7 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                 hm_np = torch.sigmoid(heatmap).squeeze(-1).cpu().numpy()
                 for i, (scan_i, wc_i, wa_i, wp_i) in enumerate(buf_meta):
                     s, e = i * n_beams, (i + 1) * n_beams
-                    all_heatmaps.append(hm_np[s:e])
+                    all_heatmaps.append(hm_np[s:e][_kept])
                     all_scans_for_pr.append(scan_i)
                     all_wcs.append(wc_i); all_was.append(wa_i); all_wps.append(wp_i)
             else:
@@ -1476,8 +1533,8 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                 votes_np = vpred.cpu().numpy()
                 for i, (scan_i, wc_i, wa_i, wp_i) in enumerate(buf_meta):
                     s, e = i * n_beams, (i + 1) * n_beams
-                    all_confs.append(confs_np[s:e])
-                    all_votes_raw.append(votes_np[s:e])
+                    all_confs.append(confs_np[s:e][_kept])
+                    all_votes_raw.append(votes_np[s:e][_kept])
                     all_scans_for_pr.append(scan_i)
                     all_wcs.append(wc_i); all_was.append(wa_i); all_wps.append(wp_i)
             buf_x.clear(); buf_meta.clear()
@@ -1535,7 +1592,7 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                                         diff_channels=diff_channels,
                                         global_normalize=global_normalize,
                                         local_normalize_window=local_normalize_window))
-            buf_meta.append((scan,
+            buf_meta.append((scan[_scored],
                              dataset.det_wc[seq][det_idx],
                              dataset.det_wa[seq][det_idx],
                              dataset.det_wp[seq][det_idx]))
@@ -1559,7 +1616,7 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
             peaks, _ = find_peaks(hm, height=0.3, distance=5)
             for pk in peaks:
                 r   = float(scan[pk])
-                phi = float(_angles[pk])
+                phi = float(_scored_angles[pk])
                 det_x_l.append(r * -np.sin(phi))
                 det_y_l.append(r *  np.cos(phi))
                 det_p_l.append(float(hm[pk]))
@@ -1582,14 +1639,14 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                 "scans":  [np.asarray(s, dtype=np.float32) for s in all_scans_for_pr],
                 "votes":  [np.asarray(v, dtype=np.float32) for v in all_votes_raw],
                 "confs":  [np.asarray(c, dtype=np.float32) for c in all_confs],
-                "angles": np.asarray(_angles, dtype=np.float32),
+                "angles": np.asarray(_scored_angles, dtype=np.float32),
                 "wcs": list(all_wcs), "was": list(all_was), "wps": list(all_wps),
                 "pairs": list(all_pairs),
             }
         all_x_votes, all_y_votes = [], []
         for scan, vots in zip(all_scans_for_pr, all_votes_raw):
             r_new, phi_new = _win2global(
-                scan[None], _angles[None],
+                scan[None], _scored_angles[None],
                 vots[None, :, 0], vots[None, :, 1],
             )
             all_x_votes.append(r_new * -np.sin(phi_new))
@@ -1954,6 +2011,8 @@ def train_model(args) -> dict:
     train_ds, val_ds, cfg = _setup_datasets(args)
 
     net = _build_model(args).to(device)
+    if hasattr(cfg, "window"):
+        cfg.beams = window_beams(cfg.window, net)
     if getattr(args, "init_weights", None):
         load_checkpoint(args.init_weights, net)   # weights only — fresh optimizer/epoch
     if getattr(args, "freeze_backbone", False):
@@ -1981,7 +2040,7 @@ def train_model(args) -> dict:
     _history_mode   = getattr(args, "history_mode", "full")
     _dtime          = getattr(args, "dtime", 1)
     _frog_mode      = (getattr(args, "frog_mode", "official")
-                       if cfg.name in ("frog", "drow", "sixth-sense") else None)
+                       if cfg.name in ("frog", "drow", "sixth-sense", "sixth-sense-window") else None)
     _diff_channels  = getattr(args, "diff_channels", False)
     _global_normalize = getattr(args, "global_normalize", False)
     _local_normalize_window = getattr(args, "local_normalize_window", 0)
@@ -2370,7 +2429,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Detector to train/evaluate (default: spacetime_cnn)",
     )
     # Dataset
-    parser.add_argument("--dataset",     choices=["drow", "frog", "jrdb", "sixth-sense"], default="frog")
+    parser.add_argument("--dataset",     choices=["drow", "frog", "jrdb", "sixth-sense", "sixth-sense-window"], default="frog")
     parser.add_argument("--frog-mode",   choices=PARTITIONS,
                         default="official",
                         help="the partition; DROW's are official, geometry-balanced and "
@@ -2581,6 +2640,8 @@ def main():
         device, using_dml = detect_device()
         train_ds, val_ds, cfg = _setup_datasets(args)
         net = _build_model(args).to(device)
+        if hasattr(cfg, "window"):
+            cfg.beams = window_beams(cfg.window, net)
         if args.weights:
             load_checkpoint(args.weights, net)
         elif args.resume:

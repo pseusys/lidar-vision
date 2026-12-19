@@ -319,12 +319,18 @@ class SixthSense_Dataset(Logging):
     denoise  : None, the row's own scan; `one-sided`, `one_sided` over its newest three; or `one-sided-gated`, that rule
                on the rays whose flicker over the recording exceeds `FLICKER_GATE` (`one_sided_gated`)
     time_frame_size: the scans `get_scan`'s window holds by default, DROW's `time_frame_size`
-    crop_rays: the crop's width, `CROP_RAYS`; LFE reads 66, one ray more each side, for its network's multiple of 6
+    crop_rays: the crop's width, `CROP_RAYS`; LFE reads 66, one ray more each side, for its network's multiple of 6.
+               360 is the whole circle in the camera's frame, the crop its middle rays and each history scan turned
+               onto the row's frame by the pose, as the crop's are -- what the third parties train on to read the
+               circle the way TAKHeLiPeD's memory does (owner, 2026-12-19)
+    label_rays: the width the labels are kept to, by the crop's own rule; `crop_rays` when None. With `crop_rays=360`
+               it is the crop's, so the circle carries exactly the crop's labels and the loss can keep to their window
     """
 
     def __init__(self, datapath: Union[Path, str] = _DATASET_PATH, split: str = "train", view: str = "crop",
                  verbose: bool = True, labels: Optional[str] = None, denoise: Optional[str] = None,
-                 partition: str = "official", time_frame_size: int = 5, crop_rays: int = CROP_RAYS):
+                 partition: str = "official", time_frame_size: int = 5, crop_rays: int = CROP_RAYS,
+                 label_rays: Optional[int] = None):
         Logging.__init__(self, verbose)
         self.time_frame = time_frame_size
         if view not in ("crop", "circle", "window"):
@@ -387,7 +393,7 @@ class SixthSense_Dataset(Logging):
             else:
                 windows = [crop_window(c, crop_rays) for c in mask_centre(mask)]
                 frames = np.array([frame for _, frame in windows])
-                half = np.radians(crop_rays / 2)
+                half = np.radians((label_rays or crop_rays) / 2)
                 people = [p[np.abs(_wrap(p[:, 1] - frame)) <= half] for p, frame in zip(people, frames)]
             if view == "crop":
                 scans = np.stack([fused[i, rays] for i, (rays, _) in enumerate(windows)])

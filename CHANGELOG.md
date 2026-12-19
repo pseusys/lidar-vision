@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The third parties retrained on Sixth-Sense the way TAKHeLiPeD is: the window's beams cut from the circle, the loss inside the camera -- written and tested (2026-12-19)
+
+*keywords: item 197, sixth-sense-window, train.py --dataset sixth-sense-window, label_rays, crop_rays=360, OUTSIDE_LOSS, attention_reach, window_beams, cutout first, cfg.beams, lfe_window, lfe_upstream --window, install_window_module, SIXTH_SENSE_TURN, queue_sixth_sense_window, fairness*
+
+The owner asked whether Sixth-Sense's third parties could be trained the same way as TAKHeLiPeD, to report them fairly, and agreed to three calls: DROW3 and DR-SPAAM see the in-window beams plus a margin for DR-SPAAM's attention that the loss ignores, all cut from the full circle; LFE's loss is masked to the window, a stated departure from their code; the window-trained figures become the cells, the crop-trained ones a footnote.
+
+**Why the crop was not the same regime.**
+TAKHeLiPeD's memory trains on the `window` view, all 360 rays in and the loss and AP inside the camera's window, and Sixth-Sense's own network trains on the circle with a camera mask.
+The crop the third parties trained on turns with the head, so DR-SPAAM's ten-scan history was each row's own crop while the head pans: within its 0.9 s the pan's median is 1.0 deg, its 90th percentile 15.5 deg and its 99th 33.0 deg, over 6.4 deg -- a tenth of the crop -- on 37.4% of rows.
+LFE's global max pool trained on 66 rays and was read on 360.
+
+**What is new.**
+- `SixthSense_Dataset(view="crop", crop_rays=360)` is the whole circle in the camera's frame, ray `j` at (j - 179.5) deg, the 64-ray crop its rays 148..211; `label_rays=64` keeps only the labels that crop keeps.
+  The history is turned by the odometry exactly as on the crop, by whole rays, so no coverage is lost.
+- `train.py --dataset sixth-sense-window` reads it: each frame's cutouts are cut for the window's beams and, for a network with attention across beams, the reach of that attention either side (`attention_reach`: DR-SPAAM's `(T - 1) x 5` = 45 beams over ten scans, so 154 beams a frame; DROW3's 0).
+  The margin's labels are `OUTSIDE_LOSS` (-2), which neither the classification nor the vote term reads.
+  For a per-beam detector this is the same gradient as all 360 beams with the outside ignored, BatchNorm's batch statistics apart, at a fraction of the compute.
+  `drow_utils.cutout` gained `first`, the first beam cut.
+  `evaluate_auc` scores the window alone on val, which is what training selects on; the test is read round the circle by `evaluate.py` as before.
+- LFE trains by its own scripts on the circle, turned three rays (`SIXTH_SENSE_TURN`) so the 66-ray window sits on its 6-ray sectors, rays 144..209 and sectors 24..34.
+  `utils/lfe_window.py`, copied beside their code by `lfe_upstream.py --window 144 66`, hands their training scripts generators that carry the window's mask, their own `loc_model_loss_with_mask` for PPN, the segmentation loss as Keras reduces theirs (half the mean dice plus half the mean weighted cross-entropy) masked to the window, and their metrics weighted by it.
+  Their test scripts read the circle unmasked, as before.
+- `queue_sixth_sense_window.py`: the 12 jobs, each reading as the crop queue's does with the new weights; 27 h at their estimates, ~20 h at the crop queue's measured pace, DR-SPAAM ~12 h of it on 2.4 times the crop's beams.
+
+**Checks.**
+40 new test cases in four files, written first and committed before the code (`776a877`); 20 were seen failing on the old code.
+The five that reach `train.py`'s datasets under the new name were not: the old code fell through to DROW's branch and began training on real DROW, and was stopped.
+All pass now: 18 for the dataset and `train.py`, among them one epoch each of DROW3 and DR-SPAAM windowed and streaming on the window, scored round the circle (6 min 56 s); 17 for LFE's layout and the queue.
+LFE's five TensorFlow tests run under `.venv-lfe`, which had no pytest until now, so they were not seen failing before the code; removing the window's mask from the segmentation loss failed the one written for it instead, and all five pass.
+The full suite: 3,759 passed, 5 skipped, 1 failed -- the queue launcher imported torch through `lfe_on_drow`, so the window's rays moved beside the scans in `lfe_upstream` (`SIXTH_SENSE_TURN`, `SIXTH_SENSE_WINDOW`), and the nine files touching them pass again, 194 tests.
+`li2former_probe.DATASETS` follows `train.py`'s, `sixth-sense-window` among them, where Li2Former's own cutout refuses the window's beams for now.
+Ruff clean.
+
+**What it invalidates: nothing already trained.**
+Every new parameter defaults to the old behaviour (`first=0`, `label_rays=None`, no `cfg.beams` outside the new dataset), `attention_reach` is a property rather than a weight, and no existing label is -2, so every checkpoint, cache and result stands.
+The crop-trained cells stay in `docs/COMPARISON.md` until the queue reports; the speed session's Sixth-Sense cells time the crop-trained weights and follow the cells when they change.
+
+---
+
 ## Sixth-Sense's cells: its network on FROG, DROW and JRDB, every third party but Li2Former on its circle, and FROG's export fixed on the way (2026-12-19)
 
 *keywords: item 191, item 194, Sixth-Sense's network on FROG, LFE on Sixth-Sense, LFE-Peaks, LFE-PPN, sixth_sense_retrain export, write_split, .partial, FINISH_MARKERS, EXIT_GRACE_SECONDS, _printed_its_last, finished(), queue_sixth_sense_cells*

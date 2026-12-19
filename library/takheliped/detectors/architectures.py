@@ -211,6 +211,13 @@ class DrSpaamDetector(nn.Module):
         if self.conv_reg.bias is not None:
             nn.init.constant_(self.conv_reg.bias, 0)
 
+    @property
+    def attention_reach(self) -> int:
+        """How many beams either side a beam's output depends on: each scan after the first attends to the template's
+        `window_size // 2` neighbours either side, which attended to theirs the scan before. A network fed only some
+        beams needs this many more each side for the ones it is scored on to come out as from the whole scan."""
+        return (self.num_scans - 1) * (self.gate._window_size // 2)
+
     def _encode(self, x: torch.Tensor) -> torch.Tensor:
         """Encode (B*N, 1, S) → (B*N, 256, n_pts) through blocks 1–2."""
         x = F.max_pool1d(self.conv_block_1(x), 2)

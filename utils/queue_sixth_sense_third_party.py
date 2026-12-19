@@ -37,18 +37,19 @@ GUARD = Guard(hard_stop=HARD_STOP)
 TRAIN_PARTITION, TEST_PARTITION = "official", "official-stall-unscored"
 
 
-def _on_sixth_sense(recipe: tuple) -> tuple:
-    """A DROW recipe with Sixth-Sense's crop for its data, every other flag as published."""
+def _on_sixth_sense(recipe: tuple, dataset: str = "sixth-sense") -> tuple:
+    """A DROW recipe with Sixth-Sense for its data -- the crop, or `sixth-sense-window`'s circle with the loss in the
+    crop -- every other flag as published."""
     flags = list(recipe)
-    flags[flags.index("--dataset") + 1] = "sixth-sense"
+    flags[flags.index("--dataset") + 1] = dataset
     return (*flags, "--frog-mode", TRAIN_PARTITION)
 
 
-def _trained(name: str, recipe: tuple, estimate_h: float, *flags: str) -> Job:
+def _trained(name: str, recipe: tuple, estimate_h: float, *flags: str, dataset: str = "sixth-sense") -> Job:
     weights = RUNS / f"{name}.pth"
     budget = GUARD.time_factor * estimate_h
     return Job(name=name, outputs=(weights,), estimate_h=estimate_h,
-               cli=("train.py", *_on_sixth_sense(recipe), *flags, "--resumable", "--time-budget-h", f"{budget:g}",
+               cli=("train.py", *_on_sixth_sense(recipe, dataset), *flags, "--resumable", "--time-budget-h", f"{budget:g}",
                     "--out", str(weights)))
 
 
