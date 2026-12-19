@@ -62,7 +62,7 @@ Its first attempt trained one epoch and died at 08:06 saving its resume state: `
 The directory was made by hand within the minute, so attempt 2 saved there at 08:14 and finished at 10:09 (exit 0): 40 epochs in 2 h 0 min, person AP 87.1% on the crop's val split -- the figure training selects on, not the cell, which is its test read round the circle.
 DR-SPAAM followed into the same directory, 10:09-15:15 (exit 0): 40 epochs in 5 h 4 min, val person AP 88.0% on the same crop.
 **DROW3's cell: 77.54% person AP on the test recording's full circle** against OptiTrack, the stalled rows unscored, 6,934 frames (`results/drow3_sixth_sense_test_circle.json`, 17:19) -- above TAKHeLiPeD's 74.50 +- 4.11 on the same rows, though one seed against three, and trained on the crop where TAKHeLiPeD trained on the circle.
-DR-SPAAM windowed on the same rows: 77.41% (18:44, 1 h 25 min at 1.36 frames a second on the CPU); its cell, as on the other rows, is its streaming form, read next; `train.py` creating `--out`'s directory is on `phase5-fill`, its test seen failing with DROW3's own error, then passing.
+DR-SPAAM windowed on the same rows: 77.41% (18:44, 1 h 25 min at 1.36 frames a second on the CPU); **its cell, the streaming form as on the other rows: 78.16%** (19:00, 16 min at 8.25 frames a second); `train.py` creating `--out`'s directory is on `phase5-fill`, its test seen failing with DROW3's own error, then passing.
 
 **The third attempt** wrote each split whole and ended with exit 0 at 07:57, in 22 minutes: train 106,400 scans (422,563 people), val 122,405 (393,820), test 50,088 (153,655) -- FROG official's split sizes as `memory/data-model.md` records them.
 

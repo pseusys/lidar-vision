@@ -31,7 +31,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 | - DROW `balanced` | 75.77 +- 2.84 (3)[^balpaste]<br>*pending* speed[^same] | | | | | | | | |
 | **JRDB** (its two 2D lasers) | **76.03** +- 1.01 (3)<br>CPU 22.66 / GPU 19.31 ms | 71.71[^jrdbdrow] (*82.9*)[^jia]<br>*pending* speed[^dsp] | *84.9*[^jia]<br>*pending* speed[^dsp] | *pending*[^li2jrdb] | 5.45[^lfejrdb]<br>*pending* speed[^dsp] | 43.70[^lfejrdb]<br>*pending* speed[^dsp] | *later*[^later] | *later*[^later] | *pending*[^ss] |
 | - JRDB, a knee-height slice of its 3D cloud | 78.01 (1)[^knee]<br>not timed | | | *81.4*[^knee] | | | | | |
-| **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | 77.54 (1)[^thirdss]<br>*pending* speed[^dsp] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
+| **Sixth-Sense** `official`, the full circle | **74.50** +- 4.11 (3)[^ssrow]<br>CPU 21.01 / GPU 16.81 ms | 77.54 (1)[^thirdss]<br>*pending* speed[^dsp] | 78.16 (1)[^thirdss]<br>*pending* speed[^dsp] | *pending*[^third] | *pending*[^third] | *pending*[^third] | *later*[^later] | *51.4*[^stbss]<br>*later*[^later] | 71.68 (*48.5*)[^ssmodel]<br>CPU 5.49 / GPU *pending* |
 | - Sixth-Sense `balanced` | 75.71 +- 1.04 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
 | - Sixth-Sense `geometry-balanced` | 79.16 +- 0.56 (3)[^sssub]<br>*pending* speed[^same] | | | | | | | | |
 
@@ -62,7 +62,7 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper; it is a classical 
 [^ssmodel]: The authors' released model scored here on the same view, rows and labels.
     In brackets the same network's figure in its authors' 2026 paper (Arreghini et al., arXiv 2607.21309, Table I, "Baseline"), on their own test and AP, as the footnote to ST-Block's cell describes.
 [^third]: To be trained here on `official`'s 64-ray camera crop by each model's own DROW recipe, one seed, and read as this row is: on the wrapped full circle against OptiTrack, the stalled rows unscored.
-[^thirdss]: Trained here on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as this row is: the full circle against OptiTrack, the stalled rows unscored, 6,934 test frames. It learnt on the crop and is read round the circle, where TAKHeLiPeD trained on the circle itself; one seed against three.
+[^thirdss]: Trained here on `official`'s 64-ray camera crop by its own DROW recipe, one seed, and read as this row is: the full circle against OptiTrack, the stalled rows unscored, 6,934 test frames. It learnt on the crop and is read round the circle, where TAKHeLiPeD trained on the circle itself; one seed against three. DR-SPAAM in its streaming form, as on the other rows (77.41% windowed).
     LFE on the crop widened to 66 rays, one more ray of the same scan each side, since its network's pools take a multiple of 6 (owner, 2026-12-18); its network reads the 360-ray circle at any width.
     Li2Former only if its probe shows the run fits; otherwise an honest skip.
 
