@@ -34,6 +34,12 @@ class TestTheRecipeIsThePapers:
         for key, value in probe.RECIPE.items():
             assert getattr(args, key) == value, key
 
+    def test_the_run_recomputes_its_activations_which_changes_none_of_the_recipe(self):
+        """Batch 16 stored past one process's GPU memory (2026-12-18); recomputed, the arithmetic is the same."""
+        import train
+        assert train.build_parser().parse_args(list(probe.recipe_cli())).recompute_activations
+        assert "recompute_activations" not in probe.RECIPE
+
     def test_the_rate_reaches_1e_6_at_the_last_iteration_of_epoch_40(self):
         import torch
         import train
@@ -54,6 +60,13 @@ class TestTheBars:
     def test_a_gpu_peak_over_90_percent_of_the_card_fails(self):
         (failure,) = probe.verdict(_reading(peak_gpu_gb=14.5, gpu_total_gb=16.0))
         assert "90%" in failure
+
+    def test_the_gpu_is_one_processs_share_of_the_card_not_the_whole_card(self):
+        """A process here can hold ~10.75 GiB of the card's 15.92 (memory/gotchas.md); the bar is 90% of that."""
+        assert probe.gpu_budget_gb(15.92) == pytest.approx(10.75)
+        assert probe.gpu_budget_gb(8.0) == 8.0
+        assert probe.verdict(_reading(peak_gpu_gb=9.9, gpu_total_gb=probe.gpu_budget_gb(15.92)))
+        assert not probe.verdict(_reading(peak_gpu_gb=9.5, gpu_total_gb=probe.gpu_budget_gb(15.92)))
 
     def test_host_ram_under_2_gb_fails(self):
         (failure,) = probe.verdict(_reading(min_free_ram_gb=1.9))
