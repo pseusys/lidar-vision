@@ -38,6 +38,33 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Phase 5 regrouped, PeTra's and ST-Block's releases read, and Li2Former's recomputation written (2026-12-19)
+
+*keywords: item 159, item 195, item 198, phase 5 regrouped, PeTra, PeTra*, ST-Block, arXiv 2607.21309, 2DLaserPeopleBenchmark, Amodeo, recompute_activations, --recompute-activations, PROCESS_CEILING_GB, gpu_budget_gb, PETRA_STBLOCK.temp.md*
+
+**The order, from the owner the same evening.**
+Row 197's queue and the split by data property first; then PeTra's and ST-Block's machinery for every dataset, built in a worktree without the GPU; their probes before any speed is measured, and their training if each is small and takes about 2 hours a dataset; then the speed session for every cell; then Li2Former on every dataset, Sixth-Sense the window way, and the two cells an authors' figure fills -- DROW3 on FROG, DR-SPAAM on JRDB -- last, probably after the move.
+
+**PeTra's release** (`github.com/ClaudiaAlvarezAparicio/petra`, LGPL-3.0), read 2026-12-19:
+- its training script, Keras on TensorFlow 1.13.1: a U-Net on a 256 x 256 image, 8 to 128 filters, 4x4 pooling, a sigmoid output, Dice loss, Adam at 5e-4, batch 128, 30 epochs, no validation;
+- its ROS node: returns within 5.12 m rasterised into 2 cm cells reaching 5.12 m ahead and 2.56 m to each side; the output thresholded at 200 of 255, contours as legs, legs paired 0.1-0.5 m apart, and no score;
+- no weights and no data in the repository.
+
+**The FROG authors' PeTra** (Amodeo et al., arXiv 2306.08531, section 5.2.2): retrained on a 512 x 256 image for FROG's 180 deg, 12,000 random training scans, 30 epochs at batch 16, Adam at 5e-4; a person's score the mean output over its contour's points; PeTra* the same with binary cross-entropy added to the Dice, 58.3% against 49.6% at 0.5 m.
+Their benchmark repository (`robotics-upo/2DLaserPeopleBenchmark`) carries LFE's scripts and the scoring, and none of this PeTra code.
+
+**ST-Block** (Arreghini et al., arXiv 2607.21309): no code and no weights released.
+The paper states the architecture and recipe: 30 odometry-registered scans of 360 rays; three blocks of circular spatial convolutions -- the Sixth-Sense baseline's 32-channel, LayerNorm, GELU layers split 3 / 2 / 2 -- each followed by a causal temporal convolution of kernel and stride 2, 3 and 5; a residual and a skip per block; a linear head to presence, distance and orientation per ray; 40,100 parameters against the baseline's 32,356; Adam at 1e-4, batch 64, 250 epochs; on FROG 66.4% at 0.5 m on the front 180 deg.
+The temporal part's normalisation, the residual's channels and the suppression window are not stated.
+
+The porting plan and its three open questions are in `docs/PETRA_STBLOCK.temp.md`, until the owner settles them.
+
+**Li2Former's recomputation**, written on `phase5-fill`, tests first (`0812bec`, then `62ee516`): each conv layer, each conv block, the backbone's MLP and each encoder layer checkpointed in place, BatchNorm's running statistics restored after a recomputation; `train.py --recompute-activations`; the probe uses it and bars one process's 10.75 GiB (`PROCESS_CEILING_GB`), not the card's 15.92.
+Not run yet: torch waits for the window queue to end.
+Its peak is estimated near 10 GiB on DROW even so, against the bar's 9.68 GiB: one conv activation at batch 16 is 1.10 GiB -- 36,000 cutouts of 128 channels by 64 points, the size the first probe was refused -- and one block's backward needs several at once.
+
+---
+
 ## The third parties retrained on Sixth-Sense the way TAKHeLiPeD is: the window's beams cut from the circle, the loss inside the camera -- written and tested (2026-12-19)
 
 *keywords: item 197, sixth-sense-window, train.py --dataset sixth-sense-window, label_rays, crop_rays=360, OUTSIDE_LOSS, attention_reach, window_beams, cutout first, cfg.beams, lfe_window, lfe_upstream --window, install_window_module, SIXTH_SENSE_TURN, queue_sixth_sense_window, fairness*
