@@ -66,12 +66,26 @@ def test_frog_balanced_is_timed_on_its_own_test():
 
 def test_the_third_parties_are_timed_on_every_dataset_they_have_a_cell_on():
     timed = {(r.row, r.column, r.device) for r in s.RUNS if r.column != "TAKHeLiPeD"}
-    for row in ("FROG official", "DROW official"):
-        for column in ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed", "LFE-PPN", "LFE-Peaks"):
-            assert {(row, column, "cpu"), (row, column, "gpu")} <= timed
-    for column in ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed"):
-        assert {("JRDB", column, "cpu"), ("JRDB", column, "gpu")} <= timed
-    assert {("Sixth-Sense official", "Sixth-Sense's model", d) for d in ("cpu", "gpu")} <= timed
+    for row in ("FROG official", "DROW official", "JRDB", "Sixth-Sense official"):
+        for column in ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed", "LFE-PPN", "LFE-Peaks", "Sixth-Sense's model"):
+            assert {(row, column, "cpu"), (row, column, "gpu")} <= timed, (row, column)
+
+
+def test_the_third_parties_on_sixth_sense_are_timed_round_its_circle():
+    for run in s.RUNS:
+        if run.row == "Sixth-Sense official" and run.script == "cpu_latency.py":
+            assert _arg(run, "--dataset") == "sixth-sense"
+
+
+def test_sixth_senses_model_elsewhere_is_its_run_on_that_datasets_own_test():
+    """Their network trained on FROG, DROW and JRDB, timed on each dataset's test written in their layout, as the
+    released model is timed on its own."""
+    rows = {"FROG official": "frog", "DROW official": "drow", "JRDB": "jrdb"}
+    for run in s.RUNS:
+        if run.column == "Sixth-Sense's model" and run.row in rows:
+            assert run.script == "sixth_sense_retrain.py" and run.args[0] == "latency"
+            assert _arg(run, "--dataset") == rows[run.row]
+            assert _arg(run, "--device") == ("cpu" if run.device == "cpu" else "cuda")
 
 
 def test_the_cpu_rows_run_under_the_stock_wheel_and_the_gpu_rows_under_rocm_but_lfes_graphs():

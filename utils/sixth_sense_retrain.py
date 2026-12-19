@@ -28,6 +28,11 @@ can place, and stays a miss.
     python sixth_sense_retrain.py export --dataset drow
     python sixth_sense_retrain.py train --dataset drow
     python sixth_sense_retrain.py score --dataset drow --out ../results/sixth_sense_model_drow_test.json
+    python sixth_sense_retrain.py latency --dataset drow --device cpu --threads 4 --frames 2000 --out latency.json
+
+`latency` times a run as `sixth_sense_baseline.py --latency` times the released model: one row of the dataset's test,
+written in their layout, at a time after a warm-up, their network and their peak suppression apart. The history is read
+from the file, where a robot would move its 29 past scans into the current pose, so the figure is a floor, as theirs is.
 """
 import argparse
 import contextlib
@@ -44,7 +49,8 @@ import numpy as np
 import torch
 import yaml
 
-from sixth_sense_baseline import UPSTREAM, peaks, predict
+from sixth_sense_baseline import LATENCY_WARMUP, UPSTREAM, peaks, predict
+from sixth_sense_baseline import latency as timed_rows
 from takheliped.datasets.sixth_sense_dataset import RAY_ANGLES
 from takheliped.utils.drow_utils import project_cartesian_from_polar
 from train_takheliped import DATASETS, load_frames, past_frames, relative_poses, score_detections
@@ -262,6 +268,19 @@ def score(run: Path, test_file: Path, people_xy: Sequence[np.ndarray], device: s
     return {k: float(v) for k, v in score_detections(frames).items() if np.isscalar(v)}
 
 
+def latency(run: Path, test_file: Path, frames: int, device: str, threads: int) -> Dict[str, object]:
+    """A run's best weights timed on `frames` rows of `test_file` after the device's warm-up -- every row it holds past
+    the warm-up, if fewer -- as the released model is timed."""
+    torch.set_num_threads(threads)
+    net, config = their_trained_model(run, device)
+    warmup = LATENCY_WARMUP["cuda" if device.startswith("cuda") else "cpu"]
+    with h5py.File(test_file, "r") as f:
+        history = f["scan_virtual_history"]
+        result = timed_rows(net, history, config["history_parameters"]["length"], min(frames, len(history) - warmup), device, warmup)
+    result.update(device=device, threads=torch.get_num_threads(), test_file=test_file.name, history_read_from_file=True)
+    return result
+
+
 def files(dataset: str) -> Dict[str, Path]:
     return {split: DATA / dataset / f"{dataset}_{split}.h5" for split in SPLITS}
 
@@ -271,14 +290,18 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in (("export", "write a dataset's official splits in their layout"),
                        ("train", "train their network on them with their train.py"),
-                       ("score", "score a run's best weights on the dataset's test split")):
+                       ("score", "score a run's best weights on the dataset's test split"),
+                       ("latency", "time a run's best weights on the dataset's test split, one row at a time")):
         command = commands.add_parser(name, help=text)
         command.add_argument("--dataset", choices=SOURCES, required=True)
         if name != "export":
             command.add_argument("--run", type=Path, default=None, help="default: checkpoints_sixth_sense/sixth_sense_model_<dataset>")
             command.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-        if name == "score":
+        if name in ("score", "latency"):
             command.add_argument("--out", type=Path, required=True)
+        if name == "latency":
+            command.add_argument("--frames", type=int, default=2000, help="rows timed after the warm-up")
+            command.add_argument("--threads", type=int, default=4, help="CPU threads, as this project's protocol")
     args = parser.parse_args()
     spec, paths = DATASETS[args.dataset], files(args.dataset)
     run = getattr(args, "run", None) or RUNS / f"sixth_sense_model_{args.dataset}"
@@ -297,6 +320,12 @@ def main() -> None:
         train(config, run, args.device)
         (run / DONE).write_text(json.dumps(dict(dataset=args.dataset, epochs=config["train_configs"]["num_epochs"]), indent=1) + "\n",
                                 encoding="utf-8")
+    elif args.command == "latency":
+        result = dict(latency(run, paths["test"], args.frames, args.device, args.threads), dataset=args.dataset, run=str(run))
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        print(f"{run.name} on {args.device}, {result['threads']} threads, {result['frames']} rows: "
+              + "  ".join(f"{k} {v['median']:.2f} ms (p99 {v['p99']:.2f})" for k, v in result.items() if isinstance(v, dict)), flush=True)
     else:
         result = dict(score(run, paths["test"], load_frames("test", "official", spec).people_xy, args.device),
                       dataset=args.dataset, split="test", run=str(run))

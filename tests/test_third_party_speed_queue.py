@@ -96,7 +96,7 @@ def test_the_drow_graphs_it_times_are_the_ones_the_export_writes():
     import cpu_latency
     import lfe_to_onnx
 
-    assert set(cpu_latency.LFE_DROW_GRAPHS.values()) == set(lfe_to_onnx.GRAPHS.values())
+    assert cpu_latency.LFE_GRAPHS["drow"] == lfe_to_onnx.GRAPHS["drow"]
 
 
 @pytest.mark.parametrize("name", sorted(JOBS))

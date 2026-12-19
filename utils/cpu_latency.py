@@ -18,7 +18,7 @@ three phases a deployment pays for separately:
 A detector whose released form does all three inside one call -- the two LFE ONNX graphs --
 is timed as one phase and its row says so. Each row carries the median, the 99th percentile and the share of the laser's
 real frame period: FROG's **25 ms** (the stamped median said 26.2 Hz and made every budget 1.53x too generous), DROW's
-78.7 ms, JRDB's 66.7 ms.
+78.7 ms, JRDB's 66.7 ms, Sixth-Sense's 100 ms.
 
 **The total is a per-frame sum, percentiled afterwards**, not the phases' percentiles added: the frame that is slow to
 preprocess is rarely the frame that is slow to decode, so adding each phase's own tail describes a frame that never happened.
@@ -26,7 +26,9 @@ On this host that mistake read TAKHeLiPeD's tail as 27.90 ms against a measured 
 
 **Each cell's own network.** DR-SPAAM is its released ten-scan network, windowed (`drspaam`, a `T`-scan window encoded per
 frame) and as its authors published it (`drspaam_stream`, one scan a frame and the attention template carried). JRDB's DROW3
-is DROW3 at one scan retrained here; LFE's DROW cells are their own DROW-trained models, exported by `lfe_to_onnx.py`.
+is DROW3 at one scan retrained here; LFE's DROW and JRDB cells are their own models trained there, exported by
+`lfe_to_onnx.py`. Sixth-Sense's cells are the networks trained here on its camera crop -- DROW3, DR-SPAAM and LFE --
+timed as they are scored, round the test recording's full circle at its 100 ms period.
 **On the GPU**, torch's detectors run on ROCm in `.venv`, and LFE's graphs on onnxruntime's DirectML provider in
 `.venv-ort-dml`, which `.venv` cannot share (`memory/commands.md`).
 
@@ -58,13 +60,13 @@ REPO = _HERE.parent
 sys.path.insert(0, str(REPO / "library"))
 sys.path.insert(0, str(_HERE))
 
-from lfe_upstream import DROW_DATA  # noqa: E402 -- paths alone, no TensorFlow
+from lfe_to_onnx import GRAPHS as LFE_GRAPHS  # noqa: E402 -- paths alone, no TensorFlow
 
 #: Each laser's measured rate, as `train_takheliped`'s specs hold it: FROG's 40.01 Hz, not the 26.2 Hz of its bunched stamps.
-RATE_HZ = dict(frog=40.01, drow=12.70, jrdb=14.99)
+RATE_HZ = {"frog": 40.01, "drow": 12.70, "jrdb": 14.99, "sixth-sense": 10.0}
 PERIOD_MS = {name: 1000.0 / hz for name, hz in RATE_HZ.items()}
-#: Consecutive test scans timed per detector: JRDB's longest test recording holds 901.
-FRAMES = dict(frog=2000, drow=2000, jrdb=900)
+#: Consecutive test scans timed per detector: JRDB's longest test recording holds 901, Sixth-Sense's one 8,335.
+FRAMES = {"frog": 2000, "drow": 2000, "jrdb": 900, "sixth-sense": 2000}
 #: Untimed frames first: five on the CPU, as the published table ran; on the GPU enough for ROCm to compile its kernels.
 WARMUP = dict(cpu=5, gpu=20)
 HEATMAP_HEIGHT, HEATMAP_DISTANCE = 0.3, 5      # `evaluate_auc`'s own peak rule for a heatmap head
@@ -73,15 +75,20 @@ ONNX = ("lfe_peaks", "lfe_ppn")         # run by onnxruntime, not torch: release
 TENSOR_IN = ("li2former",)      # the one detector whose `forward_one` takes a tensor; the rest take numpy and refuse one
 ORDER = ("lfe_peaks", "lfe_ppn", "spacetime_cnn", "drow", "drspaam_stream", "drspaam", "li2former")
 #: What each dataset's table times: the detectors with a cell on it in `docs/COMPARISON.md`.
-TABLES = dict(frog=ORDER, drow=("lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"),
-              jrdb=("drow", "drspaam_stream", "drspaam"))
+_TRAINED_HERE = ("lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam")
+TABLES = {"frog": ORDER, "drow": _TRAINED_HERE, "jrdb": _TRAINED_HERE, "sixth-sense": _TRAINED_HERE}
 PROVIDERS = dict(cpu="CPUExecutionProvider", gpu="DmlExecutionProvider")
 TAKHELIPED_LATENCY = REPO / "checkpoints_three_horizon" / "a61" / "latency_cpu_t4.json"
 #: JRDB's DROW3 cell: DROW3 at one scan, retrained here on DR-SPAAM's JRDB recipe.
 JRDB_DROW3 = REPO / "checkpoints_jrdb" / "drow_t1_drspaam_jrdb.pth"
-#: LFE's DROW cells: their models trained on DROW by their own code, as `lfe_to_onnx.py` exports them.
-LFE_DROW_GRAPHS = dict(lfe_peaks=DROW_DATA / "LFE_seg_drow.onnx", lfe_ppn=DROW_DATA / "LFE_PPN_drow.onnx")
-DATASET_NAMES = dict(frog="FROG", drow="DROW", jrdb="JRDB")
+#: The torch cells whose networks were trained here, by (dataset, detector): Sixth-Sense's on its camera crop, as
+#: `queue_sixth_sense_third_party.py` writes them. DR-SPAAM's both forms read the one network.
+TRAINED = {("jrdb", "drow"): JRDB_DROW3,
+           ("sixth-sense", "drow"): REPO / "checkpoints_sixth_sense" / "drow3_sixth_sense.pth",
+           ("sixth-sense", "drspaam"): REPO / "checkpoints_sixth_sense" / "drspaam_sixth_sense.pth"}
+#: The dataset `evaluate.py` reads a table's scans as, where its name differs: Sixth-Sense's cells are its full circle.
+EVALUATED = {"sixth-sense": "sixth-sense-circle"}
+DATASET_NAMES = {"frog": "FROG", "drow": "DROW", "jrdb": "JRDB", "sixth-sense": "Sixth-Sense"}
 
 Step = Callable[[int], Dict[str, float]]
 
@@ -135,17 +142,22 @@ def build(name: str, dataset: str, device: str, threads: Optional[int] = None):
         from takheliped.detectors import lfe_detector  # noqa: PLC0415
         kind = lfe_detector.LFEPeaksDetector if name == "lfe_peaks" else lfe_detector.LFEPPNDetector
         options = dict(providers=[PROVIDERS[device]], threads=threads)
-        if dataset == "drow":
-            from lfe_on_drow import LFE_ANGLES, SCAN_FAR_M  # noqa: PLC0415
-            options.update(onnx_path=LFE_DROW_GRAPHS[name], trained_angles=LFE_ANGLES, scan_far=SCAN_FAR_M)
+        if dataset in LFE_GRAPHS:
+            # Their model trained on this dataset, on the grid its test is written on: JRDB's widened 1,092 beams, and
+            # Sixth-Sense's full circle, which the network reads after training on the 66-ray crop.
+            from lfe_on_drow import LAYOUTS  # noqa: PLC0415
+            layout = LAYOUTS[dataset].of("test")
+            options.update(onnx_path=LFE_GRAPHS[dataset][name], scan_far=layout.far_m,
+                           trained_angles=np.linspace(-layout.fov / 2, layout.fov / 2, layout.width, endpoint=False))
         return kind(**options)
     import torch                                                    # noqa: PLC0415 -- only the timing path needs it
-    if name in ("drspaam", "drspaam_stream"):
+    network = "drspaam" if name == "drspaam_stream" else name
+    if (dataset, network) in TRAINED:
+        import evaluate  # noqa: PLC0415
+        net, _ = evaluate.load_network(network, TRAINED[dataset, network], EVALUATED.get(dataset, dataset))
+    elif network == "drspaam":
         from takheliped.detectors.architectures import DrSpaamDetector  # noqa: PLC0415
         net = DrSpaamDetector.load_published()
-    elif name == "drow" and dataset == "jrdb":
-        import evaluate  # noqa: PLC0415
-        net, _ = evaluate.load_network("drow", JRDB_DROW3, "jrdb")
     else:
         from takheliped.detectors import DETECTOR_REGISTRY  # noqa: PLC0415
         kind = DETECTOR_REGISTRY[name]
@@ -215,7 +227,7 @@ def time_detector(name: str, dataset: str, device: str, frames: int, threads: in
     target = torch.device("cuda" if device == "gpu" and name not in ONNX else "cpu")
     net = build(name, dataset, device, threads)
     window = 1 if name == "drspaam_stream" else getattr(net, "num_scans", 1)
-    ds, cfg = _load_dataset(SimpleNamespace(dataset=dataset, split="test", eval_time_frame=window))
+    ds, cfg = _load_dataset(SimpleNamespace(dataset=EVALUATED.get(dataset, dataset), split="test", eval_time_frame=window))
     sequence = int(np.argmax([len(s) for s in ds.scans]))
     scans = ds.scans[sequence]
     angles = cfg.angles_fn(len(scans[0]))

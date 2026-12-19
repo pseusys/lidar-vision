@@ -216,6 +216,33 @@ class TestTheirTraining:
         assert 0.0 <= result["ap"] <= 1.0 and result["frames"] == 24 and result["people"] == 48
 
 
+@pytest.fixture(scope="module")
+def trained(tmp_path_factory):
+    """One epoch of their script on a written split, and the split's test file: a run as the queue leaves one."""
+    root = tmp_path_factory.mktemp("sixth_sense_run")
+    split = _people_split()
+    for name in ("train", "val", "test"):
+        ss.write_split(root / f"{name}.h5", split, DROW_GRID)
+    ss.train(ss.their_config([root / "train.h5"], [root / "val.h5"], num_epochs=1, batch_size=8), root / "model",
+             device="cpu", orientation=False)
+    return root / "model", root / "test.h5"
+
+
+class TestItsSpeed:
+    """Their network trained on another dataset, timed as `sixth_sense_baseline.py --latency` times the released one: one
+    row of the dataset's test, written in their layout, at a time, after a warm-up, the network and their peak
+    suppression timed apart."""
+
+    def test_it_times_the_rows_asked_for_after_the_warm_up(self, trained):
+        result = ss.latency(*trained, frames=10, device="cpu", threads=2)
+        assert result["frames"] == 10 and result["threads"] == 2
+        assert {"network", "suppression", "total"} <= set(result) and result["total"]["median"] > 0
+
+    def test_a_test_shorter_than_asked_times_every_row_it_holds_past_the_warm_up(self, trained):
+        result = ss.latency(*trained, frames=500, device="cpu", threads=2)
+        assert result["frames"] == 24 - ss.LATENCY_WARMUP["cpu"]
+
+
 class TestARun:
     def test_one_their_script_did_not_finish_is_set_aside_and_a_finished_one_kept(self, tmp_path):
         unfinished, finished = tmp_path / "a", tmp_path / "b"
