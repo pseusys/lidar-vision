@@ -64,6 +64,8 @@ DR-SPAAM followed into the same directory, 10:09-15:15 (exit 0): 40 epochs in 5 
 **DROW3's cell: 77.54% person AP on the test recording's full circle** against OptiTrack, the stalled rows unscored, 6,934 frames (`results/drow3_sixth_sense_test_circle.json`, 17:19) -- above TAKHeLiPeD's 74.50 +- 4.11 on the same rows, though one seed against three, and trained on the crop where TAKHeLiPeD trained on the circle.
 DR-SPAAM windowed on the same rows: 77.41% (18:44, 1 h 25 min at 1.36 frames a second on the CPU); **its cell, the streaming form as on the other rows: 78.16%** (19:00, 16 min at 8.25 frames a second); `train.py` creating `--out`'s directory is on `phase5-fill`, its test seen failing with DROW3's own error, then passing.
 
+**Sixth-Sense's network on DROW: 11.77% person AP** over DROW test's 2,428 annotated frames and 1,976 people (`results/sixth_sense_model_drow_test.json`, 19:01): precision 13.3% and recall 41.7% at its peak-F1 point, 2.22 false positives a frame. Low, in the range LFE's own retrains reach on DROW (22.70 and 17.91), and left as it is; trained on DROW 15:15-15:22, their 10 epochs on 17,665 training and 3,919 val rows.
+
 **The third attempt** wrote each split whole and ended with exit 0 at 07:57, in 22 minutes: train 106,400 scans (422,563 people), val 122,405 (393,820), test 50,088 (153,655) -- FROG official's split sizes as `memory/data-model.md` records them.
 
 ---
