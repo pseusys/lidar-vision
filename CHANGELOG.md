@@ -38,6 +38,28 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## FROG's Sixth-Sense export cut off by the queue's runner, and fixed for its third attempt (2026-12-19)
+
+*keywords: item 191, sixth_sense_retrain export, write_split, .partial, FINISH_MARKERS, EXIT_GRACE_SECONDS, _printed_its_last, finished(), queue_sixth_sense_cells*
+
+The joined queue launched at 05:10 and passed its gate at 05:43, and Sixth-Sense's network had DROW and JRDB written in their layout by 06:16 (exit 0 each).
+FROG's export ended at 07:02 with exit 1 and no traceback.
+
+**Why.**
+`run_queue` reads a log line starting `wrote` as a job's last, waits ten minutes, then kills the job.
+The export printed one after each split, so FROG's, whose val split takes longer than that, was killed writing it.
+DROW's and JRDB's last two splits had finished inside the ten minutes.
+A second trap stood behind it: the runner also counts a job done once its declared files exist, and h5py creates a file when writing begins, so FROG's test split would have met the same end.
+
+**The fix, on main, for the third attempt.**
+Each split is written to a `.partial` file and moved into place once whole, and `wrote` is printed once, after the last.
+The second attempt had started on the old code and meets the same end; the third loads the fix.
+Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen failing.
+Their passing run is blocked beside the queue and runs at its end.
+`memory/long-running-tasks.md` now names both variants beside the runner's rule.
+
+---
+
 ## LFE on Sixth-Sense's crop widened to 66 rays, and Sixth-Sense's cells joined into one queue, not launched (2026-12-18)
 
 *keywords: item 194, item 191, LFE on Sixth-Sense, 66-ray crop, crop_rays, crop_window, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, Layout.of, test_scan, queue_sixth_sense_cells, no orientation term, min_people 3, GlobalMaxPool1D*

@@ -5,6 +5,7 @@ them, the laser's own field of view as the mask they train inside -- and what th
 On synthetic scans: a wall seen by a moving, turning robot, people on known bearings. Their binning, gap filling and
 label dilation are their functions, called as released; what is checked is what this project adds around them."""
 import math
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -162,6 +163,22 @@ class TestTheWrittenFile:
         with h5py.File(path, "r") as f:
             np.testing.assert_array_equal(f["scan_virtual_history"][:], ss.virtual_history(split, DROW_GRID))
 
+    def test_the_file_appears_only_once_it_is_whole(self, monkeypatch, tmp_path):
+        """The queue's runner counts an export done once its files exist and kills it ten minutes on, so a file that
+        appeared when writing began would have FROG's test split killed half written."""
+        path = tmp_path / "split.h5"
+        seen = []
+        history = ss.virtual_history
+
+        def watched(*args, **kw):
+            seen.append(path.exists())
+            return history(*args, **kw)
+
+        monkeypatch.setattr(ss, "virtual_history", watched)
+        ss.write_split(path, _people_split(), DROW_GRID, chunk=5)
+        assert seen and not any(seen) and path.exists()
+        assert [p.name for p in tmp_path.iterdir()] == ["split.h5"]
+
 
 class TestTheirTraining:
     def test_their_config_is_theirs_but_its_files(self, tmp_path):
@@ -211,6 +228,27 @@ class TestARun:
         ss.set_aside_unfinished(finished)
         assert not unfinished.exists() and (tmp_path / "a.unfinished" / "best.pth").exists()
         assert (finished / ss.DONE).exists()
+
+    def test_the_export_says_wrote_only_once_every_split_is_written(self, monkeypatch, tmp_path, capsys):
+        """The queue's runner reads a line starting `wrote` as a job's last and kills it ten minutes on: FROG's export
+        printed one after its train split and was killed writing val (2026-12-19)."""
+        import run_queue
+        printed_before = []
+
+        def write_split(path, split, angles):
+            printed_before.append(capsys.readouterr().out)
+            path.write_text("x")
+
+        monkeypatch.setattr(ss, "load_frames", lambda split, mode, spec: SimpleNamespace(annotated=[0], people_polar=[np.zeros((1, 2))]))
+        monkeypatch.setattr(ss, "write_split", write_split)
+        monkeypatch.setattr(ss, "files", lambda dataset: {split: tmp_path / f"{split}.h5" for split in ss.SPLITS})
+        monkeypatch.setattr(sys, "argv", ["sixth_sense_retrain.py", "export", "--dataset", "drow"])
+        ss.main()
+        markers = [m for m in run_queue.FINISH_MARKERS if m.startswith("^")]
+        assert len(printed_before) == len(ss.SPLITS)
+        for out in printed_before:
+            assert not any(re.search(m, out, re.MULTILINE) for m in markers)
+        assert sum(bool(re.search(m, capsys.readouterr().out, re.MULTILINE)) for m in markers) == 1
 
 
 class TestTheirDetections:

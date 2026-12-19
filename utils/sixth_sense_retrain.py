@@ -128,12 +128,14 @@ def view_mask(angles: np.ndarray) -> np.ndarray:
 
 def write_split(path: Path, split, angles: np.ndarray, chunk: int = 4096) -> None:
     """One split in their layout, a row per annotated scan in the split's own order, its history written `chunk` rows
-    at a time: FROG's train split alone is 4.7 GB of it."""
+    at a time: FROG's train split alone is 4.7 GB of it. It is written beside `path` and moved there once whole, since
+    the queue's runner counts an export done once its files exist."""
     path.parent.mkdir(parents=True, exist_ok=True)
     labels = [ray_labels(p) for p in split.people_polar]
     mask = view_mask(angles).astype(np.float32)
     annotated = np.asarray(split.annotated)
-    with h5py.File(path, "w") as f:
+    partial = path.with_name(path.name + ".partial")
+    with h5py.File(partial, "w") as f:
         history = f.create_dataset("scan_virtual_history", shape=(len(annotated), HISTORY, len(_RAYS)), dtype=np.float32,
                                    chunks=(1, HISTORY, len(_RAYS)) if len(annotated) else None)
         for lo in range(0, len(annotated), chunk):
@@ -141,6 +143,7 @@ def write_split(path: Path, split, angles: np.ndarray, chunk: int = 4096) -> Non
         f["camera_fov_mask"] = np.tile(mask, (len(labels), 1))
         for key, column in (("humans_presence_sensor", 0), ("humans_distance_sensor", 1), ("humans_relative_bearing_sensor", 2)):
             f[key] = np.stack([label[column] for label in labels]) if labels else np.zeros((0, len(_RAYS)), np.float32)
+    partial.replace(path)
 
 
 def their_dataset(paths: Sequence[Path]):
@@ -280,11 +283,14 @@ def main() -> None:
     spec, paths = DATASETS[args.dataset], files(args.dataset)
     run = getattr(args, "run", None) or RUNS / f"sixth_sense_model_{args.dataset}"
     if args.command == "export":
+        written = []
         for split in SPLITS:
             frames = load_frames(split, "official", spec)
             write_split(paths[split], frames, spec.angles())
-            print(f"wrote {paths[split]}: {len(frames.annotated)} scans, {sum(len(p) for p in frames.people_polar)} people", flush=True)
+            written.append(f"{paths[split]}: {len(frames.annotated)} scans, {sum(len(p) for p in frames.people_polar)} people")
+            print(f"{split} done", flush=True)
             del frames
+        print("wrote " + "\n      ".join(written), flush=True)     # the queue's runner reads `wrote` as a job's last line
     elif args.command == "train":
         set_aside_unfinished(run)
         config = their_config([paths["train"]], [paths["val"]])

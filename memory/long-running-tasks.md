@@ -77,6 +77,11 @@ subcommand's write order and declare its last files** -- and when a job finishes
 against a seed that worked.
 A script that saves as it goes has to keep its declared file for the end: `cpu_latency.py` writes rows to a `.partial.json`
 after each detector and the declared table once all are tried, or a five-detector job would end ten minutes after its first.
+The log is read the same way: a line starting `wrote` is taken as the job's last (`FINISH_MARKERS`), and a declared file
+that exists from the moment writing begins counts as written. Sixth-Sense's FROG export printed `wrote` after its train
+split and was killed writing val, twice (2026-12-19); it now writes each split to a `.partial` file, moves it into place
+once whole, and says `wrote` once, at the end. DROW's and JRDB's exports had escaped only because their last two splits
+took under ten minutes.
 
 **`run_queue.ordered()` sorts in levels, and declaration order only decides between jobs at the same level.** It is Kahn's
 algorithm emitting every currently-ready job before any job that depends on one, so **a single `needs` reorders the whole
