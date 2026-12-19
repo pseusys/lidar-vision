@@ -2030,6 +2030,7 @@ def train_model(args) -> dict:
     best_epoch       = start_epoch
     patience_counter = 0
     best_path = args.out.with_suffix(".best.pth") if patience > 0 else None
+    args.out.parent.mkdir(parents=True, exist_ok=True)      # every file below is written beside --out
 
     history = dict(
         epochs=[],

@@ -308,6 +308,13 @@ class TestCheckpointDurability:
         assert after["val_wp_auc"] == pytest.approx(0.90), (
             f"resume overwrote the 0.90 best with {after['val_wp_auc']}")
 
+    def test_a_resumable_run_writes_into_a_directory_it_has_to_create(self, tiny_setup, tmp_path):
+        """DROW3 on Sixth-Sense died at its first epoch's resume state, its `--out` in a directory no run had made yet
+        (2026-12-19)."""
+        args = _args(tmp_path, out=tmp_path / "new_dir" / "w.pth", dtime=1, epochs=1, patience=1, resumable=True)
+        train_model(args)
+        assert args.out.exists()
+
 
 # ---------------------------------------------------------------------------
 # The memorization probe: train-subsample wp-AUC alongside the val gate
