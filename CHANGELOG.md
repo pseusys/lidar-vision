@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The speed session learns the new cells: the third parties on Sixth-Sense and LFE on JRDB, Sixth-Sense's network on FROG, DROW and JRDB -- written, tests not yet run (2026-12-19)
+
+*keywords: item 137, speed_session, cpu_latency, LFE_GRAPHS, TRAINED, EVALUATED, sixth-sense-circle, lfe_to_onnx --dataset, CHECKED_ON, sixth_sense_retrain latency, SIXTH_SENSE_MODEL_ELSEWHERE, LATENCY_WARMUP*
+
+The owner's minimum before the move holds every speed cell (2026-12-18), and the cells added since the session was written were missing from it; the owner approved writing them beside the joined queue (2026-12-19).
+Written on `phase5-fill`, tests first.
+
+**What the session now times.**
+Every row times all five third-party columns, each with the network trained for that row.
+`cpu_latency.py --dataset sixth-sense` times DROW3, both DR-SPAAM forms and LFE's two heads trained on the camera crop, round the test recording's full circle (`evaluate.py`'s `sixth-sense-circle`) against the 100 ms period.
+JRDB gains LFE's two heads, on the widened 1,092-beam grid their test is written on.
+`sixth_sense_retrain.py latency` times their network trained on FROG, DROW and JRDB as `sixth_sense_baseline.py --latency` times the released one: one row of the dataset's test in their layout at a time, after the same warm-up, network and peak suppression apart.
+
+**LFE's graphs.**
+`lfe_to_onnx.py --dataset drow|jrdb|sixth-sense` converts the two models each queue collects, and checks each graph against Keras on that dataset's own test scans at its own range: 15 m, 25 m and 10 m.
+`cpu_latency.py` reads the graphs from there, so the two cannot disagree on a path.
+
+**Not yet run.**
+The tests were committed first and have not run: free commit stood at about 3 GB beside the queue's 4 GB export.
+A run of the torch-free half reached 2.67 GB in one pytest process and pushed free commit to 0.9 GB, under the queue guard's 1 GB bar; it was stopped within the minute and the queue went on.
+They run at a light phase or at the queue's end, and the branch merges after.
+
+---
+
 ## LFE on Sixth-Sense's crop widened to 66 rays, and Sixth-Sense's cells joined into one queue, not launched (2026-12-18)
 
 *keywords: item 194, item 191, LFE on Sixth-Sense, 66-ray crop, crop_rays, crop_window, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, Layout.of, test_scan, queue_sixth_sense_cells, no orientation term, min_people 3, GlobalMaxPool1D*

@@ -4,8 +4,10 @@ idle host (decided 2026-12-14; the protocol in full is `memory/interpreting-eval
 speeds").
 
 **When.** Once every network the table holds is trained -- this project's seeds on every row and sub-row
-(`queue_sub_row_seeds.py`), Li2Former's retrain on DROW, Sixth-Sense's network on the other datasets -- and never
-before, so no cell needs a second session. A network trained later is added to `RUNS`, not timed apart.
+(`queue_sub_row_seeds.py`), Li2Former's retrain on DROW, Sixth-Sense's network on the other datasets and the third
+parties on Sixth-Sense (`queue_sixth_sense_cells.py`) -- and never before, so no cell needs a second session. A network
+trained later is added to `RUNS`, not timed apart. LFE's JRDB and Sixth-Sense models are exported to ONNX first
+(`lfe_to_onnx.py --dataset jrdb`, `--dataset sixth-sense`); the smoke fails on a graph that is missing.
 
 **The host.** Idle, and this script started by hand from a terminal at Normal priority -- never from a queue or the Task
 Scheduler, whose tasks run at BelowNormal. No training, no queue, no other Python process of the project; Steam and
@@ -19,8 +21,9 @@ row under `.venv`'s ROCm build, except LFE's graphs, which run on onnxruntime's 
 **One run.** Scan in, detections out, batch 1, 4 threads, the test split's longest recording in order: 2,000 frames on
 FROG, DROW and Sixth-Sense, JRDB's whole 900, windowed DR-SPAAM and Li2Former 300. TAKHeLiPeD through
 `tracking_baselines.py latency`, every seed's memory on every row and sub-row, Sixth-Sense's round the wrapped circle;
-the third parties through `cpu_latency.py`, one detector a run; Sixth-Sense's released model through
-`sixth_sense_baseline.py --latency`. Each tool's own warm-up runs untimed first.
+the third parties through `cpu_latency.py`, one detector a run, Sixth-Sense's round its circle; Sixth-Sense's released
+model through `sixth_sense_baseline.py --latency`, and its network trained on FROG, DROW and JRDB through
+`sixth_sense_retrain.py latency` on each dataset's test written in their layout. Each tool's own warm-up runs untimed first.
 
 **The rounds.** The CPU's two rounds, then the GPU's two, each second round in the reverse order of its first. A cell
 whose two rounds disagree by more than 5% gets a third round at the end of the session. Every run writes its own file
@@ -31,7 +34,7 @@ laser's period (FROG 25 ms, DROW 78.7, JRDB 66.7, Sixth-Sense 100), its phases b
 
     python speed_session.py --list        # every run, in the order the first round takes them
     python speed_session.py --smoke       # every run at 20 frames, its files deleted after: run this first
-    python speed_session.py               # the session, about five to six hours
+    python speed_session.py               # the session, about six to seven hours
     python speed_session.py --report      # the cells, into results/speed_session/cells.json
 """
 from argparse import ArgumentParser
@@ -115,10 +118,12 @@ OURS: Dict[str, Tuple[Tuple[str, ...], List[Tuple[str, Path]]]] = {
 #: The third parties with a cell on each dataset, as `cpu_latency.py` names them, and their frame counts.
 THIRD_PARTIES = {"DROW3": ("drow", None), "DR-SPAAM streaming": ("drspaam_stream", None), "DR-SPAAM windowed": ("drspaam", 300),
                  "LFE-PPN": ("lfe_ppn", None), "LFE-Peaks": ("lfe_peaks", None)}
-CELLS = {"FROG official": ("frog", ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed", "LFE-PPN", "LFE-Peaks")),
-         "DROW official": ("drow", ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed", "LFE-PPN", "LFE-Peaks")),
-         "JRDB": ("jrdb", ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed"))}
-DATASET_FRAMES = {"frog": 2000, "drow": 2000, "jrdb": 900}
+_EVERY = ("DROW3", "DR-SPAAM streaming", "DR-SPAAM windowed", "LFE-PPN", "LFE-Peaks")
+CELLS = {"FROG official": ("frog", _EVERY), "DROW official": ("drow", _EVERY), "JRDB": ("jrdb", _EVERY),
+         "Sixth-Sense official": ("sixth-sense", _EVERY)}
+DATASET_FRAMES = {"frog": 2000, "drow": 2000, "jrdb": 900, "sixth-sense": 2000}
+#: The rows Sixth-Sense's network has a cell on beside its own, trained there by `sixth_sense_retrain.py`.
+SIXTH_SENSE_MODEL_ELSEWHERE = {"FROG official": "frog", "DROW official": "drow", "JRDB": "jrdb"}
 
 
 def _slug(text: str) -> str:
@@ -148,6 +153,10 @@ def _theirs(device: str) -> List[Run]:
     runs.append(Run(name=f"sixth_sense_released_{device}", row="Sixth-Sense official", column="Sixth-Sense's model", device=device,
                     python=STOCK if device == "cpu" else ROCM, script="sixth_sense_baseline.py", frames=2000,
                     args=("--device", "cpu" if device == "cpu" else "cuda", "--threads", THREADS)))
+    for row, dataset in SIXTH_SENSE_MODEL_ELSEWHERE.items():
+        runs.append(Run(name=f"sixth_sense_model_{dataset}_{device}", row=row, column="Sixth-Sense's model", device=device,
+                        python=STOCK if device == "cpu" else ROCM, script="sixth_sense_retrain.py", frames=DATASET_FRAMES[dataset],
+                        args=("latency", "--dataset", dataset, "--device", "cpu" if device == "cpu" else "cuda", "--threads", THREADS)))
     return runs
 
 

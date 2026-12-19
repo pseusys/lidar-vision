@@ -666,16 +666,22 @@ python queue_sixth_sense_model.py --list
 python sixth_sense_retrain.py export --dataset drow                       # drow_train.h5, drow_val.h5, drow_test.h5
 python sixth_sense_retrain.py train --dataset drow                        # into checkpoints_sixth_sense/sixth_sense_model_drow
 python sixth_sense_retrain.py score --dataset drow --out ../results/sixth_sense_model_drow_test.json
+# its speed, as the released model's is timed: one row of the test written in their layout at a time (the speed session's)
+python sixth_sense_retrain.py latency --dataset drow --device cpu --threads 4 --frames 2000 --out <scratch>.json
 # Every third-party detector's speed on its own dataset's scans, on the CPU and on the GPU: batch 1, 4 threads, the test
-# split's longest recording (2,000 scans, JRDB's 900), against each laser's period (FROG 25, DROW 78.7, JRDB 66.7 ms).
+# split's longest recording (2,000 scans, JRDB's 900), against each laser's period (FROG 25, DROW 78.7, JRDB 66.7,
+# Sixth-Sense 100 ms). DROW, JRDB and Sixth-Sense time the networks trained on them; Sixth-Sense's round its full circle.
 # DR-SPAAM is its released ten-scan network, windowed (`drspaam`) and streamed as published (`drspaam_stream`); torch
 # runs on the GPU through ROCm in .venv. Outputs go to results/latency/latency_<dataset>_<device>_t<threads>.json, which
 # appears only once the table is whole (rows written mid-run go to a .partial.json beside it, and a relaunch resumes).
 python cpu_latency.py --dataset drow --device gpu [--detectors drow drspaam_stream] [--frames 20 --out <scratch>.json]
-# LFE on DROW is their DROW-trained Keras models as ONNX graphs, with their sigmoid transforms inside as in their
-# released FROG graphs; checked against Keras on 64 DROW test scans and not written if they differ by more than 1e-4.
-# Run once, under their environment, with tf2onnx added: .venv-lfe/Scripts/python.exe -m pip install tf2onnx onnxruntime
-../.venv-lfe/Scripts/python.exe lfe_to_onnx.py
+# LFE on DROW, JRDB and Sixth-Sense is their Keras models trained there as ONNX graphs, with their sigmoid transforms
+# inside as in their released FROG graphs; checked against Keras on 64 of the dataset's test scans and not written if
+# they differ by more than 1e-4. Run once per dataset after its LFE queue, under their environment, with tf2onnx added:
+# .venv-lfe/Scripts/python.exe -m pip install tf2onnx onnxruntime
+../.venv-lfe/Scripts/python.exe lfe_to_onnx.py                          # DROW
+../.venv-lfe/Scripts/python.exe lfe_to_onnx.py --dataset jrdb
+../.venv-lfe/Scripts/python.exe lfe_to_onnx.py --dataset sixth-sense    # the circle's 360 rays
 # LFE on the GPU runs on onnxruntime's DirectML provider, which .venv's onnxruntime lacks and cannot share a venv with.
 # Its own venv, once, from the repo root (numpy pinned to the library's 1.x; torch on the CPU, for the imports):
 #   py -3.12 -m venv .venv-ort-dml && .venv-ort-dml/Scripts/python.exe -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
