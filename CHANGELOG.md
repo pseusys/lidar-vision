@@ -38,7 +38,7 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## The speed session learns the new cells: the third parties on Sixth-Sense and LFE on JRDB, Sixth-Sense's network on FROG, DROW and JRDB -- written, tests not yet run (2026-12-19)
+## The speed session learns the new cells: the third parties on Sixth-Sense and LFE on JRDB, Sixth-Sense's network on FROG, DROW and JRDB -- written and tested (2026-12-19)
 
 *keywords: item 137, speed_session, cpu_latency, LFE_GRAPHS, TRAINED, EVALUATED, sixth-sense-circle, lfe_to_onnx --dataset, CHECKED_ON, sixth_sense_retrain latency, SIXTH_SENSE_MODEL_ELSEWHERE, LATENCY_WARMUP*
 
@@ -55,11 +55,13 @@ JRDB gains LFE's two heads, on the widened 1,092-beam grid their test is written
 `lfe_to_onnx.py --dataset drow|jrdb|sixth-sense` converts the two models each queue collects, and checks each graph against Keras on that dataset's own test scans at its own range: 15 m, 25 m and 10 m.
 `cpu_latency.py` reads the graphs from there, so the two cannot disagree on a path.
 
-**Not yet run.**
-The tests were committed first and have not run: free commit stood at about 3 GB beside the queue's 4 GB export.
-A run of the torch-free half reached 2.67 GB in one pytest process and pushed the raw free commit to 0.9 GB; it was stopped within the minute.
+**Tested.**
+The tests were committed first.
+A first run of the torch-free half beside the queue reached 2.67 GB in one pytest process and pushed the raw free commit to 0.9 GB; it was stopped within the minute.
 The guard was never close: `host_free_commit_gb` adds the room the page file can still grow into, about 7 GB on S:.
-They run at the queue's end, and the branch merges after.
+Once Ubisoft's download had finished (owner, 09:30), the new tests ran against the scripts as they stood before this change and 24 failed, each on the missing feature, then passed against it: 257 passed and 2 skipped over the six touched test files, `--help` parsing included.
+The worktree read the datasets through a junction to main's `include/`, removed after.
+The branch merges between queues.
 
 ---
 
