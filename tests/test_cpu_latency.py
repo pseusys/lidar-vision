@@ -82,14 +82,18 @@ class TestEachDatasetsOwnClock:
         assert PERIOD_MS["jrdb"] == pytest.approx(66.71, abs=0.01)
 
     def test_the_rates_are_the_ones_the_training_specs_measured(self):
-        from train_takheliped import DROW, FROG as FROG_SPEC, JRDB
+        from train_takheliped import DROW, FROG as FROG_SPEC, JRDB, SIXTH_SENSE
 
-        for spec in (FROG_SPEC, DROW, JRDB):
+        for spec in (FROG_SPEC, DROW, JRDB, SIXTH_SENSE):
             assert PERIOD_MS[spec.name] == pytest.approx(1000.0 / spec.rate_hz)
 
+    def test_sixth_sense_reads_its_fused_scans_10_hz(self):
+        assert PERIOD_MS["sixth-sense"] == pytest.approx(100.0)
+
     def test_jrdb_times_the_900_scans_its_longest_test_recording_holds(self):
-        """901 scans, as this project's own sweep read it; the other two have 2,000 to spare."""
-        assert FRAMES == dict(frog=2000, drow=2000, jrdb=900)
+        """901 scans, as this project's own sweep read it; the others have 2,000 to spare -- Sixth-Sense's one test
+        recording 8,335."""
+        assert FRAMES == {"frog": 2000, "drow": 2000, "jrdb": 900, "sixth-sense": 2000}
 
     def test_a_drow_row_is_charged_against_drows_period(self):
         assert summarise([PERIOD_MS["drow"]] * 4, PERIOD_MS["drow"])["budget_p99"] == pytest.approx(1.0)
@@ -152,15 +156,18 @@ class TestWhatEachTableTimes:
     def test_drow_times_its_third_party_cells(self):
         assert set(TABLES["drow"]) == {"lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"}
 
-    def test_jrdb_times_the_cutout_detectors_alone(self):
-        assert set(TABLES["jrdb"]) == {"drow", "drspaam_stream", "drspaam"}
+    def test_jrdb_times_the_cutout_detectors_and_lfe_trained_on_it(self):
+        assert set(TABLES["jrdb"]) == {"lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"}
+
+    def test_sixth_sense_times_every_third_party_trained_on_it(self):
+        assert set(TABLES["sixth-sense"]) == {"lfe_peaks", "lfe_ppn", "drow", "drspaam_stream", "drspaam"}
 
     def test_every_table_times_dr_spaam_as_published_and_as_windowed(self):
         assert all({"drspaam", "drspaam_stream"} <= set(detectors) for detectors in TABLES.values())
 
     def test_a_detector_with_no_cell_on_a_dataset_is_refused_before_anything_runs(self):
-        with pytest.raises(ValueError, match="lfe_peaks"):
-            refuse(["drow", "lfe_peaks"], "jrdb")
+        with pytest.raises(ValueError, match="spacetime_cnn"):
+            refuse(["drow", "spacetime_cnn"], "jrdb")
 
     def test_a_valid_request_passes(self):
         refuse(["drow", "drspaam_stream", "lfe_ppn"], "drow")
@@ -223,11 +230,66 @@ class TestWhichNetworkIsTimed:
         monkeypatch.setattr(lfe_detector, "LFEPPNDetector", lambda **kw: seen.update(kw) or object())
         build("lfe_ppn", "drow", device)
 
-        assert seen["onnx_path"] == cpu_latency.LFE_DROW_GRAPHS["lfe_ppn"]
+        assert seen["onnx_path"] == cpu_latency.LFE_GRAPHS["drow"]["lfe_ppn"]
         assert len(seen["trained_angles"]) == 450
         assert np.degrees(seen["trained_angles"][-1] - seen["trained_angles"][0]) == pytest.approx(225 * 449 / 450)
         assert seen["scan_far"] == 15.0
         assert seen["providers"] == [provider]
+
+    @pytest.mark.parametrize("dataset, beams, first, far", [("jrdb", 1092, -np.pi - 2 * np.pi / 1090, 25.0),
+                                                            ("sixth-sense", 360, -np.pi, 10.0)])
+    def test_lfe_on_jrdb_and_sixth_sense_is_their_graph_trained_there_on_the_grid_it_tests_on(self, monkeypatch, dataset,
+                                                                                               beams, first, far):
+        """JRDB's widened 1,092 beams; Sixth-Sense's full 360-ray circle, which its test reads after a 66-ray crop."""
+        from takheliped.detectors import lfe_detector
+
+        seen = {}
+        monkeypatch.setattr(lfe_detector, "LFEPeaksDetector", lambda **kw: seen.update(kw) or object())
+        build("lfe_peaks", dataset, "cpu")
+
+        assert seen["onnx_path"] == cpu_latency.LFE_GRAPHS[dataset]["lfe_peaks"]
+        assert len(seen["trained_angles"]) == beams and seen["trained_angles"][0] == pytest.approx(first)
+        assert seen["scan_far"] == far
+
+    @pytest.mark.parametrize("name, detector", [("drow", "drow"), ("drspaam", "drspaam"), ("drspaam_stream", "drspaam")])
+    def test_sixth_sense_times_the_networks_trained_on_its_crop(self, monkeypatch, name, detector):
+        """The weights its queue trains, read as its cells are: on the full circle."""
+        import evaluate
+        import queue_sixth_sense_third_party as queue
+
+        seen = {}
+
+        class Trained:
+            def to(self, device):
+                return self
+
+            def eval(self):
+                return self
+
+        monkeypatch.setattr(evaluate, "load_network",
+                            lambda det, path, dataset: seen.update(det=det, path=path, dataset=dataset) or (Trained(), 1))
+        build(name, "sixth-sense", "cpu")
+
+        trained = {"drow": queue.DROW3, "drspaam": queue.DR_SPAAM}[detector]
+        assert seen == dict(det=detector, path=trained.outputs[0], dataset="sixth-sense-circle")
+
+    def test_sixth_senses_scans_are_its_test_recordings_full_circle(self, monkeypatch):
+        import evaluate
+
+        asked = {}
+
+        class Stop(Exception):
+            pass
+
+        def load(args):
+            asked.update(vars(args))
+            raise Stop
+
+        monkeypatch.setattr(cpu_latency, "build", lambda *a, **k: type("Net", (), {"num_scans": 1})())
+        monkeypatch.setattr(evaluate, "_load_dataset", load)
+        with pytest.raises(Stop):
+            cpu_latency.time_detector("drow", "sixth-sense", "cpu", 20, 4)
+        assert asked["dataset"] == "sixth-sense-circle" and asked["split"] == "test"
 
     def test_lfe_on_frog_is_the_released_graph(self, monkeypatch):
         from takheliped.detectors import lfe_detector
