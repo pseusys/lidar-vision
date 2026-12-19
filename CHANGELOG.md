@@ -38,12 +38,15 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Phase 5 regrouped, PeTra's and ST-Block's releases read, and Li2Former's recomputation written (2026-12-19)
+## Phase 5 regrouped, PeTra and ST-Block read and parked again, and Li2Former's recomputation written (2026-12-19)
 
-*keywords: item 159, item 195, item 198, phase 5 regrouped, PeTra, PeTra*, ST-Block, arXiv 2607.21309, 2DLaserPeopleBenchmark, Amodeo, recompute_activations, --recompute-activations, PROCESS_CEILING_GB, gpu_budget_gb, PETRA_STBLOCK.temp.md*
+*keywords: item 134, item 136, item 159, item 195, item 196, item 198, phase 5 regrouped, PeTra, PeTra*, ST-Block, arXiv 2607.21309, 2DLaserPeopleBenchmark, Amodeo, recompute_activations, --recompute-activations, PROCESS_CEILING_GB, gpu_budget_gb, PETRA_STBLOCK.temp.md*
 
-**The order, from the owner the same evening.**
-Row 197's queue and the split by data property first; then PeTra's and ST-Block's machinery for every dataset, built in a worktree without the GPU; their probes before any speed is measured, and their training if each is small and takes about 2 hours a dataset; then the speed session for every cell; then Li2Former on every dataset, Sixth-Sense the window way, and the two cells an authors' figure fills -- DROW3 on FROG, DR-SPAAM on JRDB -- last, probably after the move.
+**The order, from the owner the same evening, revised once.**
+The first version put PeTra's and ST-Block's machinery and probes before the speed session.
+The owner then withdrew it, recalling why both had been dropped: "we try not to re-implement any 3rd-party code (for ST-Block) and also we measure people AP not leg (for PeTra)".
+The order that stands: row 197's queue to its end, with row 198's split; every proposed weight collected, and whatever else outside git is worth keeping; the speed session, every cell; Li2Former's probes, Sixth-Sense the window way; the write-up -- row 79's citations, the writing, the temporary docs folded, the unfinished rows parked, the repository ready to present intermediate results; then, if time is left, DROW3 on FROG and DR-SPAAM on JRDB.
+PeTra and ST-Block are parked with their authors' figures in their cells, and `memory/rejected-ideas.md` now says why, so they are not proposed a third time.
 
 **PeTra's release** (`github.com/ClaudiaAlvarezAparicio/petra`, LGPL-3.0), read 2026-12-19:
 - its training script, Keras on TensorFlow 1.13.1: a U-Net on a 256 x 256 image, 8 to 128 filters, 4x4 pooling, a sigmoid output, Dice loss, Adam at 5e-4, batch 128, 30 epochs, no validation;
@@ -57,7 +60,7 @@ Their benchmark repository (`robotics-upo/2DLaserPeopleBenchmark`) carries LFE's
 The paper states the architecture and recipe: 30 odometry-registered scans of 360 rays; three blocks of circular spatial convolutions -- the Sixth-Sense baseline's 32-channel, LayerNorm, GELU layers split 3 / 2 / 2 -- each followed by a causal temporal convolution of kernel and stride 2, 3 and 5; a residual and a skip per block; a linear head to presence, distance and orientation per ray; 40,100 parameters against the baseline's 32,356; Adam at 1e-4, batch 64, 250 epochs; on FROG 66.4% at 0.5 m on the front 180 deg.
 The temporal part's normalisation, the residual's channels and the suppression window are not stated.
 
-The porting plan and its three open questions are in `docs/PETRA_STBLOCK.temp.md`, until the owner settles them.
+A porting plan was written to `docs/PETRA_STBLOCK.temp.md` and deleted the same evening with the proposal; the facts it rested on are the three paragraphs above.
 
 **Li2Former's recomputation**, written on `phase5-fill`, tests first (`0812bec`, then `62ee516`): each conv layer, each conv block, the backbone's MLP and each encoder layer checkpointed in place, BatchNorm's running statistics restored after a recomputation; `train.py --recompute-activations`; the probe uses it and bars one process's 10.75 GiB (`PROCESS_CEILING_GB`), not the card's 15.92.
 Not run yet: torch waits for the window queue to end.

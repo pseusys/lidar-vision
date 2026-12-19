@@ -23,6 +23,21 @@ carries its own dated status line. In short:
 - **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
   temporal window (its detector is retired).
 
+## PeTra and ST-Block run here
+
+*keywords: item 195, PeTra, PeTra with cross-entropy, ST-Block, arXiv 2607.21309, third-party re-implementation, leg segmentation, authors' figures*
+
+**Idea.** Fill PeTra's and ST-Block's columns of the comparison by running both here on every dataset, as DROW3, DR-SPAAM, LFE and Li2Former were.
+
+**Why not (owner, 2026-12-19, recalling the earlier decision).** "We try not to re-implement any 3rd-party code (for ST-Block) and also we measure people AP not leg (for PeTra)."
+- ST-Block (Arreghini et al., arXiv 2607.21309) released neither code nor weights, so a run here would be this project's implementation from the paper -- the same reason Li2Former's row is filled by its authors' own network or not at all.
+  The paper leaves the temporal part's normalisation, the residual's channels and the suppression window unstated.
+- PeTra (Guerrero-Higueras et al., 2019) is trained to segment the laser returns on legs, gives no score, and sees only 5.12 m ahead; its person AP exists only through the FROG authors' own unreleased adaptation (contour scores, leg pairing, a 512 x 256 grid).
+- Both columns keep their authors' figures; the releases as read on 2026-12-19 are in `CHANGELOG.md`.
+
+**Reopen if** ST-Block's authors release its code, or a PeTra trained and released on people rather than legs appears.
+The proposal was made a second time on 2026-12-19 and withdrawn within the hour, which is why this entry exists.
+
 ## Online adaptation to a place from the robot's own labels
 
 *keywords: item 165, place_adaptation.py, queue_adaptation.py, static structure, one-sided negatives, oracle labels, static-clean, L2-SP anchor, LoPF*
