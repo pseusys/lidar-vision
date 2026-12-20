@@ -38,6 +38,39 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The third parties retrained on Sixth-Sense's window: DROW3 and DR-SPAAM gain, LFE collapses outside the window (2026-12-20)
+
+*keywords: item 197, sixth-sense-window, window-trained, crop-trained, drow3_sixth_sense_window, drspaam_sixth_sense_window, lfe_sixth-sense-window, LFE-Peaks 35.88, LFE-PPN 14.00, false positives outside the window, inside 64.81 outside 33.83, bearing offset -1 deg*
+
+**The queue** ran 2026-12-19 21:08 to 2026-12-20 17:26, paused 23:28-02:20 for the owner's GPU use and stopped once at 14:50 on the LFE path bug written up under the item's entry below.
+One seed each; person AP at 0.5 m on Sixth-Sense's test circle, 6,934 scans and 16,717 people, as every Sixth-Sense cell is read.
+
+| detector | crop-trained (the cell until now) | window-trained | difference |
+| --- | --- | --- | --- |
+| DROW3 | 77.54% | **79.25%** | +1.71 pp |
+| DR-SPAAM, ten scans windowed | 77.41% | **78.36%** | +0.95 pp |
+| DR-SPAAM, streaming | 78.16% | **79.69%** | +1.53 pp |
+| LFE-Peaks | 78.33% | 35.88% | -42.45 pp |
+| LFE-PPN | 42.54% | 14.00% | -28.54 pp |
+
+DROW3 trained 40 epochs (val 80.0%), DR-SPAAM 40 in 11 h 37 min (val 81.0%); LFE's segmentation head early-stopped at epoch 37 (val PR-AUC ~0.80), PPN at 28, its best validation loss at epoch 8.
+
+**LFE's collapse, split by where the people are.**
+The test labels go round the circle: 2,308 of the 16,717 people are inside the camera's +-32 deg, 14,409 outside.
+
+| LFE-Peaks | inside the window | outside it | confident (>= 0.5) detections a frame, inside / outside |
+| --- | --- | --- | --- |
+| crop-trained | 68.03% | 78.65% | 0.62 / 3.00 |
+| window-trained | 64.81% | 33.83% | 1.42 / 8.27 |
+
+It is not geometry: both models' detections sit a median -1 deg from the person they match, turning the window-trained detections back by 3 or 6 deg recovers nothing (35.46-35.83%), and the window-trained model finds more people within 1 m (16,288 against 15,395).
+It is precision: confident false positives 2-5 times the crop-trained model's, most of them outside the window, where 86% of the people are.
+LFE's input is each ray's range alone (`normalize_scan`), so its network cannot know where the window is; why training on the circle with the loss confined to the window inflates its confidence is not yet known.
+The suspects: this project's masked loss (`utils/lfe_window.py`, the one piece of LFE's training written here), or a genuine effect of the regime on LFE.
+The cells stay as they were until the owner decides; the DROW3 and DR-SPAAM figures are not yet in `docs/COMPARISON.md` either.
+
+---
+
 ## Phase 5 regrouped, PeTra and ST-Block read and parked again, and Li2Former's recomputation written (2026-12-19)
 
 *keywords: item 134, item 136, item 159, item 195, item 196, item 198, phase 5 regrouped, PeTra, PeTra*, ST-Block, arXiv 2607.21309, 2DLaserPeopleBenchmark, Amodeo, recompute_activations, --recompute-activations, PROCESS_CEILING_GB, gpu_budget_gb, PETRA_STBLOCK.temp.md*
