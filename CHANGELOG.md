@@ -38,6 +38,24 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The write-up: the paper, the README and the architecture brought up to phase 5; the rows that cannot run before the move parked (2026-12-20)
+
+*keywords: write-up, step 5, docs/PAPER.md, README.md, docs/ARCHITECTURE.md, docs/RESEARCH.md, Against the third parties, Sixth-Sense final, presentation, parked after the move, A32c, A32d.2, A53, no temporary docs*
+
+Step 5 of the regrouped phase 5 (owner, 2026-12-20: "please, do the write-up"), after row 79's citations below.
+Nothing was measured; every figure written in comes from an entry already in this file.
+
+- **`docs/PAPER.md`.** The Sixth-Sense section gains the third parties, the one row TAKHeLiPeD does not lead (DR-SPAAM 79.69%, DROW3 79.25%, LFE-Peaks 78.33% against 74.50 +- 4.11%), and where the gap lives, outside the camera's window.
+  The header points to `COMPARISON.md`; the Li2Former limitation ends in its honest skip; the draft's status names the speed session, the third parties after the move and the weights.
+- **`README.md`.** "Where things stand" was still October's FROG-only table (83.3%, a 256-slot memory, GPU timings).
+  It now gives every dataset's whole detector with its CPU time and the strongest other figure, what the memory gains on each, where it does not lead, and where the weights are.
+  "How it works" describes the final three stages, and the credits name Sixth-Sense's network and the four datasets.
+- **`docs/ARCHITECTURE.md`.** Sixth-Sense was still marked "held", though final since 2026-12-07; its status and section 6.5 say so now.
+- **`docs/RESEARCH.md`.** The header's "current result" read 83.3%; it reads 87.56% and points to `COMPARISON.md` and `ARCHITECTURE.md`.
+- **Temporary docs**: none left to fold; the last were folded on 2026-11-27.
+- **Parked for after the move**: A32c and A32d.2, whose gate is a from-scratch FROG training, and A53, RESEARCH.md's rewrite, a week's writing that changes no number.
+  Rows 196 and 199 were already there; 136 waits on the owner, and 137 / 188 on the speed session.
+
 ## Every published cell of the comparison table cited, and DR-SPAAM's DROW figure settled (2026-12-20)
 
 *keywords: item 79, sourcing pass, published cells, citations, Where the published figures come from, FROG paper Table 4, Jia et al. 2020 Table I, Jia et al. 2021 Table II, Beyer et al. Fig. 4, Yang et al. Table I, Arreghini et al. Table I Table II, 70.3, 72.3, voting, non-maximum suppression, 13.99, PeTra*, Ours (High Resolution)*

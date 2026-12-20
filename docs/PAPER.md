@@ -4,6 +4,7 @@
 Every number here is measured in this repository and traceable to a `CHANGELOG.md` entry; published numbers are cited, never re-derived (`memory/performance-log.md`).
 This document holds the argument. The evidence behind each claim lives in `memory/`, the history in `CHANGELOG.md`, the open work in `TODO.md`.
 The detector this argument leads to is **TAKHeLiPeD** — **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), *TA-KHé-Li-PeD*, named 2026-09-23 and called *the three-horizon detector* everywhere written before that date. Its design is [`PROPOSAL.md`](PROPOSAL.md).
+Every detector on every dataset, each published figure with its source, is one table: [`COMPARISON.md`](COMPARISON.md).
 
 ---
 
@@ -345,6 +346,24 @@ On the published test, stage 2 with the paste ties in every view, but that test 
 `geometry-balanced`'s test holds 1,359 of 9,057 there, and with the paste stage 2 gains +1.01 pp, up in every range band, at one seed and inside the spread.
 Both screens predate the frozen rows' treatment and were read with them scored.
 
+**Against the third parties, this is the one row TAKHeLiPeD does not lead.**
+Each third party was trained here at one seed by its own recipe and read as the row is, on the full circle against OptiTrack with the frozen rows unscored.
+DROW3 and DR-SPAAM were trained the way TAKHeLiPeD's memory is, on the full circle with the loss inside the camera's window; LFE on the camera's crop, since trained the window way its Peaks head collapses to 35.88%, a cause not yet found.
+
+| detector | person AP at 0.5 m |
+| --- | ---: |
+| DR-SPAAM, streaming | 79.69% |
+| DROW3 | 79.25% |
+| LFE-Peaks | 78.33% |
+| **TAKHeLiPeD**, three seeds | **74.50 ± 4.11%** |
+| the authors' released model | 71.68% |
+| LFE-PPN | 42.54% |
+
+**The gap lives outside the camera's window.**
+Cut on the same 6,934 frames, with each detector's detections from the pass its cell came from, TAKHeLiPeD trails DR-SPAAM by 0.7 pp and LFE-Peaks by 2.7 inside the window, where the labels it trained on are, and by 6.2 and 4.0 outside it, where 86% of the test's people stand.
+All three learnt people from the window's labels alone; outside it each reads beams no label taught it about, and TAKHeLiPeD carries least of what it learnt there.
+The cut says where the gap lives, not why: a stage 2 trained the window way, as its memory and DR-SPAAM were, is the run that would separate the training regime from the model (`../memory/performance-log.md`).
+
 ## Model extensions: temporal reasoning on top of a frozen detector
 
 Before proposing an architecture, the cheapest possible use of temporal information: leave the published detectors and their weights untouched, and add a stage *after* them. We built three such stages — a standard tracker, a world-location persistence map, and a background model from raw scan returns — together with one non-temporal control, the detector's own merge radius, and two oracles that bound what any stage of this kind could reach.
@@ -494,6 +513,10 @@ authors' hardware and are quoted, never compared directly; a GPU number does not
   not be Li2Former's, so this draft quotes their DROW figures as published and makes no FROG claim for them. Their
   regression objective also turns out to carry an escape basin past 0.70 m of vote error, which is reported as a
   property of the released objective and not fixed (`../memory/performance-log.md`).
+  Their own recipe, batch 16 for 40 epochs, was probed on DROW last: it fits this GPU only with its activations
+  recomputed, then took ~27 minutes a step and ran the host out of committed memory, and would need up to ~150 h
+  where it could run. Li2Former is therefore an honest skip on FROG, JRDB's 2D lasers and Sixth-Sense, each cell
+  left empty with that reason (`COMPARISON.md`).
 
 ---
 
@@ -558,7 +581,7 @@ Three things worth knowing before running these.
 **This section is draft progress, not limitations** -- what is written and what is not. What the study cannot
 claim is collected above, in the "Limitations" section.
 
-Written and measured: the theory, the dataset design on all three datasets, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself** at its final seeds: on FROG stage 2 at 82.79% and the whole detector at **87.56%** (three seeds, sd 0.11 pp), on DROW **76.67%** (five, with the range paste; 73.48% without it), on JRDB **76.03%** (three), each fixed split at one seed, its phantom rate on empty scenes, its cost against each sensor's period, and the ablations, made on the freeze, that locate its mechanism.
+Written and measured: the theory, the dataset design on all three datasets, the baseline table, every model extension — tracker, merge radius, both oracles, persistence map and background model — with a negative result for each, and **the detector itself** at its final seeds: on FROG stage 2 at 82.79% and the whole detector at **87.56%** (three seeds, sd 0.11 pp), on DROW **76.67%** (five, with the range paste; 73.48% without it), on JRDB **76.03%** (three), on Sixth-Sense's full circle **74.50%** (three), every fixed split the comparison table holds at three seeds, its phantom rate on empty scenes, its cost against each sensor's period, and the ablations, made on the freeze, that locate its mechanism.
 
 **Two `balanced` figures were removed from this draft on 2026-10-10, because the measurement behind them never happened.** It carried LFE-Peaks at 59.8% and LFE-PPN at 63.5% on `balanced` test, with the claim that "the target any temporal architecture of ours must beat is fixed". No `CHANGELOG.md` entry and no file under `memory/` holds those numbers, `TODO.md` still listed the measurement as pending, and the owner confirms **nothing has ever been run on `balanced`** — the partition exists in the loader and has never been exercised. The figures are gone rather than corrected, and this note stays in their place: a number that reaches a draft without a measurement behind it is the failure this document's traceability rule exists to prevent, and it got as far as being quoted in a claim about what our own architecture must beat.
 
@@ -576,7 +599,10 @@ Not yet written, and not yet measured:
 - ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Past 2 m the class does not carry: stage 2 finds its training walkers there and loses held-out ones that return as many beams. Whether a lever makes it carry is not tried.
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - ~~**Sixth-Sense**, held out of this draft until its results are understood.~~ **Written** (section "The same detector on Sixth-Sense"): the memory fed the full circle gains on eight readings of nine, and the test's frozen rows are left unscored.
-- **The published baselines on DROW `balanced`, and their cost on DROW's and JRDB's own scans**, which are the third-party measurements still to come.
+- **Every speed in the comparison table, timed again in one matched session**: CPU and GPU, every detector and seed, on each dataset's own scans; the session waits for an idle host (`COMPARISON.md`).
+- **The third parties after the move**: DROW3 retrained on FROG beside its authors' 73.9%, DR-SPAAM on JRDB's 2D lasers beside its authors' 84.9%, and why LFE collapses when trained on Sixth-Sense's circle with its loss in the window.
+- ~~**The third parties on every dataset.**~~ **Measured** where the host and calendar allowed (`COMPARISON.md`): retrained here on DROW, JRDB and Sixth-Sense, with Li2Former an honest skip. TAKHeLiPeD leads every cell measured here but on Sixth-Sense (section "The same detector on Sixth-Sense"); on JRDB the authors' published DROW3 and DR-SPAAM figures stand 7-9 pp above it, trained on more recordings and chosen on test.
+- ~~**The weights.**~~ **Exported**: every seed's stage 2 and memory on every row and sub-row, 26 pairs, and the third parties' networks trained here, kept outside git until each dataset's licence is checked (`ARCHITECTURE.md`).
 - ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 83.75 ± 0.37% and on DROW `balanced` 75.77 ± 2.84% with the range paste, three seeds each (section "The same detector on DROW and JRDB"), Sixth-Sense's two fixed splits likewise (section "The same detector on Sixth-Sense"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
 - ~~Any result for a temporal *architecture*.~~ **Measured**: the theory predicted short-window models would not fix this and long-horizon ones would, and both halves now have numbers — a five-frame window costs 0.5 pp when shuffled and a tuned tracker buys +1.32 pp, against the memory's +3.68 over the same candidates, with 95% of that gain available within 10 s of history (`memory/slot-design-evidence.md`). What is **not** measured is whether the advantage survives a stronger single-frame detector: it has already fallen from +5.68 to +3.68 pp as stage 2 went from 77.66% to 82.2%.
 - ~~The architecture itself.~~ **Built, measured and now in this document** (section "The detector this argument leads to"). [`PROPOSAL.md`](PROPOSAL.md) carries the design derived from the extensions' failures (`../memory/performance-log.md`: stage 2 alone 82.2% and the whole detector 85.9% on the recipe adopted 2026-10-06 (77.7% and 83.3-83.9% before it); its stage 2 reads one frame since its coarse temporal convolution was dropped, 2026-10-08), and this draft does not yet describe it.

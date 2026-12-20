@@ -3,7 +3,7 @@
 **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector) — person detection from a
 single knee-height 2-D LiDAR.
 
-> **STATUS: FINAL 2026-12-03 on FROG, DROW and JRDB** (phase 4, `CHANGELOG.md`).
+> **STATUS: FINAL 2026-12-03 on FROG, DROW and JRDB** (phase 4, `CHANGELOG.md`), **and 2026-12-07 on Sixth-Sense**.
 > FROG `official`, three seeds: **87.56%** wp-AUC (sd 0.11 pp), **15.90 ms** median on the CPU against a 25 ms frame
 > period (p99 18.71), **0.353** phantoms per person-free frame at the calibrated operating threshold.
 > DROW `official`, five seeds: **76.67%** (sd 1.06) with the range paste, its drop-in since 2026-12-10, and 73.48%
@@ -17,8 +17,9 @@ single knee-height 2-D LiDAR.
 >
 > **DROW and JRDB** are the FROG architecture with the plug-in parts of
 > [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on) switched on by a stated condition (section 6).
-> **Sixth-Sense** (section 6.5) is held: phase 4 trained it, and nothing about it is final until its test results are
-> understood.
+> **Sixth-Sense** (section 6.5) is final since 2026-12-07: JRDB's configuration trained on the camera's crop and read
+> on the full circle, its memory fed the full circle with its loss inside the camera's window; three seeds, **74.50%**
+> (sd 4.11) on the full circle against OptiTrack, 21.01 ms against a 100 ms period.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -837,12 +838,12 @@ calibrated operating threshold, FROG `transferred`'s 72,533 person-free frames h
 memory 4.44 ms -- in phase 4's one matched sweep, which is not comparable with the freeze's 19.32 ms from another
 session.
 
-### 6.5 Sixth-Sense — proposed 2026-11-27, one seed; held
+### 6.5 Sixth-Sense — proposed 2026-11-27, final 2026-12-07
 
-> **Held (2026-12-04).** Phase 4 trained this proposal at three seeds and it was re-read on two further splits; every
-> reading is in `memory/performance-log.md`, section "Phase 4". Nothing in this section is final, and nothing about
-> Sixth-Sense is decided, until its test results are understood (`TODO.md`). The one-seed tables below are kept as
-> they were measured.
+> **Final 2026-12-07** (`CHANGELOG.md`), after being held from 2026-12-04 until its test results were understood.
+> The one change from the proposal below is the memory: fed the full circle, with its loss inside the camera's window.
+> Why, and the three seeds' readings, are in `PAPER.md`, section "The same detector on Sixth-Sense"; the one-seed
+> tables below are kept as they were measured.
 
 **Sixth-Sense is JRDB's configuration, trained on a camera's crop and read round the full circle.** Arreghini et al.'s
 public recording (Zenodo 10.5281/zenodo.14936069) fuses two planar lasers, at 95 and 329 mm, into one 360-ray scan at

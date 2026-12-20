@@ -16,35 +16,33 @@ It names the detector that the older documents call "the three-horizon detector"
 ## How it works, in one paragraph
 
 `detections, state = model.step(scan, odometry, state)` — one raw scan in, a detection list and a fixed-size state out, at constant cost per frame.
-A **calibration network** (1.18 M parameters, a 1D ConvNeXt U-Net over the whole scan with causal temporal convolutions at the bottleneck) turns 10 pose-invariant features per beam into a DROW-style vote grid, from which 64 candidates are decoded, sub-threshold ones included; an **object memory** (0.31 M parameters, 256 slots in room coordinates, cross-attention association plus a Δt-aware selective recurrence with decay times of 1-60 s) then rescores those candidates, coasts briefly-missed people, and can render its slots back into the calibration network.
-The three temporal horizons the design is built on — calibration under a second, object permanence over 1-10 s, furniture-versus-person over 10-60 s — are argued in [`docs/PROPOSAL.md`](docs/PROPOSAL.md) and measured in [`docs/PAPER.md`](docs/PAPER.md).
+**Stage 1** turns each beam into 10 features with no parameters, after mapping every dataset's "no return" encoding onto one value, so the model is fed raw scans.
+**Stage 2**, a single-scan ConvNeXt 1D U-Net over the whole scan (0.96 M parameters) with DROW's vote head, emits candidates, sub-threshold ones included; it has no state.
+**Stage 3**, an **object memory** (~44 k parameters, 64 slots in room coordinates: rule-based bookkeeping, a minGRU recurrence and a distance-biased recall attention), rescores those candidates from what it remembers of each place.
+The architecture as built, and the parts switched on per dataset by a measured property, are [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the temporal horizons it is built on are argued in [`docs/PROPOSAL.md`](docs/PROPOSAL.md) and measured in [`docs/PAPER.md`](docs/PAPER.md).
 For how this differs from the cutout-based baselines, see [`memory/detector-architectures.md`](memory/detector-architectures.md) and [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines).
 
 ## Where things stand
 
-**FROG `official` test split, person class, AP at a 0.5 m match radius** — the published benchmark, every annotated frame of the test recording.
+**Person AP at a 0.5 m match radius on every annotated test frame, the whole detector**, mean ± sd over seeds; the speed is the median on four CPU threads of a Ryzen 7 5700X, one scan at a time.
 
-| Model | History used | AP @ 0.5 m | FP / frame |
+| dataset | **TAKHeLiPeD** | CPU ms / frame (scan period) | the strongest other figure |
 | --- | --- | --- | --- |
-| LFE-Peaks / LFE-PPN *(published)* | none | 65.6% / 69.2% | — |
-| DROW3 *(published)* | one scan | 73.9% | — |
-| DR-SPAAM `T=5` *(published)* | ~0.15 s | 75.6% | — |
-| **TAKHeLiPeD, calibration network alone** | ~1 s | **77.7%** | 2.63 |
-| **TAKHeLiPeD, + object memory** | **seconds to a minute** | **83.3%** | **1.09** |
+| FROG `official` | **87.56 ± 0.11%** (3 seeds) | 15.90 (25) | DR-SPAAM `T=5`, 75.6% *(published)* |
+| DROW `official` | **76.67 ± 1.06%** (5) | 19.37 (78.7) | Li2Former, 76.4% *(published)*; DR-SPAAM's released weights read 69.08% here |
+| JRDB, its two 2D lasers | 76.03 ± 1.01% (3) | 22.66 (66.7) | DR-SPAAM, 84.9% *(published, trained on 17 recordings to our 14)*; DROW3 retrained here, 71.71% |
+| Sixth-Sense, the full circle | 74.50 ± 4.11% (3) | 21.01 (100) | DR-SPAAM retrained here, 79.69% |
 
-Published rows are the papers' own figures at the same match radius; ours are measured here.
-The memory row is the three-seed mean of the B0 baseline (82.96 / 83.17 / 83.88%, sd 0.47), sitting on the candidates in the row above it (77.66%; that backbone's own three-seed mean is 77.2%).
-False positives are per frame at the 0.3 operating point.
-**Speed**: the calibration network plus candidate decoding streams at **~10.4 ms/frame** and the memory adds **~4.4 ms**, one scan at a time on a Radeon RX 9060 XT under ROCm, against a sensor that delivers a scan every ~25 ms.
+The full table, every detector on every dataset and split with each published figure's source, is [`docs/COMPARISON.md`](docs/COMPARISON.md).
+A *published* figure is its authors' own, through their pipeline, and is not directly comparable for the reason its footnote there gives.
+The speeds come from earlier sessions and are to be re-timed with every third party's in one matched session.
 
-What the memory is, and is not:
+- **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned SORT tracker on those candidates bought +1.32 pp where the memory bought +3.68 ([`docs/PAPER.md`](docs/PAPER.md), measured at the freeze).
+- **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB the authors' published figures stand 7-9 pp above it.
+- **The cost.** Every row fits its sensor's period on four CPU threads, where DROW3's per-beam cutouts take 321 ms a FROG frame on the same CPU.
+- **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
 
-- **The gain is the learned memory, not temporal filtering.** SORT on the same candidates *lowers* AP at every setting, and persistence maps, background subtraction and hindsight trail filters all remove fewer false positives per lost person than simply widening the merge radius.
-- **Capacity is not the limit**: the memory uses a median of 24 of its 256 slots, 107 at most.
-- **Reporting is.** Of the 26,996 people it does not report at 0.3, a live slot already sits on 95.5% — the head cannot yet separate a remembered person from a remembered phantom.
-- **Still open**: precision at that operating point is 70%, so nearly a third of reported detections are false; and training both stages jointly with feedback has not yet beaten training the memory on a frozen backbone.
-
-Full tables, the regime behind every number, and the caveats that stop two of them being compared: [`memory/performance-log.md`](memory/performance-log.md) and [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md).
+The regime behind every number, and the caveats that stop two of them being compared: [`memory/performance-log.md`](memory/performance-log.md) and [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md).
 
 ## Documentation
 
@@ -96,7 +94,7 @@ python render_video.py --dataset frog                                # render a 
 ```
 
 ```bash
-.venv/Scripts/python.exe -m pytest tests -q   # from the repo root: 533 tests, ~60 s, CPU-only, no GPU or dataset needed
+.venv/Scripts/python.exe -m pytest tests -q   # from the repo root: ~3,700 tests, CPU-only, no GPU or dataset needed
 make launch-docker-local                      # the full ROS pipeline in Docker, laptop only
 ```
 
@@ -113,7 +111,8 @@ See [`memory/deployment.md`](memory/deployment.md) for what runs, what doesn't, 
 - **The robot's rule-based detector** — the classical leg+chest clustering-and-tracking detector in `library/cpp_core/`, run by the ROS node `algorithmic_detector`, is **prof. O. Aycard's** algorithm and implementation (`sources/detector.cpp`, *"Person detector using 2 lidar data — Written by O. Aycard"*).
   It must be credited to him in anything published from this repository.
   It is not part of the research comparison: it was never published, so it cannot be cited ([`memory/deployment.md`](memory/deployment.md)).
-- **DROW3, DR-SPAAM, Li2Former, LFE-Peaks and LFE-PPN** are their authors' work, reproduced here from published weights or descriptions; each is credited with its papers in [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines).
+- **DROW3, DR-SPAAM, Li2Former, LFE-Peaks, LFE-PPN and Sixth-Sense's network** are their authors' work, run here from their released weights and code; each is credited with its papers in [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines), and every published figure quoted is cited in [`docs/COMPARISON.md`](docs/COMPARISON.md).
+- **The FROG, DROW, JRDB and Sixth-Sense datasets** are their authors' and carry their own licences, which every exported weight file records ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), section 7.3).
 - **TAKHeLiPeD, and the evaluation and training pipeline around all of the above**, are this project's own.
 
 ## License
