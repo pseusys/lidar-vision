@@ -588,6 +588,34 @@ To take the crop's advantage away (owner, 2026-12-19: "an important thing for th
   Its input is each ray's range alone, so it cannot know where the window is, and the masked loss matches theirs inside the window; the cause is open.
 - **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (owner, 2026-12-20, "I agree with your option A"), since a collapse of unknown cause that may be this project's adaptation would understate it.
 
+#### Where TAKHeLiPeD's Sixth-Sense gap lives (2026-12-20)
+
+`utils/sixth_sense_parts.py`, `results/sixth_sense_parts.json`: each detector's detections from the pass its cell came from, each reproducing its cell, all on the same 6,934 frames with the same people, cut part by part.
+Person AP at 0.5 m; TAKHeLiPeD is the mean of its three seeds (70.03 / 78.11 / 75.37% whole).
+
+| part | people | TAKHeLiPeD | DR-SPAAM, window-trained | LFE-Peaks, crop-trained |
+| --- | ---: | ---: | ---: | ---: |
+| whole circle | 16,717 | 74.50 | 79.69 | 78.33 |
+| inside the camera's window, +-32 deg | 2,278 | **65.45** | 66.14 | 68.17 |
+| outside it | 14,439 | **74.64** | 80.82 | 78.64 |
+| range under 1.83 m | 4,179 | 70.20 | 76.09 | 69.27 |
+| 1.83-2.33 m | 4,179 | 61.74 | 62.58 | 51.77 |
+| 2.33-2.96 m | 4,179 | 63.45 | 66.22 | 52.44 |
+| 2.96 m and beyond | 4,180 | 51.91 | 59.75 | 41.36 |
+| frames with one person | 375 | 33.34 | 43.54 | 67.00 |
+| frames with 2-3 people | 16,342 | 77.09 | 81.60 | 79.32 |
+
+- **The gap is outside the camera's window**, where 86% of the test's people stand: there TAKHeLiPeD trails DR-SPAAM by 6.2 pp and LFE-Peaks by 4.0, and inside it by 0.7 and 2.7, with seed 1 leading both inside (69.77%).
+- All three learnt people from the window's labels alone: TAKHeLiPeD's stage 2 on the camera's 64-ray crop, wrapped round the circle, and its memory on the circle with the loss in the window; DR-SPAAM on the circle with the loss in the window; LFE-Peaks on the crop.
+  Outside the window each reads beams no label taught it about, and TAKHeLiPeD carries least of what it learnt there.
+  The split says where the gap lives, not why; a stage 2 trained the window way, as its memory and DR-SPAAM were, is the reading that would separate its training regime from the model.
+- **By range**, against DR-SPAAM the gap sits at both ends (-5.9 pp under 1.83 m, -7.8 beyond 2.96 m) and is 0.8-2.8 pp between; beyond 2.96 m seed 0 alone reads 42.69% against seed 1's 58.91%.
+  The cut costs every detector: every band reads below its detector's whole figure, LFE-Peaks' most.
+  The likely cause, not measured here, is that the bands are 0.5-0.6 m wide against a 0.5 m matching radius, so a person and their detection either side of an edge count as one miss and one false positive.
+  Compare the bands across detectors, not with the whole.
+- **By people per frame**, the test has no frame with nobody or with four or more; the 375 one-person frames read low for every detector and lowest for TAKHeLiPeD (33.34%), where each frame's false positives compete with a single person; they hold 2% of the people, so the gap there moves the whole figure little.
+- Written before the run (committed in `bf2c0ec`, before any part was scored; `CHANGELOG.md`): the gap larger inside the window than outside (refuted: the reverse), largest at the nearest range (refuted against DR-SPAAM: the farthest), growing with people per frame (not testable: no frame holds four), the same against both references (refuted), and seeds 0 and 2 losing in the same parts (partly: both trail seed 1 by ~6.5 pp inside the window, and seed 0 alone loses 16 pp beyond 2.96 m).
+
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
 **2026-11-03.** Their own network, trained here because no weights exist to score, against

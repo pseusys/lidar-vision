@@ -38,6 +38,45 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## TAKHeLiPeD's Sixth-Sense gap lives outside the camera's window (2026-12-20)
+
+*keywords: item 198, sixth_sense_parts.py, sixth_sense_parts.json, split by data property, inside the window, outside the window, HALF_WINDOW_DEG, quartile_edges, reproduces, same_frames, npz_frames, evaluate_auc stream pairs, streamed, device-stable, detect_device*
+
+Sixth-Sense is the one row TAKHeLiPeD does not lead (74.50 +- 4.11% against DR-SPAAM's 79.69 and LFE-Peaks' 78.33), so the write-up has to say where the gap lives (owner, 2026-12-19).
+`utils/sixth_sense_parts.py` takes each detector's detections from the pass its cell came from, stops unless each reproduces its cell and all are the same frames with the same people, then reads person AP part by part.
+Tests first: 7 in `tests/test_sixth_sense_parts.py`, red then green; LFE's frame reading split out of `lfe_on_drow.score` as `npz_frames`, so the split reads LFE as its cell was scored.
+
+**Predictions, committed before any part was scored (`bf2c0ec`), and what came of them**:
+
+| | prediction | outcome |
+| --- | --- | --- |
+| P1 | the gap at least twice as large inside the window as outside | **refuted**: the reverse, -0.7 / -2.7 pp inside against -6.2 / -4.0 outside |
+| P2 | the gap largest in the nearest quarter of people | **refuted** against DR-SPAAM, the farthest quarter's -7.8 pp the largest; TAKHeLiPeD leads LFE-Peaks beyond 1.83 m |
+| P3 | the gap growing with people per frame | **not testable**: no frame holds none or four or more; the 375 one-person frames carry the larger gap |
+| P4 | the gap within 2 pp against both references in most parts | **refuted**: it differs by more in most parts |
+| P5 | seeds 0 and 2 losing in the same parts | **partly**: both trail seed 1 by ~6.5 pp inside the window; seed 0 alone loses 16 pp beyond 2.96 m |
+
+| part | people | TAKHeLiPeD, 3 seeds | DR-SPAAM | LFE-Peaks |
+| --- | ---: | ---: | ---: | ---: |
+| inside the camera's window, +-32 deg | 2,278 | 65.45 | 66.14 | 68.17 |
+| outside it | 14,439 | 74.64 | 80.82 | 78.64 |
+| range under 1.83 m / 1.83-2.33 / 2.33-2.96 / beyond | 4,179 each | 70.20 / 61.74 / 63.45 / 51.91 | 76.09 / 62.58 / 66.22 / 59.75 | 69.27 / 51.77 / 52.44 / 41.36 |
+| one person / 2-3 people a frame | 375 / 16,342 | 33.34 / 77.09 | 43.54 / 81.60 | 67.00 / 79.32 |
+
+The reading, in `memory/performance-log.md`: the gap is outside the window, where 86% of the people stand; all three detectors learnt people from the window's labels alone, and TAKHeLiPeD carries least of it outside.
+Why is open; a stage 2 trained the window way would separate the training regime from the model.
+Two cautions: the range bands are about the matching radius wide, and every band reads below its detector's whole figure; and the inside figure here cuts the circle's detections at +-32 deg, not the earlier inside-the-window reading of the same memories (58.99 +- 4.40, through the `sixth-sense-window` loader), which was not reconciled with it.
+The window holds 2,278 people here against the 2,308 the earlier LFE analysis counted at the same edge in float32; not traced.
+
+**Two defects the gates caught on the way, both fixed** (`2bd9780`):
+
+- **The memory's replay is not device-stable.**
+  Seed 2 replayed on the CPU read 75.69% against its cell's 75.37%, read on the GPU; on the GPU it reproduces to the last digit, and seeds 0 and 1 moved under 0.05 pp.
+  The split now replays on the device `score` picks; `memory/gotchas.md` has it.
+- **`evaluate_auc` handed back no frames for a streamed pass.**
+  The streaming branch emptied `all_pairs` to skip the batched loop, so `return_detections` named no frames (and a tracker on a streamed pass would have stepped over none); its AP was untouched.
+  It now keeps the frames in the order it streamed them; a dataset-free test in `tests/test_upstream_grid_wiring.py`, red then green.
+
 ## Every sub-row's three seeds exported: the weights release of 2026-12-20 (2026-12-20)
 
 *keywords: item 134, item 188, export_weights, _releases, RELEASES, queue_sub_row_seeds, phase4-2026-12-20, 26 pairs, sub-row seeds, read_with*
