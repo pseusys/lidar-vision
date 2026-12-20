@@ -38,9 +38,9 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
-## Li2Former's DROW re-probe with its activations recomputed: the GPU fits, the host's commit does not (2026-12-20)
+## Li2Former's DROW re-probe with its activations recomputed: the GPU fits, the host's commit does not, and Li2Former is skipped (2026-12-20)
 
-*keywords: item 159, li2former_probe, recompute_activations, batch 16, li2former_probe_drow_b16_recompute.json, free commit 0.01 GB, 2 steps, GPU peak 8.57, driver commit, honest skip*
+*keywords: item 159, item 192, item 194, li2former_probe, recompute_activations, batch 16, li2former_probe_drow_b16_recompute.json, free commit 0.01 GB, 2 steps, GPU peak 8.57, driver commit, honest skip*
 
 The re-probe the owner decided on 2026-12-18, run 18:02-19:16 after the window queue and Li2Former's recomputation merged (`6a985a8`, tests first, then `e20cbe2`; 40 tests, and the full suite 3,776 passed).
 
@@ -54,7 +54,12 @@ The re-probe the owner decided on 2026-12-18, run 18:02-19:16 after the window q
 The commit the probe held was mostly not its own process's: committed memory fell from ~28 GB to 16.3 GB when it ended, where the process held 5.3 GB, so about 6-7 GB more was the GPU driver's, backing the card's allocations with host memory.
 Steam, holding ~1.1 GB, was closed at 18:35 under the owner's standing rule; it did not save the run.
 At 27 minutes a step the 40 epochs (44,200 steps) are out of reach whatever the bar; whether the host was also running something else on the GPU, which would explain both the pace and the commit, is not known.
-As agreed (2026-12-14), no smaller batch was tried, and the reading goes to the owner.
+As agreed (2026-12-14), no smaller batch was tried, and the reading went to the owner.
+
+**Decided (owner, 2026-12-20): an honest skip on every dataset.** "I would skip, because either way training would take up to 150 hours even if it could be possible on the current host."
+`docs/COMPARISON.md`'s Li2Former cells: DROW the authors' *76.4*, FROG, JRDB and Sixth-Sense `--`, each footnoted with the reason; JRDB's knee-height sub-row keeps their 81.4%.
+`memory/rejected-ideas.md` carries the reopen condition; rows 159 and 194 are closed and deleted from `TODO.md` (194's last open cell was Li2Former's), and row 192 keeps only row 136's queue.
+The Sixth-Sense window code Li2Former's own cutout would have needed is not written.
 
 ---
 

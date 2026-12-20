@@ -23,6 +23,21 @@ carries its own dated status line. In short:
 - **stale premises, rewritten**: the full-scan attention / GRU entry (the memory is itself a recurrence) and the wide
   temporal window (its detector is retired).
 
+## Li2Former retrained here under its published recipe
+
+*keywords: item 159, Li2Former, OfficialLi2FormerDetector, batch 16, 40 epochs, li2former_probe, recompute_activations, free commit, honest skip, 76.4, 48.1*
+
+**Idea.** Train the authors' network (`OfficialLi2FormerDetector`) on DROW, FROG, JRDB and Sixth-Sense under the paper's recipe -- Adam at batch 16 for 40 epochs, `T=5` -- since the one run here (batch 1, 12 epochs, a recipe not theirs) read 48.1% on DROW against their 76.4%.
+
+**What was measured (2026-12-18 and 2026-12-20, `CHANGELOG.md`).**
+- Batch 16 with stored activations ran out of one process's ~10.75 GiB of this GPU at its first step.
+- With its activations recomputed (`--recompute-activations`), the GPU peak fell to 8.57 GB, under the bar; but two steps took ~55 minutes and the host's free commit fell to 0.01 GB, the GPU driver backing the card's memory with host memory, and the probe stopped itself.
+
+**Why not (owner, 2026-12-20).** "I would skip, because either way training would take up to 150 hours even if it could be possible on the current host."
+Every Li2Former cell is an honest skip, its reason footnoted; DROW's cell carries the authors' 76.4%, JRDB's knee-height sub-row their 81.4%.
+
+**Reopen if** a host with a GPU whose one process holds batch 16 without spilling into host memory, and a calendar with ~150 h of it, or the authors releasing trained weights to score.
+
 ## PeTra and ST-Block run here
 
 *keywords: item 195, PeTra, PeTra with cross-entropy, ST-Block, arXiv 2607.21309, third-party re-implementation, leg segmentation, authors' figures*
