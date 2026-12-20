@@ -31,10 +31,10 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | PeTra | published | gap | 50.1% *(PeTra\* 59.0%)*¹³ | gap |
 | LFE-Peaks | published | gap¹ | 65.6% | gap¹ |
 | LFE-PPN | published | gap¹ | 69.2% *(ours 69.5%, every annotated test frame)* | gap¹ |
-| ST-Block (Arreghini et al., IDSIA) | published, 2026 | n/a | 66.4% *(arXiv 2607.21309, Table II, FROG at 0.5 m: full 720-ray input, peak F1 72.0, EER 72.0, **3.36 ms on a robot's CPU** (Intel i7-10700); 65.9% at 180 rays in 2.87 ms. A ~40k-parameter full-scan network with factorized circular spatial and causal temporal convolutions over 3 s of motion-compensated scans, trained on their own 360° data; checked against the PDF 2026-11-26)* | n/a |
-| DROW3 | published | 71.7% *(the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
-| DR-SPAAM | published | 70.3% *(paper, Table I; the later repository reports 72.3% for a **retrained** model -- this cell is uncited until the provenance audit in `TODO.md` settles which)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell)* |
-| Li2Former | published | 76.4% *(paper, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
+| ST-Block (Arreghini et al., IDSIA) | published, 2026 | n/a | 66.4% *(arXiv 2607.21309, Table II, FROG at 0.5 m: full 720-ray input, peak F1 72.0, EER 72.0, **3.36 ms on a robot's CPU** (Intel i7-10700); 65.9% at 180 rays in 2.87 ms. A ~40k-parameter full-scan network with factorized circular spatial and causal temporal convolutions over 3 s of motion-compensated scans, trained on their own 360° data, and for this row its `RS` variant trained on FROG through an adapter layer (row `Ours (High Resolution)`); checked against the PDF 2026-11-26 and 2026-12-20)* | n/a |
+| DROW3 | published | 71.7% *(Beyer, Hermans, Linder, Arras, Leibe, RA-L 2018, arXiv:1804.02463, Fig. 4: the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
+| DR-SPAAM | published | 70.3% *(Jia et al., IROS 2020, Table I, row `DR-SPAAM`, AP at 0.5 m on DROW test: ten past scans, 56-point cutouts, no odometry, the paper's voting decode; its release's README reads 72.3% for the same detector with a 0.5 m non-maximum suppression in place of the voting -- settled 2026-12-20, below)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell)* |
+| Li2Former | published | 76.4% *(Yang et al., IEEE TIM 73, 2024, doi:10.1109/TIM.2024.3420353, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
 | **TAKHeLiPeD, stages 1-2** (calibration network) | ours, novel | **63.19 +- 1.36%**¹⁷ *(five seeds with the range paste, DROW's drop-in; without it 57.96 +- 2.10%; before phases 1-3: 28.9%¹⁶)* | **82.79 +- 0.10%**¹⁷ *(three seeds; the freeze 82.8%¹²)* | **71.25 +- 1.08%**¹⁷ *(three seeds; one seed 2026-11-14: 59.7%¹⁵)* |
@@ -192,10 +192,10 @@ Scored both ways on DROW test with the published weights, through one decoder an
 69.08%** — so the published algorithm is **+1.24 pp** better than what we were calling DR-SPAAM, and our reproduction of it
 moves from −1.5 pp to **−0.52 pp** of the authors' 69.6%. **That reference is itself uncited, found 2026-11-04 beside
 the DROW3 correction above**: 69.6% matches no row of the DR-SPAAM paper, whose Table I reports **70.3** AP at 0.5 m
-on the test split, nor of the later `2D_lidar_person_detection` repository, which reports **72.3** for a retrained
-model. Our weights are `dr_spaam_e40.pth` and our wrapper uses the later release's 56-point cutouts, so the
-reproduction gap is **−1.2 pp** or **−3.2 pp** depending on which is the right row — not −0.52 pp. Until the
-provenance audit queued in `TODO.md` settles it, treat the DR-SPAAM DROW cell as uncited. **Every DR-SPAAM accuracy figure in this file is the windowed form and
+on the test split, nor of the release's README, which reads **72.3**.
+**Settled 2026-12-20 by the sourcing pass over the comparison table's published cells**: 70.3 is the paper's row `DR-SPAAM` (Jia, Hermans, Leibe, IROS 2020, arXiv:2004.14079, Table I) -- ten past scans, the 56-point 1.0 x 1.0 m cutouts, no odometry, decoded by the paper's voting.
+The README's 72.3 is the same detector with the voting replaced by a 0.5 m non-maximum suppression, which the README's own note gives as the reason for the mismatch; it is not a retrained model, as this file said until then, and the README ties neither figure to a checkpoint.
+This harness decodes `dr_spaam_e40.pth` with its own clustering, so neither post-processing applies, and the cell quotes the paper's 70.3: the streaming reproduction sits **−1.2 pp** under it, not −0.52 pp. **Every DR-SPAAM accuracy figure in this file is the windowed form and
 understates the baseline by about that much**, on all three datasets.
 
 **Its cost is misreported in the opposite direction.** The windowed form runs the first two conv blocks five times per frame
@@ -465,10 +465,10 @@ The temporal half of the like-for-like reference: DR-SPAAM's own network and ten
 | DR-SPAAM, retrained here | 65.94% | **67.40%** |
 | DR-SPAAM, its released weights | 67.84% | 69.08% |
 | DROW3 `T=1`, retrained here on the same path | 63.20% | -- |
-| *published:* DR-SPAAM's paper / its repository's retrain | | *70.3% / 72.3%* |
+| *published:* DR-SPAAM's paper / its README, with NMS in place of voting | | *70.3% / 72.3%* |
 
 - **The retrain lands 1.7-1.9 pp under the released weights** in both forms, and streaming adds 1.46 pp to windowed against the released weights' 1.24: the training path reproduces the detector, and the streaming form is the one to quote.
-- **DROW3's retrain sat 3.4 pp under its published 66.6%, and DR-SPAAM's sits 2.9 pp under the paper's 70.3%** (4.9 under the repository's 72.3%): the pipeline cost the reproductions section above describes, at about the same size.
+- **DROW3's retrain sat 3.4 pp under its published 66.6%, and DR-SPAAM's sits 2.9 pp under the paper's 70.3%** (4.9 under its README's 72.3%): the pipeline cost the reproductions section above describes, at about the same size.
 - **Ten scans and the attention add 4.2 pp** over DROW3 at one frame on the same training path, 67.40% against 63.20%: the temporal gain measured like for like rather than across two papers.
 - **This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference**, against 4.4 pp above the released weights; with the range paste, 76.67% +- 1.06, it is 9.3 pp above it and 7.6 above the released weights (2026-12-15).
 - No CPU ms/frame of its own: it is the same network as the released weights, whose DROW timing is queued with the other third-party speeds.

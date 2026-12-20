@@ -38,6 +38,27 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Every published cell of the comparison table cited, and DR-SPAAM's DROW figure settled (2026-12-20)
+
+*keywords: item 79, sourcing pass, published cells, citations, Where the published figures come from, FROG paper Table 4, Jia et al. 2020 Table I, Jia et al. 2021 Table II, Beyer et al. Fig. 4, Yang et al. Table I, Arreghini et al. Table I Table II, 70.3, 72.3, voting, non-maximum suppression, 13.99, PeTra*, Ours (High Resolution)*
+
+Step 5 of the regrouped phase 5, the write-up, its first part.
+Every *italic* cell of `docs/COMPARISON.md` now names its paper, table or figure, row, split, radius and configuration, and a new section, "Where the published figures come from", gives the six papers in full.
+Checked today: the FROG paper's Table 4 and DR-SPAAM's Table I in their arXiv versions, Jia et al. 2021's and Arreghini et al.'s tables in their PDFs, and Li2Former's two figures against its PDF's abstract, its Table I having been read on 2026-11-26.
+
+| what the pass found | before | after |
+| --- | --- | --- |
+| DR-SPAAM's DROW figure | 70.3 or 72.3 "for a retrained model", not settled | **70.3**, the paper's row `DR-SPAAM` (Table I, voting decode). The release's README reads 72.3 for the same detector with a 0.5 m non-maximum suppression in place of the voting, and says so in its own note; no retrain. The streaming reproduction sits -1.2 pp under it |
+| DR-SPAAM's FROG GPU time | 13.95 ms, `T=1`'s row beside the `T=5` accuracy | **13.99 ms**, the `T=5` row |
+| ST-Block's FROG row | "trained on their own 360 deg data" | its `RS` variant **trained on FROG**, through an adapter layer at the full 720 rays (Table II, `Ours (High Resolution)`) |
+| the FROG paper's `Time` column | "the authors' GPU figure" | measured end to end through each detector's ROS node, on CUDA for DROW3, DR-SPAAM and LFE, on a desktop with a TITAN RTX. The paper names no device for PeTra's; Arreghini et al.'s Table II labels the other four GPU |
+| Sixth-Sense's model, the bracketed 48.5 | unsourced | Arreghini et al.'s Table I `Baseline`: the same architecture as they trained it, three replicas on their own unreleased test, not the released weights |
+| DROW3's authors | "Beyer, Hermans, Leibe" | Beyer, Hermans, **Linder, Arras**, Leibe, RA-L 2018 |
+
+Every other figure was already right: FROG's d = 0.5 m column as `memory/performance-log.md` transcribed it on 2026-09-10, Jia et al. 2021's 82.9 / 84.9 (`3D Annotation`), Li2Former's 76.4 and 81.4, ST-Block's 66.4 / 3.36 ms and 51.4.
+`memory/performance-log.md` carries the same citations and its DR-SPAAM reproduction paragraph is rewritten around the settled figure.
+Row 79 is deleted from `TODO.md`, this entry carrying it.
+
 ## The third parties' networks trained here, collected outside git (2026-12-20)
 
 *keywords: item 134, third-party-2026-12-20, weights_archive, SHA256SUMS, sixth_sense_model, lfe_upstream, drow_t1_drspaam_recipe, drspaam_drow_recipe, outside git*
