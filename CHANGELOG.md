@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Li2Former's DROW re-probe with its activations recomputed: the GPU fits, the host's commit does not (2026-12-20)
+
+*keywords: item 159, li2former_probe, recompute_activations, batch 16, li2former_probe_drow_b16_recompute.json, free commit 0.01 GB, 2 steps, GPU peak 8.57, driver commit, honest skip*
+
+The re-probe the owner decided on 2026-12-18, run 18:02-19:16 after the window queue and Li2Former's recomputation merged (`6a985a8`, tests first, then `e20cbe2`; 40 tests, and the full suite 3,776 passed).
+
+| | reading | bar |
+| --- | --- | --- |
+| GPU peak, this process | **8.57 GB** (the card's own count 9.61) | under ~9.68 GB -- **met**, where stored activations ran out at the first step |
+| steps | **2 of 300**, the first beginning 18:21, about 27 minutes each; none timed, the first 5 being warm-up | -- |
+| least free host RAM | 7.62 GB | 2 GB -- met |
+| least free commit | **0.01 GB**, the page file grown to its 15 GB | 1 GB -- **failed**; the probe stopped itself |
+
+The commit the probe held was mostly not its own process's: committed memory fell from ~28 GB to 16.3 GB when it ended, where the process held 5.3 GB, so about 6-7 GB more was the GPU driver's, backing the card's allocations with host memory.
+Steam, holding ~1.1 GB, was closed at 18:35 under the owner's standing rule; it did not save the run.
+At 27 minutes a step the 40 epochs (44,200 steps) are out of reach whatever the bar; whether the host was also running something else on the GPU, which would explain both the pace and the commit, is not known.
+As agreed (2026-12-14), no smaller batch was tried, and the reading goes to the owner.
+
+---
+
 ## The third parties retrained on Sixth-Sense's window: DROW3 and DR-SPAAM gain, LFE collapses outside the window (2026-12-20)
 
 *keywords: item 197, sixth-sense-window, window-trained, crop-trained, drow3_sixth_sense_window, drspaam_sixth_sense_window, lfe_sixth-sense-window, LFE-Peaks 35.88, LFE-PPN 14.00, false positives outside the window, inside 64.81 outside 33.83, bearing offset -1 deg*
