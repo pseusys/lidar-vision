@@ -105,6 +105,12 @@ Ruff clean.
 Every new parameter defaults to the old behaviour (`first=0`, `label_rays=None`, no `cfg.beams` outside the new dataset), `attention_reach` is a property rather than a weight, and no existing label is -2, so every checkpoint, cache and result stands.
 The crop-trained cells stay in `docs/COMPARISON.md` until the queue reports; the speed session's Sixth-Sense cells time the crop-trained weights and follow the cells when they change.
 
+**A path bug found by the run (2026-12-20 14:48).**
+LFE's segmentation head trained in 23 minutes, early-stopping at epoch 37, and wrote its model under `lfe_upstream/sixth-sense-window/`, but the queue waited for it under `lfe_upstream/sixth-sense/` and retried it.
+`lfe_jobs` took every job's file to sit in the directory of the exported data, which held for DROW, JRDB and the crop, each with a directory of its own, and not for the window, whose exports share the crop's.
+The queue was stopped a minute into the retry, before the model could be overwritten; each LFE job now declares the file its `--collect` writes, and each scoring job reads its test job's, which a new test checks on all four queues that use `lfe_jobs` -- seen failing on the window's alone, then passing with the 146 other queue tests.
+The relaunch counts the segmentation head as done and goes on to PPN.
+
 ---
 
 ## Sixth-Sense's cells: its network on FROG, DROW and JRDB, every third party but Li2Former on its circle, and FROG's export fixed on the way (2026-12-19)

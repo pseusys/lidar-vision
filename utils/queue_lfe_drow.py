@@ -19,6 +19,7 @@ behind `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 from pathlib import Path
 
 from lfe_upstream import DROW_DATA as DATA
+from lfe_upstream import UPSTREAM
 from queue_phase4 import GATE, RESULTS
 from run_queue import Job, main
 
@@ -41,8 +42,9 @@ def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = (), test_sca
 
     def upstream(name: str, script: str, *settings: str, collect: tuple, needs: tuple, split: str = "train_val",
                  keeps: tuple = ()) -> Job:
-        """One of their scripts run as released, configured by `settings` alone, its product copied to a fixed path."""
-        return Job(name=name, outputs=(data / collect[1].removeprefix(f"{dataset}/"),), needs=needs,
+        """One of their scripts run as released, configured by `settings` alone, its product copied to a fixed path
+        under their repository -- `data` holds the exported files, which a dataset may share with another."""
+        return Job(name=name, outputs=(UPSTREAM / collect[1],), needs=needs,
                    cli=("lfe_upstream.py", script, "--as", f"{dataset}_{name}.py", "--set", *settings, "--collect", *collect,
                         *reads(split), *keeps))
 
@@ -61,7 +63,7 @@ def lfe_jobs(dataset: str, data: Path, splits: tuple, scan: tuple = (), test_sca
                         needs=(f"lfe_{dataset}_{head}",), split=split)
 
     def scored(head: str, split: str) -> Job:
-        npz, out = data / f"{HEADS[head][2]}_{dataset}_{split}.npz", RESULTS / f"lfe_{dataset}_{head}_{split}.json"
+        npz, out = UPSTREAM / dataset / f"{HEADS[head][2]}_{dataset}_{split}.npz", RESULTS / f"lfe_{dataset}_{head}_{split}.json"
         return Job(name=f"lfe_{dataset}_{head}_{split}_scored", outputs=(out,), needs=(f"lfe_{dataset}_{head}_on_{split}",),
                    cli=("lfe_on_drow.py", "score", str(npz), "--dataset", dataset, "--split", split, "--json", str(out)))
 
