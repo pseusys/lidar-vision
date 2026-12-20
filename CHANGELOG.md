@@ -38,6 +38,17 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The third parties' networks trained here, collected outside git (2026-12-20)
+
+*keywords: item 134, third-party-2026-12-20, weights_archive, SHA256SUMS, sixth_sense_model, lfe_upstream, drow_t1_drspaam_recipe, drspaam_drow_recipe, outside git*
+
+The second half of step 4 of the regrouped phase 5: whatever else outside git is worth keeping, approved by the owner on the list (2026-12-20: "Yes, let's copy the weights").
+`weights_archive/third-party-2026-12-20/` holds the 31 files of every third-party network this project trained and scored, 213 MB, under the paths they had in the repository.
+They are DROW3 and DR-SPAAM retrained on DROW, JRDB and Sixth-Sense, Sixth-Sense's network trained on FROG, DROW and JRDB, and LFE's two heads trained on DROW, JRDB and Sixth-Sense both ways.
+Each copy was compared byte for byte with its source, 0 mismatches; `SHA256SUMS` holds the 31 hashes and `MANIFEST.md` the cell each file filled.
+Left out on purpose: the released weights `pip install ./library` fetches again, the `.resume.pth` training states and Li2Former's partial checkpoints.
+Nothing is published: each file inherits its authors' licence and its dataset's.
+
 ## TAKHeLiPeD's Sixth-Sense gap lives outside the camera's window (2026-12-20)
 
 *keywords: item 198, sixth_sense_parts.py, sixth_sense_parts.json, split by data property, inside the window, outside the window, HALF_WINDOW_DEG, quartile_edges, reproduces, same_frames, npz_frames, evaluate_auc stream pairs, streamed, device-stable, detect_device*
