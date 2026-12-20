@@ -16,12 +16,12 @@ so a release loads with neither pickle nor a dataset. Fold networks are not expo
 recipe regenerates them. Every path a checkpoint stored is written relative to the repository, so no config names the
 machine it was trained on.
 
-`--all` exports the release itself (owner, 2026-11-25): every seed phase 4 reported, on every dataset, and each second
-partition's one seed, one directory per dataset and partition. DROW's five seeds are the ones trained with the range
-paste, its drop-in since 2026-12-10, each the pair its score read. The seed whose memory reads the median val AP of its
-group is marked recommended, never the best one. `index.json` lists each group's seeds, val APs, recommended seed, the
-flags its test was read with and its dataset's licence. `--zip` packs the directory beside it. Neither is published
-until every dataset's licence allows it.
+`--all` exports the release itself (owner, 2026-11-25): every seed phase 4 reported, on every dataset, and every
+sub-row's three seeds, one directory per dataset and partition. DROW's seeds, `official` and `balanced`, are the ones
+trained with the range paste, its drop-in since 2026-12-10, each the pair its score read. The seed whose memory reads
+the median val AP of its group is marked recommended, never the best one. `index.json` lists each group's seeds, val
+APs, recommended seed, the flags its test was read with and its dataset's licence. `--zip` packs the directory beside
+it. Neither is published until every dataset's licence allows it.
 
     python export_weights.py --stage2 <run>/step2_calibration.val_chosen.pth --memory <run>/step3a_object_memory.best.pth \\
         --name drow_s0 --out ../weights_archive/<release> [--recommended]
@@ -69,13 +69,12 @@ class Release:
 def _releases() -> List[Release]:
     """Every seed phase 4 reported on FROG and JRDB, DROW's same five seeds trained with the range paste in place of
     phase 4's, Sixth-Sense's memory trained on the full circle (its adopted memory, 2026-12-07) read on the wrapped
-    circle, and the second partitions' one seed each: FROG `balanced`, and DROW `balanced`, which superseded
-    `geometry-balanced`."""
-    import queue_drow_balanced as drow_balanced
+    circle, and every sub-row's three seeds, each the pair its score read with that score's flags: FROG `balanced`
+    (seed 0 phase 4's), DROW `balanced` with the range paste, and Sixth-Sense `balanced` and `geometry-balanced`."""
     import queue_drow_paste_whole as drow_paste
     import queue_paste_drow_jrdb as drow_paste_s0
     import queue_phase4 as phase4
-    from queue_position_norm_k5 import VAL_CHOSEN
+    import queue_sub_row_seeds as sub_rows
     from queue_sixth_sense_window_memory import window_memory
     pasted = {}
     for job in (drow_paste_s0.SCORED, *(j for j in drow_paste.JOBS if j.name.endswith("_scored"))):
@@ -94,8 +93,15 @@ def _releases() -> List[Release]:
                                 ("--dataset", "sixth-sense-circle", "--frog-mode", "official-stall-unscored")))
     name, stage2, flags = phase4.SECOND[0]
     releases.append(Release("frog", "balanced", 0, stage2, phase4.memory_of(name), tuple(flags)))
-    releases.append(Release("drow", "balanced", 0, drow_balanced.FULL / VAL_CHOSEN, phase4.memory_of(drow_balanced.MEMORY),
-                            ("--dataset", "drow", *drow_balanced.BAL)))
+    markers = {("frog", "balanced"): "frog_balanced", ("drow", "balanced"): sub_rows.DROW_NAME,
+               **{("sixth-sense", partition): run for partition, (run, _, _) in sub_rows.SIXTH_SENSE_PARTITIONS.items()}}
+    for job in sub_rows.JOBS:
+        if job.cli[:2] != ("train_takheliped.py", "score") or "--memory" not in job.cli:
+            continue
+        cut, memory = job.cli.index("--stage2"), Path(job.cli[job.cli.index("--memory") + 1])
+        (dataset, partition), = (group for group, marker in markers.items() if marker in memory.parent.name)
+        releases.append(Release(dataset, partition, int(memory.parent.name.rsplit("_s", 1)[1]), Path(job.cli[cut + 1]), memory,
+                                tuple(job.cli[2:cut])))
     return releases
 
 

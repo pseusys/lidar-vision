@@ -120,11 +120,39 @@ def _of(dataset, partition):
     return sorted(r.seed for r in ex.RELEASES if (r.dataset, r.partition) == (dataset, partition))
 
 
-def test_every_reported_seed_and_second_partition_is_released():
+SUB_ROWS = (("frog", "balanced"), ("drow", "balanced"), ("sixth-sense", "balanced"), ("sixth-sense", "geometry-balanced"))
+
+
+def test_every_reported_seed_and_every_sub_rows_seeds_are_released():
     assert _of("frog", "official") == [0, 1, 2] and _of("drow", "official") == [0, 1, 2, 3, 4]
     assert _of("jrdb", "official") == [0, 1, 2] and _of("sixth-sense", "official") == [0, 1, 2]
-    assert _of("frog", "balanced") == [0] and _of("drow", "balanced") == [0]
-    assert len(ex.RELEASES) == 3 + 5 + 3 + 3 + 1 + 1
+    assert all(_of(*sub_row) == [0, 1, 2] for sub_row in SUB_ROWS)
+    assert len(ex.RELEASES) == 3 + 5 + 3 + 3 + 3 * len(SUB_ROWS)
+
+
+def test_each_sub_row_seed_is_the_pair_its_score_read_with_its_flags():
+    """Every sub-row of the comparison table holds three seeds (`queue_sub_row_seeds.py`): FROG `balanced`'s seed 0 is
+    phase 4's, the rest are that queue's, and DROW `balanced`'s three are trained with the range paste."""
+    import queue_sub_row_seeds as sub_rows
+    read = {}
+    for job in sub_rows.JOBS:
+        if job.cli[:2] == ("train_takheliped.py", "score") and "--memory" in job.cli:
+            cut = job.cli.index("--stage2")
+            read[Path(job.cli[job.cli.index("--memory") + 1])] = (Path(job.cli[cut + 1]), tuple(job.cli[2:cut]))
+    name, stage2, flags = phase4.SECOND[0]
+    read[phase4.memory_of(name)] = (stage2, tuple(flags))
+    sub = [r for r in ex.RELEASES if (r.dataset, r.partition) in SUB_ROWS]
+    assert all(read[r.memory] == (r.stage2, r.flags) for r in sub)
+    assert all(r.memory.parent.name.endswith(f"_s{r.seed}") for r in sub)
+    assert all("_paste_" in r.memory.parent.name for r in sub if r.dataset == "drow")
+
+
+def test_a_groups_seeds_are_read_with_one_set_of_flags():
+    """`index.json` carries one `read_with` a group, its first seed's."""
+    flags = {}
+    for r in ex.RELEASES:
+        flags.setdefault((r.dataset, r.partition), set()).add(r.flags)
+    assert all(len(group) == 1 for group in flags.values())
 
 
 def test_each_memory_ships_with_the_stage_2_it_was_scored_on():

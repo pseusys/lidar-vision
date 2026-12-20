@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Every sub-row's three seeds exported: the weights release of 2026-12-20 (2026-12-20)
+
+*keywords: item 134, item 188, export_weights, _releases, RELEASES, queue_sub_row_seeds, phase4-2026-12-20, 26 pairs, sub-row seeds, read_with*
+
+Step 4 of the regrouped phase 5 (owner, 2026-12-19): every proposed weight collected.
+`export_weights._releases()` now ships every sub-row's three seeds, each the pair its score in `queue_sub_row_seeds.py` read, with that score's flags.
+That means FROG `balanced` (seed 0 phase 4's), DROW `balanced` with the range paste in place of the seed trained without it, and Sixth-Sense `balanced` and `geometry-balanced`.
+Tests first: two new ones in `tests/test_export_weights.py` failed on the old list, the DROW `balanced` seed without the paste being a pair no sub-row score read; a third guards that a group's seeds share the one `read_with` its index carries. 13 passed after, ruff clean.
+
+| group | seeds | test AP at 0.5 m, whole detector | recommended (median val) |
+| --- | --- | --- | --- |
+| `frog_balanced` | 0-2 | 83.75 +- 0.37% | s2 |
+| `drow_balanced` | 0-2 | 75.77 +- 2.84%, with the range paste | s2 |
+| `sixth-sense_balanced` | 0-2 | 75.71 +- 1.04%, on the wrapped circle | s0 |
+| `sixth-sense_geometry-balanced` | 0-2 | 79.16 +- 0.56%, inside the camera's window | s0 |
+
+`weights_archive/phase4-2026-12-20/` holds 26 pairs in 101 MB, its ZIP 93 MB beside it, every pair loaded back after writing.
+The 30 files of the four `official` groups and of FROG `balanced`'s seed 0 are byte for byte the 2026-12-15 export's, which this one supersedes.
+Nothing is published: each dataset's licence decides that first, as before.
+
 ## Li2Former's DROW re-probe with its activations recomputed: the GPU fits, the host's commit does not, and Li2Former is skipped (2026-12-20)
 
 *keywords: item 159, item 192, item 194, li2former_probe, recompute_activations, batch 16, li2former_probe_drow_b16_recompute.json, free commit 0.01 GB, 2 steps, GPU peak 8.57, driver commit, honest skip*

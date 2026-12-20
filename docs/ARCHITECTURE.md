@@ -1036,8 +1036,9 @@ JSON carries both checkpoints' stored `args`, so the shape keys, the stamped dec
 memory's calibration, the dataset, the epochs, the source paths (relative to the repository, so no config names the
 machine), the flags its test was read with, its dataset's licence and each file's SHA-256. `load_pair(<name>.json)`
 rebuilds both networks with neither pickle nor a dataset. Fold networks are not exported; the recipe regenerates
-them. A release (`export_weights.py --all --zip`) collects every seed of every dataset and each second partition's
-one seed, marks the median-val seed of each group as recommended, and goes into `weights_archive/<release>/` with an
+them. A release (`export_weights.py --all --zip`) collects every seed of every dataset and every sub-row's three
+seeds, marks the median-val seed of each group as recommended, and goes into `weights_archive/<release>/` with an
 `index.json`, a `MANIFEST.md`, as in section 5.3, and a ZIP beside it. It is not published until each dataset's
 licence is checked. The first, `phase4-2026-12-10`, holds 16 pairs in 57 MB; `phase4-2026-12-15` replaces it,
-DROW's group there being its five seeds trained with the range paste.
+DROW's group there being its five seeds trained with the range paste; `phase4-2026-12-20` replaces that, adding
+every sub-row's three seeds, 26 pairs in 101 MB.
