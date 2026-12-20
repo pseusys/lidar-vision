@@ -570,6 +570,24 @@ Each trained on `official`'s 64-ray camera crop (LFE's 66, its pools taking a mu
   Its PPN head falls to 42.54% at 9.38 false positives a frame, the split JRDB showed (43.70 against 5.45).
 - Li2Former, the row's last cell, waits on its re-probe.
 
+#### The same third parties retrained the way TAKHeLiPeD is (2026-12-20)
+
+To take the crop's advantage away (owner, 2026-12-19: "an important thing for the fairness of our research"), each was trained again on the full circle with its loss inside the camera's window, as TAKHeLiPeD's memory is (`train.py --dataset sixth-sense-window`; LFE through `lfe_upstream.py --window`), one seed, and read exactly as above.
+
+| Sixth-Sense test, full circle | window-trained | crop-trained | training |
+| --- | ---: | ---: | --- |
+| DR-SPAAM, streaming | **79.69%** (78.36% windowed) | 78.16% (77.41%) | 40 epochs, 11 h 37 min; val 81.0% in the window |
+| DROW3 `T=1` | **79.25%** | 77.54% | 40 epochs, ~2 h; val 80.0% in the window |
+| TAKHeLiPeD, three seeds, trained on the circle | 74.50% +- 4.11 | | |
+| LFE-Peaks | 35.88% | **78.33%**, the cell | early stop at epoch 37, 23 min |
+| LFE-PPN | 14.00% | **42.54%**, the cell | early stop at epoch 28, best at 8 |
+
+- **The cutout detectors gain from the circle**, 1.0-1.7 pp each, so the window's training was no handicap to them; TAKHeLiPeD's gap to them widens to ~5 pp, one seed against three.
+- **LFE collapses outside the window and not inside it**: Peaks reads 64.81% inside the camera's +-32 deg (68.03% crop-trained) and 33.83% outside (78.65%), where 14,409 of the test's 16,717 people stand.
+  Its detections sit where the crop-trained head's do (median bearing offset -1 deg for both; turning them back 3 or 6 deg changes nothing), and it matches more people within 1 m (16,288 against 15,395); what it adds is confident false positives, 1.42 inside and 8.27 outside a frame at a score of 0.5, against 0.62 and 3.00.
+  Its input is each ray's range alone, so it cannot know where the window is, and the masked loss matches theirs inside the window; the cause is open.
+- **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (owner, 2026-12-20, "I agree with your option A"), since a collapse of unknown cause that may be this project's adaptation would understate it.
+
 ### Li2Former on DROW: the one reproduction that did not land, and what it is not caused by
 
 **2026-11-03.** Their own network, trained here because no weights exist to score, against

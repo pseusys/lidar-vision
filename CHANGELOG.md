@@ -67,7 +67,11 @@ It is not geometry: both models' detections sit a median -1 deg from the person 
 It is precision: confident false positives 2-5 times the crop-trained model's, most of them outside the window, where 86% of the people are.
 LFE's input is each ray's range alone (`normalize_scan`), so its network cannot know where the window is; why training on the circle with the loss confined to the window inflates its confidence is not yet known.
 The suspects: this project's masked loss (`utils/lfe_window.py`, the one piece of LFE's training written here), or a genuine effect of the regime on LFE.
-The cells stay as they were until the owner decides; the DROW3 and DR-SPAAM figures are not yet in `docs/COMPARISON.md` either.
+**The cells (owner, 2026-12-20: "I agree with your option A").**
+DROW3 and DR-SPAAM take the window-trained figures, 79.25% and 79.69%, their crop-trained ones moving to the footnote; LFE keeps its crop-trained 78.33% and 42.54%, its window-trained figures and this analysis in its footnote, since a collapse whose cause is not known, and may be this project's adaptation, would understate it.
+The investigation waits for after the move; a 23-minute retrain with the input outside the window blanked would tell the regime from the adaptation.
+`docs/COMPARISON.md`, `memory/performance-log.md` and TODO row 197 carry it; the speed session times the window-trained DROW3 and DR-SPAAM on this row (`cpu_latency.py`), and Li2Former is to be trained the window way, after its re-probe.
+The owner also moved the speed session after Li2Former's runs, to start on the owner's word once the host is freed for it.
 
 ---
 
