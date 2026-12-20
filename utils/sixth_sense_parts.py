@@ -15,7 +15,8 @@ before any part is scored. Then person AP at 0.5 m part by part, as `drow_locali
 - **range**: four bands, each holding a quarter of the test's people, cut alike;
 - **people per frame**: how many people the frame's whole circle holds.
 
-Writes `results/sixth_sense_parts.json`. On the CPU: DR-SPAAM's streaming pass is ~16 min, each seed's replay minutes.
+Writes `results/sixth_sense_parts.json`. DR-SPAAM's streaming pass runs on the CPU, as `evaluate.py` always runs it,
+~16 min; each seed's replay ~3.5 min on the GPU, where its cell was read.
 
     python sixth_sense_parts.py
 """
@@ -119,11 +120,14 @@ def cell_ap(name: str) -> float:
     return float(value)
 
 
-def ours(seed: int, device: str = "cpu") -> List[Frame]:
-    """One seed's memory replayed over the test as `train_takheliped.py score` replays it, every annotated frame."""
+def ours(seed: int, device=None) -> List[Frame]:
+    """One seed's memory replayed over the test as `train_takheliped.py score` replays it, every annotated frame, on the
+    device `score` picks: the replay is not device-stable, and seed 2 reads 75.69% on the CPU against the 75.37% its
+    cell was read at on the GPU (seeds 0 and 1 within 0.05 pp)."""
     import torch
     import train_takheliped as tk
     from queue_sixth_sense_window_memory import window_memory
+    device = device or tk.detect_device()[0]
     window = window_memory(seed)
     checkpoint = torch.load(window.memory, map_location=device, weights_only=False)
     stored = checkpoint.get("args", {})

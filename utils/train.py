@@ -1553,7 +1553,7 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
         if stream:
             if not hasattr(net, "stream"):
                 raise ValueError(f"{type(net).__name__} defines no stream(); only a stateful detector can be streamed")
-            wanted = {}
+            wanted, streamed = {}, []
             for seq, det_idx in all_pairs:
                 wanted.setdefault(seq, {})[int(dataset.idet2iscan[seq][det_idx])] = det_idx
             for seq in sorted(wanted):
@@ -1569,6 +1569,7 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                     det_idx = wanted[seq].get(iscan)
                     if det_idx is None:
                         continue
+                    streamed.append((seq, det_idx))
                     if logits.shape[-1] == 1:
                         confs = torch.zeros(logits.shape[0], 4, device=logits.device)
                         confs[:, 3] = torch.sigmoid(logits)[:, 0]
@@ -1582,9 +1583,11 @@ def evaluate_auc(net, dataset, cfg, eval_r: float = 0.5,
                     all_wps.append(dataset.det_wp[seq][det_idx])
                     pbar.update(1)
             pbar.close()
-            all_pairs = []
+            # The frames in the order they were decoded, which the detections' frame indices count and hand back.
+            # Emptying this list to skip the batched loop once handed back no frames at all (2026-12-20).
+            all_pairs = streamed
 
-        for seq, det_idx in all_pairs:
+        for seq, det_idx in ([] if stream else all_pairs):
             iscan = dataset.idet2iscan[seq][det_idx]
             scan  = dataset.scans[seq][iscan]
             scans_hist, odoms_hist = dataset.get_scan(seq, iscan, _time_frame, dtime=dtime)

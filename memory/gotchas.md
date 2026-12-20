@@ -1,6 +1,6 @@
 # Gotchas
 
-*keywords:* averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, cp312-only wheels, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL
+*keywords:* averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, cp312-only wheels, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL, replay not device-stable, CPU replay differs, reproduce a cell on its device
 
 Platform and environment traps that have cost real debugging time.
 
@@ -473,4 +473,13 @@ be true -- four FROG test frames in five "within a millimetre" of a training sce
 Take explicit differences in bounded blocks instead (`nearest_distance` uses 512 x 512), and check any large GPU
 distance against a float64 CPU reference once. The project's two other `torch.cdist` calls (`train_takheliped.py`,
 `memory_diagnosis.py`) are slots x annotations, a few dozen rows, far below the fault; the evaluation path uses SciPy's.
+
+## The memory's replay is not device-stable: a cell reproduces only on the device it was read on
+
+Found 2026-12-20 by `utils/sixth_sense_parts.py`'s reproduction gate.
+Sixth-Sense's three circle-trained memories, replayed on the CPU, read 70.03% and 78.11% for seeds 0 and 1, within 0.05 pp of their cells, and **75.69% for seed 2 against its cell's 75.37%**.
+Replayed on the GPU, as `train_takheliped.py score` read the cell, seed 2 gives 75.3651% to the last digit, so neither the files nor the cache had changed.
+The memory is recurrent: float noise moves a score across a slot's birth or coasting threshold, and the slot's changed life moves every later frame.
+**Re-read a TAKHeLiPeD cell on the device `detect_device` picks**, as `score` does, and treat a CPU replay of it as within ~0.3 pp, not as the same number.
+A CPU timing run is unaffected: it measures the time, not the AP.
 

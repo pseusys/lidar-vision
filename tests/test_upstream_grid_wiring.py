@@ -133,3 +133,25 @@ class TestTheGridScoresFourCells:
         theirs = us.decode_theirs(scored["raw"])
 
         assert len(ours[0]) != len(theirs[0]) or not np.allclose(ours[0], theirs[0])
+
+
+class _Streaming(torch.nn.Module):
+    """A stateful detector as `evaluate_auc` streams one: a confident person on the middle beam of every scan."""
+
+    INPUT_MODE = "raw_scan"
+
+    def stream(self, x, state):
+        logits = torch.full((x.shape[0], 1), -5.0)
+        logits[x.shape[0] // 2] = 5.0
+        return logits, torch.zeros(x.shape[0], 2), state
+
+
+class TestStreamingHandsBackItsFrames:
+    def test_the_detections_can_be_rejoined_to_the_frames_they_were_scored_on(self):
+        """A streamed pass's detections name their frames as the batched pass's do, so a split can rejoin them."""
+        detections = evaluate_auc(_Streaming(), _TinyDataset(), _cfg(), eval_r=0.5, device="cpu", stream=True,
+                                  return_detections=True)["detections"]
+
+        assert detections["n_frames"] == N_FRAMES
+        assert detections["pairs"] == [(0, i) for i in range(N_FRAMES)]
+        assert set(detections["frames"].tolist()) <= set(range(N_FRAMES))
