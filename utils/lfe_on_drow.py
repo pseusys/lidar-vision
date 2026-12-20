@@ -178,16 +178,20 @@ def write_h5(path: Path, parts: Sequence[Part], layout: Layout = LAYOUTS["drow"]
         f.create_dataset("split", data=np.concatenate(split))
 
 
-def score(npz: Path, people_xy: Sequence[np.ndarray], radius: float = MATCH_RADIUS_M, layout: Layout = LAYOUTS["drow"]) -> dict:
-    """Their test script's detections (`people` of score, x, y, with `idxs` and `nums` per scan), scored against
-    `people_xy` -- one array per scan of the file, in this project's frame."""
+def npz_frames(npz: Path, people_xy: Sequence[np.ndarray], layout: Layout = LAYOUTS["drow"]) -> list:
+    """Their test script's detections (`people` of score, x, y, with `idxs` and `nums` per scan) as one (scores, xy,
+    people) per scan, against `people_xy` -- one array per scan of the file, in this project's frame."""
     with np.load(npz) as f:
         people, idxs, nums = f["people"].reshape(-1, 3), f["idxs"], f["nums"]
     if len(nums) != len(people_xy):
         raise ValueError(f"{npz} holds {len(nums)} scans and the split {len(people_xy)}")
-    frames = [(people[i:i + n, 0], from_lfe_xy(people[i:i + n, 1:3], layout), np.asarray(gt, np.float32).reshape(-1, 2))
-              for i, n, gt in zip(idxs.astype(np.int64), nums.astype(np.int64), people_xy)]
-    return score_detections(frames, radius)
+    return [(people[i:i + n, 0], from_lfe_xy(people[i:i + n, 1:3], layout), np.asarray(gt, np.float32).reshape(-1, 2))
+            for i, n, gt in zip(idxs.astype(np.int64), nums.astype(np.int64), people_xy)]
+
+
+def score(npz: Path, people_xy: Sequence[np.ndarray], radius: float = MATCH_RADIUS_M, layout: Layout = LAYOUTS["drow"]) -> dict:
+    """`npz_frames` scored."""
+    return score_detections(npz_frames(npz, people_xy, layout), radius)
 
 
 def _part(name: str, split_id: int, layout: Layout) -> Part:
