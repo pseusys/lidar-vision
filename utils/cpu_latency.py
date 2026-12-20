@@ -81,11 +81,12 @@ PROVIDERS = dict(cpu="CPUExecutionProvider", gpu="DmlExecutionProvider")
 TAKHELIPED_LATENCY = REPO / "checkpoints_three_horizon" / "a61" / "latency_cpu_t4.json"
 #: JRDB's DROW3 cell: DROW3 at one scan, retrained here on DR-SPAAM's JRDB recipe.
 JRDB_DROW3 = REPO / "checkpoints_jrdb" / "drow_t1_drspaam_jrdb.pth"
-#: The torch cells whose networks were trained here, by (dataset, detector): Sixth-Sense's on its camera crop, as
-#: `queue_sixth_sense_third_party.py` writes them. DR-SPAAM's both forms read the one network.
+#: The torch cells whose networks were trained here, by (dataset, detector): Sixth-Sense's on its full circle with the
+#: loss in the camera's window, as `queue_sixth_sense_window.py` writes them and its cells read them (2026-12-20).
+#: DR-SPAAM's both forms read the one network.
 TRAINED = {("jrdb", "drow"): JRDB_DROW3,
-           ("sixth-sense", "drow"): REPO / "checkpoints_sixth_sense" / "drow3_sixth_sense.pth",
-           ("sixth-sense", "drspaam"): REPO / "checkpoints_sixth_sense" / "drspaam_sixth_sense.pth"}
+           ("sixth-sense", "drow"): REPO / "checkpoints_sixth_sense" / "drow3_sixth_sense_window.pth",
+           ("sixth-sense", "drspaam"): REPO / "checkpoints_sixth_sense" / "drspaam_sixth_sense_window.pth"}
 #: The dataset `evaluate.py` reads a table's scans as, where its name differs: Sixth-Sense's cells are its full circle.
 EVALUATED = {"sixth-sense": "sixth-sense-circle"}
 DATASET_NAMES = {"frog": "FROG", "drow": "DROW", "jrdb": "JRDB", "sixth-sense": "Sixth-Sense"}

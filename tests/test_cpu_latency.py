@@ -252,10 +252,11 @@ class TestWhichNetworkIsTimed:
         assert seen["scan_far"] == far
 
     @pytest.mark.parametrize("name, detector", [("drow", "drow"), ("drspaam", "drspaam"), ("drspaam_stream", "drspaam")])
-    def test_sixth_sense_times_the_networks_trained_on_its_crop(self, monkeypatch, name, detector):
-        """The weights its queue trains, read as its cells are: on the full circle."""
+    def test_sixth_sense_times_the_networks_its_cells_hold(self, monkeypatch, name, detector):
+        """The weights its cells were read from -- trained on the circle with the loss in the window since 2026-12-20,
+        the crop-trained ones in a footnote -- read as the cells are: on the full circle."""
         import evaluate
-        import queue_sixth_sense_third_party as queue
+        import queue_sixth_sense_window as queue
 
         seen = {}
 
