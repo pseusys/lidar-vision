@@ -273,7 +273,7 @@ def load_network(det_name: str, weights_path: Path, dataset_name: str) -> Tuple[
     # sizes, or a checkpoint saved with reduced capacity (e.g. the
     # overfitting-reduction experiments) would shape-mismatch on load.
     raw_ckpt = torch.load(weights_path, map_location="cpu")
-    arch_keys = ("channels", "n_spatial_stages", "person_only", "cutout_name")
+    arch_keys = ("channels", "n_spatial_stages", "person_only", "cutout_name", "drspaam_window", "panoramic")
     overrides = {k: raw_ckpt[k] for k in arch_keys if k in raw_ckpt}
     for window in ("n_time", "num_scans"):
         if window in raw_ckpt:

@@ -39,7 +39,9 @@ class _SpatialAttention(nn.Module):
     Matches ``_SpatialAttention`` in the official DR-SPAAM-Detector repo.
     For each beam, attends to its ``window_size`` nearest angular neighbours
     in a *template* feature map from the previous timestep, blending them
-    with weight ``alpha``.
+    with weight ``alpha``. ``panoramic`` takes the neighbours round the scan's
+    seam, as the authors' ``panoramic_scan`` does for a full circle (JRDB);
+    otherwise the window stops at the scan's ends.
 
     Input:  x, x_template — both (B, N_beams, C, n_pts)
     Output: (out_temp, sim) — updated template (B, N_beams, C, n_pts) and
@@ -47,10 +49,11 @@ class _SpatialAttention(nn.Module):
     """
 
     def __init__(self, n_pts: int, n_channel: int = 256,
-                 alpha: float = 0.5, window_size: int = 11):
+                 alpha: float = 0.5, window_size: int = 11, panoramic: bool = False):
         super().__init__()
         self._alpha       = alpha
         self._window_size = window_size
+        self._panoramic   = panoramic
         # Collapses the n_pts spatial dimension into a 128-d beam embedding
         self.conv = nn.Sequential(
             nn.Conv1d(n_channel, 128, kernel_size=n_pts),
@@ -71,8 +74,8 @@ class _SpatialAttention(nn.Module):
     def _make_mask(self, n: int, device: torch.device) -> torch.Tensor:
         hw  = self._window_size // 2
         idx = torch.arange(n, device=device)
-        col = (idx.unsqueeze(-1)
-               + torch.arange(-hw, hw + 1, device=device)).clamp(0, n - 1)
+        col = idx.unsqueeze(-1) + torch.arange(-hw, hw + 1, device=device)
+        col = col % n if self._panoramic else col.clamp(0, n - 1)
         row = idx.unsqueeze(-1).expand_as(col)
         mask = torch.zeros(n, n, device=device)
         mask[row.reshape(-1), col.reshape(-1)] = 1.0
@@ -150,7 +153,7 @@ class DrSpaamDetector(nn.Module):
     def __init__(self, dropout: float = 0.5, num_scans: int = 5,
                  num_pts: int = 56, alpha: float = 0.5,
                  window_size: int = 11, pedestrian_only: bool = False,
-                 verbose: bool = False):
+                 verbose: bool = False, panoramic: bool = False):
         super().__init__()
         self.dropout         = dropout
         self.num_scans       = num_scans
@@ -189,7 +192,7 @@ class DrSpaamDetector(nn.Module):
 
         self.gate = _SpatialAttention(
             n_pts=self._n_pts, n_channel=256,
-            alpha=alpha, window_size=window_size,
+            alpha=alpha, window_size=window_size, panoramic=panoramic,
         )
 
         self._reset_parameters()
@@ -337,6 +340,7 @@ class DrSpaamDetector(nn.Module):
             "dropout":         self.dropout,
             "alpha":           self.gate._alpha,
             "window_size":     self.gate._window_size,
+            "panoramic":       self.gate._panoramic,
             "pedestrian_only": self.pedestrian_only,
             "model":           self.state_dict(),
             "dataset":         dataset,
@@ -352,6 +356,7 @@ class DrSpaamDetector(nn.Module):
             dropout         = ckpt.get("dropout",         0.5),
             alpha           = ckpt.get("alpha",           0.5),
             window_size     = ckpt.get("window_size",     11),
+            panoramic       = ckpt.get("panoramic",       False),
             pedestrian_only = ckpt.get("pedestrian_only", False),
         )
         model.load_state_dict(ckpt["model"])

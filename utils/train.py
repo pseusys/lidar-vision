@@ -369,6 +369,9 @@ def _build_model(args):
     det = args.detector
     if getattr(args, "recompute_activations", False) and det != "li2former_official":
         raise ValueError(f"'{det}' cannot recompute its activations; only li2former_official does")
+    window, panoramic = getattr(args, "drspaam_window", 11), getattr(args, "panoramic", False)
+    if (window != 11 or panoramic) and det != "drspaam":
+        raise ValueError(f"'{det}' has no attention window to size or wrap; only drspaam does")
     dr  = getattr(args, "dropout",           0.5)
     ch  = getattr(args, "channels",          96)
     nss = getattr(args, "n_spatial_stages",  3)
@@ -378,7 +381,8 @@ def _build_model(args):
         return DrowDetector(dropout=dr, time_frame_size=tf, verbose=False, person_only=getattr(args, "person_only", False),
                             cutout=getattr(args, "cutout_name", "drow"))
     if det == "drspaam":
-        return DrSpaamDetector(dropout=dr, num_scans=tf, pedestrian_only=getattr(args, "person_only", False))
+        return DrSpaamDetector(dropout=dr, num_scans=tf, pedestrian_only=getattr(args, "person_only", False),
+                               window_size=window, panoramic=panoramic)
     if det == "li2former":
         return Li2FormerDetector(dropout=dr, num_scans=tf)
     if det == "li2former_official":
@@ -1760,6 +1764,8 @@ def _arch_metadata(net) -> dict:
             meta[attr] = getattr(net, attr)
     if hasattr(net, "pedestrian_only"):     # DR-SPAAM's own name for the one-logit head, which `evaluate.py` reads back
         meta["person_only"] = net.pedestrian_only
+    if isinstance(net, DrSpaamDetector):    # its attention window and wrap, under train.py's own flag names
+        meta["drspaam_window"], meta["panoramic"] = net.gate._window_size, net.gate._panoramic
     return meta
 
 
@@ -1895,6 +1901,8 @@ def _default_args(**overrides) -> SimpleNamespace:
         vote_weight=0.02,
         person_only=False,
         cutout_name="drow",
+        drspaam_window=11,
+        panoramic=False,
         class_balance=True,
         vote_loss="mse",
         amsgrad=False,
@@ -2513,6 +2521,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--drow-cutout", dest="cutout_name", choices=sorted(DrowDetector.CUTOUTS), default="drow",
                         help="--detector drow's window: Beyer et al.'s 1.66 m / 1.0 m / 48 points (the bundled "
                              "weights'), or DR-SPAAM's 1.0 m / 0.5 m / 56")
+    parser.add_argument("--drspaam-window", type=int, default=11,
+                        help="--detector drspaam's attention window in beams: 11 in DR-SPAAM's DROW recipe, 17 in "
+                             "their JRDB one")
+    parser.add_argument("--panoramic", action="store_true", default=False,
+                        help="--detector drspaam's window wraps round the scan's seam, DR-SPAAM's panoramic_scan for "
+                             "a full circle (their JRDB recipe); otherwise it stops at the scan's ends")
     parser.add_argument("--no-class-balance", dest="class_balance", action="store_false", default=True,
                         help="weight every beam alike, as DR-SPAAM's BCE does, instead of positives by n_neg/n_pos")
     parser.add_argument("--vote-loss", choices=["mse", "euclidean"], default="mse",

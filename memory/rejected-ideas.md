@@ -32,8 +32,11 @@ carries its own dated status line. In short:
 **What was measured (2026-12-18 and 2026-12-20, `CHANGELOG.md`).**
 - Batch 16 with stored activations ran out of one process's ~10.75 GiB of this GPU at its first step.
 - With its activations recomputed (`--recompute-activations`), the GPU peak fell to 8.57 GB, under the bar; but two steps took ~55 minutes and the host's free commit fell to 0.01 GB, the GPU driver backing the card's memory with host memory, and the probe stopped itself.
+- Again on 2026-12-21, on a host freed of every other job (free commit 16.2 of 22.3 GB at the start, the page file trimmed to 5 GB): two steps in ~55 minutes once more (the first ~14, ROCm's kernel compilation among it, the second ~41), the GPU 0-17% busy throughout, a card peak of 10.16 of 10.75 GB, the page file regrown to 14.3 of its 15 GB, and the probe stopped itself at 0.54 GB of free commit (`results/li2former_probe_drow_b16_freed.json`).
+  Freeing the host changed nothing: the cost is the recipe on this card, not what ran beside it.
 
 **Why not (owner, 2026-12-20).** "I would skip, because either way training would take up to 150 hours even if it could be possible on the current host."
+Confirmed after the re-probe (owner, 2026-12-21): "training Li2Former on the current setup will take weeks; which is a commitment I'm not ready to take."
 Every Li2Former cell is an honest skip, its reason footnoted; DROW's cell carries the authors' 76.4%, JRDB's knee-height sub-row their 81.4%.
 
 **Reopen if** a host with a GPU whose one process holds batch 16 without spilling into host memory, and a calendar with ~150 h of it, or the authors releasing trained weights to score.

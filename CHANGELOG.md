@@ -38,6 +38,37 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Li2Former's DROW probe again on a freed host: the same two steps in ~55 minutes, the skip stands; no automatic stop caps from here on (2026-12-21)
+
+*keywords: item 159, Li2Former, li2former_probe, li2former_probe_drow_b16_freed, recompute_activations, free commit, honest skip, no automatic stop caps, Guard, hard_stop, estimate_h, time-budget-h, item 136, item 196, queue_drow3_frog, queue_drspaam_jrdb, DrSpaamDetector, _SpatialAttention, --drspaam-window, --panoramic, panoramic_scan, window_size 17*
+
+The owner's order for the last days before the move (2026-12-21): "Let's start from Li2Former re-probing, then full testsuite. ... After that, let's do a speed session of what we have - and then row 136 and 196 (if finishes early). After that finalize writeup".
+
+- **The re-probe.** `li2former_probe.py --dataset drow` under the authors' recipe (batch 16, `--recompute-activations`), on a host freed of every other job: free commit 16.2 of 22.3 GB at the start, the page file trimmed to 5 GB, the GPU idle.
+  It took two steps in ~55 minutes, as on 2026-12-20: the first ~14 minutes, ROCm's kernel compilation among it, and the second ~41.
+  The GPU sat at 0-17% busy throughout, and the process used one or two CPU cores.
+  The card peaked at 10.16 of 10.75 GB, the page file regrew to 14.3 of its 15 GB, and the probe stopped itself at 0.54 GB of free commit, no step timed (`results/li2former_probe_drow_b16_freed.json`).
+  Freeing the host changed nothing: the cost is the recipe on this card, not what ran beside it.
+  Every Li2Former cell stays an honest skip (owner, 2026-12-21: "training Li2Former on the current setup will take weeks; which is a commitment I'm not ready to take"); the footnotes in `docs/COMPARISON.md`, `docs/PAPER.md` and `memory/rejected-ideas.md` now say it was measured twice.
+- **A misreading, corrected the same hour.** Between the steps, the GPU's busy and idle phases alternated about every two minutes, and each cycle was read as a step: ~10 h for 300 steps.
+  The probe's own count, two steps, shows that a step held some twenty of those cycles.
+  A phase pattern is not a step counter; the probe prints nothing per step, so only its end says how far it got.
+- **No automatic stop caps** (owner, 2026-12-21: "Please don't put up any automatic stop caps, I'll let you know specifically on 23rd or 24th when to stop if we'll have any running processes by then").
+  The 2026-12-22 20:00 hard stop is withdrawn.
+  The queues for rows 136 and 196 take `Guard()` with its defaults, with no `hard_stop`, no job `estimate_h` and no `--time-budget-h`, and their tests assert that.
+  Only the memory and disk limits stay, as crash protection (`memory/long-running-tasks.md`).
+- **Rows 136 and 196's queues, tests first.**
+  - `utils/queue_drow3_frog.py` replicates the FROG authors' DROW3 run.
+    It is DR-SPAAM's DROW recipe (`queue_drow_validation.DRSPAAM_RECIPE`) with FROG's data and the FROG paper's 5 epochs (section 5.2.3: DR-SPAAM's code "with minimal modifications", batch 8, Adam, 1e-3 decayed to 1e-6, a 56-point 1.0 m cutout).
+    The paper states neither the person radius nor the weights kept, so the recipe's 0.35 m and the last weights stand.
+    The last weights are scored on FROG's test.
+  - `utils/queue_drspaam_jrdb.py` is DR-SPAAM on its own `base_dr_spaam_jrdb_cfg.yaml`: DROW3's JRDB recipe with the network, ten scans, batch 4 for 20 epochs, the rate held to epoch 5, and a 17-beam attention window wrapped round the circle.
+    It is scored on test streaming.
+  - `DrSpaamDetector` and `_SpatialAttention` gain `panoramic`: the neighbours are taken modulo the beam count, as their `_generate_neighbor_mask` does when `panoramic_scan` is set, instead of clamped at the scan's ends.
+    `train.py` gains `--drspaam-window` and `--panoramic`, refused for any other detector, and saves both with the weights; `evaluate.py` reads them back.
+    The defaults, 11 beams and no wrap, are the published DROW network's, so every DR-SPAAM checkpoint before this one rebuilds unchanged.
+  - Tests: `tests/test_drow3_frog_queue.py`, `tests/test_drspaam_jrdb_queue.py`, `tests/test_drspaam_panoramic.py`, 20 in all, each seen failing first.
+
 ## The write-up: the paper, the README and the architecture brought up to phase 5; the rows that cannot run before the move parked (2026-12-20)
 
 *keywords: write-up, step 5, docs/PAPER.md, README.md, docs/ARCHITECTURE.md, docs/RESEARCH.md, Against the third parties, Sixth-Sense final, presentation, parked after the move, A32c, A32d.2, A53, no temporary docs*

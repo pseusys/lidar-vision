@@ -55,6 +55,7 @@ from the eight hand-copied copies, so write a queue module and do not copy a lau
 **A queue may hand `main` a `Guard`** (2026-12-18, for phase 5's queue).
 The runner then kills a job when free RAM stays under 2 GB or free commit under 1 GB, each for 2 minutes, when C: falls under 60 GB free or more than 40 GB goes from it since the job started, or when the job runs past 1.5x its `estimate_h`.
 A job whose estimate would end past `hard_stop` is never started, and is noted `NOT STARTED`.
+**Do not set the time half without the owner asking** (owner, 2026-12-21: "Please don't put up any automatic stop caps, I'll let you know ... when to stop"): a new queue's `Guard()` keeps its defaults, with no `hard_stop`, no job `estimate_h` and no `train.py --time-budget-h`, so only the memory and disk limits can stop a job, and the owner stops a run by hand.
 A killed job's log gains `stopped by the resource guard: <reason>`, a `TRAINING_GUARDS` phrase, so it is not retried and only its dependents are blocked.
 Free commit counts the page file's room to regrow (`host_free_commit_gb`), since Windows trims an idle page file and regrows it on demand.
 

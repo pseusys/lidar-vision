@@ -568,7 +568,7 @@ Each trained on `official`'s 64-ray camera crop (LFE's 66, its pools taking a mu
   The gap is to be split part by part against DR-SPAAM, by range, crowding and inside against outside the crop, before the write-up says what it means.
 - LFE-Peaks leads at 53.3% precision and 92.9% recall at its peak F1, 1.97 false positives a frame.
   Its PPN head falls to 42.54% at 9.38 false positives a frame, the split JRDB showed (43.70 against 5.45).
-- Li2Former, the row's last cell, waits on its re-probe.
+- Li2Former, the row's last cell, is an honest skip: its DROW re-probe on a freed host (2026-12-21) stopped itself at its second step again, ~55 minutes in, out of committed memory (`memory/rejected-ideas.md`).
 
 #### The same third parties retrained the way TAKHeLiPeD is (2026-12-20)
 

@@ -514,7 +514,8 @@ authors' hardware and are quoted, never compared directly; a GPU number does not
   regression objective also turns out to carry an escape basin past 0.70 m of vote error, which is reported as a
   property of the released objective and not fixed (`../memory/performance-log.md`).
   Their own recipe, batch 16 for 40 epochs, was probed on DROW last: it fits this GPU only with its activations
-  recomputed, then took ~27 minutes a step and ran the host out of committed memory, and would need up to ~150 h
+  recomputed, then took ~27 minutes a step and ran the host out of committed memory, twice, the second time on a
+  host freed of every other job, and would need up to ~150 h
   where it could run. Li2Former is therefore an honest skip on FROG, JRDB's 2D lasers and Sixth-Sense, each cell
   left empty with that reason (`COMPARISON.md`).
 

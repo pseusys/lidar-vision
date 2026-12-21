@@ -648,6 +648,13 @@ python queue_jrdb_knee.py --list
 python queue_drspaam_drow.py --list
 # the two above in one detached chain, the knee slice first; DR-SPAAM's runs whatever the first returned
 python queue_knee_then_drspaam.py
+# DROW3 (T=1) on FROG as the FROG authors trained it: DR-SPAAM's DROW recipe with FROG's data and their 5 epochs, the
+# last weights scored on FROG's test. No time cap, the memory guard only; about 8 h. Launch detached.
+python queue_drow3_frog.py --list
+# DR-SPAAM on JRDB's two 2D lasers on its own JRDB file: DROW3's JRDB recipe with the network, ten scans, batch 4 for 20
+# epochs, the rate held to epoch 5, and a 17-beam window wrapped round the circle (train.py --drspaam-window 17
+# --panoramic); scored on test streaming. No time cap, the memory guard only; about 22 h, then the score.
+python queue_drspaam_jrdb.py --list
 # Sixth-Sense's cells in one queue: the two queues below, every job as each declares them, under one guard and the hard
 # stop -- 21 jobs, 34 h at their estimates. This is the one to launch, detached; the two below are its parts.
 python queue_sixth_sense_cells.py --list
