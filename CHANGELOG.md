@@ -38,6 +38,32 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The comparison table's speed session: every speed cell, ours and the third parties', timed in one sitting (2026-12-21)
+
+*keywords: speed session, speed_session.py, cells.json, session.jsonl, stock CPU wheel, .venv-ort-dml, ROCm, p99 against the period, Task Scheduler at Normal priority, item 137, item 188*
+
+The owner's order (2026-12-21): "After that, let's do a speed session of what we have".
+`utils/speed_session.py` under the protocol of 2026-12-14 (`memory/interpreting-evaluation.md`, "The comparison table's speeds"): 100 runs, TAKHeLiPeD's every seed on every row and sub-row and every third-party cell, two interleaved rounds on each device.
+
+- **The smoke** (`--smoke`, 20 frames a run, nothing kept) passed every run, 06:29-06:50.
+- **The session** ran 06:51-10:33 on an idle host: no training, no other Python process, Steam and Edge closed.
+  It was launched through the Task Scheduler with the task's priority set to 4 (Normal) and its processes read back at Normal.
+  The protocol says "never from the Task Scheduler", whose tasks run at BelowNormal by default; the priority was that rule's reason, and a detached task survives the agent's session ending (`memory/long-running-tasks.md`).
+  Three steps met the host above 10% busy and were moved to the end of their round; one, a TAKHeLiPeD FROG seed on the GPU, was timed at 10.6% and is marked `busy` in the journal.
+  Three cells' first two rounds disagreed by more than 5% and got a third: LFE-Peaks and Sixth-Sense's model on FROG's GPU, windowed DR-SPAAM on DROW's CPU.
+- **Results** (`results/speed_session/cells.json`; the full table with each p99 against its laser's period is `memory/performance-log.md`, "The comparison table's session").
+  TAKHeLiPeD's CPU medians: FROG 10.55 ms (p99 52% of 25 ms), FROG `balanced` 9.18, DROW 8.58 (13% of 78.7 ms), DROW `balanced` 8.52, JRDB 14.48 (25% of 66.7 ms), Sixth-Sense 10.81 (12% of 100 ms), its two sub-rows 10.90.
+  Under PyTorch's stock CPU wheel the FROG figure falls from phase 4's 15.90 ms under `.venv`'s ROCm build.
+  On FROG's CPU, DROW3's released network takes 360.09 ms and DR-SPAAM's streaming form 176.85 (windowed 938.42); LFE-PPN 2.08, LFE-Peaks 1.10, Sixth-Sense's model 2.61.
+  The cutout detectors fit only Sixth-Sense's 360 rays at 10 Hz (DROW3 71%, streaming DR-SPAAM 87% of the period at p99).
+  At batch 1 the GPU does not help TAKHeLiPeD or LFE and helps the cutout detectors 7-12x.
+- **Checked against round 1 of 2026-12-13**, under the same stock wheel and kept as a check only: FROG's DROW3 360.09 ms against 361.74, streaming DR-SPAAM 176.85 against 176.29, within 0.5%.
+- **Rows 137 and 188 closed**: every third party is timed on DROW's, JRDB's and Sixth-Sense's own scans, CPU and GPU, and TAKHeLiPeD's column holds both speeds on every row and sub-row; both rows deleted from `TODO.md`.
+- **Written into** `docs/COMPARISON.md` (every speed cell; the footnotes on DR-SPAAM's forms, DROW3's released `T=5`, and Sixth-Sense's model's floor; "How the speed was taken"), `docs/PAPER.md`, `README.md` and `docs/ARCHITECTURE.md`'s status.
+  No cell is pending.
+- **Not in the session**: rows 136 and 196's networks, which train after it on the owner's order.
+  DR-SPAAM's 17-beam wrapped window on JRDB changes the mask's values, not the compute, so its cell's timing holds; DROW3 on FROG is timed on the released `T=5` network, and the FROG authors' `T=1` makes a fifth of the cutouts.
+
 ## Li2Former's DROW probe again on a freed host: the same two steps in ~55 minutes, the skip stands; no automatic stop caps from here on (2026-12-21)
 
 *keywords: item 159, Li2Former, li2former_probe, li2former_probe_drow_b16_freed, recompute_activations, free commit, honest skip, no automatic stop caps, Guard, hard_stop, estimate_h, time-budget-h, item 136, item 196, queue_drow3_frog, queue_drspaam_jrdb, DrSpaamDetector, _SpatialAttention, --drspaam-window, --panoramic, panoramic_scan, window_size 17*

@@ -42,13 +42,13 @@ def test_the_training_is_dr_spaams_drow3_recipe_on_frog_for_the_frog_papers_five
         assert _value(cli, flag) == _value(DRSPAAM_RECIPE, flag), flag
     assert {"--person-only", "--amsgrad", "--no-class-balance"} <= set(cli)
     assert "--lr-decay-from-epoch" not in cli
-    # FROG's official partition, every one of its 108,356 training frames: no stride, no subsample.
+    # FROG's official partition, every annotated training frame: no stride, no subsample.
     assert "--frog-mode" not in cli or _value(cli, "--frog-mode") == "official"
     assert not {"--frame-stride", "--subsample"} & set(cli)
 
 
 def test_the_training_streams_its_cutouts_and_survives_a_restart():
-    """Cached, FROG's training cutouts would be ~17.5 GB on a host with 16; a stopped run resumes from its last epoch."""
+    """Cached, FROG's training cutouts would be ~17 GB on a host with 16; a stopped run resumes from its last epoch."""
     cli = JOBS[q.TRAINED].cli
     assert "--no-frame-cache" in cli and "--resumable" in cli
     job = JOBS[q.TRAINED]

@@ -35,8 +35,8 @@ def _on_frog(recipe: tuple) -> tuple:
 
 RECIPE = _on_frog(DRSPAAM_RECIPE)
 
-#: Not the recipe but the host: cached, FROG's training cutouts would hold ~17.5 GB (108,356 frames x 720 beams x 56
-#: points) on a host with 16, and the run saves its whole state after each epoch, so a stopped run loses only the one in
+#: Not the recipe but the host: cached, FROG's training cutouts would hold ~17 GB (106,400 annotated frames x 720 beams
+#: x 56 points) on a host with 16, and the run saves its whole state after each epoch, so a stopped run loses only the one in
 #: progress.
 HOST = ("--no-frame-cache", "--resumable")
 

@@ -1450,6 +1450,58 @@ The `gap` rows are ours to fill and are **not** fillable by pointing our current
 **Superseded for the comparison table by the protocol of 2026-12-14** (`interpreting-evaluation.md`, "The comparison table's speeds"): one matched session at the end of phase 5, every CPU row under PyTorch's stock CPU wheel.
 The CPU rows below predate it and were timed under `.venv`'s torch, which by 2026-12-13 did its CPU matrix products on an OpenBLAS that ignores the thread cap (`gotchas.md`); they stand as this section's history and not as cells.
 
+### The comparison table's session (2026-12-21)
+
+*keywords: speed session, speed_session.py, cells.json, stock CPU wheel, p99 against the period, item 137, item 188*
+
+`utils/speed_session.py`, 06:51-10:33 on an idle host, under the protocol in `interpreting-evaluation.md`; the cells are `results/speed_session/cells.json` and its journal `results/speed_session/session.jsonl`.
+Median ms a frame at batch 1, 4 threads on the CPU (PyTorch's stock wheel), the GPU under ROCm (LFE on DirectML); the p99 against each laser's period, FROG 25 ms, DROW 78.7, JRDB 66.7, Sixth-Sense 100.
+TAKHeLiPeD's figures are the median over every seed and both rounds.
+
+| row | detector | CPU | CPU p99 | p99 of period | GPU |
+| --- | --- | ---: | ---: | ---: | ---: |
+| FROG `official` | **TAKHeLiPeD** | **10.55** | 13.12 | **52%** | 11.89 |
+| | DROW3 (released, `T=5`) | 360.09 | 373.97 | 1496% | 34.20 |
+| | DR-SPAAM streaming | 176.85 | 188.70 | 755% | 17.65 |
+| | DR-SPAAM windowed | 938.42 | 979.88 | 3921% | 83.92 |
+| | LFE-PPN | 2.08 | 3.05 | 12% | 2.48 |
+| | LFE-Peaks | 1.10 | 1.60 | 6% | 1.53 |
+| | Sixth-Sense's model | 2.61 | 3.78 | 15% | 3.65 |
+| FROG `balanced` | **TAKHeLiPeD** | **9.18** | 11.77 | **47%** | 10.71 |
+| DROW `official` | **TAKHeLiPeD** | **8.58** | 10.33 | **13%** | 11.55 |
+| | DROW3 (released) | 222.28 | 234.20 | 297% | 21.72 |
+| | DR-SPAAM streaming | 99.89 | 106.94 | 136% | 12.29 |
+| | DR-SPAAM windowed | 521.26 | 555.37 | 705% | 56.08 |
+| | LFE-PPN | 1.12 | 1.94 | 2% | 1.59 |
+| | LFE-Peaks | 0.80 | 0.88 | 1% | 1.53 |
+| | Sixth-Sense's model | 11.36 | 13.79 | 18% | 10.72 |
+| DROW `balanced` | **TAKHeLiPeD** | **8.52** | 10.63 | **14%** | 11.71 |
+| JRDB | **TAKHeLiPeD** | **14.48** | 17.00 | **25%** | 15.76 |
+| | DROW3 (`T=1`, trained here) | 231.16 | 241.06 | 361% | 19.76 |
+| | DR-SPAAM streaming | 283.46 | 302.61 | 454% | 30.60 |
+| | DR-SPAAM windowed | 1530.44 | 1598.82 | 2397% | 170.89 |
+| | LFE-PPN | 14.68 | 24.24 | 36% | 15.01 |
+| | LFE-Peaks | 3.26 | 4.43 | 7% | 3.48 |
+| | Sixth-Sense's model | 12.64 | 22.35 | 34% | 11.55 |
+| Sixth-Sense `official` | **TAKHeLiPeD** | **10.81** | 12.09 | **12%** | 13.51 |
+| | DROW3 (`T=1`, trained here) | 65.35 | 71.21 | 71% | 7.54 |
+| | DR-SPAAM streaming | 78.91 | 86.58 | 87% | 11.18 |
+| | DR-SPAAM windowed | 376.14 | 393.05 | 393% | 43.73 |
+| | LFE-PPN | 1.92 | 4.27 | 4% | 2.51 |
+| | LFE-Peaks | 0.76 | 0.92 | 1% | 1.52 |
+| | Sixth-Sense's model | 2.65 | 4.39 | 4% | 3.61 |
+| Sixth-Sense `balanced` | **TAKHeLiPeD** | **10.90** | 12.66 | **13%** | 13.60 |
+| Sixth-Sense `geometry-balanced` | **TAKHeLiPeD** | **10.90** | 12.29 | **12%** | 13.63 |
+
+- **TAKHeLiPeD fits every sensor on the CPU at its tail**, at 52% of FROG's 25 ms at worst; on FROG its phases are stage 2 6.52 ms, the memory 2.57 and the decode 1.48.
+  Under the stock wheel it reads 10.55 ms on FROG, where phase 4's sweep under `.venv`'s ROCm build read 15.90: the build was a third of the cost.
+- **The cutout detectors fit no sensor but Sixth-Sense's 360 rays at 10 Hz**, where DROW3 (71%) and streaming DR-SPAAM (87%) do; on FROG they are 17x (streaming DR-SPAAM) to 34x (DROW3) TAKHeLiPeD's median.
+- **LFE and Sixth-Sense's model are faster on FROG and Sixth-Sense**, 1-3 ms.
+  On DROW and JRDB Sixth-Sense's model costs about what TAKHeLiPeD does, 11-13 ms, and its network is not why: 1.3 ms of it, the peak suppression the other 10-11 ms, at the lowest threshold its scoring uses.
+  It reads its 30-scan history from the file, already in the current pose, so every figure of it is a floor.
+- At batch 1 the GPU does not help TAKHeLiPeD or LFE, and helps the cutout detectors 7-12x.
+- Three cells got a third round, their first two disagreeing by more than 5%: LFE-Peaks and Sixth-Sense's model on FROG's GPU, windowed DR-SPAAM on DROW's CPU. One step was timed with the host at 10.6% busy (a TAKHeLiPeD FROG seed on the GPU) and is marked in the journal.
+
 **Re-measured 2026-10-11 under one protocol** (`utils/cpu_latency.py`). That is the point of this table
 rather than a detail of it: the rows below it were produced by **two different scripts**, on synthetic input, at an unstated
 thread count and with no percentile, so they could not be compared with each other — the one thing a speed table exists to

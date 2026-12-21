@@ -4,11 +4,13 @@
 single knee-height 2-D LiDAR.
 
 > **STATUS: FINAL 2026-12-03 on FROG, DROW and JRDB** (phase 4, `CHANGELOG.md`), **and 2026-12-07 on Sixth-Sense**.
-> FROG `official`, three seeds: **87.56%** wp-AUC (sd 0.11 pp), **15.90 ms** median on the CPU against a 25 ms frame
-> period (p99 18.71), **0.353** phantoms per person-free frame at the calibrated operating threshold.
+> FROG `official`, three seeds: **87.56%** wp-AUC (sd 0.11 pp), **10.55 ms** median on the CPU against a 25 ms frame
+> period (p99 13.12), **0.353** phantoms per person-free frame at the calibrated operating threshold.
 > DROW `official`, five seeds: **76.67%** (sd 1.06) with the range paste, its drop-in since 2026-12-10, and 73.48%
-> (sd 2.61) without it; 19.37 ms against 78.7 ms. JRDB, three seeds: **76.03%** (sd 1.01), 22.66 ms against 66.7 ms.
-> Every seed and every reading: `memory/performance-log.md`, section "Phase 4".
+> (sd 2.61) without it; 8.58 ms against 78.7 ms. JRDB, three seeds: **76.03%** (sd 1.01), 14.48 ms against 66.7 ms.
+> Every seed and every reading: `memory/performance-log.md`, section "Phase 4"; every speed here is the comparison
+> table's one session (2026-12-21, `docs/COMPARISON.md`), and the speeds in the sections below are the sessions they
+> name.
 >
 > **The architecture was frozen on FROG on 2026-10-30** at 86.29% (section 5, whose tables are the freeze's and stay
 > reproducible from its artifact). Phase 4 changed how its memory is trained, not what it is: out-of-fold candidates
@@ -19,7 +21,7 @@ single knee-height 2-D LiDAR.
 > [section 4.1](ARCHITECTURE.md#41-plug-in-parts-and-when-each-is-on) switched on by a stated condition (section 6).
 > **Sixth-Sense** (section 6.5) is final since 2026-12-07: JRDB's configuration trained on the camera's crop and read
 > on the full circle, its memory fed the full circle with its loss inside the camera's window; three seeds, **74.50%**
-> (sd 4.11) on the full circle against OptiTrack, 21.01 ms against a 100 ms period.
+> (sd 4.11) on the full circle against OptiTrack, 10.81 ms against a 100 ms period.
 
 This document is **per-dataset by design**. The structure is general; the *parameters* are fitted to FROG and are
 expected to differ elsewhere. Later datasets get their own parameter sections rather than edits to this one.
@@ -706,15 +708,15 @@ Everything else is section 5.1's value. The FROG -> DROW zero-shot and fine-tune
 
 | DROW references, same frames and scorer | wp-AUC | CPU ms/frame |
 | --- | ---: | ---: |
-| **TAKHeLiPeD, proposed** | **75.48%** | **about 20**, against a 79 ms scan period |
+| **TAKHeLiPeD, proposed** | **75.48%** | **8.58** (the range-pasted seeds), against a 79 ms scan period |
 | DROW3 at one frame, retrained here on DR-SPAAM's recipe | 63.20% | not timed at one frame |
-| DROW3, its published weights | 66.48% | 320.93 |
-| DR-SPAAM, its published weights, streaming | 69.08% | 1,195.88 |
+| DROW3, its published weights | 66.48% | 222.28 |
+| DR-SPAAM, its published weights, streaming | 69.08% | 99.89 |
 | DR-SPAAM retrained here on its own DROW recipe, streaming, one seed | 67.40% | the same network |
 | *published:* DROW3 / DR-SPAAM / Li2Former | 71.7% / 70.3% / 76.4% | -- |
 
-The cutout detectors are timed on FROG's 720 beams, so they pay for more cutouts than DROW's 450 would cost; timing
-them on DROW's own scans is queued. At 64 slots the memory phase falls from 5.94 to 4.23 ms.
+The speeds are DROW's own scans in the comparison table's one session (2026-12-21, `docs/COMPARISON.md`). At 64
+slots the memory phase fell from 5.94 to 4.23 ms in phase 4's sweep, under the slower CPU build that session used.
 
 **What was tried on DROW and not adopted**, each with its reason: the metric field (adds nothing on the adopted
 stage 2), the corridor-shaped room (ties the room; the transplant replaced both), the coarse temporal convolution

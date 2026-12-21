@@ -104,27 +104,25 @@ so every temporal claim below belongs to the memory.
 
 | | wp-AUC | phantoms per person-free frame | frames holding a phantom | ms/frame, CPU (4 threads) |
 | --- | --- | --- | --- | --- |
-| LFE-Peaks, authors' weights | 65.2% | 1.39 | 51.0% | 1.14 |
-| LFE-PPN, authors' weights | 69.5% | 3.17 | 64.0% | 2.06 |
-| DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 1195.88 ² |
-| **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 9.76 + 1.78 ⁴ |
-| **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **15.90** *(p99 18.71)* ⁵ |
+| LFE-Peaks, authors' weights | 65.2% | 1.39 | 51.0% | 1.10 |
+| LFE-PPN, authors' weights | 69.5% | 3.17 | 64.0% | 2.08 |
+| DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 176.85 ² |
+| **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 6.52 + 1.48 ⁴ |
+| **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **10.55** *(p99 13.12)* ⁵ |
 
-*¹ Cited, not measured here: these are the authors' FROG numbers. ² Measured here: **the three baseline rows were
-re-measured together on 2026-10-11 under one protocol** — the same 2,000 consecutive FROG test scans, in order, batch 1, at the
-four threads the header states. That had not been true before: they previously came from a harness that ran
-at torch's default eight threads on synthetic input and timed the forward pass alone, which is why they were lower. DR-SPAAM
-runs one forward pass **per beam** — 7,200 cutouts per frame at the `T=10` its released config specifies — and that is where
-the two orders of magnitude go; its released **streaming** form encodes one scan against a carried template, so this row
-overstates what the published detector costs while our accuracy rows understate it by 1.24 pp.*
+*¹ Cited, not measured here: these are the authors' FROG numbers. ² Measured here, the released network in its
+**streaming** form, the published algorithm: one scan encoded a frame against a carried template, one forward pass **per
+beam**, which is where the order of magnitude goes. Its windowed form, re-encoding ten scans a frame, reads 938.42 ms.
+Every speed in this table and the paper comes from **one matched session on 2026-12-21** ([`COMPARISON.md`](COMPARISON.md),
+"How the speed was taken"): the same 2,000 consecutive FROG test scans, in order, batch 1, at the four threads the header
+states, every detector under PyTorch's stock CPU wheel, two interleaved rounds on an otherwise idle host.*
 
 *³ Each detector at its own operating threshold, over all 72,533 person-free frames: the LFE rows at their authors' 0.3,
 ours at the threshold its calibration fixes, 0.5. The whole detector's three seeds read 0.328 / 0.367 / 0.365 (sd 0.022).
 The freeze, uncalibrated, read 0.675 at 0.3 from 2.13 candidates. ⁴ The stage-2 and decoding phases of the whole
-detector's run, medians of each, not a separately timed run. ⁵ **Phase 4's matched sweep**: every dataset's whole
-detector, three interleaved rounds on an otherwise idle host, 2,000 consecutive scans at batch 1 — network, candidate
-decoding and the memory, streamed one scan at a time. **Our two CPU rows are not comparable with the three baseline rows
-above them**, which were timed in another session; a CPU total is compared only inside the session that measured it.*
+detector's run, medians of each, not a separately timed run. ⁵ Every seed's whole detector, network, candidate decoding
+and the memory, streamed one scan at a time; the median over three seeds and two rounds, in the same session as the
+baseline rows, so the rows compare.*
 
 **Three results carry the argument.**
 
@@ -173,10 +171,11 @@ state back into stage 2 was measured null in three configurations, including one
 and the cause was measured: the prior carries 0.012–0.045% of its layer's input.
 
 **3. It is a real-time detector on a CPU.**
-Streamed one scan at a time on four CPU threads at batch 1, against FROG's own 25 ms frame period: **15.90 ms** at the median and **18.71 ms** at the 99th percentile, 64% and 75% of the period — stage 2 9.76 ms, its decoding 1.78 ms and the memory 4.44 ms.
-The 64 slots are part of that room: on DROW the memory phase falls from 5.94 ms at 256 slots to 4.23 ms at 64.
-A GPU is barely faster at batch 1 — 14.67 ms on FROG in the same sweep — because a single scan leaves it waiting on kernel launches, so the CPU figure is the one that decides a deployment.
-On DROW and JRDB, whose scans arrive more slowly, the 99th percentile is 27% and 38% of the period (section "The same detector on DROW and JRDB").
+Streamed one scan at a time on four CPU threads at batch 1, against FROG's own 25 ms frame period: **10.55 ms** at the median and **13.12 ms** at the 99th percentile, 42% and 52% of the period — stage 2 6.52 ms, its decoding 1.48 ms and the memory 2.57 ms.
+The 64 slots are part of that room: on DROW the memory phase fell from 5.94 ms at 256 slots to 4.23 ms at 64 in phase 4's sweep, under the slower CPU build that session used.
+A GPU is no faster at batch 1 — 11.89 ms on FROG in the same session — because a single scan leaves it waiting on kernel launches, so the CPU figure is the one that decides a deployment.
+On DROW, JRDB and Sixth-Sense, whose scans arrive more slowly, the 99th percentile is 13%, 25% and 12% of the period (sections "The same detector on DROW and JRDB" and "The same detector on Sixth-Sense").
+On the same CPU in the same session, a FROG frame costs DROW3's released cutout network 360 ms and DR-SPAAM's streaming form 177 ms, 34 and 17 times as much.
 
 **What the design still owes the reader, and the bound that answers it.** The memory's advantage shrinks as stage 2 improves —
 **+5.68 pp** over candidates scoring 77.66%, **+3.69** over candidates scoring 82.2%, and **+2.76** over candidates of the same
@@ -206,15 +205,15 @@ Person AP at 0.5 m, every annotated test frame, mean ± sd over seeds where ther
 
 | dataset, split | seeds | stage 2 alone | whole detector | the memory's gain | CPU median / p99 | scan period |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| FROG, published | 3 | 82.79 ± 0.10% | **87.56 ± 0.11%** | +4.77 pp | 15.90 / 18.71 ms | 25.0 ms |
-| FROG, `balanced` | 3 | 77.97 ± 0.20% | **83.75 ± 0.37%** | +5.77 pp | 14.98 / 16.92 ms | 25.0 ms |
-| DROW, published, with the range paste ⁷ | 5 | 63.19 ± 1.36% | **76.67 ± 1.06%** | +13.48 pp | 19.37 / 21.06 ms | 78.7 ms |
-| DROW, published, without it | 5 | 57.96 ± 2.10% | 73.48 ± 2.61% | +15.52 pp | 19.37 / 21.06 ms | 78.7 ms |
-| DROW, `balanced`, with the range paste ⁷ | 3 | 62.78 ± 2.60% | **75.77 ± 2.84%** | +12.99 pp | not timed ⁶ | 78.7 ms |
-| DROW, `balanced`, without it | 1 | 60.27% | 75.91% | +15.64 pp | not timed ⁶ | 78.7 ms |
-| JRDB, DR-SPAAM's test, val held out | 3 | 71.25 ± 1.09% | **76.03 ± 1.01%** | +4.78 pp | 22.66 / 25.19 ms | 66.7 ms |
+| FROG, published | 3 | 82.79 ± 0.10% | **87.56 ± 0.11%** | +4.77 pp | 10.55 / 13.12 ms | 25.0 ms |
+| FROG, `balanced` | 3 | 77.97 ± 0.20% | **83.75 ± 0.37%** | +5.77 pp | 9.18 / 11.77 ms | 25.0 ms |
+| DROW, published, with the range paste ⁷ | 5 | 63.19 ± 1.36% | **76.67 ± 1.06%** | +13.48 pp | 8.58 / 10.33 ms | 78.7 ms |
+| DROW, published, without it | 5 | 57.96 ± 2.10% | 73.48 ± 2.61% | +15.52 pp | as above ⁷ | 78.7 ms |
+| DROW, `balanced`, with the range paste ⁷ | 3 | 62.78 ± 2.60% | **75.77 ± 2.84%** | +12.99 pp | 8.52 / 10.63 ms | 78.7 ms |
+| DROW, `balanced`, without it | 1 | 60.27% | 75.91% | +15.64 pp | as above ⁷ | 78.7 ms |
+| JRDB, DR-SPAAM's test, val held out | 3 | 71.25 ± 1.09% | **76.03 ± 1.01%** | +4.78 pp | 14.48 / 17.00 ms | 66.7 ms |
 
-*⁶ Its geometry-only predecessor, on the same scans, timed 19.10 / 20.61 ms in the same sweep as the other rows.
+*Speeds: the CPU median and 99th percentile over every seed of the row, two rounds each, in the comparison table's one session (2026-12-21).
 The fixed splits are three seeds each since 2026-12-18; DROW `balanced` without the paste stays the one seed it was read at, a screen of whether the fix moves the number.*
 *⁷ The range paste, DROW's drop-in since 2026-12-10 ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1), lays training objects from within 2 m out at 2-7 m; it is training-only, so the network and its speed are unchanged.
 Each seed is read against the same seed without it, and every one gains, +1.72 to +6.80 pp.
@@ -319,7 +318,7 @@ Person AP at 0.5 m on the published split, three seeds, the test's frozen rows u
 | inside the camera's view, the body tracker's labels | 71.79 ± 2.48% | 76.12 ± 3.61% | +4.34 ± 2.66 pp | -- |
 
 On the full circle, the view the robot deploys, the whole detector sits 2.8 pp above the authors' released model scored the same way, and inside the camera's view 5.5 pp under it.
-It costs 21.01 ms a scan on four CPU threads against their 5.49 ms; at the 99th percentile it takes 22% of the 100 ms scan period.
+It costs 10.81 ms a scan on four CPU threads against their 2.65 ms; at the 99th percentile it takes 12% of the 100 ms scan period.
 
 **Why the memory is fed the full circle.**
 Trained on the crop, as phase 4 trained it, the memory lost on the test's crop on every seed while gaining on val; with the frozen rows unscored its gain reads -0.70 ± 6.20 pp inside the camera's view and +2.95 ± 6.54 on the circle.
@@ -495,7 +494,7 @@ Each fixed split is **one seed**, a screen of whether the fix moves the number r
 The architectural and design-rule screens were made on the freeze, **one seed each against its three-seed control** (86.11 / 86.33 / 86.43, sd 0.17 pp), so "inside the range" means *no evidence of a difference* and never equivalence; the bar is 1.32 pp and nine questions tie inside it.
 The design-rule screen additionally ran with the `selective` recurrence, which ties with the adopted minGRU within 0.52 pp ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
 
-**Speed.** Every `ms/frame` is this host, one protocol, CPU at four threads and batch 1. Published figures are their
+**Speed.** Every `ms/frame` is this host, one session (2026-12-21), CPU at four threads and batch 1. Published figures are their
 authors' hardware and are quoted, never compared directly; a GPU number does not stand in for a CPU one.
 
 **The baselines.**

@@ -28,18 +28,18 @@ For how this differs from the cutout-based baselines, see [`memory/detector-arch
 
 | dataset | **TAKHeLiPeD** | CPU ms / frame (scan period) | the strongest other figure |
 | --- | --- | --- | --- |
-| FROG `official` | **87.56 ± 0.11%** (3 seeds) | 15.90 (25) | DR-SPAAM `T=5`, 75.6% *(published)* |
-| DROW `official` | **76.67 ± 1.06%** (5) | 19.37 (78.7) | Li2Former, 76.4% *(published)*; DR-SPAAM's released weights read 69.08% here |
-| JRDB, its two 2D lasers | 76.03 ± 1.01% (3) | 22.66 (66.7) | DR-SPAAM, 84.9% *(published, trained on 17 recordings to our 14)*; DROW3 retrained here, 71.71% |
-| Sixth-Sense, the full circle | 74.50 ± 4.11% (3) | 21.01 (100) | DR-SPAAM retrained here, 79.69% |
+| FROG `official` | **87.56 ± 0.11%** (3 seeds) | 10.55 (25) | DR-SPAAM `T=5`, 75.6% *(published)* |
+| DROW `official` | **76.67 ± 1.06%** (5) | 8.58 (78.7) | Li2Former, 76.4% *(published)*; DR-SPAAM's released weights read 69.08% here |
+| JRDB, its two 2D lasers | 76.03 ± 1.01% (3) | 14.48 (66.7) | DR-SPAAM, 84.9% *(published, trained on 17 recordings to our 14)*; DROW3 retrained here, 71.71% |
+| Sixth-Sense, the full circle | 74.50 ± 4.11% (3) | 10.81 (100) | DR-SPAAM retrained here, 79.69% |
 
 The full table, every detector on every dataset and split with each published figure's source, is [`docs/COMPARISON.md`](docs/COMPARISON.md).
 A *published* figure is its authors' own, through their pipeline, and is not directly comparable for the reason its footnote there gives.
-The speeds come from earlier sessions and are to be re-timed with every third party's in one matched session.
+Every speed, ours and the third parties', comes from one matched session on an idle host (2026-12-21).
 
 - **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned SORT tracker on those candidates bought +1.32 pp where the memory bought +3.68 ([`docs/PAPER.md`](docs/PAPER.md), measured at the freeze).
 - **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB the authors' published figures stand 7-9 pp above it.
-- **The cost.** Every row fits its sensor's period on four CPU threads, where DROW3's per-beam cutouts take 321 ms a FROG frame on the same CPU.
+- **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 360 ms and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
 - **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
 
 The regime behind every number, and the caveats that stop two of them being compared: [`memory/performance-log.md`](memory/performance-log.md) and [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md).
