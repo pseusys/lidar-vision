@@ -25,7 +25,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 
 | dataset | **TAKHeLiPeD** (ours) | DROW3 | DR-SPAAM | Li2Former | LFE-PPN | LFE-Peaks | PeTra | ST-Block | Sixth-Sense's model |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 10.55 / GPU 11.89 ms | *73.9*[^pub]<br>CPU 360.09 / GPU 34.20[^cut]<br>(GPU *13.08*[^gpu]) | *75.6*[^pub]<br>CPU 176.85 / GPU 17.65[^win]<br>(GPU *13.99*[^gpu]) | --[^li2frog] | 69.5 (*69.2*)[^lfe]<br>CPU 2.08 / GPU 2.48<br>(GPU *1.49*[^gpu]) | 65.2 (*65.6*)[^lfe]<br>CPU 1.10 / GPU 1.53<br>(GPU *1.76*[^gpu]) | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | 62.52 (1)[^ssother]<br>CPU 2.61 / GPU 3.65 |
+| **FROG** `official` | **87.56** +- 0.11 (3)<br>CPU 10.55 / GPU 11.89 ms | 71.75[^drow3frog] (*73.9*)[^pub]<br>CPU 360.09 / GPU 34.20[^cut]<br>(GPU *13.08*[^gpu]) | *75.6*[^pub]<br>CPU 176.85 / GPU 17.65[^win]<br>(GPU *13.99*[^gpu]) | --[^li2frog] | 69.5 (*69.2*)[^lfe]<br>CPU 2.08 / GPU 2.48<br>(GPU *1.49*[^gpu]) | 65.2 (*65.6*)[^lfe]<br>CPU 1.10 / GPU 1.53<br>(GPU *1.76*[^gpu]) | *50.1*[^pub]<br>GPU *28.17*[^gpu] | *66.4*[^pub]<br>CPU *3.36*[^stb] | 62.52 (1)[^ssother]<br>CPU 2.61 / GPU 3.65 |
 | - FROG `balanced` | 83.75 +- 0.37 (3)<br>CPU 9.18 / GPU 10.71 ms | | | | | | | | |
 | **DROW** `official` | **76.67** +- 1.06 (5)[^paste]<br>CPU 8.58 / GPU 11.55 ms | 66.5 (*71.7*)[^drowpub]<br>CPU 222.28 / GPU 21.72 | 69.08 (*70.3*)[^drowpub]<br>retrained here 67.40[^drspaamre]<br>CPU 99.89 / GPU 12.29[^win] | *76.4*[^li2drow] | 22.70[^lfedrow]<br>CPU 1.12 / GPU 1.59 | 17.91[^lfedrow]<br>CPU 0.80 / GPU 1.53 | *later*[^later] | *later*[^later] | 11.77 (1)[^ssother]<br>CPU 11.36 / GPU 10.72 |
 | - DROW `balanced` | 75.77 +- 2.84 (3)[^balpaste]<br>CPU 8.52 / GPU 11.71 ms | | | | | | | | |
@@ -37,9 +37,10 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
 
 The ROS `leg_detector` reads 20.2% on FROG in the FROG paper (Table 4, AP at d = 0.5 m); it is a classical baseline with no other figure, so it has no column.
 
-[^pub]: The FROG paper's Table 4, AP at d = 0.5 m on FROG's test, every model trained on FROG's train split by the FROG authors: rows `DROW3 (T=1)`, `DR-SPAAM (T=5)` and `PeTra` on its own loss (`PeTra*`, trained on LFE's loss, reads 59.0). ST-Block is Arreghini et al., Table II, row `Ours (High Resolution)`: their `RS` variant trained on FROG at its full 720 rays through an adapter layer, scored by FROG's own benchmarking suite at 0.5 m. Not reproduced here: none of these released FROG weights.
+[^pub]: The FROG paper's Table 4, AP at d = 0.5 m on FROG's test, every model trained on FROG's train split by the FROG authors: rows `DROW3 (T=1)`, `DR-SPAAM (T=5)` and `PeTra` on its own loss (`PeTra*`, trained on LFE's loss, reads 59.0). ST-Block is Arreghini et al., Table II, row `Ours (High Resolution)`: their `RS` variant trained on FROG at its full 720 rays through an adapter layer, scored by FROG's own benchmarking suite at 0.5 m. None of these FROG weights is released; DROW3's run is replicated here, the cell's plain figure.
 [^cut]: DROW3 timed as its released weights run, five scans fused late: 3,600 cutouts a frame on FROG, each its own network pass.
-    The cell's accuracy is the FROG authors' `T=1`, which makes a fifth of the cutouts, so this overstates that network's cost.
+    The cell's accuracy is `T=1`'s, retrained here as in the FROG authors' table, which makes a fifth of the cutouts, so this overstates that network's cost; the retrained network is not timed.
+[^drow3frog]: DROW3 at `T=1` trained here on FROG by the FROG authors' protocol, their section 5.2.3: DR-SPAAM's code path, 5 epochs at batch 8 on every annotated training frame, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout; the person radius and the weights kept, which the paper does not state, are DR-SPAAM's DROW recipe's 0.35 m and the last epoch's. One seed, every annotated test frame; 2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one (`memory/performance-log.md`).
 [^win]: DR-SPAAM in its streaming form, the published algorithm: one scan encoded a frame, attending to the template carried from the last.
     Its windowed form, which re-encodes ten scans a frame, reads CPU 938.42 / GPU 83.92 ms on FROG, 521.26 / 56.08 on DROW, 1,530.44 / 170.89 on JRDB and 376.14 / 43.73 on Sixth-Sense.
     On FROG and JRDB, where the cell is the authors' figure, the network timed is their released one on that dataset's scans: the same network, so the same cost.
@@ -99,8 +100,7 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| DROW3 on FROG | the FROG authors' run replicated: `T=1`, 5 epochs at batch 8 on every training frame (`utils/queue_drow3_frog.py`); ranked last, since their 73.9% fills the cell | ~8 h |
-| DR-SPAAM on JRDB | its own JRDB recipe, beside its authors' 84.9%, if DROW3's FROG run ends early (`utils/queue_drspaam_jrdb.py`) | ~22 h |
+| DR-SPAAM on JRDB | its own JRDB recipe, beside its authors' 84.9% (`utils/queue_drspaam_jrdb.py`); running since 2026-12-21 20:12, after DROW3's FROG run | ~22 h |
 | PeTra and ST-Block on every row they lack | after the move: their code and weights checked first | not measured |
 
 ## Where the published figures come from

@@ -32,7 +32,7 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | LFE-Peaks | published | gap¹ | 65.6% | gap¹ |
 | LFE-PPN | published | gap¹ | 69.2% *(ours 69.5%, every annotated test frame)* | gap¹ |
 | ST-Block (Arreghini et al., IDSIA) | published, 2026 | n/a | 66.4% *(arXiv 2607.21309, Table II, FROG at 0.5 m: full 720-ray input, peak F1 72.0, EER 72.0, **3.36 ms on a robot's CPU** (Intel i7-10700); 65.9% at 180 rays in 2.87 ms. A ~40k-parameter full-scan network with factorized circular spatial and causal temporal convolutions over 3 s of motion-compensated scans, trained on their own 360° data, and for this row its `RS` variant trained on FROG through an adapter layer (row `Ours (High Resolution)`); checked against the PDF 2026-11-26 and 2026-12-20)* | n/a |
-| DROW3 | published | 71.7% *(Beyer, Hermans, Linder, Arras, Leibe, RA-L 2018, arXiv:1804.02463, Fig. 4: the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
+| DROW3 | published | 71.7% *(Beyer, Hermans, Linder, Arras, Leibe, RA-L 2018, arXiv:1804.02463, Fig. 4: the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% *(retrained here by the FROG authors' protocol, one seed: 71.75%, 2026-12-21, below)* | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
 | DR-SPAAM | published | 70.3% *(Jia et al., IROS 2020, Table I, row `DR-SPAAM`, AP at 0.5 m on DROW test: ten past scans, 56-point cutouts, no odometry, the paper's voting decode; its release's README reads 72.3% for the same detector with a 0.5 m non-maximum suppression in place of the voting -- settled 2026-12-20, below)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell)* |
 | Li2Former | published | 76.4% *(Yang et al., IEEE TIM 73, 2024, doi:10.1109/TIM.2024.3420353, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
@@ -455,6 +455,26 @@ better model; it is the only thing standing between DROW's stage 2 and its train
 generalisation lever: what it takes away from what can be memorised, not what it adds. The composition that makes
 memorising pay is in [`dataset-properties.md`](dataset-properties.md): a third of train from a stationary robot, val
 essentially one recording, test all driving runs. Details and the per-seed table: `CHANGELOG.md`, 2026-11-08.
+
+### DROW3 retrained on FROG by the FROG authors' protocol (2026-12-21)
+
+The last third-party cell on FROG: DROW3's cutout at `T=1`, trained here as the FROG paper's section 5.2.3 trained it (`utils/queue_drow3_frog.py`).
+DR-SPAAM's code path, 5 epochs at batch 8 on FROG's `official` training split, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout, one seed, last weights.
+The paper states neither the person radius nor which weights were kept, and its FROG configs are not published, so the run keeps DR-SPAAM's DROW recipe's 0.35 m and the last epoch's.
+Scored on all 50,088 annotated test frames.
+
+| person AP at 0.5 m, FROG test | |
+| --- | ---: |
+| DROW3 `T=1`, retrained here | **71.75%** |
+| *published:* DROW3 `T=1`, the FROG paper's Table 4 | *73.9%* |
+| TAKHeLiPeD, three seeds | 87.56% +- 0.11 |
+
+- **2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one**: 3.4 pp under on DROW (63.20% against 66.6%) and 11.2 pp on JRDB (71.71% against 82.9%), where the published run also trained on more recordings.
+- **TAKHeLiPeD stands 15.8 pp above it** like for like, against 13.7 pp above the published figure.
+- 66,500 minibatches: the loader yields 106,400 annotated training frames of 120,396, where the section on reading our FROG row counts the paper's 108,356 `split == 0` frames and ~67,700 minibatches; the 1,956-frame difference is not traced.
+- Validation loss was flat from the first epoch, 0.1613 to 0.1605 at the fifth, while training loss fell from 0.1529 to 0.1302; the 20,000-frame validation subset read 67.1%.
+- 6 h 15 min of training on the RX 9060 XT, ~3.1 minibatches a second; the test score took 2 h 05 min on the CPU.
+- No CPU ms/frame of its own: the cell's speed is the released `T=5` network's, 360.09 ms on four threads, which makes five times this network's cutouts.
 
 ### DR-SPAAM retrained on DROW by its authors' recipe (2026-12-12)
 

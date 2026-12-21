@@ -38,6 +38,21 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DROW3 retrained on FROG by the FROG authors' protocol: 71.75% against their 73.9% (2026-12-21)
+
+*keywords: queue_drow3_frog.py, drow_t1_drspaam_frog.pth, drow_t1_drspaam_frog_test.json, DROW3 T=1 on FROG, FROG section 5.2.3, lidar_queues_136_196, item 136, item 192*
+
+The owner's order (2026-12-21): "then row 136 and 196 (if finishes early)"; the run replicates the FROG authors' (owner, 2026-12-16: "Ideally, we should replicate the FROG authors experiment").
+`utils/queue_drow3_frog.py`, launched 11:25 in one detached chain with row 196's queue behind it, behind the full suite (passed 11:46) and the memory guard, no time cap.
+
+- **The run**: DROW3's cutout at `T=1` on DR-SPAAM's code path, 5 epochs at batch 8 on the 106,400 annotated frames of FROG's `official` training split, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout, the person radius 0.35 m and the last weights (the paper states neither), one seed.
+  Trained 11:46-18:07 on the RX 9060 XT; validation loss flat from the first epoch (0.1613, then 0.1605 at the fifth); the 20,000-frame validation subset read 67.1%.
+- **Person AP at 0.5 m on all 50,088 annotated FROG test frames: 71.75%**, against the authors' 73.9% (`results/drow_t1_drspaam_frog_test.json`, scored 18:07-20:12 on the CPU).
+  2.2 pp under, the closest of DROW3's three retrains here to its published figure (3.4 pp under on DROW, 11.2 on JRDB); TAKHeLiPeD's 87.56% stands 15.8 pp above it.
+- **Written into** `docs/COMPARISON.md` (the cell reads `71.75 (*73.9*)`, as JRDB's DROW3 cell does, with its footnote; the speed footnote says the `T=1` network is not timed), `docs/PAPER.md` (a DROW3 row in the FROG table) and `memory/performance-log.md` (a section of its own).
+  Not timed: the cell's speed stays the released `T=5` network's, which makes five times the cutouts; timing the `T=1` network needs an idle host, which row 196's run holds.
+- **Rows 136 and 192 closed** and deleted from `TODO.md`: row 192's guarded queue ran its last planned job; row 196's run, its own row, runs under the same guard since 20:12.
+
 ## The comparison table's speed session: every speed cell, ours and the third parties', timed in one sitting (2026-12-21)
 
 *keywords: speed session, speed_session.py, cells.json, session.jsonl, stock CPU wheel, .venv-ort-dml, ROCm, p99 against the period, Task Scheduler at Normal priority, item 137, item 188*

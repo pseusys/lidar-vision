@@ -106,6 +106,7 @@ so every temporal claim below belongs to the memory.
 | --- | --- | --- | --- | --- |
 | LFE-Peaks, authors' weights | 65.2% | 1.39 | 51.0% | 1.10 |
 | LFE-PPN, authors' weights | 69.5% | 3.17 | 64.0% | 2.08 |
+| DROW3 `T=1`, **trained here** by the authors' protocol ⁶ | 71.75% *(published 73.9%)* | not read | not read | not timed ⁶ |
 | DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 176.85 ² |
 | **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 6.52 + 1.48 ⁴ |
 | **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **10.55** *(p99 13.12)* ⁵ |
@@ -122,7 +123,9 @@ ours at the threshold its calibration fixes, 0.5. The whole detector's three see
 The freeze, uncalibrated, read 0.675 at 0.3 from 2.13 candidates. ⁴ The stage-2 and decoding phases of the whole
 detector's run, medians of each, not a separately timed run. ⁵ Every seed's whole detector, network, candidate decoding
 and the memory, streamed one scan at a time; the median over three seeds and two rounds, in the same session as the
-baseline rows, so the rows compare.*
+baseline rows, so the rows compare. ⁶ Trained on FROG's training split as the FROG authors' section 5.2.3 describes, one
+seed: 2.2 pp under their figure, the closest of DROW3's three retrains here to its published one
+([`COMPARISON.md`](COMPARISON.md)). Not timed; its released `T=5` form, five times the cutouts, costs 360.09 ms.*
 
 **Three results carry the argument.**
 
@@ -599,9 +602,9 @@ Not yet written, and not yet measured:
 - ~~**Why one DROW recording's walkers are readable and five others' are not.**~~ **Answered**: they are all readable within 2 m, and that recording's are near (section "The same detector on DROW and JRDB"). Past 2 m the class does not carry: stage 2 finds its training walkers there and loses held-out ones that return as many beams. Whether a lever makes it carry is not tried.
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - ~~**Sixth-Sense**, held out of this draft until its results are understood.~~ **Written** (section "The same detector on Sixth-Sense"): the memory fed the full circle gains on eight readings of nine, and the test's frozen rows are left unscored.
-- **Every speed in the comparison table, timed again in one matched session**: CPU and GPU, every detector and seed, on each dataset's own scans; the session waits for an idle host (`COMPARISON.md`).
-- **The third parties after the move**: DROW3 retrained on FROG beside its authors' 73.9%, DR-SPAAM on JRDB's 2D lasers beside its authors' 84.9%, and why LFE collapses when trained on Sixth-Sense's circle with its loss in the window.
-- ~~**The third parties on every dataset.**~~ **Measured** where the host and calendar allowed (`COMPARISON.md`): retrained here on DROW, JRDB and Sixth-Sense, with Li2Former an honest skip. TAKHeLiPeD leads every cell measured here but on Sixth-Sense (section "The same detector on Sixth-Sense"); on JRDB the authors' published DROW3 and DR-SPAAM figures stand 7-9 pp above it, trained on more recordings and chosen on test.
+- ~~**Every speed in the comparison table, timed again in one matched session.**~~ **Timed** on 2026-12-21 on an idle host: CPU and GPU, every detector and seed, on each dataset's own scans (`COMPARISON.md`, "How the speed was taken").
+- **The third parties after the move**: DR-SPAAM on JRDB's 2D lasers beside its authors' 84.9%, running since 2026-12-21, and why LFE collapses when trained on Sixth-Sense's circle with its loss in the window. DROW3 retrained on FROG beside its authors' 73.9% is **measured**: 71.75% (the FROG table above).
+- ~~**The third parties on every dataset.**~~ **Measured** where the host and calendar allowed (`COMPARISON.md`): retrained here on FROG, DROW, JRDB and Sixth-Sense, with Li2Former an honest skip. TAKHeLiPeD leads every cell measured here but on Sixth-Sense (section "The same detector on Sixth-Sense"); on JRDB the authors' published DROW3 and DR-SPAAM figures stand 7-9 pp above it, trained on more recordings and chosen on test.
 - ~~**The weights.**~~ **Exported**: every seed's stage 2 and memory on every row and sub-row, 26 pairs, and the third parties' networks trained here, kept outside git until each dataset's licence is checked (`ARCHITECTURE.md`).
 - ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 83.75 ± 0.37% and on DROW `balanced` 75.77 ± 2.84% with the range paste, three seeds each (section "The same detector on DROW and JRDB"), Sixth-Sense's two fixed splits likewise (section "The same detector on Sixth-Sense"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.
 - ~~Any result for a temporal *architecture*.~~ **Measured**: the theory predicted short-window models would not fix this and long-horizon ones would, and both halves now have numbers — a five-frame window costs 0.5 pp when shuffled and a tuned tracker buys +1.32 pp, against the memory's +3.68 over the same candidates, with 95% of that gain available within 10 s of history (`memory/slot-design-evidence.md`). What is **not** measured is whether the advantage survives a stronger single-frame detector: it has already fallen from +5.68 to +3.68 pp as stage 2 went from 77.66% to 82.2%.
