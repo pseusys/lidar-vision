@@ -40,7 +40,8 @@ The ROS `leg_detector` reads 20.2% on FROG in the FROG paper (Table 4, AP at d =
 [^pub]: The FROG paper's Table 4, AP at d = 0.5 m on FROG's test, every model trained on FROG's train split by the FROG authors: rows `DROW3 (T=1)`, `DR-SPAAM (T=5)` and `PeTra` on its own loss (`PeTra*`, trained on LFE's loss, reads 59.0). ST-Block is Arreghini et al., Table II, row `Ours (High Resolution)`: their `RS` variant trained on FROG at its full 720 rays through an adapter layer, scored by FROG's own benchmarking suite at 0.5 m. None of these FROG weights is released; DROW3's run is replicated here, the cell's plain figure.
 [^cut]: DROW3 timed as its released weights run, five scans fused late: 3,600 cutouts a frame on FROG, each its own network pass.
     The cell's accuracy is `T=1`'s, retrained here as in the FROG authors' table, which makes a fifth of the cutouts, so this overstates that network's cost; the retrained network is not timed.
-[^drow3frog]: DROW3 at `T=1` trained here on FROG by the FROG authors' protocol, their section 5.2.3: DR-SPAAM's code path, 5 epochs at batch 8 on every annotated training frame, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout; the person radius and the weights kept, which the paper does not state, are DR-SPAAM's DROW recipe's 0.35 m and the last epoch's. One seed, every annotated test frame; 2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one (`memory/performance-log.md`).
+[^drow3frog]: DROW3 at `T=1` trained here on FROG by the FROG authors' protocol, their section 5.2.3: DR-SPAAM's code path, 5 epochs at batch 8 on every annotated training frame, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout; the person radius and the weights kept, which the paper does not state, are DR-SPAAM's DROW recipe's 0.35 m and the last epoch's.
+    One seed, every annotated test frame; 2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one (`memory/performance-log.md`).
 [^win]: DR-SPAAM in its streaming form, the published algorithm: one scan encoded a frame, attending to the template carried from the last.
     Its windowed form, which re-encodes ten scans a frame, reads CPU 938.42 / GPU 83.92 ms on FROG, 521.26 / 56.08 on DROW, 1,530.44 / 170.89 on JRDB and 376.14 / 43.73 on Sixth-Sense.
     On FROG and JRDB, where the cell is the authors' figure, the network timed is their released one on that dataset's scans: the same network, so the same cost.
@@ -100,7 +101,7 @@ A cell nothing fills comes before one an authors' figure fills, and each new thi
 
 | cells | the work | estimate |
 | --- | --- | ---: |
-| DR-SPAAM on JRDB | its own JRDB recipe, beside its authors' 84.9% (`utils/queue_drspaam_jrdb.py`); running since 2026-12-21 20:12, after DROW3's FROG run | ~22 h |
+| DR-SPAAM on JRDB | its own JRDB recipe, beside its authors' 84.9% (`utils/queue_drspaam_jrdb.py`); trained 2026-12-21 20:33 to 2026-12-22 20:55, its streaming test score paused for the owner's word | ~40 min |
 | PeTra and ST-Block on every row they lack | after the move: their code and weights checked first | not measured |
 
 ## Where the published figures come from
