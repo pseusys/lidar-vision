@@ -15,7 +15,7 @@ running one 7 h stage 3 on whichever of the two wins is a third of the cost of r
 stage 3 is queued here at all; it waits for both arms to report.
 
 **Why a FROG chain is in a DROW queue.** `--beam-stride 2` reads FROG on DROW's 0.5 deg grid, and it is the only
-thing that prices the resampler `docs/PROPOSAL.md` section 5.3 assumed was needed -- a question that matters before
+thing that prices the resampler the design proposal assumed was needed -- a question that matters before
 JRDB's 1091 beams arrive, and one that nothing in the DROW chain can invalidate, since it trains on FROG and is
 scored on FROG. It was also the source model for the two transfer regimes until the owner parked both on
 2026-11-06, so it now stands on the resolution question alone. It fills a window the DROW work deliberately

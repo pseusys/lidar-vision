@@ -38,7 +38,7 @@ bookkeeping on a candidate cache twice, with each stamped interval and with trai
 velocity state against a reference that never divides by one interval: its displacement over at least `--window-s`.
 
 `--slot-rules` needs no trained model either. `manage_slots`' association gate and fade time need no
-retraining to change (`docs/PROPOSAL.md` section 6.3), so they are swept first: for each pair, how often a live slot stands on an
+retraining to change (`docs/ARCHITECTURE.md` section 3.4), so they are swept first: for each pair, how often a live slot stands on an
 annotated person, how many slots match a candidate, how much the memory churns, and -- when a slot is lost and something
 reappears where it stood -- how long the gap was. The last one prices what a slot's state would have to survive.
 
@@ -205,7 +205,7 @@ def label_coasting_reports(report_xy: np.ndarray, report_score: np.ndarray, miss
 
 def covered_people(slot_xy: np.ndarray, alive: np.ndarray, gt_xy: np.ndarray, gt_valid: np.ndarray, radius: float) -> int:
     """How many annotated people of one frame have a live slot within `radius`. An upper bound on recall from memory, not recall: it
-    counts a slot standing on a person however it got there (`docs/PROPOSAL.md` §5.5 counts the same quantity)."""
+    counts a slot standing on a person however it got there (the design proposal counted the same quantity)."""
     people, slots = gt_xy[gt_valid], slot_xy[alive]
     if not len(people) or not len(slots):
         return 0

@@ -146,7 +146,7 @@ def gospa(pred_xy: np.ndarray, gt_xy: np.ndarray, c: float = GOSPA_C_M, p: int =
     """GOSPA with alpha = 2 between predicted and annotated points (Rahmathullah, Garcia-Fernandez & Svensson, *FUSION* 2017):
     `(total, localisation, missed, false)`, where pairs closer than `c` cost their distance to the power `p` and every missed or
     false target costs `c^p / 2`. Not normalised by cardinality, unlike OSPA, so every phantom costs the same however many people
-    are present -- the accounting `docs/PAPER.md` argues AP lacks."""
+    are present -- the accounting `docs/RESEARCH.md` argues AP lacks."""
     pred, gt = np.asarray(pred_xy, np.float64).reshape(-1, 2), np.asarray(gt_xy, np.float64).reshape(-1, 2)
     n, m = len(pred), len(gt)
     if n == 0 or m == 0:

@@ -1,4 +1,4 @@
-"""Training harness of the three-horizon detector, step 1: stage 3 on saved candidates (`docs/PROPOSAL.md` §8, §10).
+"""Training harness of the three-horizon detector, step 1: stage 3 on saved candidates (`docs/ARCHITECTURE.md` section 7).
 
 Targets, the candidate cache, the stream sampler for truncated backpropagation, early stopping and the exchange rate.
 """
@@ -831,7 +831,7 @@ class TestNearestLabelAssignment:
 
 
 class TestJointStep:
-    """Stage 2 and stage 3 run together on one frame, with the memory drawn back into stage 2 (`docs/PROPOSAL.md` §5.5, phase C)."""
+    """Stage 2 and stage 3 run together on one frame, with the memory drawn back into stage 2 (the feedback prior, `docs/RESEARCH.md` section 5.3)."""
 
     def _parts(self):
         from takheliped.detectors.takheliped import CalibrationNetwork, ObjectMemory, SlotRules

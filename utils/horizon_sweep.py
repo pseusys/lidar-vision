@@ -186,7 +186,7 @@ def collect_discrimination(args):
                     fp += 1
             xy = np.array([tr[f] for f in frames], dtype=np.float64)
             # Bounding-box diagonal in world coordinates: how far this thing
-            # ranged over its life. `PAPER.md`'s separating claim is that a
+            # ranged over its life. `RESEARCH.md`'s separating claim is that a
             # person eventually displaces and a chair never does -- which is
             # displacement, not trail length, and the two are not the same
             # feature. Trail length was only ever a proxy, and on person-free

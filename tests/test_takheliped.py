@@ -1,6 +1,6 @@
 """Step 0 of the three-horizon detector: input features, sector alignment, causal temporal convolution.
 
-`docs/PROPOSAL.md` §5.3-§5.4 and §10 step 0. Conventions pinned here:
+`docs/ARCHITECTURE.md` sections 2-3.1. Conventions pinned here:
 
     beam angle   0 = forward, counterclockwise positive, beams in increasing angle
     pose         world odometry (x, y, theta): x forward at theta = 0, y left, theta CCW
@@ -310,7 +310,7 @@ class TestFrames:
         assert torch.allclose(world_to_sensor(sensor_to_world(pts, pose), pose), pts, atol=1e-5)
 
 
-# ---------------------------------------------------------------- slot bookkeeping: the rules of PROPOSAL.md §5.5
+# ---------------------------------------------------------------- slot bookkeeping: the rules of ARCHITECTURE.md section 3.4
 
 def _rules(**kw):
     args = dict(capacity=4, floor=0.05, margin=0.1, fade_time_s=10.0, gain=0.1, gate_m=0.6, velocity_smoothing=0.1)
@@ -1506,7 +1506,7 @@ class TestTheRecallWidthIsReplayable:
 class TestTheWholeScanAggregator:
     """stage 2's whole-scan max, named as a defining feature everywhere and never ablated.
 
-    `docs/RESEARCH.md` §5.2 and `performance-log.md` both describe this network as "a ConvNeXt U-Net **with a whole-scan
+    The write-up of the time and `performance-log.md` both described this network as "a ConvNeXt U-Net **with a whole-scan
     aggregator**". The decomposition put about half the lead over LFE-Peaks in the output head and left the rest with
     "the network's form"; the shape sweeps have since shown the widths flat in both directions and the block interchangeable, so
     the aggregator is the leading unexplained candidate for stage 2's advantage.

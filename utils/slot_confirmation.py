@@ -74,7 +74,7 @@ def populations(frames, gt_radius_m: float, threshold: float):
     A detection on a **person-free** frame is a phantom by construction -- that split holds no annotated people at all,
     which is the whole reason it exists (`empty_scene.py`). On a populated frame a detection within `gt_radius_m` of an
     annotated person is that person, and a populated frame's *other* false positives are left out rather than pooled with
-    the empty-room ones: `docs/PAPER.md`'s argument is that the two hide each other whenever a ratio mixes them.
+    the empty-room ones: `docs/RESEARCH.md`'s argument is that the two hide each other whenever a ratio mixes them.
 
     A detection with no backing slot is dropped rather than read as age zero -- it is a coasting report, which has no
     candidate under it, and zero would say "brand new" about a slot that is usually the opposite.

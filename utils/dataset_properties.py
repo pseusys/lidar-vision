@@ -2,7 +2,7 @@
 """Model-free properties of every dataset partition on file, train against test, for choosing a stage 2 before
 training one.
 
-The per-beam norm wins on DROW and loses on FROG (`docs/STAGE2_NORMALISATION.md`), so the condition that says which to
+The per-beam norm wins on DROW and loses on FROG (`docs/RESEARCH.md` section 6.2), so the condition that says which to
 use has to be something a user can compute from scans and labels alone. This measures the candidates on DROW
 `official` and `geometry-balanced` and on FROG `official` and `balanced`:
 

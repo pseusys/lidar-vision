@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The three-seed freeze of the adopted architecture. **Prepared, not launched.**
 
-The architecture settled on 2026-10-25 and every published number predates it. `docs/PAPER.md`'s table is the
+The architecture settled on 2026-10-25 and every published number predates it. `docs/RESEARCH.md`'s table is the
 **selective** recurrence on the aggregator-ful stage 2 with the 1 s curriculum; the adopted model is **slots + minGRU,
 no aggregator, no curriculum**, a **64-wide** slot state and 256 slots. All of those changes tied inside E13's
 1.32 pp bar, so the old figures are not wrong -- they measure a model this project no longer proposes. This chain

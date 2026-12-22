@@ -4,7 +4,7 @@
 
 **Status: done 2026-10-03.** The predictions below were written 2026-09-30 and were not edited after the runs started; the Outcome section at the end scores each one.
 **Updated before any run, 2026-10-02:** E10 now has two seeds (81.84 / 82.04, mean 81.94; its AP loss of 1.40 sits inside the 1.45 bar, while recall at matched FP and coasting precision still clear), and E19 ran as S2 (a free-space input for the coasting head: better coasting ranking, flat end to end), so it is dropped from this batch.
-The literature behind it is [`../../docs/RESEARCH.md`](../../docs/RESEARCH.md) §7.4; the work items are [`../../TODO.md`](../../TODO.md); the slot evidence it builds on is [`../slot-design-evidence.md`](../slot-design-evidence.md).
+The literature behind it is [`../../docs/RESEARCH.md`](../../docs/RESEARCH.md) section 9.3; the work items are [`../../TODO.md`](../../TODO.md); the slot evidence it builds on is [`../slot-design-evidence.md`](../slot-design-evidence.md).
 This file records what is predicted and what each outcome changes in the paper, so that a result cannot be reinterpreted after it arrives.
 
 ## Where the evidence stands
@@ -28,7 +28,7 @@ Until rung 2 is measured, "a memory inside the detector beats post-hoc tracking"
 
 | # | claim, as the paper would make it | evidence now | still has to hold | decided by | if it fails, the paper says instead |
 | --- | --- | --- | --- | --- | --- |
-| C1 | AP conceals a constant phantom rate in knee-height 2D-LiDAR detection | LFE's genuine phantoms 1.387 per populated frame against 1.391 per empty one (`../../docs/PAPER.md`) | an established metric shows the same | E16 (GOSPA) | the hand-built FP/FN accounting stands alone, with GOSPA cited as its formal relative |
+| C1 | AP conceals a constant phantom rate in knee-height 2D-LiDAR detection | LFE's genuine phantoms 1.387 per populated frame against 1.391 per empty one (`../../docs/RESEARCH.md` section 2) | an established metric shows the same | E16 (GOSPA) | the hand-built FP/FN accounting stands alone, with GOSPA cited as its formal relative |
 | C2 | Object-level memory inside the detector raises its detection AP by **+6.2 pp** over its own candidates (83.86 against 77.66, 3 seeds): the first detection gain from tracking-like memory reported on a 2D LiDAR (MAD and MoDAR are 3D) | E13, B0, E1 | the gain survives a paired block bootstrap, and no val-tuned classical pipeline on identical candidates comes within the bar | E14, E15, bootstrap | see the decision table below |
 | C3 | The gain is the learned state, not tracking in general: rule scorer < learned scorer < learned state, attention adding nothing | E10 (-1.50 without state), E13 (ties without attention) | rung 2 sits below rung 3; E10's second seed agrees | E15, E14, E10 s1 | "a tracker with a rule scorer delivers X of the gain; the learned state adds the rest" |
 | C4 | The memory uses about 10 s of history and pays where the detector is weakest | E1 (95% of the gain by 10 s), E3 (flat across crowd size) | the gain concentrates on occluded, far or stationary people, as MoDAR reports for 3D | E20 | "memory helps everywhere", which E3 already supports |

@@ -386,7 +386,7 @@ best-checkpoint column in `step2_results.json` is not a substitute and can inver
 
 **What it leaves open.** The attribution ladder put about half the lead over LFE-Peaks in the output head; items 19a, 19b and 40 have now
 found the block interchangeable, the widths flat and the aggregator free. The other half of stage 2's lead has **no
-identified owner**, and the aggregator is described as a defining feature in `../docs/RESEARCH.md` §5.2.
+identified owner**, and the aggregator was then described as a defining feature in the write-up; it was later removed on a tie (`../docs/RESEARCH.md` section 5.3).
 
 **the 1 s curriculum stage.** `--chunk-s 10` alone: **85.97% against the control's 86.40%**, -0.43 pp inside
 the 1.32 pp bar, reached in **7.66 h against 10.06** and 38 epochs against 64. The operating point moved (FP 0.678
@@ -444,7 +444,7 @@ necessary -- which is what a write-up should say about it.
 
 *keywords: A60, coarse convolution, CausalTemporalConv, coarse_lags, --coarse-lags, align_sectors, TemporalCache, CalibrationState, calibration horizon, e76aa94, restore*
 
-**Idea.** `docs/PROPOSAL.md` §5.4: a causal space-time convolution at stage 2's bottleneck, five taps eight frames apart (~0.8 s at FROG's 40 Hz), each past frame's sectors re-aligned by odometry, so the detector sees a walking person's motion before the object memory has met them.
+**Idea.** From the design proposal (`docs/RESEARCH.md` section 5.3): a causal space-time convolution at stage 2's bottleneck, five taps eight frames apart (~0.8 s at FROG's 40 Hz), each past frame's sectors re-aligned by odometry, so the detector sees a walking person's motion before the object memory has met them.
 
 **What was measured.** At stage 2 alone it tied or lost: 77.92% (old controls) or 76.65% (fresh) against the no-temporal 77.23%, and on the adopted recipe 81.09% against 81.93%. **End to end** (2026-10-08, E13's stage 3 on each, three seeds, FROG test): **85.01% against 85.87%** AP, -0.86 at AP@0.3, and on people in their first second in view -- the only place a memory cannot help -- **+0.59 pp** against a +2 pp bar written before the runs (`utils/coarse_e2e.py`, `checkpoints_three_horizon/a60/a60.json`). The memory added less on top of a coarse stage 2 (+2.4 to +3.0) than on top of a no-temporal one (+3.3 to +4.1). It cost +201,216 parameters (+20.6%), ~3.3x the training time per epoch, a ~1.8 MB streaming cache, and odometry inside stage 2.
 
@@ -617,7 +617,7 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **Status: a tested hypothesis that turned out not to be needed. Removed from the architecture 2026-09-17, owner's call.**
 
-**What was proposed.** `docs/PROPOSAL.md` §5.4: a causal convolution over the last few frames of each beam, re-aligned by odometry, so that repeated scans of one surface average into a clean local shape before the U-Net sees them.
+**What was proposed.** In the design proposal (`docs/RESEARCH.md` section 5.3): a causal convolution over the last few frames of each beam, re-aligned by odometry, so that repeated scans of one surface average into a clean local shape before the U-Net sees them.
 
 **What was measured.**
 
@@ -716,7 +716,7 @@ A **stationary or slowly-patrolling** platform, where per-location observation s
 **Measured 2026-11-29 -- condition met on JRDB, an experiment proposed (`TODO.md`).** Share of test time the robot moves under 0.05 m/s and turns under 2 deg/s over a second: FROG 1.5%, Sixth-Sense 7.1%, DROW 24.4%, **JRDB 56.5%**. On JRDB the scene, not the robot's path, sets how long a location is observed -- the platform this entry said the mechanism needs.
 
 **Run 2026-11-29 -- rejected again on JRDB** (`persistence_jrdb.py`, `results/persistence_jrdb.json`; settings swept on test, as FROG's were). On the adopted memory's output at its peak-F1 threshold (0.489), the detection-frequency map never removes more than 1.02 false positives per person lost, stationary or moving. The background from raw returns does best at a 0.9 hit rate: **2.18 FP per FN over 10 s and 2.74 over 30 s on stationary frames** (2,857 false positives removed for 1,041 people), F1 67.74 -> 68.57% there, and 6.47 on moving frames, over 34 people, F1 75.34 -> 75.72%. Standing still did not make the filter markedly better: the moving frames' rate is higher, and every rate stays near FROG's 1.90 and under SORT's 4.06 there. A memory that already integrates time leaves a location filter little to add.
-The published case where place-keyed memory does pay is exactly that one: Luber, Tipaldi & Arras, *Place-dependent people tracking*, IJRR 2011, learns per-place priors over long deployments (`../docs/RESEARCH.md` §7.4.2). Or an **object-keyed** displacement feature rather than a location-keyed persistence one: that is the only variant measured above SORT, and it belongs to role B (`docs/PROPOSAL.md`).
+The published case where place-keyed memory does pay is exactly that one: Luber, Tipaldi & Arras, *Place-dependent people tracking*, IJRR 2011, learns per-place priors over long deployments (`../docs/RESEARCH.md` section 9.3). Or an **object-keyed** displacement feature rather than a location-keyed persistence one: that is the only variant measured above SORT, and it belongs to the object memory (`docs/RESEARCH.md` section 5.2).
 
 **What this does not reject.** The horizon argument itself. 786 frames is still the span over which the separating evidence exists; what is rejected is reaching it through location.
 
@@ -864,7 +864,7 @@ A constant radius beats the best range-aware cell on both detectors and at both 
 
 **What the sweep found instead, which matters more.** AP rises monotonically from 0.30 m to 0.45 m -- well past the value that reproduces the published number, and the repository pinned 0.30 precisely because 0.40 overshoots the paper by +2.1 pp. **Optimising this parameter against AP on the test recording is tuning on test, and it pushes monotonically away from the paper's own configuration.**
 
-More sharply: **AP and the Tier 0 measurement disagree about the direction.** AP wants *more* merging; Tier 0 measured over-merging costing ~5 pp of recall at a fixed operating point. Both are right about their own quantity. AP charges fully for a duplicate and barely at all for a close-pair miss, because the surviving merged detection still matches *one* of the two people -- so the second person's loss shows up only as a single missed GT, against a duplicate's full false positive. This is the same structural blindness `docs/PAPER.md` argues about false positives, on a different axis.
+More sharply: **AP and the Tier 0 measurement disagree about the direction.** AP wants *more* merging; Tier 0 measured over-merging costing ~5 pp of recall at a fixed operating point. Both are right about their own quantity. AP charges fully for a duplicate and barely at all for a close-pair miss, because the surviving merged detection still matches *one* of the two people -- so the second person's loss shows up only as a single missed GT, against a duplicate's full false positive. This is the same structural blindness `docs/RESEARCH.md` section 1.2 argues about false positives, on a different axis.
 
 **Confirmed on the operating-point metric too (same day).** The re-run scored against recall, duplicates, phantoms and close-pair misses at threshold 0.3 rather than AP. At matched recall the constant still wins: LFE-Peaks at 76.9% recall costs 1.380 FP/frame constant against 1.445 range-aware, LFE-PPN at ~85.8% costs 3.001 against 3.079. The single comparison it does not lose is LFE-PPN at `d = 0.3 m`, where the two are within noise. **It loses or ties on both metrics, both detectors and both association distances, and never wins.**
 
@@ -954,7 +954,7 @@ Both were built and benchmarked once, on the same footing as the other candidate
 `FullScanTransformerDetector` was both the slowest of the four (~1.5s/scan on CPU) and the lowest-scoring.
 
 **Why rejected.**
-Rejected on design grounds, confirmed by measurement: a GRU or global self-attention layer violates this research's own non-recursive-only constraint (`docs/RESEARCH.md` §2), which exists to keep every architecture feed-forward, fully parallel, and DirectML-safe — and in the one head-to-head benchmark available, the more expressive design was worse on both accuracy and speed, not merely disqualified on principle.
+Rejected on design grounds, confirmed by measurement: a GRU or global self-attention layer violates this research's own non-recursive-only constraint (`docs/RESEARCH.md` section 5.1), which exists to keep every architecture feed-forward, fully parallel, and DirectML-safe — and in the one head-to-head benchmark available, the more expressive design was worse on both accuracy and speed, not merely disqualified on principle.
 
 **What would reopen it.**
 It would not reopen under the current research question; a project whose scope explicitly permitted recurrent or attention-based full-scan designs would need to restate the comparison from scratch, not resurrect these two classes as-is — both were deleted from `full_scan.py`.

@@ -116,7 +116,7 @@ CPU, matched and interleaved with the frozen FROG detector, 4 threads, three rou
 This project *has* run LFE cross-dataset by zero-padding shorter scans to 720 (DROW: 24.0% / 11.7%), but that padding is our own invention, is not described in the paper, and does not resample to FROG's 0.25°/beam angular resolution — beam index stops meaning the same physical angle.
 Degraded by construction, so it is recorded here as a footnote rather than reported as a result.
 ² Li2Former was never evaluated on FROG by its authors. **The rest of this footnote was wrong and is corrected (2026-11-01).** Training does complete here: `AGENTS.md` I4's DirectML premise predates this host having ROCm, and on ROCm it trains at 2.09 GiB and 259 ms/frame. What blocks the cell is not the hardware but the model -- `Li2FormerDetector` is **this project's reading of the paper's prose, not the paper's architecture**, so a number from it would not be Li2Former's. The authors do publish code (`ai-winter/Li2Former-v1`, GPL-3.0, no weights; **the recipe is in the paper, Section IV-A3, read 2026-11-26**: Adam, batch 16, 40 epochs, learning rate 1e-4 decayed exponentially each iteration to 1e-6, three ODA blocks, `T=5`, the AFM at alpha 1.5 and delta 0.33, trained on an RTX 4090), and `OfficialLi2FormerDetector` now wraps it; the cell stays `gap` until that port reproduces their DROW figure, which is the only check available without weights to match. **It does not reproduce it, and that is now measured (2026-11-03): 48.1% on DROW test at `d = 0.5` and 40.5% at `d = 0.3`, against their 76.4% and 72.5%** -- see the reproduction section below for the four-cell check that rules the harness out of the gap. So the FROG cell stays `gap`, now for a stated reason rather than a pending one: a FROG number from a port that misses their own DROW figure by 28 pp would not be Li2Former's either, and filling the cell would need a recipe that reproduces DROW first. **The paper names one cause the port could not have avoided** (read 2026-11-26): that run trained at batch 1 for 12 epochs, forced by memory, where they train at batch 16 for 40. At batch 1 the batched-spatial encoder, which attends across the samples of a mini-batch, has no other sample to attend to, so the reproduction never trained the mechanism the paper adds. Their own DROW **val** AP is 55.3% against 76.4% on test (Tables III and V), which their text puts down to val's more distant people.
-³ **63.0%** single-frame, the figure the acceptance criteria were written against and `docs/PAPER.md` argues from. **The ablation it comes from, in full** (2026-09-10, moved here from `TODO.md` on 2026-11-05 when that queue's closed sections were deleted): four history ablations of one epoch-1 checkpoint, identical weights, the whole `frog_16-41` test recording, 50,088 frames.
+³ **63.0%** single-frame, the figure the acceptance criteria were written against and `docs/RESEARCH.md` section 5.1 argues from. **The ablation it comes from, in full** (2026-09-10, moved here from `TODO.md` on 2026-11-05 when that queue's closed sections were deleted): four history ablations of one epoch-1 checkpoint, identical weights, the whole `frog_16-41` test recording, 50,088 frames.
 
 | history | wp-AUC | vs full | what the step removes |
 | --- | --- | --- | --- |
@@ -692,7 +692,7 @@ weights and the training, not in the measurement**, and adopting their decoder a
 **Why the training stopped where it did.** Twelve epochs at batch 1 and `lr 1e-4`; **epoch 8 is the best checkpoint, at
 32.9% val wp-AUC**, and epochs 10-12 scored 0.0% because their regression objective has an **escape basin** past 0.70 m of
 vote error, where its gradient reverses sign (the mechanism is in [`../docs/RESEARCH.md`](../docs/RESEARCH.md) section
-3.3.1). So this row is the arm at its best rather than a collapsed head -- and it is **one arm of one recipe**, not a
+7.3). So this row is the arm at its best rather than a collapsed head -- and it is **one arm of one recipe**, not a
 demonstration that their figure is unreachable. Their code was left exactly as released.
 
 Three by-products worth keeping:
@@ -825,7 +825,7 @@ The sub-rows (2026-12-18): FROG `balanced` 84.14 / 83.40 / 83.70 and 77.89 / 78.
   **The authors' model** reads 64.53% inside the window (44.94% as released) and 71.68% on the circle (63.98%): on the
   circle the whole detector's 72.18 +- 3.65 is level with it, and inside the window the full-circle memory's 63.43% at
   one seed is 1.1 pp under it. The variants do not change the CPU cost (the circle's 21.01 ms against their 5.49 ms,
-  below). `-stall-unscored` reports the test (owner, 2026-12-06); the write-up is `../docs/PAPER.md`, "The same detector on Sixth-Sense".
+  below). `-stall-unscored` reports the test (owner, 2026-12-06); the write-up is `../docs/RESEARCH.md` section 6.5.
 - **Every memory's gain rests on old slots, and on a fixed laser rightly** (2026-12-07, no training,
   `utils/memory_ranking.py` at phase 4's seed 0; tables in `CHANGELOG.md`). People on slots of 5 s or more carry 61%
   of DROW's gain, 67% of FROG's, 64% of JRDB's and 87% of Sixth-Sense's circle (on `-stall-unscored`); on DROW and
@@ -959,7 +959,7 @@ extractable (verified: 40,022 frames, 100% of `official`'s test) but has no entr
 69. **Expect this project's own number to drop on `balanced` for the same free reason**, so the one-seed
 decision rule should be read against the subset, not against the whole split.
 
-**And the two figures reproduce the ones retracted on 2026-10-10 exactly.** `docs/PAPER.md` carried LFE-Peaks
+**And the two figures reproduce the ones retracted on 2026-10-10 exactly.** The write-up's draft carried LFE-Peaks
 **59.8%** and LFE-PPN **63.5%** on this split; both were deleted because no `CHANGELOG.md` entry, no
 `memory/` page and no `TODO.md` row recorded the measurement, and the owner's recollection was that nothing
 had ever been run on `balanced`. Measured now, cold, they come back **59.8%** and **63.5%**. Two independent
@@ -1185,7 +1185,7 @@ epoch, 397 s against 582 s for a stage-3 one, since both replay stage 2 over eve
 morning runs only -- the corrected arm's epochs cost 596 s on the slower evening host, which says nothing about
 the beam count.
 
-**What it means for `docs/PROPOSAL.md` §5.3.** The proposal resamples every scan to one fixed angular spacing so
+**What it means for the design proposal's input** (`docs/RESEARCH.md` section 5.3). The proposal resamples every scan to one fixed angular spacing so
 that a kernel covers the same angle on any sensor, and §6.1 leaves the exact value "to confirm". This is the first
 measurement of what that spacing is worth: at **half** FROG's, about a point of whole-detector AP (1.02 pp). So
 the resampler is a real but small effect rather than the requirement the proposal assumed, and a sensor at half
@@ -1485,7 +1485,7 @@ The phantom columns agree to **0.3%** (Peaks) and **7.6%** (PPN).
 
 **The genuine-phantom column was never affected by the second cause** — a detection near no person at all needs no assignment to identify — so the paper's headline comparison is a correction of magnitude, not of method.
 
-**A standard tracker cannot fix this** (`docs/PAPER.md`). SORT over these same detectors trades phantoms for misses along a monotone curve with no operating point: ~13% phantom reduction costs 1.5pp of AP (LFE-Peaks) or 1.1pp (LFE-PPN) at `min_hits = 3`; at `min_hits = 50` the reductions reach 59% and 82% for **25.0pp and 47.2pp** of AP, and 32.6% / 34.7% of person-free frames still carry a phantom. *(LFE-PPN re-run 2026-09-11 at its recalibrated `nms_radius`; its curve is steeper than before, not shallower.)*
+**A standard tracker cannot fix this** (`docs/RESEARCH.md` section 5.2). SORT over these same detectors trades phantoms for misses along a monotone curve with no operating point: ~13% phantom reduction costs 1.5pp of AP (LFE-Peaks) or 1.1pp (LFE-PPN) at `min_hits = 3`; at `min_hits = 50` the reductions reach 59% and 82% for **25.0pp and 47.2pp** of AP, and 32.6% / 34.7% of person-free frames still carry a phantom. *(LFE-PPN re-run 2026-09-11 at its recalibrated `nms_radius`; its curve is steeper than before, not shallower.)*
 
 The `gap` rows are ours to fill and are **not** fillable by pointing our current checkpoints at this split: they were selected against a different training set, and the mode control holds training data constant before any such comparison counts.
 

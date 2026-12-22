@@ -1,6 +1,6 @@
 """How many slots does stage 3's object memory need, and what evicts what?
 
-Two measurements for `docs/PROPOSAL.md` §6.
+Two measurements for the slot design (`docs/RESEARCH.md` section 5.3).
 
 **Occupancy** (default). Stage 3 holds a fixed number of slots K. A slot is
 spawned from an unmatched detection and retired only after `retire` scans
@@ -97,7 +97,7 @@ def occupancy(spans, n_frames, retire):
 # ---------------------------------------------------------------- priority memory
 
 class PriorityMemory:
-    """Rule-based stand-in for stage 3's slot management (`PROPOSAL.md` §6.3).
+    """Rule-based stand-in for stage 3's slot management (`docs/ARCHITECTURE.md` section 3.4).
 
     One value per slot, its accumulated certainty:
 

@@ -62,7 +62,7 @@ class TestTheTableSaysWhatTheDatasetIs:
     def test_the_time_step_window_stays_in_frames_and_is_stated_per_dataset(self):
         """Measured on the real files: 32 intervals hold the dt error to 0.5-0.9% on DROW, where one costs 36%.
 
-        Restating it in seconds would be `docs/PROPOSAL.md` principle 9 applied to the wrong quantity -- what is
+        Restating it in seconds would be the physical-units principle (`docs/RESEARCH.md` section 4) applied to the wrong quantity -- what is
         being averaged out is a stamp defect counted in frames, not an interval of real time, and FROG's 0.8 s
         equivalent is 10 DROW frames, which triples the error to 1.7%.
         """
@@ -124,7 +124,7 @@ class TestDecimatingFrogToDrowsSpacing:
         assert (half.fov_deg, half.rate_hz, half.max_range_m) == (180.0, 40.01, 10.0)
 
     def test_its_angles_are_every_second_beam_of_the_real_grid_not_a_resampling(self):
-        """Taking every second real beam invents nothing; `docs/PROPOSAL.md` section 5.3's resampler would."""
+        """Taking every second real beam invents nothing; the design proposal's resampler would."""
         assert np.array_equal(tak.DATASETS["frog"].decimated(2).angles(), frog_laser_angles(720)[::2])
 
     def test_not_decimating_is_the_dataset_itself(self):

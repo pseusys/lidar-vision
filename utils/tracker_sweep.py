@@ -2,9 +2,9 @@
 """
 Sweep a SORT-style tracker over a published detector's per-frame output, and
 report what temporal association alone buys -- on both a populated split and a
-person-free one (docs/PAPER.md, "Primitive temporal tracking").
+person-free one (docs/RESEARCH.md section 5.2).
 
-The question is the one docs/PAPER.md is built around: **can temporal
+The question is the one docs/RESEARCH.md section 5.2 is built around: **can temporal
 information reduce false positives without giving up detections?** A tracker is
 the cheapest possible answer -- no retraining, no architecture change, the
 published weights untouched.

@@ -1,1290 +1,1158 @@
-# Full-Scan, Non-Recursive Convolutional Architectures for 2D LiDAR Person Detection
+# TAKHeLiPeD: long-horizon temporal evidence for person detection in knee-height 2D LiDAR
 
-> Formalized research statement and literature review for this repository. For a client-facing overview, see the [top-level README](../README.md); for a map of the codebase, see [AGENTS.md](../AGENTS.md).
-
-> **This document's title names the earlier line of work, not the current one.**
-> Since 2026-09-14 the project's contribution is **TAKHeLiPeD** — **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), *TA-KHé-Li-PeD*, called *the three-horizon detector* in everything written before 2026-09-23 — which deliberately lifts constraint 1 of §2 in favour of an object-level recurrent memory, and holds the current result (87.56% AP on FROG over three seeds, against DR-SPAAM's published 75.6%; every dataset in [`COMPARISON.md`](COMPARISON.md)).
-> Its design is [`PROPOSAL.md`](PROPOSAL.md), the architecture as built [`ARCHITECTURE.md`](ARCHITECTURE.md), and the measurements it is argued from are [`PAPER.md`](PAPER.md).
-> **What stays authoritative here**: §1 (the problem and the metric), §3 (the published baselines and the fidelity audit against each paper), §4 (preprocessing), §7 (related work). §2's constraints, §5's three architectures and §6's design history are kept as provenance — every accuracy number they carried is retracted (`../memory/performance-log.md`). Rewriting this document around TAKHeLiPeD is [`../TODO.md`](../TODO.md) §A.
+The research write-up: the problem, the finding it starts from, the datasets and how they were split, the idea, how the design was reached and what was tried on the way, what the results show and where they stop, how the published detectors were reproduced, the related work, and what is left.
+The detector as built is [`ARCHITECTURE.md`](ARCHITECTURE.md); every detector on every dataset, with each published figure and its source, is [`COMPARISON.md`](COMPARISON.md).
+Every number here is measured in this repository and traceable to [`../CHANGELOG.md`](../CHANGELOG.md) and [`../memory/performance-log.md`](../memory/performance-log.md); published numbers are cited, never re-derived.
+The detector was called *the three-horizon detector* until it was named TAKHeLiPeD on 2026-09-23, and older entries of the record use that name.
 
 ---
 
-## 1. Problem Statement
+## 1. The problem
 
-A mobile robot carries a 2D lidar scanner mounted at leg height (~40 cm off the ground). The scanner rotates in a horizontal plane and produces a single array of **N range measurements** per timestep — one distance value `r_i` for each beam angle `φ_i`, uniformly distributed across the sensor's field of view (DROW: N ≈ 450 beams at 0.5° spacing; FROG: N = 720 beams at 0.25° spacing over 180°; JRDB: N = 541 beams at 0.5° spacing over a 270° FoV).
+### 1.1 The sensor and the task
 
-The task is **beam-level classification with spatial vote regression**: for every beam `i` in every scan, predict:
-1. A probability over four classes: background, wheelchair (wc), walker (wa), person/pedestrian (wp)
-2. A 2D vote offset `(dx, dy)` in the sensor frame pointing toward the nearest annotation centre
+A mobile robot carries a 2D LiDAR mounted at knee height, about 40 cm off the ground.
+The scanner rotates in a horizontal plane and returns one array of **N range measurements** per revolution, one distance `r_i` for each beam angle `phi_i`, uniformly spaced across its field of view.
+On the datasets here: FROG 720 beams at 0.25 deg over 180 deg and 40 Hz; DROW 450 beams at 0.5 deg over 225 deg and 12.7 Hz; JRDB two lasers merged into 1,091 beams over 360 deg at 15 Hz; Sixth-Sense two lasers fused into 360 rays at 1 deg and 10 Hz.
 
-Post-processing clusters the vote targets from all beams that voted "positive" into discrete person/wheelchair/walker detections (Gaussian-smoothed accumulator + peak detection), avoiding the need to predict the exact count of people.
+A person appears as two short arcs, their legs, and a chair or table as a few short arcs too.
+The task is **per-beam classification with a vote**: for every beam of every scan, a score for each annotated class (a person, and on DROW also a wheelchair and a walker) and a 2D offset toward the nearest annotated centre.
+The positive beams' votes are then grouped into discrete detections, which avoids predicting the number of people directly.
 
-### Key challenges
+| challenge | description |
+| --- | --- |
+| **scale** | a person at 2 m subtends about 12 beams at 0.5 deg; the same person at 8 m about 3 |
+| **sparse targets** | people occupy under 5% of the beams of a typical indoor scan |
+| **ambiguity** | the sensor measures range, not shape; a thin pole and a leg look alike locally, and so do a chair's legs and a person's |
+| **motion** | the robot moves between scans, so consecutive scans are in different frames |
+| **imbalance** | background beams outnumber positive beams by about 20 to 1 |
 
-| Challenge | Description |
-|---|---|
-| **Scale variance** | A person at 2 m subtends ~12 beams; the same person at 8 m subtends ~3 beams |
-| **Sparse targets** | People occupy <5 % of beams in a typical indoor scan |
-| **Angular ambiguity** | The sensor measures range, not shape; a thin pole and a leg look similar locally |
-| **Temporal drift** | The robot moves between scans, so consecutive scans are in different frames |
-| **Class imbalance** | Background beams outnumber positive beams by ~20:1 |
+### 1.2 The metric, and what it cannot see
 
-### Evaluation metric
+The standard metric is **average precision (AP) at a 0.5 m matching radius** in Cartesian space: detections are matched one to one to annotated people by Hungarian assignment within 0.5 m, a second detection on an already-matched person is a false positive, and AP is the trapezoidal area under the resulting precision-recall curve.
+Every accuracy figure in this write-up is the person class's AP at 0.5 m unless it says otherwise.
 
-The standard metric is **Average Precision (AP)** at a matching radius of 0.5 m in Cartesian space, computed separately per class. Literature numbers quoted below use the DROW test set as the reference benchmark unless stated otherwise.
+AP is a ratio, and that hides the error that dominates deployment.
+With three to four annotated people in every scored frame, 1.4 false detections a frame still leave 63% precision, and a benchmark that scores only frames containing people never sees a frame in which the false detections are the entire output.
+So beside AP this work reports **false positives per person-free frame** and the share of person-free frames holding any, and prices every filter by its **exchange rate**: false positives removed per false negative added, on frames with people, where a filter can remove a person as well as a phantom.
 
-## 2. Goal
+### 1.3 The problem statement
 
-Existing learned 2D-LiDAR person detectors (DROW, DR-SPAAM, Li2Former) all rely on a **cutout**: a fixed-size polar window extracted around each beam, processed independently by a per-beam CNN. The cutout was a reasonable choice when these methods were designed (it gives trivial per-beam parallelism and a small, fixed input size), but it hardcodes the spatial context a beam can see and discards everything outside the window.
+**Reduce the number of false-positive detections in knee-height 2D LiDAR person detection by introducing temporal information, without giving up single-frame accuracy.**
 
-**This research asks: can a CNN that processes the *entire* scan at once — with no cutout, no per-beam windowing, no hand-set spatial extent — match or exceed cutout-based detectors' accuracy, while removing that fixed-window assumption?**
-
-Three further constraints, made deliberately and stated up front so every later design choice is explainable against them:
-
-1. **Non-recursive only.** Every architecture is built exclusively from CNN and TCN layers (plus pooling/norm/linear "glue") — no RNN/GRU/LSTM, no attention. This is an efficiency choice: it's the architectural feature expected to be the actual winning point against Li2Former (a temporal-Transformer cutout detector with O(N_beams²)/O(T²)-flavoured cost) and against any recurrent design — feed-forward, fully parallel layers are cheaper to run and trivially batchable.
-2. **Raw input, no preprocessing.** Architectures consume the raw scan — angle (implicit in beam index) and distance only. No cutout and no conversion to Cartesian `(x, y)`. This is a bigger departure from prior work than it looks: DROW, DR-SPAAM, and this project's own earlier full-scan designs all rotate historical scans into the current frame using odometry before doing anything else (Section 3.2). Dropping the Cartesian conversion turns the `T`-frame window into a trivial rotating buffer at inference time — see Section 6.1.
-3. **Compare against the cutout-based research.** All of the above is benchmarked against DROW, DR-SPAAM, and Li2Former, on the same datasets and the same evaluation pipeline (Section 8).
-
-> **Lifted for one model, 2026-09-14.** The three-memory architecture (`docs/PROPOSAL.md`) lifts constraint 1 for an object-level recurrent memory confined to its slots, and constraint 2 in favour of beam-local Cartesian input, as settled with the owner on measurements made after these constraints were written. `SpaceTimeCNN`, `FullScanTCN` and `TemporalUNet` keep both constraints.
-
-Concretely, this research proposes **three** architectures (Section 5): a joint space-time CNN, a TCN-then-CNN fusion, and a temporal U-Net — see Section 6 for why three, not two.
-
-### 2.1 Provenance: replicated vs. novel
-
-Every detector this repo trains or evaluates falls into exactly one of three provenance categories. This distinction matters for how to read any accuracy number produced by this codebase: a "replicated" score is a reproduction of a published result, a "novel" score is this project's own claim.
-
-| Detector | Category | Evidence |
-|---|---|---|
-| `DrowDetector` | **Replicated — official weights** | Architecture is a direct port of the official DROW notebook release; loads the official checkpoint `final-WNet3xLF2p-T5-odom.rot-trainval-50ep.pth.tar` (`library/setup.py`) via `load_state_dict`, which only succeeds because the layer shapes match the original bit-for-bit. |
-| `DrSpaamDetector` | **Replicated — official weights** | Module docstring states the code matches "the official SpatialDROW implementation"; module structure is deliberately nested to load the official checkpoint `dr_spaam_e40.pth` exactly. |
-| `LFEPeaksDetector` / `LFEPPNDetector` | **Replicated — official weights (ONNX)** | Loads the authors' own exported ONNX models (`LFE-Peaks.onnx`, `LFE-PPN.onnx`, hosted at `robotics.upo.es/~famozur/onnx/`) via `onnxruntime.InferenceSession` — genuine published-model inference, not a reimplementation. |
-| `Li2FormerDetector` / `OfficialLi2FormerDetector` | **Two classes: ours from the paper's prose, and the authors' own code -- GPL-3.0, no weights, no recipe** | **Corrected 2026-11-01: official code does exist** (`ai-winter/Li2Former-v1`), downloaded rather than vendored, and `OfficialLi2FormerDetector` wraps it; Section 3.3.1. `Li2FormerDetector` was written from the paper's description before that repository was found and **is not Li2Former** -- one temporal encoder layer, no cross-beam path -- so nothing measured from it may fill a Li2Former row. Their tree ships **no weights and no training recipe**, so any AP reported for the official class is a reproduction attempt under *this project's* recipe, not a confirmed match to their reported 0.764 (DROW) / 0.814 (JRDB). |
-| `SpaceTimeCNNDetector`, `FullScanTCNDetector`, `TemporalUNetDetector` | **Novel — proposed by this work** | No prior paper describes these architectures, so no official weights could exist; each must be trained locally. Individual sub-components (SE blocks, Inception-style branching, causal TCN, U-Net skip connections) are explicitly credited to their originating papers in the code (Section 5), but the overall architectures and their combination are this project's own design. |
-
-### 2.1.1 Fidelity audit: how precisely is "replicated" replicated?
-
-The categories above are the right level of description, but "replicated" is not automatically "pixel-perfect" — every replicated/reimplemented detector was audited line-by-line against its official source (code where public, paper text otherwise). Findings, most severe first:
-
-- **`LFEPeaksDetector` / `LFEPPNDetector` — one functional deviation found and fixed, one remaining.**
-  - ~~**LFE-Peaks was missing the paper's centroid-merge/NMS step.**~~ **Fixed.** The FROG paper (§5.2.4) describes finding peaks in the segmentation signal, then merging nearby centroids ("Centroids that are close together are interpreted as legs or part of legs, and merged together into final person detections using a NMS-like process"). `LFEPeaksDetector.detect()` previously reported every raw `find_peaks` hit as its own detection, so a person whose two legs produced two separate peaks would score as two detections instead of one. It now runs the same greedy centroid-merge as `LFEPPNDetector`'s NMS (`_merge_nearby()`, shared by both classes), with a `merge_radius` defaulting to `_PERSON_RADIUS = 0.4 m` — a reasonable value for "same person's leg parts," but not one the paper states explicitly, since it doesn't give an exact radius either.
-  - **Cross-dataset zero-padding is still an unverified extrapolation — not fixed, and not straightforward to fix.** The FROG paper only ever evaluates LFE on FROG's own 720-beam scans; it never describes running it on DROW (450 beams, 225° FoV) or JRDB (541 beams, 270° FoV). This repo's zero-padding of shorter scans to 720 (`_pad_to_trained`) is this project's own invention, and it does not resample to FROG's 0.25°/beam angular resolution — so on DROW/JRDB, beam index no longer corresponds to the same physical angle the network was trained on. Treat any DROW/JRDB numbers from LFE as a known-approximate cross-dataset transfer, not a faithful replication (this was already flagged as a caveat in Section 3.4, but the padding scheme itself is now confirmed unverified against the paper, not just "may degrade").
-  - ~~The exact input-normalization formula and the LFE-PPN anchor count (31) could not be located in the paper text; the PPN depth-spacing formula in this repo's code omits a `-1` term the paper's formula has (~3% scale difference).~~ **Settled empirically, 2026-09-10, by reading `lfe_ppn.onnx` and scoring the plausible conventions against the published 66.5% AP** (`CHANGELOG.md`): 30 anchors (the model's own output shape), endpoint-inclusive `linspace(0.2, 10.0, 30)` — i.e. the `-1` form is right, 68.1% against the step form's 67.5% — and **both offset channels normalised by their own anchor cell's extent**, which is what the decoder had wrong (raw metres 50.5% against anchor-spacing 65.8-68.5%). Channel 0 of `grid` is already sigmoided inside the graph.
-
-- **`DrowDetector` — matches with one minor preprocessing deviation.** `load_state_dict` is called strict (no `strict=False` anywhere), and the network definition is character-for-character identical to the official `DROWNet3LF2p` (verified directly against `VisualComputingInstitute/DROW`'s `v2/Clean Final* [T=5,net=drow3xLF2p,odom=rot,trainval].ipynb`) — channel progression, kernel sizes, LeakyReLU(0.1), pooling, dropout, weight init, and the T-sum temporal fusion are all identical. The one confirmed deviation: the official `cutout()` uses `cv2.INTER_AREA` (box-filter averaging) when downsampling a window to 48 samples and `cv2.INTER_LINEAR` only when upsampling; this repo's `cutout()` always uses linear interpolation regardless of direction. Since near-range detections typically downsample, this changes the input feature distribution at close range — a real if minor deviation from the original preprocessing (it does not affect weight loading, since it's a data-preparation step, not a model parameter).
-
-- **`DrSpaamDetector` — matches with one training-only deviation.** `load_state_dict` is strict at both call sites, and the conv blocks, spatial-attention formula, published hyperparameters (`alpha=0.5`, `window_size=11`, `N_SAMP=56`, pedestrian-only head), and detection heads all match the official `VisualComputingInstitute/DR-SPAAM-Detector` source exactly. The one confirmed deviation: this repo's training-time forward pass explicitly `.detach()`es the auto-regressive template on all but the last timestep, whereas the official training code back-propagates through the full T-step chain with no detach. This has no effect on inference (loaded weights are identical either way) but means retraining from scratch here would not exactly reproduce the official training dynamics.
-
-- **`TemporalUNetDetector`** — see Section 6.4; the U-Net implementation itself is confirmed correct against the canonical definition, but its relationship to LFE's *actual* backbone needed a correction (below).
-- **`SpaceTimeCNNDetector`** and **`FullScanTCNDetector`** — see Sections 5.1 and 5.2; both had at least one inaccurate/overstated literature citation that has been corrected.
-
-**Two of the three were retired on 2026-10-31**: `FullScanTCNDetector` and `TemporalUNetDetector` are gone from the code, last existing at commit `98b0716`. Their sections below stay as written, because this is the design record and the audit of a design does not expire with its implementation. `SpaceTimeCNNDetector` was kept, so Section 6.2's architecture is the only one of the three that can still be run.
-
-### 2.2 SOTA baselines mentioned in the literature but not replicated here
-
-The four papers this research compares against (Sections 3, 7) each report their own baseline comparisons. Collated across all of them, three classical detectors recur that this repo does **not** implement:
-
-| Baseline | Used as a comparison point by | Why not replicated here |
-|---|---|---|
-| **ROS `leg_detector`** (Pantofaru, ROS package, 2010) — jump-distance leg clustering + random-forest classifier + Kalman-filter tracking, off-the-shelf pretrained model | DROW (IROS 2018), Li2Former (TIM 2024), and FROG (2025) all use it as their weakest baseline | Consistently the lowest-scoring method in every one of those papers' own tables (e.g. FROG Table 4: mAP 15.8 vs. 73+ for DROW3/DR-SPAAM). Replicating a classical leg-tracker would add nothing to the actual research question (full-scan vs. cutout **deep** architectures). **Reconsidered and declined 2026-10-11**, on the owner's proposal to prefer it precisely because it is the official, better-maintained ROS answer: see below. |
-| **Segment-based detector, Arras et al.** (ICRA 2007) — jump-distance segmentation + boosted-features classifier on hand-crafted geometric features | DROW (IROS 2018), Li2Former (TIM 2024) | No official training code was ever released — even the DROW paper itself had to fall back on a third-party ROS reimplementation (Linder & Breuers et al.) rather than the original. Replicating it here would itself be an unverified reimplementation, several steps removed from the actual paper, for a baseline that isn't part of this project's own architectural question. |
-| **Joint leg tracker, Leigh et al.** (ICRA 2015) — Kalman-filter tracker jointly associating pairs of leg clusters into person tracks | DROW (IROS 2018), Li2Former (TIM 2024) | The DROW paper's own evaluation found it stops producing detections beyond ~7 m range and requires per-dataset threshold retuning to be usable at all — a known, paper-acknowledged limitation of the two-leg-assumption approach, not a competitive comparison point for this project's learned-detector research. |
-| **PeTra** (Guerrero-Higueras et al., Frontiers in Neurorobotics, 2019) — full 2D U-Net over a 256×256 rasterized occupancy-grid image, with an external leg-pairing post-process | FROG (2025), as its "modern leg-based" baseline | Already discussed as the closest *related* full-scan work in Section 7.2 — but its task framing differs (binary occupancy-grid segmentation, not this project's shared beam-classification-plus-vote-regression head) and it is markedly slower in FROG's own benchmark (~28 ms/scan vs. <2 ms for LFE, ~14 ms for DROW3/DR-SPAAM). A fair replication would need a separate evaluation harness rather than a drop-in addition to the shared pipeline. |
-
-**The `leg_detector` question, reopened and settled 2026-10-11.** The owner asked whether it should *replace* the rule-based
-detector the comparison then carried rather than merely be skipped, on the reasonable grounds that it is the detector a ROS user would actually reach for
-and is better explored and maintained than an algorithm written for one lab. Three findings decided it, and the resolution was
-to **cite it rather than measure it**:
-
-1. **It is not the rule-based counterpart it looks like.** `leg_detector` extracts hand-crafted features from laser clusters —
-   point count, width, linearity, circularity, boundary regularity — and feeds them to a **trained OpenCV random forest shipped
-   with the package**. It is a classical-*ML* baseline, so substituting it for a rule-based detector would not swap like
-   for like.
-   That rule-based detector left the comparison on 2026-12-14: its algorithm was never published, so it cannot be cited.
-2. **A number for it here would be zero-shot, and this repo has a rule about that.** Its shipped forest was trained on the
-   authors' own data at their own sensor height, so a FROG score would be cross-regime transfer reported beside in-domain
-   numbers — the exact mixing `AGENTS.md` rule 3 exists to prevent, requiring the caveat restated at every mention.
-3. **Obtaining one costs days, not hours.** It is a ROS 1 catkin package, so it means either replaying FROG as `LaserScan`
-   messages inside the Docker image and capturing its output, or porting its feature extraction and forest and verifying the
-   port against the original. "Maintained" also cuts the other way: ROS 1 is end-of-life and this detector has no ROS 2
-   successor in the `people` stack.
-
-So it is named here as the standard ROS answer and as the weakest baseline in three of the four papers this project compares
-against, with no row of our own — **revisited only alongside a real-ROS deployment of TAKHeLiPeD**, where its own stack is
-available and the comparison would sit in its natural setting instead of being ported into ours.
-
-No other model variants were found published alongside `LFEPeaksDetector`/`LFEPPNDetector`: the FROG paper's own benchmark (Table 4) and the authors' file host (`robotics.upo.es/~famozur/onnx/`) contain exactly these two ONNX exports for the LFE family — `LFE-Peaks.onnx` and `LFE-PPN.onnx`, both already bundled here — alongside unrelated models from the same lab's other projects (object detection, dialogue ontologies), not additional LFE variants.
+Stated this way the problem is measurable on a quantity the field's benchmark does not report, false positives per frame at a fixed operating point, and it admits a clean negative result: a method that lowers the phantom rate only by detecting fewer people has not solved it.
+Every table of filters below therefore reports false negatives per frame beside the false positives, so that a method paying for precision with recall cannot hide.
 
 ---
 
-## 3. Previous Research and Baselines
-
-These are already reproduced and runnable in this repo (`train.py --detector drow|drspaam|li2former`, `evaluate.py --lfe-peaks --lfe-ppn`).
-
-### 3.1 DROW — Beyer, Hermans, Leibe (ICRA 2016, IROS 2018)
-
-**Reference:** Beyer, Hermans, Leibe. *DROW: Real-Time Deep Learning-Based Wheelchair Detection in 2-D Range Data*. ICRA 2016 / RA-L 2017 extension. arXiv:1603.02636; 3-class extension (wheelchair/walker/person) in the IROS 2018 paper, arXiv:1804.02463.
-
-> "We present a method to detect, segment, and track multiple people in a 2-D range scan... obtaining state of the art detection results." — abstract
-
-#### Key idea: the cutout
-
-For each beam `i`, a window of `S = 48` neighbouring beam ranges is extracted in polar coordinates and centred on beam `i`. This **cutout** forms a 1D signal of length 48 that encodes the local angular neighbourhood of the beam.
-
-A shared 1D CNN is applied to every cutout independently — beams are processed in parallel with no cross-beam communication during feature extraction. The network has three convolutional blocks followed by two upsampling heads (class logits and vote offset).
-
-#### Temporal aggregation: fixed sum
-
-When using `T` consecutive scans, the per-beam CNN is applied to each timestep independently, producing `T` feature vectors per beam. These are simply **summed** across the time dimension before the detection heads. All timesteps are weighted equally; the network has no way to down-weight a noisy or motion-blurred frame.
-
-```
-for each timestep t = 1…T:
-    cutout_t[i]  = extract_48_beams(scan_t, beam_i)
-    feature_t[i] = CNN(cutout_t[i])          ← no cross-beam communication
-
-feature[i] = Σ_t feature_t[i]               ← fixed sum, equal weights
-logit[i], vote[i] = detection_head(feature[i])
-```
-
-#### Odometry alignment
-
-Before feature extraction, historical scans are rotated into the current scan's coordinate frame using the robot's odometry (differential rotation Δθ between timesteps). Only rotation is applied — translation is ignored, approximating that the robot has moved little between T consecutive frames.
-
-#### Performance (DROW test set)
-
-| Class | AP |
-|---|---|
-| Person (wp) | 0.619 |
-| Wheelchair (wc) | 0.658 |
-| Walker (wa) | 0.520 |
-
-#### Identified weaknesses (motivating this research)
-
-1. **Zero cross-beam communication**: the CNN processes each 48-beam window in complete isolation. Two adjacent beams, each individually ambiguous, cannot reinforce each other's detection.
-2. **Fixed temporal weighting**: a scan frame where the person was occluded or the sensor returned a spurious reading contributes equally to the sum.
-3. **Fixed receptive field**: the 48-beam cutout is hardcoded; the network cannot look further or closer based on what it sees.
-4. **Polar-only representation**: the cutout contains raw range values. The CNN must learn to be invariant to the physical distance of the person, which changes the angular width of the cluster.
-
-#### ⚠ Annotation quality concern — verified against source (Section 8)
-
-The DROW dataset uses **sparse annotations**: only ~5% of recorded scan frames in each sequence carry ground truth labels (measured directly on the bundled data: 17,665 of 341,147 raw train scans = 5.18%, matching the DROW paper's own abstract — "464k laser scans, out of which 24k were annotated" = 5.17%). Annotated frames are not scattered arbitrarily; they land at a regular ~1-in-5 cadence (median gap = 5 raw scans = 0.4 s between consecutive annotated frames).
-
-This was initially assumed to create a "false-negative label noise" training pathology — unannotated frames being penalised as if any detection on them were a false positive. **That assumption was checked against the actual training/eval code and does not hold**: `LidarFrameDataset`'s sample index (`utils/train.py`, `LidarFrameDataset.__getitem__`) enumerates only `(sequence, det_idx)` pairs — one entry per *annotated* frame — so loss is computed exclusively at labelled frames. Unannotated frames are never used as supervision targets; `DROW_Dataset.get_scan()` / `FROG_Dataset.get_scan()` pull the T-frame temporal window from the dataset's separate, dense, continuous raw-scan array (all ~341k DROW scans, not just the labelled 17,665), so the window ending at an annotated frame is real consecutive sensor data, not backfilled or interpolated. This matches the official DROW-v2 reference loader's `get_batch()` (`times = arange(iscan - ntime*dtime+1, iscan+1, dtime)`, same repeat-padding at sequence start) almost exactly.
-
-The real, verified limitation is **coverage, not label noise**: DROW train has far fewer supervised examples than FROG, on two axes at once — 6.1× fewer annotated frames (17,665 vs 108,356) *and* 2.9× fewer people per annotated frame (1.35 vs 3.93, measured directly), for a combined **~17.8× fewer total person-annotation instances** (23,910 vs 425,407). This scarcity is the direct cause of the DROW-native training results in Section 8.1.1/8.5 — see the overfitting evidence there (val loss regressing from epoch 2 onward on a model regularised the same way as its FROG counterpart).
-
-Additionally, ground truth positions were obtained by correlating lidar timestamps with an external reference (camera footage or motion capture), introducing **temporal synchronisation error** at fast motion speeds. Annotations very close to the sensor (< 1 m) or at the edge of the field of view are known to be less reliable due to projection ambiguity.
-
-The FROG dataset was recorded specifically to address the coverage problem: every scan frame is annotated, at a much higher per-frame person density, providing a far denser training signal.
-
-### 3.2 DR-SPAAM — Jia, Hermans, Leibe (IROS 2020, RA-L 2022)
-
-**Reference:** arXiv:2004.14079.
-
-DR-SPAAM retains the DROW cutout extraction and per-beam CNN but replaces the fixed temporal sum with an **auto-regressive spatial attention mechanism** that directly addresses DROW's weaknesses (1) and (2).
-
-This project's implementation is the official **SpatialDROW** from the RA-L 2022 release, loaded from the published checkpoint `dr_spaam_e40.pth`.
-
-#### Architecture: four conv blocks + spatial attention gate
-
-```
-Block 1  (1→128,  3 layers) + MaxPool(2)  ↘
-Block 2  (128→256, 3 layers) + MaxPool(2)  → 256-ch feature map per beam (14 pts for S=56)
-                                             ↓ spatial attention gate
-Block 3  (256→512, 3 layers) + MaxPool(2)
-Block 4  (512→128, 2 layers) + AvgPool
-Conv1d heads → logits (1 or 4 classes), votes (2)
-```
-
-#### Auto-regressive spatial attention (the "A" in DR-SPAAM)
-
-After blocks 1–2, each beam has a feature map `f_t[i]` (spatial, not pooled). The temporal aggregation uses an **auto-regressive template** rather than explicit temporal attention weights:
-
-```
-template_0 = f_0[:]              ← initialised from first scan in window (detached)
-
-for t = 1…T−1:
-    feat_t[i] = encode(scan_t, beam_i)   ← blocks 1–2
-
-    # spatial attention: beam i attends to ±window/2 neighbours in template
-    attn_weight[i,j] = softmax( embed(feat_t[i]) · embed(template[j])
-                                for j in i−K … i+K )
-    template[i] = α · feat_t[i]  +  (1−α) · Σ_j attn_weight[i,j] · template[j]
-                  ↑ current feat       ↑ attended historical template
-
-final_feature[:] = decode(template[:])   ← blocks 3–4 + heads
-```
-
-Key properties:
-
-- **Stop-gradient on template input**: gradients only flow through the current scan's encode/gate path, not back through the full T-step chain (prevents BPTT instability).
-- **Local angular context** (±5 neighbours, `window_size=11`): beam `i` can observe its closest angular neighbours in the historical template.
-- **Alpha blending** (`alpha=0.5`): the gate blends current features with the attended template, preventing the template from collapsing to a running mean.
-- **56-pt cutouts** (`N_SAMP=56`): published weights use a 56-sample polar window instead of DROW's 48.
-- **Pedestrian-only output**: published weights (`dr_spaam_e40.pth`) output a single sigmoid class (person only). This project's training configuration uses 4 classes.
-
-#### Ablation results from the paper
-
-| Component | AP (wp) | Δ vs DROW |
-|---|---|---|
-| DROW (sum only) | 0.619 | — |
-| Temporal attn only | ~0.640 | +2.1 pp |
-| Spatial attn only | ~0.659 | +4.0 pp |
-| DR-SPAAM (both) | **0.696** | **+7.7 pp** |
-| DR-SPAAM RA-L (2022) | **0.720+** | **+10+ pp** |
-
-#### ✅ Fidelity gap found, root-caused, and fixed (Section 8)
-
-Running the published `dr_spaam_e40.pth` weights through this repo's evaluation pipeline on the DROW test set originally gave **25.8% wp AUC**, far below the 70.3–72.3% its authors report. Four explanations were tested directly rather than assumed:
-
-1. **Input/cutout shape mismatch?** Ruled out — `DrSpaamDetector.N_SAMP=56` is read correctly by the shared cutout-extraction code (`_extract_input`), verified by direct inspection: cutout tensors are `(450, 5, 56)`, matching the published weights' expected shape exactly.
-2. **Wrong `load_published()` construction args?** Ruled out — `alpha=0.5, window_size=11, num_pts=56, pedestrian_only=True` were checked against the official DR-SPAAM-Detector repo's own training config (`dr_spaam/cfgs/dr_spaam.yaml`) and match exactly.
-3. **Postprocessing (vote-clustering) hyperparameter mismatch?** Tested directly and ruled out — the official config's `vote_kwargs` (`vote_collect_radius=0.157`, `min_thresh=9.4e-5`, `blur_sigma=1.46`, vs. this repo's shared defaults of `0.5`/`1e-3`/`2.0`) were substituted in for an isolated re-run: **26.2% wp AUC — no meaningful change** from the 25.8% baseline.
-4. **Temporal window depth?** The official `dr_spaam.yaml` specifies `num_scans: 10` (the DROW-only `drow5.yaml`, a *different* network type, uses 5) — `load_published()` was defaulting to 5. Fixed (`evaluate_auc()` now reads `net.num_scans` when present instead of always using `dataset.time_frame`), but a direct forward-pass comparison at T=5 vs T=10 on the same real frame showed **no meaningful difference** in output confidence — not the cause, though the fix is correct and kept for fidelity.
-
-The actual root cause, found by cloning the official [DR-SPAAM-Detector](https://github.com/VisualComputingInstitute/DR-SPAAM-Detector) repo and diffing the real `scans_to_cutout()` source (not just the config) against this repo's `cutout()`: `dr_spaam.yaml`'s `cutout_kwargs` specify `window_width: 1.0, window_depth: 0.5` — narrower and shallower than DROW's own defaults (`window_width: 1.66, window_depth: 1.0`, which this repo's `cutout()` hardcoded unconditionally for every cutout-based model). Worse, the official implementation **normalises** the centred cutout by dividing by `window_depth` (`ct = (ct - dists) / window_depth`) — a step this repo's `cutout()` was missing entirely. For DROW's own published weights (`window_depth=1.0`) that division is a no-op, which is why `DrowDetector` was unaffected and looked fine throughout; for DR-SPAAM's published weights (`window_depth=0.5`) the missing division under-scales every feature by 2×, compounded by clipping to the wrong (2× too wide) depth tunnel in the first place.
-
-**Fix**: `cutout()` in `drow_utils.py` now divides the centred window by `thresh_dist` (backward-compatible no-op at the DROW default of 1.0); `DrSpaamDetector` gained `WIN_SZ=1.0` / `THRESH_DIST=0.5` class attributes (matching `dr_spaam.yaml`), threaded through `_extract_input()` in `train.py`. Re-running the DROW eval after the fix: **wp AUC 25.8% → 68.1%** — landing just under the 70.3% of the paper those weights come from (**69.08%** once the detector is run in its own streaming form), and sensibly *above* `DrowDetector`'s own (also-fixed-pipeline) 66.5% wp AUC, matching the paper's ordering (DR-SPAAM > DROW). *(The published figures in this paragraph were corrected 2026-11-04: both baselines had been set against numbers no primary source holds -- `memory/performance-log.md`.)* The earlier "structurally under-confident" pattern (median max-confidence 0.465 on real positive frames, vs. `DrowDetector`'s 0.98) was exactly what a 2× feature-scale shrink would produce — consistent with this being the actual cause, not a deeper attention-mechanism bug as originally suspected.
-
-#### Limitations of DR-SPAAM
-
-1. **Still uses fixed 56-beam cutouts**: the CNN has no access to raw data beyond 56 beams, and the cutout boundary is hardcoded.
-2. **Spatial attention operates on compressed features**: neighbouring beams only communicate *after* independent CNN processing. Raw-signal cross-beam context is impossible.
-3. **Local attention only** (±5 neighbours): each beam can see only its closest neighbours. Global scan structure (e.g., two legs of the same person widely separated) is not captured.
-4. **Performance-driven design**: DR-SPAAM was developed under real-time constraints (ROS node, embedded hardware). Many architectural choices reflect computational budget rather than theoretical optimality.
-
-### 3.3 Li2Former — Yang et al. (IEEE TIM 2024)
-
-**Reference:** Yang et al. *Li2Former: Omni-Dimension Aggregation Transformer for Person Detection in 2-D Range Data*. IEEE Trans. Instrumentation and Measurement, 2024. DOI: 10.1109/TIM.2024.3420353.
-
-Li2Former retains the cutout-based input representation but replaces DR-SPAAM's spatial attention with a **temporal Transformer** that attends over T consecutive cutouts per beam independently.
-
-```
-For each (beam, timestep) pair — cutout width P = 64 samples:
-
-  _ConvBackbone(1 → d_model=512):
-    Stage 1: Conv1d(1→64)×2  + Conv1d(64→128)  + MaxPool(2)   → P/2 positions
-    Stage 2: Conv1d(128→128)×2 + Conv1d(128→256) + MaxPool(2)  → P/4 positions
-    Stage 3: Conv1d(256→256)×2 + Conv1d(256→512) + AdaptiveAvgPool(1) → 1 position
-    → (B*N*T, 512) feature vector per (beam, timestep)
-
-Reshape to (B*N, T, 512)
-+ Sinusoidal positional encoding over T timesteps
-TransformerEncoder(d_model=512, nhead=8, 1 layer)  ← temporal self-attention
-Mean-pool over T  → (B*N, 512)
-
-Classification head : Linear(512 → 1)            binary person logit
-Regression head     : Linear(512 → 1024) → ReLU → Linear(1024 → 2)  vote offsets
-```
-
-Key properties:
-
-- **Temporal attention, not spatial**: DR-SPAAM attends across neighbouring beams at a fixed timestep; Li2Former attends across T timesteps for a single beam. The two mechanisms are complementary.
-- **Wider cutout** (P=64 vs. 48 for DROW, 56 for DR-SPAAM): more angular context per beam.
-- **Binary output** (person vs. background): the sigmoid probability is placed in the pedestrian slot for compatibility with the unified evaluation pipeline.
-- **No published weights, but published code**: their repository ships neither weights nor a training recipe, so reproducing their figure means retraining under a recipe of our own -- Section 3.3.1 for what their code contains, and `train.py --detector li2former_official` for the class that runs it. The bullet this replaces said no official code existed, which was wrong.
-- Recurrent-free in the RNN sense, but uses a temporal Transformer — exactly the kind of component constraint 1 (Section 2) excludes from this project's own proposed architectures, and the comparison point that constraint's efficiency argument is made against.
-
-#### 3.3.1 The authors' released code, and the basin in their regression objective
-
-**Added 2026-11-01; it corrects the "no official code" claim above.** The authors do publish an
-implementation -- `ai-winter/Li2Former-v1`, GPL-3.0, pinned here at commit `a19e134` and **downloaded, never vendored**,
-because this repository is MIT: `library/setup.py` fetches it into the gitignored `takheliped/include/li2former_upstream/`
-and `OfficialLi2FormerDetector` adapts it at call time. The code block above is `Li2FormerDetector`, this project's earlier
-reading of the paper's prose, which has one temporal encoder layer and no cross-beam path and is therefore **not** the
-published architecture.
-
-Their tree is a **ROS deployment copy**: no weights, no training recipe. The optimiser, schedule and epoch count used here
-are consequently this project's, and the only check available without weights is whether their network, trained here,
-reaches their published figure.
-
-**Their `MODE` is the architecture, and only two of its four values are the paper's.** `TEMPORAL` -- the value in their only
-published config, `cfgs/ros_li2former.yaml` -- runs the 1-layer temporal encoder alone and never calls the 3-layer spatial
-encoder; `SPATIAL` is its mirror. Omni-Dimension Aggregation, the paper's contribution and its title, is `SERIAL` or
-`PARALLEL`, which run both dimensions and, in `PARALLEL`, fuse them through an MLP. A config shipped for a robot is not the
-configuration a paper's table was measured on.
-
-**Two shapes in their heads and losses matter more than anything in the backbone.** The first is a clamp: their `reg_head`
-ends in `nn.ReLU()`, so both vote channels are non-negative, while their own `global2local` produces a signed `dx` and their
-own augmentation negates it on a coin flip -- against a zero-mean symmetric target the best non-negative constant is 0, and
-the ReLU's dead zone has exactly zero gradient. The second is their **adaptive focus mechanism**, which the paper credits
-with the difference between 76.4% and 74.8%. It does not average the vote error; it averages the error weighted by a bell
-over the error itself:
-
-```
-e      = ||pred_reg - target_reg||_2            per positive beam
-w(e)   = a * exp(ln(1/3) * (e/r - 1)^2)         a = 1.5, r = 0.35 * alpha = 0.525 m
-loss   = mean(e * w(e))
-```
-
-`w(e)` peaks at `e = r` and falls to a third of that at `e = 0` and `e = 2r`, which is the stated intent: a beam that is
-already nearly right and a beam that is hopeless both matter less than one in between. **The consequence is in the product,
-not the weight.** `e * w(e)` peaks at `e = 1.34 r = 0.70 m` and **decreases monotonically for every larger error** -- 0.051
-at 1.5 m, 7e-7 at 2.5 m. Past 0.70 m the gradient on that beam reverses sign: moving its vote *further* from the target
-lowers the loss, and the contribution then decays to numerically nothing. The far side of the peak is an **escape basin**,
-so `loss_reg -> 0` has two preimages -- every vote on target, or every positive beam escaped -- and the classification term
-cannot tell them apart, because it never reads the vote.
-
-Two consequences for anyone training this objective, ours or theirs:
-
-- **Watch the error, not the loss.** The loss is two-to-one onto the error, and one of the two branches is failure.
-- **The basin is crossed by the tail, not the mean.** At a typical error near 0.17 m the trapdoor sits at about 4x it, so
-  what leaves first is a minority of hard beams; the collapse is therefore abrupt and late, not visible from epoch 1.
-
-**Their decoder differs from this project's as well**, and in a way worth stating because it is the other half of any
-comparison: they project each beam's vote to global x-y and greedily suppress within 0.5 m, while this project accumulates
-every beam's vote into a 0.1 m grid, blurs it and collects within 0.3 m. Their metric is `sklearn` AP over a greedily
-matched PR curve; ours is trapezoidal AUC over a Hungarian-matched one. What the two halves are worth, measured by running
-all four combinations over one inference pass, is in [`../memory/performance-log.md`](../memory/performance-log.md) with the
-rest of the numbers; the history is in [`../CHANGELOG.md`](../CHANGELOG.md). **Their code is used exactly as released** --
-the basin and the clamp are reported, not patched (owner's instruction, 2026-11-02).
-
-#### 3.3.2 Checked against the paper itself (2026-11-26)
-
-The owner obtained the published PDF (IEEE TIM vol. 73, 2024, article 8505612). It is kept locally, uncommitted, as
-`references/Yang2024_Li2Former_TIM.pdf`. What it settles:
-
-- **The architecture** (Section III, Fig. 2):
-  - 1-D convolutional backbone over cutouts (1x1, 3x3, 1x1 blocks with max pooling);
-  - three cascaded ODA blocks, each a temporal Transformer encoder in the main stream;
-  - a batched-spatial encoder in an auxiliary stream, used in training only and attending across `B x C` tokens, the
-    samples of a mini-batch and their cutouts;
-  - a time pooling that mixes average and max pooling with learned weights;
-  - two-layer MLP heads for class and position.
-  The code block in section 3.3 is this project's earlier reading and has none of the auxiliary stream; section 3.3.1
-  says so.
-- **The training recipe is in the paper** (Section IV-A3), although the repository has none:
-  - Adam, batch size 16, 40 epochs, learning rate 1e-4 decayed exponentially each iteration to 1e-6;
-  - `T = 5`, three ODA blocks (Table III), the adaptive focusing mechanism at alpha 1.5 and delta 0.33 (Table V);
-  - the same cutout parameters as DROW and DR-SPAAM;
-  - trained on an RTX 4090, tested on an RTX 2060.
-
-  This project's reproduction trained at batch 1 for 12 epochs (forced by memory). **At batch 1 the batched-spatial
-  encoder has nothing to attend across**, so it never trained the mechanism the paper adds. That is a cause the port
-  could not avoid on this hardware, and one the reproduction's 48.1% has to carry.
-- **The DROW figures are person AP**, Table I, DROW test:
-  - Li2Former-A (`T=5`): 76.4% at 0.5 m and 72.5% at 0.3 m, peak F1 72.0, EER 71.8;
-  - Li2Former without the AFM: 74.8%;
-  - 10.55 GFLOPs and 66.9 FPS on the RTX 2060.
-
-  The 76.4% equals DROW3's agnostic AUC by coincidence only. Their DROW **val** AP is 55.3% (Tables III and V), which
-  they attribute to val holding more distant people, the same val-test asymmetry this project measured.
-- **Their JRDB is not this project's JRDB.** Section IV-A1 synthesises 2D input from "a 10-cm horizontal slice around
-  human knee position" of JRDB's 3D point cloud and ignores labels under four points. The baselines in their JRDB
-  columns were scored on that input too (DROW `T=5` 76.5%, DR-SPAAM 76.8%). So their 81.4% cannot be set against any
-  number read from JRDB's 2D lasers.
-- **Their baseline rows** come from Jia et al. 2021's pseudo-label work, with and without pseudo labels (DROW `T=5`
-  69.8 / 72.6%, DR-SPAAM 69.9 / 71.1% on DROW). They are not DROW3's 71.7% or DR-SPAAM's 70.3% as this project quotes
-  them. Each cell keeps its own source.
-- **Speed on a robot** (Table VI, a Pepperl+Fuchs R2000, the RTX 2060 laptop): Li2Former-A at 28.6 FPS and 4.18 GB,
-  against DROW `T=1` at 50.7 and DR-SPAAM at 49.3. These are GPU figures, so they sit beside a CPU table, not in it.
-- **Their stated limits** (Section V): more parameters and a lower frame rate than CNN detectors, and trouble with
-  pedestrians moving fast.
-
-### 3.4 LFE-Peaks and LFE-PPN — Amodeo et al. (2025)
-
-**Reference:** Amodeo, Pérez-Higueras, Merino, Caballero. *FROG: A new people detection dataset for knee-high 2D range finders*. Frontiers in Robotics and AI, 2025. arXiv:2306.08531.
-
-The LFE detectors are inference-only ONNX baselines from the FROG benchmark paper. They differ from all other detectors in two important ways: they operate on a **single scan with no temporal context**, and they use a **1-D U-Net FCN** (the LFE backbone) applied directly to the normalised raw scan vector rather than cutout windows.
-
-```
-Input: (1, N=720, 1)   — normalised range vector  (1.0 = near, 0.0 = far)
-1-D U-Net FCN (encoder-decoder with skip connections)
-→ per-beam probability map (1, N, 1)
-```
-
-They differ only in the detection head:
-
-| Variant | Head | Post-processing |
-|---|---|---|
-| **LFE-Peaks** | Per-beam sigmoid probability | `scipy.find_peaks` on the 1-D probability map |
-| **LFE-PPN** | Anchor grid: N/6 sectors × 30 depth anchors × 3 outputs | Anchor decoding + greedy distance-based NMS |
-
-**LFE-Peaks' graph, read out of the released ONNX file** (2026-10-10 -- the port attempt was dropped, but the trace it produced is the architecture, which the paper's prose does not give). `lfe_peaks.onnx` holds **29 convolutions and 53,258 parameter
-values**, and walking its dataflow gives the architecture exactly -- which the published paper's prose does not:
-
-    stem        a 1x1 lift of the raw scan to 32 channels, kept for the first residual, beside a kernel-9 convolution on the
-                single raw channel and a 1x1 into 32 channels, with a folded batch norm
-    block 1     depthwise 7 -> pointwise 1 -> kernel 5, each followed by a folded norm, added to the lift
-    blocks 2-3  the beams' maximum taken and broadcast back, concatenated to **64** channels, through a depthwise 9 (groups 64)
-                and a pointwise back to 32, then the same three convolutions as a residual branch
-    blocks 4-5  the same, but the concatenation is first projected 64 -> 32 by a 1x1 and then widened again to **128**
-    head        1x1 to one channel, a bias, a sigmoid
-
-A port built to that order reproduced the graph's convolution inventory **exactly** -- every shape, kernel and grouping in
-sequence -- which is the structural claim that matters. **What stopped it** was the dataflow of blocks 4 and 5: the graph
-concatenates the projected branch back in a way that reaches 128 channels through an `Expand` whose semantics did not fall out
-of the node list, and guessing it would have produced a network we could not call LFE's. **Two things a future attempt should
-know:** the released weights are *not* needed -- they only verify the port, and training from scratch under their recipe
-reproducing ~65% verifies it better -- and the remaining work is reading `Expand`/`Concat` shapes at nodes 104-118 and 148-164
-with a shape inference pass rather than from `node.input` alone.
-
-Key constraints: single-scan only (no odometry, no temporal history); trained on 720-beam FROG scans (inference on 450-beam DROW or 541-beam JRDB scans requires zero-padding — see the fidelity caveat below); class-agnostic (person confidence only); ONNX inference only (weights are bundled automatically; re-training is not supported within this framework).
-
-**This is the closest prior work to this project's own proposed architectures** — see Section 7.2.
-
-> **Fidelity caveat (Section 2.1.1 has the full detail).** The ONNX weights this repo loads are the authors' own published models — the *network* is exact. The Python wrapper around it has one remaining known gap: zero-padding non-720-beam scans (DROW, JRDB) to run LFE cross-dataset is this project's own extrapolation, never described or tested in the paper, and does not correct for FROG's different angular resolution — treat DROW/JRDB numbers as an approximate cross-dataset transfer, not a faithful replication. (A second gap — LFE-Peaks reporting every raw `find_peaks` hit as its own detection, omitting the paper's centroid-merge step — has been fixed: `LFEPeaksDetector` now runs the same greedy NMS-style merge described in the paper, via a shared `_merge_nearby()` helper also used by `LFEPPNDetector`. The merge radius, `_PERSON_RADIUS = 0.4 m`, is this project's own choice — the paper describes the merge step but does not state an exact radius.)
->
-> **Two more gaps found and fixed while producing Section 8's numbers.** (1) `LFEPPNDetector` hardcoded 31 depth anchors per sector (`_N_ANCHORS = 31`, from the design formula `(FAR-NEAR)/(0.8·RADIUS)`), but the bundled published ONNX model's actual output shape is `[..., 30, 3]` — 30 anchors, not 31 — so every evaluation of LFE-PPN crashed with an index-out-of-bounds error. Fixed by reading the anchor count from the ONNX model's own output shape at load time instead of hardcoding the design estimate. (2) `evaluate.py`'s LFE evaluation path computed recall as `(true positives found) / (true positives found)` — i.e. against its own detections, not against the total ground-truth annotation count — so a frame where the detector found nothing at all near a real person contributed nothing to the denominator either, and recall was structurally guaranteed to approach 1.0 regardless of how many people were missed outright. This inflated LFE-Peaks' FROG AUC(wp) to 86.2%, ~21 points above the paper's own 64.9% AP — implausible for a same-network, same-weights evaluation. Fixed by routing LFE through the same `_prec_rec_2d` PR-curve code every other model uses (recall against total GT, missed detections counted). After the fix, LFE-Peaks measures **74.6%** — much closer to the paper's 64.9% (the residual gap is a normal, explainable margin: different eval-frame sample, this repo's own `_merge_nearby` radius choice, etc. — not another metric artifact). LFE-PPN was less affected by the recall bug (67.7% either way, coincidentally close to its own 66.5% published figure) but is reported post-fix for consistency.
+## 2. The finding the work starts from: phantoms the benchmark cannot see
+
+The two published single-frame FROG detectors, LFE-Peaks and LFE-PPN, were scored with their authors' released ONNX weights at their own operating threshold of 0.3, on FROG's populated test recording and on its 72,533 person-free frames, the same quantities on both, so that the only difference between the columns is whether the scene holds people.
+
+| | AP<br>populated | FP/frame<br>populated | FN/frame<br>populated | FP:FN<br>populated | AP<br>person-free | FP/frame<br>person-free | FN/frame<br>person-free | frames with<br>a phantom |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **LFE-Peaks** | 65.2% *(pub. 65.6%)* | 1.76 | 0.63 | 2.77 | undefined ¹ | 1.39 | 0 by construction ² | **51.0%** |
+| **LFE-PPN** | 69.5% *(pub. 69.2%)* | 5.03 | 0.38 | 13.4 | undefined ¹ | 3.17 | 0 by construction ² | **64.0%** |
+
+¹ Average precision is undefined on a person-free split, not low: no true positives means precision is 0 at every threshold and recall has no denominator.
+² A false negative needs something to miss, so the person-free split cannot see the cost of any false-positive reduction, and the populated columns must be read beside it.
+
+*Populated: `frog_16-41`, AP over every annotated frame (50,088), the error columns over every 5th (10,034 frames, 30,737 annotated people).
+Person-free: all 72,533 such frames of `frog_10-31`, `frog_14-57` and `frog_15-53`, 30.2 minutes at 40.1 Hz, so the FP columns are 56 and 127 phantoms a second.
+Published figures are the FROG benchmark's `d = 0.5 m` column, not its leading mAP over [0.3 : 0.05 : 0.5].
+Both detectors merge at 0.30 m, the radius that reproduces LFE-PPN's published AP at both association distances the benchmark reports; LFE-PPN's row was re-measured on 2026-09-11 when that radius replaced the paper's implied 0.8 m, and every figure in it moved.*
+
+**The two false-positive columns do not measure quite the same thing, and separating them sharpens the result.**
+On a populated split a second detection on an already-matched person counts as a false positive; on a person-free split no such duplicate can exist.
+
+| | true positives | duplicates | **genuine phantoms** | **phantoms, person-free** | agreement |
+| --- | --- | --- | --- | --- | --- |
+| LFE-Peaks | 2.429 | 0.372 | **1.387** | **1.391** | 0.3% |
+| LFE-PPN | 2.689 | 1.609 | **3.416** | **3.174** | 7.6% |
+
+**The genuine phantom rate barely depends on whether anyone is in the room**: to within 0.3% for LFE-Peaks and 7.6% for LFE-PPN, on scenes that share nothing but the sensor.
+Empty scenes do not provoke the failure; they stop concealing it.
+The benchmark is therefore not merely incomplete but structurally unable to charge for the dominant error, because a ratio conceals a constant.
+
+Three further things the table shows:
+
+1. **AP and false-positive burden rank the two detectors oppositely.** LFE-PPN wins on AP, by 3.6 pp in the authors' own figures, while emitting 42% more phantoms per frame and firing in 64.0% of empty frames against 51.0%.
+   A ranking taken from the published benchmark is not a ranking for deployment.
+2. **Both miss more than a fifth of the people present** at their own operating threshold, so the phantoms are not the price of exhaustive recall.
+3. **Half to two-thirds of person-free frames contain a phantom**, which at 40 Hz is a detector reporting a person who is not there 56 to 127 times a second of empty corridor.
+
+**What the phantoms are decides what could remove them, and they are persistent, not transient.**
+88.3% of LFE-Peaks' phantoms and 77.6% of LFE-PPN's recur within 0.3 m in the very next frame, against 99.8% for genuine people, so they are static scene structure correctly identified as leg-like, and no confirm-then-report filter can suppress them without suppressing people too.
+This is the crux of the argument.
+Over a window of a second or two, a standing person and a chair are both stationary and both leg-shaped; there is no evidence in that window that separates them, which is why destroying the temporal order of a five-frame window costs a temporal detector only 0.5 pp of AP (section 5.1), and why a standard tracker buys a 13% phantom reduction for 1.5 pp of AP and nothing better at any price (section 5.2).
+The evidence that does separate them is that a person eventually moves and a chair never does, a fact that only becomes available over tens of seconds.
+**The useful temporal signal for knee-height person detection therefore lives at a horizon one to two orders of magnitude longer than the 0.2-2 s windows the literature uses**, exploiting it needs an architecture whose reach in time is tens of seconds rather than a few frames, and demonstrating it needs an evaluation that charges for absolute false positives rather than diluting them in a ratio.
 
 ---
 
-### 3.5 Memory inside a detector, and detector-plus-tracker: what already exists (searched 2026-09-28)
+## 3. Datasets and splits
 
-Searched before claiming novelty for TAKHeLiPeD's object memory. The claim that survives the search is narrower than "memory
-inside the model", and is stated at the end of this section.
+Each dataset is reported on its published split first, so that a number compares with published ones, and then on a fixed split, with the flaw that split removes.
+How every split is built, and what a rebuild invalidates, is [`../memory/data-model.md`](../memory/data-model.md).
 
-**A recurrent memory inside a 2D-LiDAR person detector already exists: DR-SPAAM's own template.** Its auto-regressive half keeps
-backbone features as a template and updates them recurrently as each scan arrives (Section 3.2). That memory is **per beam and
-spatial**, not keyed to objects, and spans about 0.15 s. So "in-network temporal state for 2D range data" is prior art; the object
-keying and the horizon are not.
-It is not the only one: **Deep Tracking** (Ondruska & Posner, AAAI 2016) and **Deep Tracking on the Move** (Dequaire et al., IJRR 2018) carry a learned recurrent memory over raw 2D laser scans for seconds, through occlusion, keyed by grid cell rather than by object (§7.4.1).
+### 3.1 FROG
+
+FROG (Amodeo, Pérez-Higueras, Merino & Caballero, *Frontiers in Robotics and AI* 2025) is six annotated recordings of about 30 minutes from a robot in a science museum, 720 beams at 40 Hz (a 24.99 ms mean period; the often-quoted 26.2 Hz is the median of bunched timestamps and is wrong by 1.53x), every scan annotated with person positions and no identities across frames.
+It was the development dataset for four reasons: its rate, the fastest here by far, so that "what was here a moment ago" is a real question and is annotated on every frame; a large venue, 670-1,260 m of path per recording across a floor 120-250 m wide, so that a static object keeping its room coordinate across a long traversal is a strong statement; hand-made annotations of real public behaviour, crowds, queues and people standing at exhibits; and published baselines on the same split.
+Its caveat is that it is one venue.
+
+**Why the published benchmark uses three of the six recordings.**
+The paper sources training and validation from two sequences "recorded around the time of greatest attendance (around noon, maximizing the number of person annotations)", split 90:10 in the files' own `split` field, and the test set "from another different sequence", with no reason given for which.
+It excludes "scans with empty lists of person annotations" without justification.
+It never names which of its six annotated sequences the benchmark uses (its Table 1 lists them by start time, 10:31, 11:36, 12:43, 14:57, 15:53 and 16:41, across four days), so which three they are had to be recovered from the files, and it never says why the other three are left out.
+Measured on the files, the three the benchmark uses (11-36, 12-43, 16-41) are 0% person-free, and the three it leaves out are 37.4%, 39.2% and 34.8% person-free: a rule that maximises person annotations selects the first three and discards the second three arithmetically.
+Nothing in the paper argues that the unused recordings are worse data, and on these measurements they are not: same venue, same sensor, same annotation procedure, and 3.2-3.7 people per populated frame against the benchmark's own 3.1-3.9.
+
+**Why this project puts them back.**
+The criterion optimises annotation density, which is the right objective for a detection benchmark and silent about the error this work targets: a benchmark whose every scored frame contains a person cannot score a false positive raised in a room with nobody in it.
+The three unused recordings are not spare data of lower quality; they are the only frames in FROG that carry the negative class at all.
+The same six recordings are therefore reorganised into two partitions and one extra evaluation split, selectable at load time.
+
+- **`official`** reproduces the published protocol frame for frame (the paper's own `split == 0` half for training, `frog_16-41` for test), so numbers stay comparable with theirs.
+- **`balanced`** pairs one populated-only recording with one raw recording in each of train, val and test, the pairing of the six that most nearly equalises the person-free share: 20.6 / 19.8 / 19.1%.
+  Whole recordings are assigned rather than interleaved blocks, so no temporal window can bridge a split. `frog_16-41` and `frog_15-53` form the test because neither appears in any published baseline's training data; `balanced`'s val does contain 11-36, half of `official`'s training, so a published baseline's number is never reported on it. 16-41 is kept whole, so the published test is extractable from the same evaluation pass, verified frame for frame at 40,022 frames.
+- **`transferred`** is not a third dataset but an extra evaluation split for the `official`-trained model, whose train and val halves are bit-identical to `official`'s: the 72,533 person-free frames of the three unused recordings.
+  On it AP is undefined, so its metric is a false-positive count, which is well defined because every detection is a false positive.
+
+**One caveat travels with every `balanced` number**: a split containing person-free frames scores lower for free, since those frames offer no true positive and can only cost precision, so a `balanced` figure is not comparable with an `official` one.
+On the published detectors that difference is 5-6 points; on the frozen architecture, read on identical frames, 2.44 of the 3.80 points `balanced` cost were that composition.
+
+**What training on the person-free recordings turned out to be worth.**
+Counted on the same 21,149 person-free frames of `balanced`'s test (all of them `frog_15-53`'s, a recording in neither detector's training), a stage 2 trained on `balanced` emits 21% fewer candidates per empty frame than one trained on `official` (2.216 to 1.751 at 0.3), and 35% fewer where nobody has been in view for ten seconds.
+**The assembled detector's output is unchanged**, because the memory's filtering is substitutive: it removes 68% of the worse stage 2's candidates and 61% of the better one's, so the upstream gain arrives at the output as nothing measurable (0.710 against 0.684, inside the run-to-run spread).
+Training on person-free frames buys a cleaner stage 2, at a cost of 1.4 points of person AP on populated frames, and not a cleaner pipeline; what it shows is where the false positives come from: every surviving phantom is a stage-2 candidate the memory failed to suppress, never a detection the memory invented.
+
+### 3.2 DROW
+
+DROW (Beyer, Hermans & Leibe, 2016 and 2018) publishes train, val and test as three directories of recordings in a care facility, 450 beams at 12.7 Hz, people, wheelchairs and walkers annotated on every 5th scan in bursts.
+Measured on its files, that partition has three flaws.
+
+- *Places cross splits*: some recordings are cut into lettered segments, and sister segments of one recording sit in train and in val, so that 26% of val's people stand in a scene training has seen, and the split that chooses every checkpoint partly measures recall of the training data.
+- *Train and test see different rooms*: calling a scan *enclosed* when its median return within 10 m is under 2.08 m, the training split's 10th percentile, 9.9% of training scans are enclosed, 54.2% of val's and 72.3% of test's.
+- *The classes are not shared out*: walkers are 5.1% of training labels, 2.5% of val's and 12.8% of test's, so the class test weighs most heavily against the published average is the one val barely holds.
+
+**`balanced`** is a repartition of the same recordings, solved as an exact integer program.
+A recording's segments never cross a split; every split is 23-24% enclosed; every split's share of persons, wheelchairs and walkers lies within 3, 3 and 2 percentage points of DROW's overall 53.8 / 40.9 / 5.3%; the published composition is kept, the staged, lunch and turning recordings in train and driving runs alone in val and test; every split is within 5% of its published size; and among the partitions meeting all that, the program takes the one moving the fewest annotated scans, 7,396 of 24,012.
+**`geometry-balanced`** balances the enclosed share alone.
+
+### 3.3 JRDB
+
+JRDB (Martín-Martín et al.) releases its 2D lasers with its 2019 training split only, so every published 2D-laser figure on it, DROW3's and DR-SPAAM's (Jia et al.), is read on 10 of those recordings held out as test.
+Its flaw is in model selection rather than in the split: DR-SPAAM's released code uses the same 10 recordings as validation and as test, so its checkpoint is chosen on the data it is scored on.
+**This project keeps that test exactly and holds three of the 17 training recordings out as val**, so that no checkpoint is chosen on test, at the price of training on 14 recordings rather than 17.
+Ground truth is DR-SPAAM's: the labels the laser sees, those with more than five returns within 0.4 m of their centre.
+
+### 3.4 Sixth-Sense
+
+Sixth-Sense (Arreghini et al.) fuses two planar lasers into one 360-ray scan at 1 deg and 10 Hz, and labels its training recordings with an RGB-D body tracker on the robot's head camera, so its training labels exist only inside the camera's view, which moves as the head pans.
+Its one test recording is labelled by OptiTrack over the full circle, so the network trains on the camera's 64 rays and is read on all 360.
+Its lasers sit at ankle and shin height rather than knee height, and its training labels are self-supervised rather than annotated.
+Measured on its files, the published split has two flaws and its test file two faults.
+
+- *Val is a near-replay of training*: val is the session of a training recording made 18 minutes earlier in the same room, while test is a new session a day after its training one.
+- *Test's room is not training's*: by DROW's rule at training's 10th percentile of 2.28 m, Sixth-Sense is 7.8% enclosed and its test recording 0%, and test's room is 2.9% of the training rows.
+- *The test file's front laser freezes*: for its first 140 s, 16.8% of its rows, the front laser repeats one scan while the robot drives; no other recording has such a row.
+- *OptiTrack loses markers*: one of the test's three people is unlabelled on 37.9% of its rows, so a detection of them counts against the detector.
+
+**`balanced`** keeps the published test and moves val to a corridor session, a room training sees on a day it does not, which is test's own relation to training; no session crosses a split.
+**`geometry-balanced`** also lets test change: no session crosses a split and every split is 6.5-8.1% enclosed, so its test is a corridor day plus the OptiTrack recording, read against the body tracker's labels, which cover both.
+**The frozen rows are left unscored** in every Sixth-Sense figure (`-stall-unscored`); the lost markers are not corrected, and cost every detector alike.
+
+---
+
+## 4. The idea: three temporal horizons
+
+The design follows from one observation: **the evidence that separates a person from furniture exists at three different time horizons, each supplying something the others cannot, and each needing a different kind of memory.**
+
+| horizon | span | what it supplies | evidence | where it lives in the final design |
+| --- | --- | --- | --- | --- |
+| **calibration** | under 1 s | a clean, steady local shape: repeated scans of one surface average out noise | a short window adds +1.9 points of AP (*published*, DR-SPAAM with 5 frames against 1); shuffling the order of a 5-frame window costs only 0.5 points, so this horizon averages rather than sees motion | **nowhere**: both temporal convolutions built for it were removed by their ablations (section 5.3), so stage 2 reads one scan |
+| **short** | 1 to a few seconds | continuity: a person stays the same person through missed scans, occlusion and walking | +9.6 points of recall recoverable, 90% of it within 5 s and 95% within 10 s (section 5.2); the median person stays in view 4.5 s | stage 3, the object memory |
+| **long** | tens of seconds | permanence: people eventually move, furniture never does | movement over a trail's life is the only feature that came near a tracker (section 5.2); phantom trails last up to 24 s in a 200 s person-free run | stage 3, the same slots |
+
+**Why the addressing changes with the horizon.**
+Within the calibration horizon the robot moves at most about half a metre, so a memory could still be addressed by beam or angular sector, re-aligned for the robot's motion.
+Beyond it a beam points somewhere else entirely, and a place is only watched while the robot passes it (section 5.2), so the short and long memories are addressed by *object*.
+Replaying the data shows one continuous horizon rather than two separate timescales, so the short and long memories share one slot state.
+
+**The design principles**, each with the measurement or constraint that set it:
+
+| principle | reason |
+| --- | --- |
+| constant work per frame, however long the robot has been running | real time on a robot; the published detectors take 1.5 to 14 ms a frame on their authors' GPUs |
+| long memory is carried as state, not as a window of past scans | 10 s is 400 frames at FROG's rate and 30 s is 1,200 |
+| nothing is remembered per beam for more than a second or two | over 30 s the robot moves about 15 m, and a beam's memory would describe somewhere else |
+| long memory is kept per object, not per place | memory keyed by place failed on a moving robot (section 5.2) |
+| matching across frames is not one fixed distance | a single radius failed in crowds (section 5.2) |
+| memory adds evidence and never deletes a detection on its own; the single-frame path stays intact | people standing still are already missed 1.6-2x more often than people walking |
+| every comparison uses models trained on the same data | otherwise a gain from seeing empty rooms is credited to memory |
+| settings are in physical units, seconds, metres and degrees | the same trained model should run at other frame rates |
+
+---
+
+## 5. How the design was reached
+
+### 5.1 A first line of work: whole-scan networks over a window of scans
+
+The project began from a different question: **can a network that processes the entire scan at once, with no per-beam cutout and no hand-set spatial extent, match or exceed the cutout detectors?**
+DROW, DR-SPAAM and Li2Former all cut a fixed polar window around every beam and run a network on each window independently, which hardcodes the spatial context a beam can see.
+Three constraints were set deliberately: only convolutional and temporal-convolutional layers, no recurrence and no attention, for cost; raw range as the only input, no Cartesian conversion; and the cutout detectors as the comparison, on the same data and pipeline.
+
+Three architectures were proposed and built on that basis, each over a window of `T = 5` scans:
+
+| architecture | what it did | status |
+| --- | --- | --- |
+| joint space-time CNN (`SpaceTimeCNNDetector`) | the window as a one-channel beam-by-time image: a stem and two dilated joint blocks, then multi-scale blocks along the beam axis and the time axis, with squeeze-and-excitation gating and residuals | kept in the code, so the decision made on it stays reproducible |
+| causal TCN, then a spatial CNN (`FullScanTCNDetector`) | a causal temporal convolution over each beam's own history first, then dilated convolutions across beams | retired 2026-10-31 |
+| a U-Net with time as input channels (`TemporalUNetDetector`) | a textbook 1-D U-Net given the `T` scans as channels, a controlled contrast with LFE | retired 2026-10-31 |
+
+Two earlier variants, a dilated CNN followed by a GRU and a dilated CNN followed by beam self-attention, were removed when the no-recurrence constraint was stated; the attention one was also the slowest of the family, about 1.5 s a scan on the CPU.
+
+**One measurement ended this line of work.**
+The history ablation of 2026-09-10 on the joint space-time CNN found it was a five-frame *averager*: shuffling the order of its temporal window cost **0.5 pp**, while freezing the window to one repeated scan cost 4.1.
+A `T`-frame architecture that does not care about the order of its frames is not a temporal model.
+That result, with the persistence of the phantoms (section 2), is why the project rebuilt around an explicit memory instead of a wider window, and why the detector it arrived at reads **one** scan.
+
+**What the line left behind is a method.**
+Each architecture's borrowed components were audited against the paper they were credited to, and several citations did not survive: the joint blocks' kinship to C3D was withdrawn, since a beam-by-time convolution is not a volumetric one; the TCN was described as a simplified block rather than Bai et al.'s; and the U-Net "with LFE's backbone" turned out to be a textbook U-Net, since LFE's own backbone is three residual blocks of depthwise convolutions with a global aggregator.
+The same audit, applied to TAKHeLiPeD, found its normalisation (section 6.2).
+The full design record of the retired architectures is in the repository's history.
+
+### 5.2 Temporal reasoning after a frozen detector
+
+Before proposing an architecture, the cheapest possible use of temporal information was tried: leave the published detectors and their weights untouched, and add a stage after them.
+Three such stages were built, a standard tracker, a world-location persistence map and a background model from raw scan returns, together with one non-temporal control, the detector's own merge radius, and two oracles that bound what any stage of this kind could reach.
+Every one of them is priced by its exchange rate (section 1.2), since each trades false positives for false negatives along a monotone curve with no interior optimum.
+
+#### A standard tracker
+
+**SORT** (Bewley et al., *ICIP* 2016) with its track management followed exactly: confirmation requires `min_hits` consecutive matches, `hit_streak` resets on any missed frame, coasted tracks are not reported, and the early-frame grace period is kept, over a constant-velocity Kalman filter.
+Two deviations, both forced by the setting: association uses Euclidean distance rather than IoU, because these detections are points on the ground plane (circle IoU is a monotone function of centre distance, so it is the same gate relabelled); and track state is compensated for the robot's own motion each frame from odometry, since SORT assumes a static camera.
+The tracker is fed every raw frame at the sensor's full rate; only the scored subset reaches the metric.
+
+| | min_hits | AP | FP/frame | FN/frame | FP:FN | FP/frame<br>person-free | frames with<br>a phantom |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **LFE-Peaks** | *none* | 65.1% | 1.76 | 0.63 | 2.77 | 1.39 | 51.0% |
+| | 1 | 65.1% | 1.64 | 0.65 | 2.53 | 1.33 | 50.5% |
+| | 3 | 63.6% | 1.43 | 0.72 | 1.98 | 1.21 | 49.1% |
+| | 5 | 62.3% | 1.30 | 0.78 | 1.65 | 1.13 | 48.1% |
+| | 10 | 59.5% | 1.07 | 0.92 | 1.16 | 1.00 | 45.9% |
+| | 20 | 53.7% | 0.83 | 1.16 | 0.71 | 0.84 | 42.1% |
+| | 50 | 40.1% | 0.55 | 1.66 | 0.33 | 0.57 | 32.6% |
+| **LFE-PPN** | *none* | 69.6% | 5.03 | 0.38 | 13.42 | 3.17 | 64.0% |
+| | 1 | 69.5% | 4.92 | 0.38 | 12.98 | 3.09 | 63.6% |
+| | 3 | 68.5% | 4.40 | 0.44 | 10.03 | 2.77 | 62.1% |
+| | 5 | 67.3% | 3.95 | 0.52 | 7.64 | 2.52 | 60.8% |
+| | 10 | 62.6% | 3.03 | 0.75 | 4.03 | 2.05 | 57.8% |
+| | 20 | 50.6% | 1.88 | 1.27 | 1.48 | 1.41 | 51.9% |
+| | 50 | 22.4% | 0.72 | 2.29 | 0.32 | 0.57 | 34.7% |
+
+*Every column here, AP included, is read on every 5th populated frame, so the `none` rows read 65.1 / 69.6% where AP over every annotated frame reads 65.2 / 69.5%.*
+
+**There is no operating point to find.**
+Both curves are monotone: false positives fall and false negatives rise without turning, so `min_hits` is an exchange rate, not a parameter with an optimum, and the rate worsens the harder it is pushed: for LFE-Peaks it buys 3.85 false positives per false negative added at `min_hits = 3`, 2.39 at 10 and 1.18 at 50.
+
+| min_hits | LFE-Peaks<br>phantoms removed | LFE-Peaks<br>AP cost | LFE-PPN<br>phantoms removed | LFE-PPN<br>AP cost |
+| --- | --- | --- | --- | --- |
+| 1 | 4.3% | <0.1 pp | 2.5% | 0.1 pp |
+| 3 | 12.9% | 1.5 pp | 12.6% | 1.1 pp |
+| 5 | 18.7% | 2.8 pp | 20.5% | 2.3 pp |
+| 10 | 28.1% | 5.6 pp | 35.3% | 7.0 pp |
+| 20 | 39.6% | 11.4 pp | 55.5% | 19.0 pp |
+| 50 | 59.0% | 25.0 pp | 82.0% | 47.2 pp |
+
+**Halving the phantom rate costs 19 to 25 points of AP.**
+Even at `min_hits = 50`, 1.9 seconds of unbroken confirmation and so 1.9 seconds of latency before a real person is first reported, 32.6% and 34.7% of person-free frames still contain a phantom.
+The phantom rate cannot be driven toward zero by temporal association at any price; it can only be exchanged for detections.
+This is the quantitative form of the persistence result: a confirm-then-report rule can only remove a phantom that fails to reappear, and 88.3% of LFE-Peaks' phantoms reappear in the very next frame.
+
+**Two expectations were wrong.**
+LFE-PPN, with the larger transient fraction (22% against 12%), was predicted to benefit more from tracking; it does not, since up to a third of phantoms removed both detectors pay about 0.20 pp of AP per point of reduction, so the transient fraction does not predict how much a tracker helps.
+And a deployment-oriented variant that confirms on total rather than consecutive hits and reports coasted tracks traces the same curve to within about a point of AP, so the result is not an artifact of the tracker's design.
+A 2022 tracker sharpens rather than overturns it: ByteTrack (Zhang et al., *ECCV* 2022) trades 27.6 false positives per false negative on LFE-PPN at `min_hits = 1` against SORT's 10.4, and about as SORT does on LFE-Peaks (4.4 against 4.1), still below the merge radius on both (section 9.3).
+
+#### A non-temporal control: the merge radius
+
+The detector's own merge radius, the distance below which two centroids are read as one person, trades the same two quantities along the same monotone curve, and far better.
+At matched false-positive reduction for LFE-Peaks, about 0.33 phantoms a frame, SORT at `min_hits = 3` adds 0.087 false negatives a frame where widening the merge radius from 0.30 to 0.40 m adds 0.015: an exchange rate of **21.9** against SORT's 3.8.
+LFE-PPN agrees: the radius removes 0.941 false positives a frame for 0.015 false negatives (about 63 per false negative) where SORT removes 0.626 for 0.064 (9.8).
+The radius saturates exactly as the tracker does, so it does not rescue the single-frame setting, but **whatever the case for temporal reasoning is, it cannot be that a stage after the detector is the cheapest way to remove a false positive**, and every stage below is held to this price rather than to doing nothing.
+
+#### How far any such stage could reach: two oracles
+
+The tracking result bounds what *association* can achieve; it does not bound temporal reasoning, so the second was measured directly with an oracle that is agnostic to mechanism.
+Treating every annotated person as a trajectory, a miss counts as recoverable if the same trajectory was detected both before and after it within a horizon `h`; treating every prediction on a person-free frame as a trajectory, a phantom counts as removable if its longest consecutive trail is shorter than `h`.
+Sweeping `h` separates two horizons the literature has reported as one.
+**Gap-bridging saturates early**: 90% of the available recall gain is reached by 5 s and 95% by 10 s, lifting LFE-Peaks from 75.9% to 85.5% recall and LFE-PPN from 83.8% to 90.5%.
+**Trail-rejection is still climbing where the other has finished**: 79.8% of LFE-Peaks' phantoms at 10 s, 89.7% at 20 s, complete only at 30 s.
+The recall half stops where it does for a property of the venue: person trajectories have a median duration of 4.5 s and only 0.9% survive 30 s.
+The phantom side inverts under the correct weighting: 3.0% of LFE-Peaks' phantom trajectories reach one second, but they carry 62.7% of its phantom detections, and the 0.2% reaching ten seconds still carry 20.2%, so **the object that must be remembered longest is never a person**.
+
+**The precision half of that oracle bounds removal, not discrimination, and the difference turned out to be most of the story.**
+It was measured on person-free frames, where every detection is a phantom; re-measured on all 50,088 populated frames of the test recording, with trails built by nearest-neighbour association and the filter charged for every person it removes:
+
+| acausal filter, LFE-Peaks | best exchange rate | at |
+| --- | --- | --- |
+| trail length, no gap tolerated | **2.37 FP per FN** | 0.10 s |
+| **world-frame displacement** | **2.58** | 0.10 m |
+
+Displacement is the right feature, since the separating claim was always that a person eventually moves and a chair never does, and at 0.30 m it removes 36.0% of phantoms for 10.7% of true positives.
+**Even with perfect hindsight on the right feature, the best filter does not match a standard tracker, and is 8.5 times worse than a post-processing constant.**
+The ceiling is association-limited: in FROG's crowds, about 3.9 people a frame, nearest-neighbour association merges a person's detections into a nearby phantom's trail, which then carries the phantom's low displacement, so a filter aimed at the chair destroys the person.
+The recall half is untouched by this: it follows annotated identities, so its association is perfect by construction, and its +9.6 and +6.7 points of recall remain the largest headroom measured.
+
+#### Remembering where the furniture is
+
+If the phantoms are furniture, the obvious remedy is to remember where furniture is: accumulate evidence per world location over tens of seconds and suppress detections where something has persisted.
+A location-keyed map needs no trails and no association, so it is not bound by the association limit, and it was built twice.
+
+| mechanism | keyed on | best exchange rate,<br>LFE-Peaks | LFE-PPN |
+| --- | --- | --- | --- |
+| **persistence map**: an exponentially forgetting count of detections per ego-compensated world cell | world cell | **0.57** | -- |
+| **background model**: raw scan returns per world cell, background if both the hit *rate* and the observed *span* exceed thresholds | world cell | **1.90** | **3.32** |
+
+The persistence map fails because **people revisit locations**: at 0.50 m cells and a 30 s horizon it removes 77.5% of phantoms on person-free frames, and on populated frames the same setting removes 73.8% of all detections and takes recall from 79.3% to 23.2%.
+The background model was designed against exactly that: it accumulates returns rather than detections, and requires both a high hit rate and a long observed span, so that a busy corridor cell (long span, low rate), someone standing still for five seconds (high rate, short span) and a chair (both) are each told apart by a different condition.
+It still fails: requiring a location to have been observed for 30 s admits only 11.3% of phantoms, and 100 s admits none.
+**On a robot that drives past its environment rather than watching it, how long something has been at a location measures how long the robot looked, not whether the object is furniture**, and "briefly observed" is what a person is too.
+A stationary or slowly patrolling platform, whose observation span is set by the scene rather than by its own path, would change the premise.
+
+#### What the extensions establish
+
+| stage after the detector | causal | LFE-Peaks | LFE-PPN |
+| --- | --- | --- | --- |
+| persistence map over detections | yes | 0.57 | -- |
+| background model over scan returns | yes | about 1.80 | 2.92 |
+| trail-length filter | **no**, an oracle | 2.37 | -- |
+| **displacement filter** | **no**, an oracle | **2.58** | -- |
+| SORT, `min_hits = 3` | yes | **4.06** | withdrawn ³ |
+| **merge radius, 0.30 -> 0.40 m** | yes | **21.9** | **about 63** |
+
+*False positives removed per false negative added, populated frames, best setting of each. ³ LFE-PPN's SORT rate was derived from figures measured before its merge radius was recalibrated, and the claim built on it did not survive the re-run; it is withdrawn rather than corrected.*
+
+**Nothing built on top of a frozen detector beats a post-processing constant, and no temporal stage, not even an acausal oracle on the right feature, beats a plain tracker.**
+The failures share two causes, and neither is the horizon.
+**Association**: one match radius cannot be tight enough for FROG's crowds and loose enough for one person's own motion, and the best displacement filter is capped by exactly that.
+**Keying**: memory indexed by world location, on a platform that moves through its world, records the robot's path rather than the scene's structure.
+The horizon argument survives both, since the separating evidence still lives at tens of seconds, but the negative results constrain what can reach it.
+**The memory must be keyed by object rather than by place, its association must not rest on one fixed radius, and its evidence must reach the detector's scores before the threshold rather than after it**: a stage after the threshold can only delete detections or coast tracks, while a fifth of LFE-Peaks' misses (4.4 points of recall) sit in the 0.1-0.3 band of its own probability map.
+Thirty seconds at FROG's rate is about 1,200 frames, which is infeasible as a feed-forward window over 720 beams and unremarkable as a recurrent state over a handful of objects; that arithmetic, rather than any appeal to expressiveness, is the argument for a recurrent memory.
+
+### 5.3 From the proposal to the frozen architecture
+
+**The design as proposed (2026-09-14)** was one network processing the scan stream frame by frame, with a memory for each horizon built inside it:
+
+- **stage 1**, per-beam features independent of the robot's pose;
+- **stage 2, a calibration memory**: a whole-scan convolutional U-Net reading the last ~1.3 s of its own features from caches, through a fine causal temporal convolution per beam (3 frames, ~0.08 s) and a coarse space-time convolution at the bottleneck (5 frames, ~1.3 s), the caches re-aligned for the robot's rotation and translation;
+- **stage 3, a short and long memory**: 256 slots in room coordinates, matched to candidates by cross-attention, exchanging information by self-attention, each slot's state a selective diagonal recurrence whose decay times start spread between 1 and 60 s, managed by an accumulated value;
+- **feedback**: the slots' predicted positions drawn into stage 2's bottleneck as extra input, so that memory could make a faint person visible before thresholding (after CenterTrack);
+- **coasting**: a confident slot with no candidate reporting a person the detector missed.
+
+Its first sizing was about 300 million multiply-adds and 1.5 million parameters a frame, with about 1.8 MB carried between frames.
+Its building blocks were each taken from a published source: temporal convolutional networks and their streaming form (WaveNet; Bai, Kolter & Koltun; Rybakov et al.; Continual Inference Networks), the U-Net and ConvNeXt, LFE's global max aggregator, TimePillars' pose-corrected caches, DROW's vote head, MOTR's and TrackFormer's object queries, SambaMOTR's per-track state-space model, Mamba's and S5's selective recurrence, and CenterTrack's prior.
+
+**Slot capacity was checked by replay before anything was trained.**
+Replayed on every frame of the FROG test recording, with candidates down to a score of 0.01, against unlimited memory and an idealised rule that never replaces a slot holding an annotated person, 256 slots held LFE-Peaks' candidates at a mean of 21.6 and a maximum of 91, and LFE-PPN's denser field reached 256 with 2 annotated people's slots replaced in 50,088 frames; the value-ranked replacement rule performed as the idealised one.
+
+**Every part the final design lacks was removed by its own measurement.**
+Each architectural question was measured against a three-sigma bar of **1.32 pp** on FROG `official` test (three seeds of a control, every 5th frame), and two were load-bearing.
+
+| question | verdict |
+| --- | --- |
+| **per-object addressability** | **load-bearing**: one global state keeps only 6% of the memory's gain |
+| **object against spatial binding** | **load-bearing**: room-cell slots at the same capacity keep 44% |
+| the fine temporal convolution in stage 2 | a tie at three seeds; **removed** 2026-09-17 |
+| the coarse temporal convolution in stage 2 | end to end it lost 0.87 pp, and bought +0.59 pp only on people in their first second; **removed** 2026-10-08 |
+| the feedback prior into stage 2 | null in three configurations, including a ground-truth prior with nothing to compete with it; the prior carried 0.012-0.045% of its layer's input; **removed** |
+| slot-to-slot self-attention | costs nothing to remove, and saves 43% of the parameters; **removed** |
+| learned cross-attention association | costs nothing to remove: 96.9-97.0% of annotated people already had a matching slot at every rule setting; **removed** |
+| recurrence: selective, GRU, minGRU | a tie (0.52 pp across five runs) -> **minGRU**, because a citable cell beats a re-implemented one |
+| association: mutual nearest against Hungarian | a tie on accuracy and on CPU -> mutual nearest |
+| position refinement | a tie, coverage unchanged -> dropped |
+| the 1 s chunk curriculum | a tie, 24% cheaper without it -> **removed** |
+| the whole-scan aggregator in stage 2 | a tie (82.24% against 82.19%, and 86.20% against 86.40% whole), 16,384 parameters -> **removed** |
+| slot-state width | a tie, and 28% less CPU in the memory -> **`dim 64`** |
+| attention heads | a tie, no cost change -> 4 |
+| stage 2's beam target | **+0.69 pp at three seeds** -> the soft Gaussian |
+| the published voteless head | -7.4 pp even on its own objective -> dropped |
+| block, widths, depth, kernel, expansion | all tie -> defaults kept |
+| sensor-frame vote targets | worse -> the beam frame |
+| a first layer reading a fixed metric width | 1.42 pp worse -> a fixed number of beams |
+| Slot Attention's own update | **not trainable at this horizon, and 31.45 ms on the CPU** (below) |
+
+**Nine ties are the finding about everything except the two load-bearing rows.**
+Each was resolved toward the cheaper or simpler option, which is why the adopted model is smaller than the one the project started with.
+**Removing the learned per-slot state is the one ablation that costs anything**: rescoring from the bookkeeping alone (value, age, time since match, displacement, hit rate) costs 1.60 pp of recall at matched false positives, 1.9 times its bar, and 13.80 pp of coasting precision; AP, at 1.40 against a 1.45 bar, does not clear it, so that claim is carried by recall.
+The attention usually assumed necessary for a slot memory is not needed: rule-based association with a linear-time per-slot recurrence ties the full model on every metric at three seeds, with 43% fewer parameters and 18% less time per frame.
+The coasting head fired 0.001 times a frame and removing it cost nothing measurable.
+
+**`dim 64` was chosen on the CPU.**
+In one matched CPU sweep on an idle host, the `dim 128` control took 22.34 ms at the median and 24.65 ms at p99 against the 25 ms frame period, 0.35 ms of headroom, where `dim 64` took 19.32 and 21.67 ms; the memory phase fell 10.08 -> 7.23 ms.
+Both architectures fit the period; only one left room for a slow frame or a second node.
+
+**The selective recurrence, which minGRU replaced, was principled and untested.**
+It took Mamba's shape, a diagonal state whose decay is a function of the input, plus a real-time term that is not in Mamba, a decay in seconds rather than per step.
+That term never acted on FROG: the stream's intervals spread 24.50-25.53 ms between the 5th and 95th percentiles, so the input it exists to read is a constant to within 1%.
+Under dropped frames it was the most fragile of the three cells (-1.16 pp against minGRU's -0.40).
+It stays a flag, `--recurrence selective`, for a stream whose rate varies.
+
+**Slot Attention's own update is not a drop-in for a persistent memory** (measured 2026-10-28).
+Published Slot Attention re-initialises its slots from a learned Gaussian on every input, so it backpropagates through `iterations` applications of `state = state + mlp(state)` and no more.
+These slots persist, so over a 10 s chunk that residual is applied `iterations` times per frame for 399 frames, about 1,200 deep in one backward graph.
+Replaying the failing batch on its own weights, the gradient arriving at the carried state grows 2.1x per frame, overflows to `inf` about 60 frames back and becomes `NaN` 40 frames after that, while the forward loss stays finite and the gradient clip, which runs after `backward`, cannot intervene.
+A per-frame gradient bound on the state (`--state-grad-clip`) stabilises it with the forward bit-identical; a carried-state LayerNorm made the divergence faster (3.3x per frame), because LayerNorm's `1/sigma` backward removes the damping a growing state had provided.
+**And it is unaffordable**: three iterations, the published setting, take 31.45 ms on the CPU against FROG's 25 ms period.
+
+**The bookkeeping and training rules were screened the same way**, each one flag on top of the adopted configuration, one seed against the control's three:
+
+| arm | what it changes | AP | FP/frame | recall | reading |
+| --- | --- | ---: | ---: | ---: | --- |
+| **adopted control**, 3 seeds | -- | **85.49-86.35%** | 0.849-1.239 | 81.17-87.76% | the range everything is read against |
+| no rescore gate | a zero-initialised head instead of a scalar gate | 86.20% | 0.690 | 80.20% | inside |
+| no coasting head | the coasting head removed | 86.08% | 0.885 | 82.63% | inside |
+| coasting weight 3x | the coasting loss weighted up | 85.84% | 1.161 | 86.72% | inside |
+| latest value | the latest score holds a slot, not the accumulated value | 85.76% | 1.052 | 85.57% | inside |
+| plateau schedule | a plateau schedule instead of cosine | 85.72% | 1.118 | 86.01% | inside |
+| metric gather | a first layer reading 1.66 m of arc, not 7 beams | 85.28% | 1.068 | 85.23% | 0.21 pp below the floor |
+| fixed decay | one decay time for every slot instead of a learned one | 84.45% | 0.774 | 80.40% | **1.04 pp below the floor** |
+| bounded rescoring | the correction clipped to +-4 logits | 82.22% | 3.045 | 93.37% | **4.13 pp below; the head is silent** |
+
+**The decay must be learned and the rescoring must be unbounded**: the bound silences the head outright, and its AP is exactly its candidates'.
+Everything else moves AP less than the control's own seed spread.
+Two caveats apply to this screen: one seed against three is no evidence of a difference, not equivalence; and it ran with the selective recurrence, which minGRU replaced on a tie inside the control's 0.86 pp spread, so the fixed-decay row, a parameter only the selective cell has, cannot be re-measured on the current model.
+
+**The architecture was frozen on 2026-10-30** at **86.29%** on FROG `official` over three seeds (86.11 / 86.33 / 86.43, sd 0.17 pp), 82.80% for its stage 2, with an in-fold, 256-slot memory that read stage 2's decoder features.
+Its weights are kept in `weights_archive/frozen-frog-2026-10-30/`, and its calibrated companion in `weights_archive/frozen-frog-2026-10-31-calibrated/`; the analyses below that are marked "the freeze" were measured on them.
+
+### 5.4 After the freeze: what the final training changed
+
+Three things about the memory changed on 2026-11-25, and none changed what the architecture is:
+
+- it trains on **out-of-fold** candidates, each training recording's from a stage 2 that never saw that recording, so that it learns to rescore candidates as good as the ones it meets on test rather than ones stage 2 has fitted;
+- it reads each candidate's score and place, but not stage 2's decoder features, which a fold network does not share with the full one;
+- it holds **64** slots where the freeze held 256, which tie.
+
+On the freeze's own three stage-2 checkpoints, the final memory reads **87.56%** (87.54 / 87.68 / 87.47, sd 0.11 pp), +4.77 pp over its candidates where the freeze's memory gained +3.49.
+The 86.29% is the freeze's, superseded rather than wrong.
+The three-seed runs of 2026-12-03 then took the same recipe to every dataset, with the plug-in parts each dataset's data calls for ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1).
+One run carries a recorded departure: the first `balanced` memory (2026-11-04) trained with a 1 s -> 10 s chunk curriculum, which the adopted recipe drops on a tie.
+
+### 5.5 Why stage 2 alone beats the published detectors
+
+A reviewer will ask this before anything about memory, since stage 2 alone, one scan per call, reads 82.79% on FROG against DR-SPAAM's published 75.6%.
+Measured ([`../memory/static-detector-diagnosis.md`](../memory/static-detector-diagnosis.md)): it is not the decoder (DR-SPAAM's own decoder on stage 2's outputs scores about 2.6 pp higher), not capacity against the cutout detectors (half their parameters), and not compute (fewer scans seen than any baseline); the gain is on far and isolated people.
+The attribution ladder (2026-10-09) then rules out the input, the size and the training protocol as the main cause.
+LFE's `1 - r/10` as the only input costs nothing once weights are averaged (82.34% against 82.20%); LFE's widths, 64 thousand parameters, cost about 1.4 pp, all on people beyond 6 m; and DR-SPAAM's protocol costs 1.84 pp, two thirds of it from testing the last weights rather than the best on held-out recordings, with every arm still at 80-82%.
+What remains is the network's form, a ConvNeXt U-Net over the whole scan, and its training recipe; LFE retrained by its own code would separate LFE's architecture from LFE's training, and on FROG that is open (section 11).
+
+---
+
+## 6. What the detector shows on each dataset
+
+The values and results of every dataset are tabled in [`ARCHITECTURE.md`](ARCHITECTURE.md) section 5, and every detector on every dataset in [`COMPARISON.md`](COMPARISON.md); this section is what those numbers mean, and where they stop.
+
+### 6.1 FROG: the three results, and the bound
+
+FROG is where the architecture was chosen, and three results carry the argument there.
+
+**1. The memory removes phantoms, which is what the problem statement asked for.**
+On the 72,533 person-free frames stage 2 alone emits **1.64** detections a frame at its operating threshold, worse than LFE-Peaks, since it is tuned for recall where people exist, and the memory takes that to **0.353**, a **78.5%** cut: a quarter of LFE-Peaks' 1.39 and a ninth of LFE-PPN's 3.17.
+A phantom appears in **22.0%** of empty frames, against the published detectors' 51.0% and 64.0%.
+What survives was characterised on the freeze, uncalibrated, which cut 2.13 candidates to 0.675 at 0.3.
+It is not an artefact of remembering people who have just left: 42.4% of those frames fall within the slots' 10 s fade of someone in view, and restricted to the 41,797 frames beyond that horizon the cut is larger (-73.5%, to 0.524 a frame).
+What survives is furniture, as section 2 says it must be: the memory's remaining phantoms recur in the next frame 93.6% of the time, against 85.8% for the candidates it filtered and 99.8% for real people.
+
+**Calibration moves the phantom count, in both directions.**
+The temperature and bias that fix the operating threshold ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 3.5) are monotone, so they cannot move an AP, but they move every number read at a fixed threshold.
+Re-measured on the freeze's three seeds, stage 2's candidates are identical to four decimals, which is the control, and the whole detector's phantoms fall 11.8% at 0.3 (0.675 to 0.596 a frame) and rise eightfold at 0.9 (0.0015 to 0.0122), because dividing by a temperature below 1 pushes the bulk of the scores down and lifts the confident tail.
+Uncalibrated, one seed had emitted **no** detection above 0.9 in all 72,533 frames; calibrated, it emits 767.
+The qualitative claim survives, -98.2% against stage 2 at 0.9 rather than -99.8%, but the earlier figure is not the calibrated detector's.
+
+**2. The gain is the learned memory, not association.**
+Every row below shares one detector's candidates, the freeze's stage 2 at three seeds on every 5th annotated frame, so the only difference is what reads them:
+
+| what reads stage 2's candidates | AP, 3 seeds | against the candidates |
+| --- | --- | --- |
+| nothing | 82.80% | -- |
+| SORT, `min_hits = 1` | 82.85% | +0.03 / +0.03 / +0.08 |
+| ByteTrack as published | 81.46% | -1.32 / -1.43 / -1.27 |
+| the memory's own fade and coast rules, applied *after* the threshold | 74.00% | -9.24 / -9.09 / -8.07 |
+| ByteTrack + CBMOT, tuned on validation | 84.13% | +1.37 / +1.26 / +1.35 |
+| **the object memory** (the freeze) | **86.29%** | **+3.49** |
+
+The fourth row is the sharpest control available: the memory's *own* bookkeeping, the same fade time, coast floor and unmatched scaling, tuned over a 54-configuration grid on validation, loses **9 pp** when it runs as a rescoring of thresholded candidates instead of as learned state inside the model.
+The gain is not the rules; it is where they live.
+
+On these candidates the memory beat a tuned published tracker by **+2.16 pp** (+1.98 / +2.34 / +2.16), with every seed's block-bootstrap interval above zero, and GOSPA agreed (0.435 against 0.481).
+**Where it wins is where the task is hard**: on the occluded stratum it recalls 78.2% of person-observations against the tuned tracker's 71.5% and the raw candidates' 58.8%; on the partially occluded, 90.4% against 86.6%; beyond 8 m, 95.2% against 91.6%.
+Inside 2 m, where every method is easy, the tracker is ahead (95.2% against 92.7%).
+It is also **first to a person**: it detects them on their very first frame 92.8% of the time, against the candidates' 90.5% and the tuned tracker's 80.6%, and it never finds 8 of 672 people where the tracker never finds 34, so the tracker's AP is bought partly with latency a follow-me robot pays for.
+One column does not favour the memory: at a matched false-positive rate the tuned tracker recalls 95.39% against the memory's 95.17%, so the AP lead is curve shape and operating point, not uniform dominance.
+
+The final memory reads the same three stage-2 checkpoints, so every row of that table but the last still stands.
+Its own row would read 87.56%, +4.77 pp over the candidates and +3.43 over the tuned tracker, but scored on every annotated frame where the table scores every fifth, without bootstrap intervals and with none of the strata repeated; stage 2 reads 82.79% and 82.80% at the two strides, so the frame sample is unlikely to matter, and the matched comparison stays the freeze's +2.16 pp until the replay is repeated (section 11).
+
+**3. It is a real-time detector on a CPU.**
+Streamed one scan at a time on four CPU threads at batch 1, against FROG's 25 ms frame period, it takes 10.55 ms at the median and 13.12 ms at the 99th percentile.
+On the same CPU a FROG frame costs DROW3's cutout network 145 ms at one scan and 360 ms in its released five-scan form, and DR-SPAAM's streaming form 177 ms: 14, 34 and 17 times as much.
+
+**The bound.**
+The memory's advantage shrank as stage 2 improved among the in-fold memories, +5.68 pp over candidates scoring 77.66%, +3.69 over 82.2% and +2.76 over candidates of 82.25% whose stage 2 also read time, about 2 pp of gain per 4.5 pp of detector improvement, a straight line reaching zero near 90.6%.
+The out-of-fold memory gains +4.77 pp over candidates scoring 82.79%, above that line rather than on it, so how fast the gain shrinks is open again.
+Where an extrapolation of that kind stops being true is measurable, because a person whose own returns are blocked is not in the scan and no single-frame detector finds them however good it gets.
+**A flawless single-frame detector would reach 99.04% recall here**, so the memory's irreplaceable territory is the 1.0% of people who are mostly occluded: of its +1.33 pp of recall at a matched false-positive rate, +1.22 is on people a better detector could also have found and +0.11 is not, and the whole occlusion-only prize is **0.32 pp**.
+The recall argument for memory is therefore nearly spent, and the case does not rest on it.
+What survives is ranking (+3.69 pp of AP against +1.33 of recall, and GOSPA 0.454 against 0.492), the phantom rate on empty scenes, and **identity**, which no single-frame detector provides and which a follow-me behaviour consumes directly.
+
+**Room coordinates hold under odometry drift.**
+With the pose drifting at a fixed rate up to 0.1 m/s and 0.5 deg/s, the room-frame memory reads 83.79-84.01% against 83.99% on clean odometry, above the sensor-frame ablation's 82.57% at every rate, so there is no crossover in that range; the adopted memory moves by under 0.25 pp.
+Training with jittered poses costs 0.83 pp and buys nothing.
+An earlier reading put a crossover near 0.015 m/s; its perturbation's rate grew with elapsed time, and it was withdrawn.
+
+### 6.2 DROW: where the architecture had to change
+
+DROW is the test of cross-recording transfer, since its test places are not its training places, which is the deployment question; and it is the dataset on which the architecture had to change to pass it.
+
+**Where it started.**
+The architecture as frozen on FROG, given DROW's own sensor range and label radii and nothing else, read **28.92%** at stage 2 over five seeds and 43.82% whole over two, where DROW3's cutout, retrained here at one frame, reads 63.20%.
+The harness was not the cause: DROW3's released weights read 66.48% through both of this project's scoring paths.
+Nor was capacity: stage 2 reached 63.6% on DROW's training recordings and 29.5% on its test ones, a ratio of 2.16 against the cutout's 1.05, and networks 15 and 58 times smaller kept a ratio near 2.
+Read by range the ratio climbed from 1.6 under 2 m to 15.5 past 10 m, where the cutout's stayed between 1.1 and 1.8: past 10 m stage 2 scored 60.5% on the *training* scans against the cutout's 35.0%, and 3.9% on the test scans against its 19.6%, so it was reaching far people with context from the training scenes that the test scenes do not share.
+
+**The cause was a deviation in this project's own blocks.**
+Each normalised over its channels *and every beam of the scan* ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 3.2), so every beam was rescaled by statistics of the whole training scene, which a new recording does not share and FROG's same-venue test does.
+How it got in: the project's earlier U-Nets used `GroupNorm` in place of `BatchNorm` for a stated reason, since `BatchNorm` degrades at batch size 1, which is how a robot runs a detector (Wu & He, *ECCV* 2018); when the ConvNeXt blocks were written, `GroupNorm(1, C)` stood in for LayerNorm, a common shortcut for channels-first tensors.
+The audit of every borrowing in stage 2 (section 5.1) described it on 2026-10-19 as the same normalisation on a 1-D tensor, which was wrong.
+It stayed wrong until 2026-11-10, when a receptive-field measurement that convolutions could not explain found it while looking for the cause of the DROW gap: measured by gradient, every output beam read all 450 input beams, in the headline network and equally at kernel 3 with no bottleneck blocks, where ConvNeXt's own normalisation reads 256.
+The record does not show the deviation being chosen for that behaviour.
+
+| | scan-wide (`GroupNorm(1, C)`) | per position (ConvNeXt's), kernel 7 | per position, kernel 5 |
+| --- | ---: | ---: | ---: |
+| DROW, stage 2, two seeds | 29.03% | 37.95% | **41.79%** |
+| FROG, stage 2, two seeds, same-day controls | **81.30%** | 79.90% | 79.80% |
+| FROG, whole detector (the freeze), three seeds | **86.29%** | -- | 84.51% |
+| CPU, whole detector (the freeze), median / p99 | **19.00 / 20.92 ms** | -- | 20.04 / 22.08 ms |
+
+*At five seeds the DROW row reads 28.92% against 40.05% for kernel 5 (sd 2.16 pp); seeds 0-1, the two-seed column, were the high pair.
+Kernel 5 is the per-position network's best field on DROW, the smaller fields within 0.7 pp of it.
+The CPU row is the freeze's, from a session before the final one.*
+
+**The standard normalisation is better where the test scenes differ from the training ones, and the deviation is better where they do not.**
+DROW's test recordings are enclosed (a median return of 1.74 m) where its training recordings are open (4.33 m), while FROG's test and training scenes match (3.72 against 3.61 m).
+Geometry is not the whole story, since rebalancing DROW's recordings by geometry did not by itself close the scan-wide network's train-test gap by the rule written before that run.
+What the scan-wide statistics give FROG is not measured; the reading consistent with the numbers is that a scene-level statistic is information where test scenes resemble training scenes, and a shift the network was never trained to absorb where they do not.
+That is a hypothesis, not a finding, and it is why the per-position normalisation became a plug-in keyed to that condition rather than a new default ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1).
+
+**From there to the final recipe.**
+DROW's results, seed 0 except where stated, the same scorer and frames throughout:
+
+| configuration | stage 2 alone | whole detector | the memory's gain |
+| --- | ---: | ---: | ---: |
+| the frozen FROG architecture with DROW's values (seeds 0-1) | 29.84% | 43.82% | +13.98 pp |
+| per-position norm, kernel 5, softmax head, synthetic room | 51.95% | 65.76% | +13.82 pp |
+| the same with the transplant in place of the room | 55.38% | 73.66% | +18.28 pp |
+| transplant + beam roll + densified bursts, out-of-fold memory, 256 slots | 60.64% | 75.09% | +14.45 pp |
+| the same at 64 slots with the 45-epoch floor | 60.64% | 75.48% | +14.84 pp |
+| **the same with the range paste, five seeds** | **63.19 +- 1.36%** | **76.67 +- 1.06%** | +13.48 pp |
+
+The train/test geometry shift was most of what remained after the normalisation: on the geometry-balanced repartition the same stage 2 reaches 0.90 of the cutout on two seeds, against 0.63 on the published split.
+The softmax head gained +2.7 pp at five seeds; the background transplant, beam roll and the interpolated labels took seed 0 to 60.64%; and the range paste, which lays training objects from within 2 m out at 2-7 m, where DROW's training scans hold few, raised every one of five seeds, +1.72 to +6.80 pp.
+A DROW seed is worth far more than a FROG one, sd 1.06 pp against 0.11; the spread is mostly stage 2's, which the paste narrows too (2.10 to 1.36 pp).
+
+**Several repairs did not hold**, each inside DROW's seed spread or worse: a range normalised per scan (28.59%), a per-scan logit level (27.84%), half the training scans cropped to a random window (26.0%), a field of view gated in metres, a corridor-shaped synthetic room, a coarse temporal convolution in stage 2, whose gain the memory took back, and 35 s training chunks.
+More training places of DROW's kind would not have closed the gap either: half of the training places read 31.3% and all of them 29.0%, a flat curve.
+One instrument failed rather than a repair: blanking everything beyond 0.75 m of a person at inference, to measure how much the network leans on context, moved the two seeds in opposite directions and raised FROG's scores, because a scan that is mostly "no return" lies outside anything either model trained on; no conclusion is drawn from it.
+
+**Against the published detectors.**
+The published DROW figures are DROW3's 71.7%, DR-SPAAM's 70.3% and Li2Former's 76.4%, which the whole detector now reaches: 0.3 pp above it, inside the seed spread.
+Those went through their authors' pipelines; through this one, on the same frames, DR-SPAAM's released weights read 69.08% and DROW3's 66.48%, and retrained here on DR-SPAAM's DROW recipe, one seed each, DR-SPAAM reads 67.40% and DROW3 at one frame 63.20%.
+This pipeline therefore appears to cost published models 1-5 pp, and the like-for-like margins are wider than the published ones.
+**The difficulty is not this architecture's alone**: LFE, trained on DROW by its authors' own code, reads 22.7% (LFE-PPN) and 17.9% (LFE-Peaks) at train / test ratios of 1.55 and 1.77, where its released weights hold 1.13 and 1.10 on FROG.
+The memory adds 13.5 pp here against 4.8 on FROG, over the weakest stage 2 of the four datasets, which is the direction the in-fold memories showed on FROG as their stage 2 improved.
+
+### 6.3 DROW's classes, and its `balanced` split
+
+**On DROW's `balanced` split the person result holds and one class does not.**
+With the range paste the whole detector reads 75.77 +- 2.84% over three seeds, against the published split's 76.67 +- 1.06%; one seed without the paste reads 75.91%, inside the published split's five-seed range without it, 69.79-75.93%.
+So removing the leak, the geometry shift and the class imbalance together does not move the person result, and the paste, which gains 3.19 pp on the published split, is neutral here.
+The walker class, read at stage 2 since the memory takes person candidates only, falls from 45.83% on the published split to 7.64% on `balanced` without the paste, and 20.51 +- 4.41% with it.
+
+**DROW's walker AP measures how near a split's walkers are.**
+DROW's walkers come from 25 places, but each split's test draws them from two or three: 97% of the published test's 581 walkers come from one recording, 78% of `balanced`'s 390 from another and 62% of `geometry-balanced`'s 179 from a third.
+Stage 2 reads a walker near the sensor on every split and loses it further out on every split, and the published test is the one whose walkers are near:
+
+| test walkers found as walkers | within 2 m | 2-4 m | 4-7 m | past 7 m | walker AP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| published split | 84% of 210 | 35% of 274 | 1% of 88 | 0 of 9 | 47.46% |
+| `balanced` | 93% of 28 | 17% of 88 | 1% of 160 | 0 of 114 | 7.64% |
+| `geometry-balanced` | 67% of 12 | 58% of 33 | 17% of 48 | 0 of 86 | 4.72% |
+
+*Stage 2 at seed 0, without the range paste, the per-class merge radii, each label paired with a detection of its own class first, at the scorer's threshold of 0.3.*
+
+- 36% of the published test's walkers lie within 2 m, against 7% of either repartition's: its recording keeps one walker user 1-3 m from the robot.
+- Within 2 m `balanced`'s model reads a recording it never trained on no worse than the published model reads its own: recall 93% against 76%, 0.033 false walkers a frame against 0.061.
+  Its walker AP there is still 42.23% against 69.68%, because its test holds a seventh as many near walkers (0.012 a frame against 0.086) among as many near pedestrians and wheelchairs, so the same false walkers weigh seven times as much.
+- Neither the walking aid, the labelling nor the side of the user the sensor sees sets the published test's recording apart: 68% of its walkers show their user from behind, against 17% of `balanced`'s, and within 2 m the published model finds them from behind, the side and the front alike (81, 89 and 89%).
+- **Past 2 m the class does not carry.** On its own training split stage 2 finds 92% of the walkers at 2-4 m and 77% at 4-7 m (five seeds), against 36% and 2% of the held-out test's.
+  The beams are there: `balanced`'s held-out walkers at 2-4 m take in as many beams as its training walkers at that range (16.9 against 16.7) and are found 17% of the time against 97%.
+  So what stage 2 learns of a distant walker is its training walkers, not the class, and on a recording it has not seen, the softmax hands that walker to the pedestrian and the wheelchair (at 2-4 m the walker's share falls from 0.67 to 0.18).
+- Only past 7 m do the beams run short, and there even training walkers are found a fifth of the time.
+- A pedestrian in a walker's place is the minority outcome.
+  DROW labels a walker's user as a person too, mostly 0.3-0.8 m from the walker's own label, and that pedestrian detection belongs to the person.
+
+Whether a lever makes a distant walker carry to an unseen recording is not tried.
+
+### 6.4 JRDB
+
+**Against the published figures.**
+On DR-SPAAM's test, with val held out of training, the whole detector reads 76.03 +- 1.01%.
+The published figures on the same 10 recordings are DR-SPAAM's 84.9% and DROW3's 82.9% (Jia et al., *ICRA* 2021, Table II), 7-9 pp above, trained on 17 recordings where this project trains on 14, with the checkpoint chosen on test.
+Li2Former's 81.4% is not comparable at all: its paper (Section IV-A1) synthesises JRDB's 2D input from a 10 cm knee-height slice of the 3D point cloud and ignores labels under four points; on a slice of its own, one seed of this project's recipe reads 78.01%.
+
+**Against the same detectors trained here.**
+DROW3's cutout retrained on these files under DR-SPAAM's JRDB recipe reads **71.71%** at one seed: level with stage 2 alone and 4.3 pp under the whole detector.
+DR-SPAAM itself, trained here on its authors' own JRDB recipe (ten scans, its 17-beam attention window wrapped round the circle, 20 epochs, last weights), reads **70.91%** in its streaming form at one seed: 0.8 pp under DROW3's one-scan retrain and 5.1 pp under the whole detector, where on DROW its ten scans added 4.2 pp.
+The authors' 84.9% stands 14.0 pp above that retrain, and their DROW3 figure 11.2 pp above DROW3's: the same gap for both, which reads as their training data and checkpoint choice rather than as one detector's.
+
+**How the recipe got there**, seed 0, before circular padding was retrained in:
+
+| configuration | stage 2 alone | whole detector | the memory's gain |
+| --- | ---: | ---: | ---: |
+| the frozen FROG architecture with JRDB's values | 59.78% | 59.34% | -0.37 pp |
+| per-position norm, kernel 5 | 65.47% | 64.96% | -0.48 pp |
+| + synthetic room, in-fold memory, the 45-epoch floor | 71.11% | 72.87% | +1.86 pp |
+| + out-of-fold memory, 256 slots | 71.11% | 77.57% | +6.56 pp |
+| the same at 64 slots | 71.11% | 77.32% | +6.31 pp |
+
+The first row's memory stopped at epoch 1; seeds 1-2 add 8 to 12 pp once trained.
+**Out-of-fold training, on score and place alone, is worth +4.70 pp on JRDB**, the most it is worth on any dataset (+1.26 on FROG, a tie on DROW): an in-fold memory learns to rescore candidates stage 2 has fitted, which are better than the ones it meets on test.
+
+**JRDB's false positives are the detector's, not the labels'.**
+Its false positives a frame are the highest of the datasets.
+Read against the rosbags' stitched panorama and Velodyne clouds, those on no one sit on structure edges and furniture, as the cutout's do; almost none sit on a person the 3D labels missed, since only 0.9% of JRDB's 2D boxes have no 3D label, and false positives land on labelled people's bearings at or below chance.
+One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked robot, which the cutout does not fire on.
+
+**The near range is the weak band on JRDB**, and it fails by over-reporting rather than by missing.
+Under 1.5 m, 7.4% of the seen people, the whole detector trails the cutout by 4.8 pp (75.44% against 80.26%) and stage 2 by 15.9; beyond it the whole detector leads by 6.3 pp.
+At 0-1 m the whole detector misses fewer people than the cutout (0.050 against 0.085 a frame) and reports 0.216 false positives against 0.019, 0.095 of them beside a person.
+Wider median windows and drawing near scans more often were screened at stage 2 and do not move the near band; a merge radius widening near the robot ties (JRDB 77.65% retrained against 77.32%, DROW 75.58% against 75.48%) and stays an off plug-in; circular padding, adopted for full circles, gains +2.8 / +11.8 pp under 1.5 m at stage 2.
+Read on every dataset in finer bands, the 0-1 m band trails the best band by 10-17 pp on FROG, DROW, JRDB and Sixth-Sense alike, and DROW's cutout trails there too, so **the near range is hard for every detector, not a limit of the full-scan architecture**; on DROW the whole detector beats the cutout in every band, by +21.4 pp under 1 m, where a person no longer fits one cutout.
+Beyond 3 m on JRDB the cutout misses mostly by proposing nothing (0.89 of its 1.78 misses a frame), where TAKHeLiPeD has a candidate and ranks it low (1.50 of 1.68).
+
+**Identity.**
+JRDB is the one dataset that labels identities.
+Passed through a gallery that hands a lost identity to a newcomer who appears soon after and near where it was lost ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 3.6), the memory's slots reach an IDF1 of 51.08 +- 1.49% against SORT's 50.84 +- 0.36% under its own val-chosen gallery: a tie on identity, with the memory ahead on detection, MOTA 42.83% against 34.69%.
+With both trackers galleried, what separates them is mostly what each one reports, not how it links it.
+
+### 6.5 Sixth-Sense
+
+Sixth-Sense is read with JRDB's recipe: stage 2 trained on the camera's crop, its weights wrapped circularly and read on the full circle, and the memory fed the full circle with its loss inside the camera's view.
+
+**Why the memory is fed the full circle.**
+Trained on the crop, as the other datasets' recipe would have it, the memory lost on the test's crop on every seed while gaining on val; with the frozen rows unscored its gain read -0.70 +- 6.20 pp inside the camera's view and +2.95 +- 6.54 on the circle.
+Two causes were measured without training.
+
+- *The frozen rows*: a scene that keeps its place relative to the robot looks to the memory like a still object kept in view, so its slots grow old and the memory lifts them; it made 57-78% of the test's person-like objects on old slots, and leaving those rows unscored took most of the loss away.
+- *The panning head*: on every other dataset a candidate's precision rises with its slot's age (DROW 3.3% to 13.3%, FROG 10.9% to 46.6%, JRDB 15.7% to 25.0%), and the memory's gain rests on people on old slots.
+  On the crop it is the reverse: a person stays in view a median 1-1.5 s and returns on a new slot, while a fixed object is found where its slot left it, so at 1-3 m the test's old-slot candidates are 16-18% people, against 46-50% over the full circle.
+
+Fed the full circle, the memory sees people keep their slots, and gains on eight readings of nine at under half the crop-trained memory's seed spread; the ninth, seed 0 inside the camera's view, reads -0.44 pp.
+A lever discounting slot age was not built, since it would cost every dataset where an old slot is evidence for a person.
+
+**The plug-ins are on here against their condition, and win.**
+Sixth-Sense's test room is in training (`lab`, the day before), as FROG's is, so the condition of [`ARCHITECTURE.md`](ARCHITECTURE.md) section 4.1 says the per-position norm, kernel 5 and the room should be off.
+The frozen FROG stage 2 was run end to end with everything else unchanged, one seed, before the memory was fed the full circle:
+
+| reading, seed 0 | JRDB's recipe | the frozen FROG stage 2 | difference |
+| --- | ---: | ---: | ---: |
+| stage 2, test crop | 38.44% | 41.37% | -2.93 |
+| stage 2, inside the camera's window / outside it | 42.79 / 63.32% | 42.77 / 60.15% | +0.02 / +3.17 |
+| **whole detector, full circle** | **67.94%** | 61.91% | **+6.03** |
+
+**Read part by part, the condition holds per view, not per recording**: on the crop, the view training saw, the frozen stage 2 leads by 2.9 pp, as on FROG; inside the camera's window the two tie to 0.02 pp; outside it lie 296 deg of rays the crop-trained network never had as input, and there the parts buy 3.2 pp.
+That reading is one seed's: an observation, not a rule.
+
+**The fixed splits** agree: `balanced` reads 75.71 +- 1.04% on the circle, inside the published split's spread, and its val reads stage 2 at 87.42%, as easy as the published val, so the 18-minute near-replay was a real flaw and not the cause of the test's gap.
+On both fixed splits the memory gains on every seed, where the crop-trained memory, at one seed, read 73.02% and 74.56% whole, and -1.01 pp under stage 2 on `geometry-balanced`.
+
+**The range paste is recommended for Sixth-Sense, and its test cannot show it.**
+The published test holds 162 of its 3,715 tracker-labelled people at 4-7 m, and stage 2 finds nobody past 4 m on the OptiTrack crop with or without the paste; `geometry-balanced`'s test holds 1,359 of 9,057 there, and with the paste stage 2 gains +1.01 pp, up in every range band, at one seed and inside the spread.
+
+**Against the third parties, this is the one row TAKHeLiPeD does not lead.**
+Each was trained here at one seed by its own recipe and read as the row is, on the full circle against OptiTrack with the frozen rows unscored: DR-SPAAM streaming 79.69%, DROW3 79.25%, LFE-Peaks 78.33%, against TAKHeLiPeD's 74.50 +- 4.11% and the authors' released model's 71.68%.
+**The gap lives outside the camera's window.**
+Cut on the same 6,934 frames, TAKHeLiPeD trails DR-SPAAM by 0.7 pp and LFE-Peaks by 2.7 inside the window, where the labels it trained on are, and by 6.2 and 4.0 outside it, where 86% of the test's people stand.
+All three learnt people from the window's labels alone; outside it each reads beams no label taught it about, and TAKHeLiPeD carries least of what it learnt there.
+The cut says where the gap lives, not why: a stage 2 trained the window way, as its memory and DR-SPAAM were, is the run that would separate the training regime from the model (section 11).
+
+### 6.6 What the datasets agree on
+
+- **The memory adds to every one**: 4.8 pp on FROG, 13.5 on DROW, 4.8 on JRDB and 5.1 on Sixth-Sense's circle on the published splits, and 5.8, 13.0, 7.4 and 4.6 on the fixed ones.
+- **The detector runs inside every sensor's scan period** on four CPU threads, at 12-52% of it at the 99th percentile.
+- **Where a fixed split moves a number, it is not the person result.** On DROW it is the walker class, and what moves it is range; on FROG it is the test's composition: 19.1% of `balanced`'s test frames hold nobody and can only cost precision, and on the freeze, read on identical frames, 2.44 of the 3.80 points `balanced` cost were that composition.
+- **Every band fails by ranking, not by grouping or reach.** Split by cause at each detector's own peak-F1 threshold, the same two causes lead under 1 m, between 1 and 3 m and beyond 3 m on all four datasets: a person with a candidate inside 0.5 m that scored below the threshold (63-94% of the misses past 1 m), and a confident detection on no one (56-99% of the false positives).
+  Displaced detections, duplicates and people with no candidate at all are each a few percent.
+  The exceptions are where the scan gives too little: under 1 m on DROW, where both detectors miss mostly by having no candidate, and beyond 3 m on Sixth-Sense (29% absent).
+  No range-specific mechanism is indicated, which is why range-specialised detectors are future work (section 11).
+
+---
+
+## 7. The published detectors, and how faithfully they are reproduced
+
+Every detector compared against falls into one of three provenance categories, and the category decides how a number from it reads: a published figure is the authors', a released network scored here is their weights through this project's pipeline, and a retrain is their network under a recipe run here.
+Every figure in [`COMPARISON.md`](COMPARISON.md) carries its category in its mark and footnote.
+Each reproduction was audited line by line against its official source, code where public and the paper otherwise; what each audit found is below.
+Released code is scored as released: a defect found in it is reported, not patched.
+
+### 7.1 DROW3 (Beyer, Hermans & Leibe, 2016; Beyer et al., *RA-L* 2018)
+
+**The cutout.** For each beam, a window of 48 neighbouring ranges, fixed in metres at the beam's own range (1.66 m wide, 1.0 m deep), is resampled and centred on the beam, and one shared 1-D CNN classifies each window independently, with no communication across beams; a vote head regresses the offset to the person's centre.
+With `T` scans, each scan's window is encoded separately, rotated into the current frame by odometry, and the features are **summed** before the heads, so every frame weighs the same.
+Its weaknesses are the ones this project's whole-scan design started from: no cross-beam context during feature extraction, a hand-set spatial extent, and a fixed temporal weighting.
+
+**Released weights.** The network is a direct port of the official notebook release and loads its checkpoint (`DROW3x`, `T = 5`, odometry rotation, trained on train and validation) strictly, so every layer shape matches; the definition is character for character the official `DROWNet3LF2p`.
+One preprocessing deviation stands: the official cutout downsamples with box-filter averaging and upsamples linearly, where this project's cutout resamples linearly in both directions, which changes the input slightly at close range, where windows downsample.
+Scored here on DROW's test, the released weights read 66.48% against the authors' 71.7%.
+
+**Retrained**, at `T = 1`, one seed each: 63.20% on DROW by DR-SPAAM's DROW recipe; 71.75% on FROG by the FROG authors' protocol (their section 5.2.3), 2.2 pp under their 73.9% and the closest of the retrains to its published figure; 71.71% on JRDB by DR-SPAAM's JRDB recipe, 11.2 pp under Jia et al.'s 82.9%; and 79.25% on Sixth-Sense, trained the way TAKHeLiPeD's memory is.
+
+**DROW's annotations are sparse, and it costs coverage, not label noise.**
+About 5% of DROW's recorded scans are annotated (17,665 of 341,147 training scans, matching the paper's 24k of 464k), at a regular one-in-five cadence in bursts.
+Loss is computed only at annotated frames, and the temporal window ending at one is real consecutive sensor data, as in the official loader, so unannotated frames never act as false negatives.
+The limitation is quantity: DROW's training split has 6.1 times fewer annotated frames than FROG's and 2.9 times fewer people per frame, about 17.8 times fewer person annotations in all.
+
+### 7.2 DR-SPAAM (Jia, Hermans & Leibe, *IROS* 2020)
+
+DR-SPAAM keeps the cutout and the per-beam CNN, and replaces the fixed temporal sum with an **auto-regressive spatial attention**: after the first two conv blocks each beam's features attend to the features of its neighbours (11 beams on DROW, 17 wrapping round the circle on JRDB) in a template carried from the last frame, and the template becomes an even blend of the current features and the attended ones.
+It is therefore a recurrent memory inside a 2D-LiDAR detector, per beam and spatial, spanning about 0.15 s (section 9.2).
+Its *streaming* form, one scan encoded a frame against the carried template, is the published algorithm; its windowed form re-encodes ten scans a frame, costs about five times as much and is reported only for speed.
+
+**The fidelity gap, root-caused and fixed.**
+DR-SPAAM's released weights first read **25.8%** on DROW through this pipeline, far below the 70.3% its authors report.
+Four explanations were tested directly: the cutout's sample count (correct), the construction arguments (matching the official config), the vote-clustering settings (the official ones gave 26.2%, no change), and the window depth (the official config uses ten scans, not five; fixed, no change).
+The cause, found by diffing the official `scans_to_cutout()` against this project's: DR-SPAAM's config uses a narrower, shallower cutout than DROW's (1.0 m wide and 0.5 m deep against 1.66 and 1.0), and the official code **divides** the centred window by its depth, a step this project's cutout lacked.
+For DROW's own weights, at a depth of 1.0, the division is a no-op, which is why DROW3 looked fine throughout; for DR-SPAAM's, at 0.5, every feature was halved, inside a depth tunnel twice too wide.
+With the division and DR-SPAAM's own cutout, the released weights read **69.08%** in streaming form, just under their paper's 70.3% and above DROW3's, the paper's ordering.
+
+**One training-only deviation**: this project's training pass detaches the template on every step but the last, where the official training code back-propagates through the whole chain.
+It does not affect inference with the released weights, and every DR-SPAAM retrain here carries it.
+
+**Retrained**, one seed each, by its own recipes: 67.40% on DROW (40 epochs, last weights, 1.7 pp under its released weights through the same pipeline; ten scans and the attention add 4.2 pp over DROW3's one-scan retrain); 70.91% on JRDB (ten scans, the wrapped 17-beam window, 20 epochs, last weights; 14.0 pp under Jia et al.'s 84.9%, section 6.4); and 79.69% on Sixth-Sense.
+On FROG its cell is the FROG authors' published 75.6% (`T = 5`), with the released network timed on FROG's scans.
+
+### 7.3 Li2Former (Yang et al., *IEEE TIM* 2024)
+
+Li2Former keeps the cutout and replaces DR-SPAAM's spatial attention with a **temporal Transformer** over each beam's `T` cutouts, plus, in training only, a batched spatial encoder that attends across the samples of a mini-batch (after BatchFormer, Hou, Yu & Tao, *CVPR* 2022).
+Its paper's DROW figure, **76.4%** person AP at 0.5 m (72.5% at 0.3 m), is the strongest published one on DROW.
+
+**Two classes, and only one is Li2Former.**
+`Li2FormerDetector` was written from the paper's prose before the authors' code was found; it has one temporal encoder layer and no cross-beam path, so it is **not** the published architecture, and nothing measured from it fills a Li2Former cell.
+`OfficialLi2FormerDetector` wraps the authors' own code, `ai-winter/Li2Former-v1` at commit `a19e134`, GPL-3.0 and so downloaded at install rather than vendored into this MIT repository.
+
+**What their released code contains.**
+It is a ROS deployment copy: no weights and no training recipe.
+Its `MODE` is the architecture, and only two of its four values are the paper's: `TEMPORAL`, the value in its only published config, runs the temporal encoder alone, where the paper's Omni-Dimension Aggregation is `SERIAL` or `PARALLEL`.
+Two shapes in its heads and losses matter more than anything in the backbone.
+
+- **A clamp.** The regression head ends in a ReLU, so both vote channels are non-negative, while their own coordinate transform produces a signed lateral offset and their own augmentation negates it on a coin flip; against a zero-mean symmetric target the best non-negative constant is 0, and the ReLU's dead zone has zero gradient.
+- **An escape basin in the adaptive focus mechanism**, which the paper credits with the difference between 76.4% and 74.8%.
+  It weights each positive beam's vote error `e` by a bell over the error itself, `w(e) = a * exp(ln(1/3) * (e/r - 1)^2)` with `a = 1.5` and `r = 0.525 m`, and averages `e * w(e)`.
+  That product peaks at `e = 1.34 r = 0.70 m` and **decreases monotonically for every larger error** (0.051 at 1.5 m, 7e-7 at 2.5 m), so past 0.70 m moving a vote *further* from its target lowers the loss.
+  The loss therefore has two zeros, every vote on target or every positive beam escaped, and the classification term cannot tell them apart.
+  The basin is crossed by the tail, not the mean, so the collapse is abrupt and late: watch the error, not the loss.
+
+Their decoder projects each beam's vote and suppresses greedily within 0.5 m, and their metric is a greedily matched `sklearn` AP; one inference pass scored all four ways, crossing their decoder and metric with this project's, prices the whole decode-and-score path at +0.1 pp at 0.5 m and +0.5 pp at 0.3 m.
+
+**What their paper settles** (checked against the published version):
+
+- the architecture: a 1-D convolutional backbone over cutouts, three cascaded ODA blocks each a temporal Transformer encoder, the batched spatial encoder in a training-only auxiliary stream, a learned mix of average and max pooling over time, and two-layer heads;
+- the recipe, which the repository lacks: Adam at batch 16 for 40 epochs, the rate decayed exponentially each iteration from 1e-4 to 1e-6, `T = 5`, the focus mechanism at alpha 1.5 and delta 0.33, the cutout of DROW and DR-SPAAM;
+- their DROW val AP is 55.3%, which they attribute to val holding more distant people, the val-test asymmetry section 3.2 measures;
+- **their JRDB is not this project's**: they synthesise 2D input from a 10 cm knee-height slice of the 3D cloud, and their JRDB baselines were scored on that input too, so their 81.4% cannot be set against any number read from JRDB's 2D lasers;
+- their baseline rows come from Jia et al. 2021's pseudo-label work, not from DROW3's and DR-SPAAM's own papers;
+- their speeds are GPU figures (28.6 FPS on an RTX 2060 laptop), and their stated limits are more parameters and a lower frame rate than CNN detectors, and trouble with fast pedestrians.
+
+**Why it has no number here.**
+Trained here on DROW at batch 1 for 12 epochs, the only setting that fit at the time, their network read **48.1%** at 0.5 m and 40.5% at 0.3 m, 28.3 and 32.0 points short of their figures; at batch 1 the batched spatial encoder has nothing to attend across, so the mechanism the paper adds never trained.
+Their own recipe was then probed on DROW: it fits this GPU only with its activations recomputed, took about 27 minutes a step, and ran the host out of committed memory at its second step, twice, the second time on a host doing nothing else; where it could run, training would take up to about 150 hours.
+A number from a port that misses its own DROW figure by 28 points would not be Li2Former's, so Li2Former is an honest skip on every row, its DROW and knee-slice JRDB figures quoted as published.
+
+### 7.4 LFE-Peaks and LFE-PPN (Amodeo et al., *Frontiers in Robotics and AI* 2025)
+
+The FROG authors' own detectors, and the closest prior work to this project's stage 2: a fully convolutional network over the **whole** scan, no cutout, reading one scan's ranges as `1 - r/10`, with no temporal input and no odometry.
+They differ in the head: LFE-Peaks finds peaks in a per-beam probability map and merges nearby centroids ("Centroids that are close together are interpreted as legs or part of legs, and merged together into final person detections using a NMS-like process", their section 5.2.4); LFE-PPN predicts, for each of 120 six-beam sectors, a score and an offset for each of 30 depth anchors, then suppresses greedily by distance.
+
+**Released weights.** The authors' ONNX exports are run as released through ONNX Runtime, so the network is exact; the decoding around it is this project's, and three things in it had to be recovered from the graph and the published figures.
+
+- **LFE-Peaks' merge step** was missing at first, so a person whose legs gave two peaks scored as two detections; it now merges, and its radius is chosen as LFE-PPN's is.
+- **LFE-PPN's anchors** are 30, endpoint-inclusive from 0.2 to 10 m (the graph's own output shape, not the 31 the paper's formula suggests), and both offset channels are normalised by their own anchor cell's extent, which the first decoder had wrong (raw metres 50.5% against 65.8-68.5%).
+- **Both merge at 0.30 m**, the radius that reproduces LFE-PPN's published AP at both association distances the benchmark reports; LFE-Peaks then reads 65.2% against its published 65.6% and LFE-PPN 69.5% against 69.2%.
+
+A residual mislocalisation in the LFE-PPN decoding, visible only at 0.3 m, remains open (section 11).
+An early evaluation bug computed LFE's recall against its own detections rather than against the annotations, inflating LFE-Peaks to 86.2%; it was found because a same-network, same-weights figure 21 points above the paper's is implausible, and LFE now goes through the same precision-recall code as every other detector.
+
+**The architecture, read out of the graph.**
+The paper's prose does not give LFE-Peaks' network, and its ONNX graph does: 29 convolutions and 53,258 parameters, a 1x1 lift of the scan to 32 channels beside a kernel-9 convolution, then five residual blocks of depthwise and pointwise convolutions, the later ones concatenating the beams' **maximum**, broadcast back, to their features before widening to 64 and then 128 channels, and a sigmoid head.
+A port built to that order reproduced the convolution inventory exactly, and stopped at blocks 4 and 5, whose dataflow reaches 128 channels through an `Expand` whose semantics did not fall out of the node list; guessing it would have produced a network that could not be called LFE's, so the port was dropped.
+
+**Retrained by its authors' own code**, as released, one seed each: 22.70% (PPN) and 17.91% (Peaks) on DROW, 5.45% and 43.70% on JRDB, and 42.54% and 78.33% on Sixth-Sense, where trained on the full circle with its loss in the window instead its Peaks head collapses to 35.88%, for a cause not found.
+Off FROG, LFE-PPN falls far below LFE-Peaks every time.
+Whether LFE's 65% on FROG is its architecture or its training is open: its published recipe never shuffles its training frames and early-stops on a validation loss over frames drawn from the recordings it trains on.
+
+### 7.5 Sixth-Sense's model (Arreghini et al.)
+
+The authors' released model is their paper's fully convolutional baseline: 32,360 parameters, a 43-ray receptive field with circular padding, over the 30 newest fused scans moved into the current pose.
+Their released code runs it and their scorer as released, and the same outputs are scored with this project's AP at 0.5 m.
+**Their AP is not this project's**, though both match at 0.5 m one to one: it integrates over a fixed grid of 28 thresholds, and each person is a set of rays every one of which enters the matching as its own target.
+The released labels mark each person on three rays, so their released scorer caps recall near a third: run on their own released model it reads 10.32% with recall stopping at 31%, where this project's AP on the decoded people reads 63.98%, and their published figures cannot be reproduced from the release.
+On Sixth-Sense's test, scored here, the released model reads 71.68%; their `train.py`, run here as released on the other datasets, reads 62.52% on FROG, 11.77% on DROW and 29.11% on JRDB.
+
+### 7.6 Classical baselines, and two detectors that are not comparable
+
+Three classical detectors recur as the weakest baselines in the papers compared against, and none is measured here.
+
+- **The ROS `leg_detector`** (Pantofaru, 2010) is the detector a ROS user would reach for, and the weakest baseline of DROW, Li2Former and FROG (20.2% on FROG in the FROG paper's Table 4).
+  It is not the rule-based counterpart it looks like: it classifies laser clusters by hand-made features (point count, width, linearity, circularity, boundary regularity) with a **trained random forest** shipped with the package, so a number for it here would be zero-shot transfer from its authors' data and sensor height beside in-domain numbers.
+  Obtaining one means replaying a dataset as `LaserScan` messages inside ROS 1, which is end-of-life and has no successor of it in the ROS 2 people stack.
+  It is cited, and revisited only alongside a ROS deployment of TAKHeLiPeD (section 11).
+- **Arras et al.'s segment classifier** (*ICRA* 2007): boosted hand-made geometric features on jump-distance segments.
+  No official training code was released, and DROW's own paper fell back on a third-party reimplementation.
+- **Leigh et al.'s joint leg tracker** (*ICRA* 2015): a Kalman tracker pairing leg clusters into people.
+  DROW's evaluation found it stops producing detections beyond about 7 m and needs per-dataset threshold retuning.
+
+**PeTra and ST-Block are left out of the comparison as not directly comparable.**
+
+- **PeTra** (Guerrero-Higueras et al., *Frontiers in Neurorobotics* 2019) projects a scan into a 256 x 256 occupancy grid at about 2 cm and segments legs with a U-Net, then pairs legs into people.
+  It outputs leg segmentations with no detection score, so it has no AP of its own; its FROG figure (50.1%) exists only through the FROG authors' adaptation, whose code and weights were not released.
+  Its own paper reports about 0.3 s a location estimate.
+- **ST-Block** (Arreghini et al., arXiv 2607.21309, 2026), factorised space-time convolutions over 30 scans with circular padding, released no code or weights.
+  Its published figures (66.4% on FROG, 3.36 ms on a robot's CPU; 51.4% on its own Sixth-Sense test) were measured on an unreleased test split under the per-ray AP above.
+  It is the closest design to this project's yet, and it is discussed as related work (section 9.1).
+
+---
+
+## 8. The shared pipeline's preprocessing
+
+TAKHeLiPeD reads one raw scan and needs none of this section; it describes what the shared pipeline does for the other detectors, and what the project's earlier networks read.
+
+**The raw scan** is a 1-D array of `N` ranges, `r_i` in metres, at fixed beam angles `phi_i = phi_min + i * dphi`, uniformly spaced.
+A missing return reads the sensor's maximum: 29.96-29.99 m on DROW, which is why DROW's `max_range_m` is 29.99 m and not 10.
+
+**Coordinates.**
+The earliest whole-scan designs read a three-channel `(r, x, y)` per beam, `x = -r sin(phi)` sideways and `y = r cos(phi)` forward: `r` gives the scale signal a fixed kernel cannot otherwise infer, since a person at 2 m spans about 12 beams and at 8 m about 3, and `(x, y)` lets a kernel see a constant-diameter body directly.
+The whole-scan line of section 5.1 then dropped the Cartesian channels and read raw range only, by its own constraint; TAKHeLiPeD's stage 1 restores beam-local geometry as features in each beam's own frame, free of the robot's pose ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
+
+**Odometry alignment.**
+When `T` consecutive scans are stacked, the robot moves between them.
+The cutout detectors correct only the rotation, as DROW does: the accumulated rotation from each past scan to the current one shifts its beam angles, and the scan is resampled onto the current beam grid; translation is ignored over a window of a fraction of a second.
+FROG's authors publish each recording's odometry at about 10 Hz, interpolated here to every scan, and DROW and JRDB carry their wheels' odometry; an odometry estimated from the scans by ICP is the fallback for a recording without one ([`../memory/data-model.md`](../memory/data-model.md)), and a missing file raises rather than reading as a robot standing still.
+TAKHeLiPeD's memory uses the full pose, rotation and translation, to keep its slots in room coordinates.
+
+**Cutout extraction**, for DROW3, DR-SPAAM and Li2Former only: for each beam, a window of `S` samples (48 for DROW3, 56 for DR-SPAAM, 64 for Li2Former) at a fixed metric width around the beam's own range, its ranges centred on that range, clipped to a depth tunnel and divided by the tunnel's depth.
+Each detector's own width, depth and sample count are taken from its own config, which is where DR-SPAAM's fidelity gap came from (section 7.2).
+
+---
+
+## 9. Related work
+
+Venues below were checked against abstracts, proceedings pages or code, and the papers marked *read* were read in full.
+
+### 9.1 Person detection in 2D range data
+
+**The cutout family**, detailed in section 7: DROW (Beyer, Hermans & Leibe, *ICRA* 2016, arXiv 1603.02636; Beyer et al., *RA-L* 2018, arXiv 1804.02463), DR-SPAAM (Jia, Hermans & Leibe, *IROS* 2020, arXiv 2004.14079) and Li2Former (Yang et al., *IEEE TIM* 2024, doi 10.1109/TIM.2024.3420353).
+All three cut a fixed polar window per beam and process it with a per-beam CNN, with no (DROW) or only local (DR-SPAAM) communication across beams during feature extraction, and handle time by a fixed sum (DROW), an auto-regressive template (DR-SPAAM) or a temporal Transformer (Li2Former).
+
+**Whole-scan detectors.**
+Giving the network the whole scan is not new, and three works do it.
+
+- **LFE-Peaks and LFE-PPN** (Amodeo et al., *Frontiers in Robotics and AI* 2025, arXiv 2306.08531) apply a fully convolutional network to the raw scan, one scan at a time (section 7.4).
+  They are the closest prior work to stage 2; TAKHeLiPeD's stage 2 differs in its network, a ConvNeXt U-Net with a DROW vote head, and its pose-invariant beam features, and the whole detector in carrying an object memory across scans.
+- **PeTra** (Guerrero-Higueras et al., *Frontiers in Neurorobotics* 2019, doi 10.3389/fnbot.2018.00085) rasterises the scan into an occupancy grid and segments legs with a U-Net, then pairs legs and tracks them; its title is a tracking paper (section 7.6).
+- **Arreghini et al.** (IDSIA; *read*): Sixth-Sense (*ARSO* 2026), self-supervised spatial awareness of people from a planar LiDAR, whose released dataset and model this project evaluates (sections 3.4 and 7.5); and *Factorized spatio-temporal convolutions for human pose estimation from planar lidar* (arXiv 2607.21309, July 2026), ST-Block, **the closest design to this project's yet**: a whole-scan network of about 40k parameters, circular 1-D convolutions over a 360 deg scan, and causal temporal convolutions over 3 s of scans moved into the current pose by odometry, trained by cross-modal self-supervision on its authors' own data.
+  It reads 66.4% on FROG in 3.36 ms on a robot's CPU, so a 3 s window lands at LFE's level, which agrees with this project's finding that a window is not the lever (section 2).
+  Its two ideas this project had not used are circular convolutions on a full circle, now a plug-in for JRDB and Sixth-Sense, and a motion-compensated history fed to the detector, which stage 2's coarse temporal convolution tried and the ablation removed.
+
+**Knee height, and the classical line.**
+
+- **Taipalus & Ahtiainen**, *Human detection and tracking with knee-high mobile 2D LIDAR* (*IEEE ROBIO* 2011; *read*): the earliest knee-height 2D-LiDAR person detection on a mobile robot found, and the sensor placement TAKHeLiPeD's name commits to.
+  Hand-set leg heuristics on clusters, legs paired within 0.5 m, and a per-candidate *human existence probability* updated each scan, raised when the candidate has moved more than 1, 3 and 10 m, so motion is part of the evidence.
+  Its stated "real drawback of LIDAR-only detection" is that stationary people look like the background, and its fix is an aggressive decay of belief on stationary candidates: the failure stage 3 addresses by learning rather than by a hand-set decay.
+- **Weinrich, Wengefeld, Schroeter & Gross**, people and their walking aids in 2D laser data from distance-invariant features (*IEEE RO-MAN* 2014; *read*): walking-aid classification before DROW, from features extracted over a baseline of fixed metric width, prior art for a metric rather than angular receptive field.
+  It also measures that sensor height changes the data: clearly separated legs fall from 59% of persons at 23 cm to 35% at 40 cm, so a detector trained at one height should not be assumed to transfer to another.
+  Its code is Gandalf (TU Ilmenau), which outputs positions with no class and no score.
+- **Mozos, Kurazume & Hasegawa** (*International Journal of Social Robotics* 2010): lasers at three heights, the multi-height alternative to one knee-height plane.
+- **Arras et al.** (*ICRA* 2007), **Leigh et al.** (*ICRA* 2015) and the ROS **`leg_detector`**: the classical baselines of section 7.6.
+
+**Training without manual labels.**
+Jia, Steinweg, Hermans & Leibe (*ICRA* 2021, arXiv 2012.08890; *read*) train 2D-LiDAR detectors on pseudo-labels from an RGB person detector through a calibrated camera, close to manual-label performance; their Table II is the source of the JRDB figures this project quotes (DROW3 82.9%, DR-SPAAM 84.9%), and their protocol is the one this project's JRDB row follows.
+Aguirre & García-Silvente did the same transfer from images earlier (*IJCIS* 2019) and paired it with a Kalman tracker (*Neural Computing and Applications* 2023), and Sixth-Sense labels its training data with a body tracker.
+
+**2D against 3D.**
+Jia, Hermans & Leibe, *2D vs. 3D LiDAR-based person detection on mobile robots* (*IROS* 2022, arXiv 2106.11239), set DR-SPAAM against CenterPoint on JRDB: 3D wins overall, but on the people the 2D laser actually sees the two are about equal, and 2D is faster.
+In 3D LiDAR, whole-scan convolutions over a range image are the standard (Sun et al., *RSN*, *CVPR* 2021), useful context and not a comparison for a 2D, person-only, robot-scale setting.
+A temporal convolutional network over already-extracted 2D-LiDAR trajectories classifies activities (Luo, Poslad & Bodanese, *IEEE IoT Journal* 2020), and a static 2D LiDAR near the floor classifies activities and falls (Bouazizi, Ye & Ohtsuki, *IEEE IoT Journal* 2022): other tasks on the same sensor.
+
+### 9.2 Memory inside a detector
+
+**A recurrent memory inside a 2D-LiDAR person detector already exists: DR-SPAAM's template**, which keeps backbone features and updates them recurrently as each scan arrives (section 7.2).
+That memory is per beam and spatial, not keyed to objects, and spans about 0.15 s.
+**Deep Tracking** (Ondruska & Posner, *AAAI* 2016) and **Deep Tracking on the Move** (Dequaire et al., *IJRR* 2018) carry a learned recurrent memory over raw 2D laser scans for seconds, through occlusion, from a moving platform, keyed by grid cell rather than by object: the addressing section 5.2 shows failing when it is built by hand.
 
 **Object-level memory fused into detection is prior art in other modalities.**
 
-- **MAD, Agro et al., CVPR 2025 (Waabi).** A transformer fuses detector proposals with proposals from a **memory bank of past
-  beliefs**, storing explicit trajectory forecasts so an object's pose can be queried at any timestamp. On Waymo Open and
-  Argoverse 2 it adds +2.5 to +7.6 AP over the detectors it wraps. Its motivation is word for word ours: detectors see only a
-  0.1-0.3 s window, and memory fills what occlusion and a narrow field of view remove. Differences: 3D automotive LiDAR and
-  camera, a forecast-carrying memory bank, and no embedded-cost constraint.
-- **Tokmakov et al., ICCV 2021, "Learning to Track with Object Permanence".** CenterTrack plus a spatio-temporal **ConvGRU**
-  memory over the whole history, trained end to end for detection and tracking, explicitly to localise fully occluded objects.
-  Video RGB, scene-level recurrent state rather than per-object slots.
-
-**Detector plus tracker on 2D LiDAR, including on an embedded platform, also exists, and its components are named.**
-"Autonomous Navigation in Dynamic Human Environments with an Embedded 2D LiDAR-based Person Tracker" (arXiv 2412.15000, 2024)
-runs **DR-SPAAM, not retrained**, followed by **Norfair** (SORT generalised to several points per detection), developed against
-JRDB and evaluated on three own recordings against motion capture: **MOTA 85.45%**, MOTP under 0.2 m, at **20 Hz on a Jetson
-Xavier NX**. It is strictly **tracking-by-detection**: the detector runs, the tracker associates, and the paper describes **no
-feedback from tracker to detector**. DR-SPAAM's own release has likewise been paired with SORT and trajectory prediction in
-deployments.
-
-**That modularity is the gap this project occupies, and it is measurable.** A tracker that reports each detection with the detector's own
-score can remove a false positive but never lift a person above the threshold. On FROG, **99.1% of the people TAKHeLiPeD's
-memory "loses" at a shared threshold were pushed under it by rescoring while a live slot sat on them**
-(`../memory/slot-design-evidence.md`), and rescoring before the threshold beats SORT on *identical* candidates at every setting.
-SORT cannot reach those people by construction -- not for want of seeing them (this repository's replay feeds it every candidate down to 0.01), but because it only filters.
-**The tracking literature does have a way to lift them:** CBMOT's score refinement raises a detection's score from its track's confidence (Benbarka et al., IROS 2021), and ByteTrack's second association pass is built for low-score detections (Zhang et al., ECCV 2022).
-**Re-measured 2026-10-09 on the then-adopted stage-2 recipe:** the tuned tracker lifts the candidates from 82.19% to 83.51% and the memory to 85.87%, +2.36 over the tracker at every seed, though at one matched false-positive rate the two now find the same people. **That stage 2 has since been superseded by the freeze and this comparison has not been repeated on the new candidates**: the memory's own gain over them is +3.49 pp (86.29% over 82.80%), but the tracker's is unmeasured, so the +2.36 margin belongs to the 2026-10-09 measurement and not to the frozen model. **Measured 2026-10-03 (§7.4.5), old recipe:** ByteTrack with CBMOT's track confidence, tuned on val, lifts the same candidates from 77.66% to 80.96% AP -- about half of what the memory adds -- and the proposed memory is **+2.90 pp above it**, every seed's block-bootstrap interval above zero.
-**JRDB** ships image-plane (2D) and point-cloud (3D) person *tracking* benchmarks beside its detection ones, but none on its 2D laser (§7.4.1). The older
-laser-based people-tracking literature (Arras, Luber, Linder and the SPENCER work; Leigh et al., ICRA 2015) is substantial.
-So a reviewer will not accept "nobody combines a learned 2D-LiDAR detector with tracking" -- they do, modularly, and on embedded
-hardware.
-
-**What is left, and it is worth stating precisely.** For knee-height 2D LiDAR person detection, TAKHeLiPeD contributes an
-**object-keyed memory inside the detector that acts before the threshold**, at **constant per-frame cost** (4.3-4.6 ms, flat from
-64 to 720 slots), exploiting a **measured ~10 s horizon** (`../memory/slot-design-evidence.md` E1) rather than DR-SPAAM's ~0.15 s
-template or MAD's forecast bank. Three further findings sharpen it, all from the slot study (2026-09-29/30).
-
-**The learned per-slot state is the mechanism, not decoration.** Removing it and rescoring from the bookkeeping alone -- value,
-age, time since match, displacement, hit rate -- costs, at two seeds, 1.40 pp of AP, 1.30 pp at 0.3 m, **1.60 pp of recall at
-matched false positives (1.9x its bar)** and **13.80 pp of coasting precision (1.7x its bar)**. Three of the four clear their
-three-sigma bars; **AP, at 1.40 against a 1.45 bar, does not**, so the claim is carried by recall and coasting rather than by
-AP. It is still the only ablation of this design that has ever cost anything. Before it, "the state is learned rather than hand-coded" was the weakest of the claims separating this work from
-tracking-by-detection; it is now the strongest, and the coasting collapse says why -- with no current measurement, only carried
-state separates a genuinely occluded person from a stale slot.
-
-**The attention usually assumed necessary for a slot memory is not needed.** Rule-based association plus a linear-time per-slot
-recurrence ties the full model on every metric at three seeds, with 43% fewer parameters and 18% less time per frame.
-
-**The feedback path does not work here, and the measurement says why.** Rendering the slots back into stage 2 contributes
-+0.0012 / -0.0022 / +0.02 pp across three configurations, including a ground-truth prior with the rescoring head removed so
-nothing could compete with it. The cause is capacity, measured rather than argued: the prior carries **0.012-0.045% of that
-layer's input magnitude** -- 2 channels against 256, non-zero in 2% of sectors, at the most downsampled layer. The ceiling is
-small in any case: only **1.91% of annotated people** are missed with *no* candidate for rescoring to raise while a live slot
-holds them, and every one of those is already coasting. **So the paper claims rescoring before the threshold, not feedback**,
-and reports the feedback result as a measured negative with its ceiling stated.
-The accurate name for the mechanism, from the tracking literature, is a **learned, causal, object-keyed track-before-detect over a detector's sub-threshold candidates** (§7.4.1); "acts before the threshold" alone is track-before-detect's defining idea, not a new one.
-
-**What the write-up must therefore do:** cite 2412.15000 and JRDB's tracking benchmark rather than claiming the combination is
-untried; position against MAD and Tokmakov as memory-augmented detection in other modalities; and keep the comparison against a
-*properly tuned* detector-plus-tracker baseline, which is the SORT sweep this project already ran on its own candidates.
-SORT is not the strongest such baseline: the one a tracking reviewer will ask for is ByteTrack, with CBMOT's score refinement, on the same candidates including the sub-threshold ones -- now run, and the comparison to quote (§7.4.5).
-
-## 4. Preprocessing
-
-### 4.1 Raw sensor data
-
-Each scan is a 1D array of `N` range measurements:
-
-```
-scan = [r_0, r_1, …, r_{N-1}]    r_i ∈ [r_min, r_max] metres
-```
-
-The beam angles are fixed and sensor-specific:
-
-```
-φ_i = φ_min + i · Δφ             (uniformly spaced, e.g. Δφ = 0.5° = 0.00873 rad)
-```
-
-### 4.2 Coordinate representation: the `(r, x, y)` triplet, and why it was dropped
-
-For each beam `i` in each aligned scan:
-
-```python
-x_i = -r_i * sin(φ_i)    # lateral  (DROW frame: x = sideways)
-y_i =  r_i * cos(φ_i)    # forward  (DROW frame: y = forward)
-```
-
-giving a 3-channel per-beam input `(r_i, x_i, y_i)`. This was the representation used by this project's own early full-scan designs (and, implicitly, by the cutout approach's post-hoc vote geometry):
-
-- **`r` (polar range)** tells the network how far away a beam endpoint is, which a fixed-kernel CNN cannot otherwise infer — a person at 2 m spans ~12 beams, at 8 m only ~3.
-- **`(x, y)` (Cartesian)** lets a 1D conv kernel detect a person's roughly constant-diameter body (~0.5–0.8 m) as a dense point cluster directly, without learning trigonometry from `r` and beam index.
-- **Not `(x, y)` alone**: loses the explicit distance/scale signal.
-- **Not first differences `(Δr, Δx, Δy)`**: a 1D CNN with kernel `[-1, +1]` can compute these internally; providing them as input is redundant.
-- **Redundancy**: `x² + y² = r²`, so the three channels are not independent — this creates a null space in the first conv layer's weights but does not prevent learning.
-
-**Current default (Section 5 architectures): raw range only, no Cartesian channels.** `drow_utils.raw_scan(scans_hist)` returns `(T, N_beams, 1)` — just the range value per beam per timestep, no transformation at all. The `(r, x, y)` representation and its supporting function `aligned_scan_xyz()` have been removed; nothing in the currently active architectures calls it anymore. This is deliberate — see constraint 2 in Section 2.
-
-### 4.3 Odometry alignment
-
-When stacking `T` consecutive scans, the robot moves between frames. Only the **rotation component** of odometry (Δθ) is corrected for — translation is negligible over T=5 frames at typical indoor robot speeds:
-
-1. Compute the accumulated rotation `Δθ_k` from odometry between `t−k` and `t`.
-2. Shift each beam's angle: `φ'_i = φ_i + Δθ_k`.
-3. Re-sample onto the original beam grid via nearest-neighbour: `r'_j = r_i` where `i = round((φ'_j − φ_min) / Δφ)`.
-
-`--align-scans` (default: **on**) applies this rotation correction to the raw-scan representation via `aligned_raw_scan()` in `drow_utils.py`, shifting all T frames simultaneously via vectorised NumPy indexing with linear interpolation. When odom data is absent (FROG without an `_odom.npz` file), the shifts are zero and the output is identical to the unaligned baseline. Pass `--no-align-scans` to reproduce the unaligned variant as an ablation — this was the original design (no odometry dependency at inference time, simpler rotating buffer), and whether alignment actually helps accuracy is deliberately left as an open empirical question for Section 8 rather than assumed.
-
-### 4.4 Cutout extraction (DROW / DR-SPAAM / Li2Former only)
-
-The cutout approach replaces the full-scan input with a fixed-width polar window extracted around each beam:
-
-```
-cutout[i] = [r_{i-24}, r_{i-23}, …, r_i, …, r_{i+23}]   ← raw range values only (width 48 for DROW)
-```
-
-This discards all cross-beam information beyond the window, uses raw `r` values only, and hardcodes the spatial context window. It is kept for compatibility with the cutout-based baselines' training pipeline and inference API; the full-scan architectures in Section 5 do not use it.
-
----
-
-## 5. The Proposed Architecture: TAKHeLiPeD
-
-**T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), named 2026-09-23. Frozen
-2026-10-18, after every architectural alternative this project could test had been tested; what each one cost is in
-[`../memory/detector-architectures.md`](../memory/detector-architectures.md) and the measurements behind them in
-[`../memory/slot-design-evidence.md`](../memory/slot-design-evidence.md). **Mechanism only here** -- results live in
-[`../memory/performance-log.md`](../memory/performance-log.md), history in [`../CHANGELOG.md`](../CHANGELOG.md).
-
-### 5.0 What it is, and why it does not fit the pipeline the rest of this document describes
-
-Every detector in Section 3 is a function of `T` consecutive scans: stack a window, predict, discard the window. The
-standard way to add persistence on top is a tracker -- detect per frame, associate across frames, smooth. TAKHeLiPeD does
-neither. **It takes one scan per call and carries an explicit object memory as state**, so what persists is not a smoothed
-track but a set of slots the network reads and writes, and there is no post-hoc association stage at all.
-
-That makes it the standing exception to this project's own shared-pipeline structure, and it is a deliberate one. The
-argument is in Section 7.4 and rests on one measurement: a frozen detector plus a *tuned published tracker* --
-ByteTrack with CBMOT confidence, swept on validation -- gains **+1.33 pp** over its own candidates, while the memory gains
-**+3.49 pp**, a margin of **+2.16 pp** with every seed's bootstrap interval above zero (the frozen stage 2's three seeds,
-re-run 2026-10-31). If a tracker could do this, the memory would not be worth its parameters.
-
-The final memory (2026-12-03), trained on out-of-fold candidates, gains **+4.77 pp** over the same three stage-2
-checkpoints (87.56% over 82.79%); the trackers were not replayed against it, so the matched margin is still the
-freeze's.
-
-**Three stages, one of which is not learned:**
-
-| stage | reads | writes | learned? |
-| --- | --- | --- | --- |
-| 1, features | one raw scan | 10 pose-invariant per-beam channels | no |
-| 2, calibration network | those channels | a person logit and a centre vote per beam | yes |
-| 3, object memory | the decoded candidates and the robot's pose | rescored candidates, and the slots carried to the next call | yes, except the bookkeeping |
-
-### 5.1 Stage 1 -- per-beam features, and the one thing they deliberately do not do
-
-Ten channels per beam: the range, the range minus a local median over an 11-degree window, and each neighbour's endpoint
-in the beam's own frame relative to the beam's endpoint (`beam_features`). All pose-invariant, so a turning robot does not
-change them.
-
-**`sanitize_ranges` is the whole of this project's dataset-specific preprocessing, and it is one rule**: anything that
-means "nothing within `max_range_m`" -- non-finite, non-positive, or at or past the limit -- becomes `max_range_m` itself.
-FROG writes a missing return as `+inf` or 61.0 m, DROW as 29.96 m; both arrive as 10.0 m and no loader needs to know which
-dataset it is reading. That was the owner's constraint, not an implementation convenience: **the model should be feedable
-with raw data**, with noise handled inside the model rather than in a per-dataset cleaning step.
-
-### 5.2 Stage 2 -- a single-scan ConvNeXt U-Net
-
-A 1-D U-Net over the beam axis, built from ConvNeXt blocks, with widths (32, 64, 128) at `N`, `N/2` and `N/4` beams and a
-bottleneck over `N/8` sectors; a 3-tap convolution across bottleneck sectors; a DROW-style head giving each beam a
-person logit -- or one score per annotated class, where the dataset has more than one -- and a 2-D vote toward
-the person's centre. 960,323 parameters.
-**It reads one scan. It has no state and no pose**, which is what makes the temporal claim in Section 7.4 attributable to
-stage 3 rather than shared between them.
-
-| component | borrowed from | how faithfully |
-| --- | --- | --- |
-| ConvNeXt block: depthwise `k=7`, norm, 1x1 widen by 4, GELU, 1x1 narrow, residual | Liu et al., *A ConvNet for the 2020s*, CVPR 2022 | **Faithful in 1-D except for the norm.** The block order, the inverted bottleneck and the expansion ratio are as published, with `Conv1d` over beams in place of `Conv2d` over pixels. The norm is **not** ConvNeXt's: its LayerNorm standardises each position over its channels, where `GroupNorm(1, C)` on a `[B, C, N]` tensor standardises over the channels *and every beam of the scan*, so every block rescales each beam by the whole scene's statistics and the receptive field is the whole scan whatever the kernels (corrected 2026-11-10; an earlier version of this table called the two the same). It is PoolFormer's *Modified Layer Normalization* (Yu et al., CVPR 2022). `--norm position` builds the published one. The deviation, where it came from and what it measures: [`STAGE2_NORMALISATION.md`](STAGE2_NORMALISATION.md). |
-| Encoder-decoder with skip connections at each scale | Ronneberger, Fischer, Brox, *U-Net*, MICCAI 2015 | **Faithful in structure**, with strided convolutions for downsampling rather than max-pooling and `interpolate` + concatenate on the way up. |
-| Per-beam classification plus a 2-D vote to the person's centre | Beyer et al., *DROW*, RA-L 2018 / *Deep Person Detection in 2D Range Data*, IROS 2018 | **The head is DROW's**, and so is the voting formulation -- this is the one piece of the proposed detector that is deliberately not novel, because it is what makes the comparison against DROW3 and DR-SPAAM an architecture comparison rather than a head comparison. What differs is what feeds it: a whole scan rather than a per-beam cutout. |
-| ~~Whole-scan global max concatenated to every bottleneck sector~~ -- **removed 2026-10-25** | -- | **Measured and dropped**. It was the one component here with no source claimed and the one a cutout detector cannot have at all, so it was the natural candidate for "what does seeing the whole scan buy?" The answer is nothing measurable: **82.24% against the three control seeds' 82.19%**, and the whole detector on its candidates scores 86.20% against 86.40%, inside the 1.32 pp bar, for 16,384 parameters. The full-scan input still matters -- a fixed-beam kernel over a whole scan beats a resampled cutout by 1.42 pp -- but *explicit* whole-scan context does not. `--aggregator` still builds it, because older checkpoints load with it. |
-| Weight averaging over a validation-chosen window of periodic checkpoints | Izmailov et al., *Averaging Weights Leads to Wider Optima and Better Generalization*, UAI 2018 (SWA) | **Faithful in spirit, simplified in practice.** SWA's cyclical learning-rate schedule is not used; the average is taken over consecutive periodic checkpoints from a single plateau-scheduled trajectory, and the window is chosen on validation. It gained in 15 of 18 stage-2 runs, +0.66 pp mean. |
-
-**The head is a swappable component, and the dataset chooses it.** Until 2026-11-07 the head could emit one
-thing: a person logit. `DatasetSpec` had meanwhile recorded three classes for DROW and printed all three in
-every parameter table, so a dataset whose labels this architecture could not express was a limit on the
-adaptivity claim -- and DROW is that dataset, with **56.4% of its annotated test objects** wheelchairs or
-walkers, trained as background. The head now takes its structure from the dataset the way the stem and the
-encoder already took their parameters:
-
-| head | class columns | what the forward pass returns |
-| --- | --- | --- |
-| `binary` (the default; FROG and JRDB) | 1 | a person logit `[B, N]` and a vote `[B, N, 2]` |
-| `multiclass`, `softmax` (DROW) | 1 + classes, background first | class logits `[B, N, 1 + C]` and the same vote |
-| `multiclass`, `sigmoid` | classes, no background column | class logits `[B, N, C]` and the same vote |
-
-Three properties make this a generalisation rather than a second architecture. **The vote regression is
-shared**, which is DROW3's and DR-SPAAM's own split (`conv_cls (n_cls)` beside `conv_reg (2)`): two classes on
-one beam regress to the same centre and differ only in score, so localisation is unaffected by how many classes
-exist. **A one-class `sigmoid` head is numerically identical to `binary`** -- the same counts, the same
-`pos_weight`, the same reduction -- so a binary checkpoint folds into it with the extra columns silent and
-computes exactly what it computed before; a `softmax` head adds a background column and a denominator, so the
-same fold is refused rather than padded. And **the soft person target survives**: the adopted recipe's metric
-Gaussian softens the person column and leaves the other classes their published hard 1, which is what keeps a
-multi-class arm one variable away from the chain it is compared with.
-
-**The object memory stays class-agnostic**, on the owner's call (2026-11-06), and the reason is that
-persistence is a property of an object rather than of its label. Until 2026-11-25 each candidate reached the memory
-with a pool of **stage 2's own decoder features**, which under a multi-class head carry the class signal; the final
-memory reads score and place only (Section 5.3), and on DROW it is fed the person candidates and rescores persons. An
-*inclusive* memory that reads every class's candidates with their class beside score and place was measured and is
-off by default: it lifts wheelchairs and walkers and costs persons 2.9 pp (`ARCHITECTURE.md` section 4.1). What a
-class-agnostic memory cannot do is temporally smooth a *label*: two objects at one place share one persistence score and the class is decided by the head on
-the current frame alone, so a label flickering between wheelchair and pedestrian stays flickering. That is
-invisible to `wp-AUC`, which scores one class at a time, and would show up only in a label-stability or
-confusion measure. Per-class slot state is the fix if it ever matters.
-
-**A fixed-beam first layer, on measured grounds.** The obvious objection is that a person subtends 42 beams at 2 m and 9 at
-9 m, so a fixed `k=7` kernel is scale-wrong nearly everywhere -- which is exactly what DROW's range-adaptive cutout fixes,
-and what Tier 0's 1-NN probe priced at **+2.5 pp**, concentrated at long range. Giving stage 2 that adaptive read was built
-and measured: it scored **1.42 pp worse**. The probe measured what a *capacity-free* classifier gains
-from scale normalisation; a trained network of a million parameters evidently learns it, and paying a resample to hand it
-over costs. **The honest statement is that the fixed window is not a simplification we are defending but a result.**
-
-**Parts switched on by the data, not by default.**
-The architecture above is FROG's, and every part below is off unless a measured property of a dataset calls for it.
-When each is on, and the evidence for it, is `ARCHITECTURE.md` section 4.1; this table is the mechanism and its source.
-
-| part | mechanism | borrowed from |
-| --- | --- | --- |
-| per-position normalisation | each block normalises every beam over its own channels, ConvNeXt's LayerNorm, in place of the scan-wide `GroupNorm(1, C)` | Liu et al., CVPR 2022, as published |
-| depthwise kernel 5 | the blocks' kernel shrinks from 7 to 5 beams, which sets the receptive field once the norm no longer spans the scan | -- |
-| synthetic room | a training scan, with probability 0.5, reads at each beam the nearer of its own return and a random rectangle about the sensor, every side pushed behind every label | no source claimed |
-| background transplant | the same, with the wall a real annotated training scan holding nobody, laid under the scan by `min` | no source claimed; the inverse of copy-paste augmentation (Ghiasi et al., CVPR 2021), which pastes objects into scenes |
-| beam roll | half the training scans yawed by up to 30 deg, labels with them | standard rotation augmentation |
-| densified bursts | the scans between two annotated ones labelled by interpolating the labels at both ends, where they pair one to one | no source claimed |
-| circular padding | every padded convolution, and stage 1's neighbours, wrap from the last beam to the first on a full-circle scan | Arreghini et al., 2026, circular convolutions |
-| training floor | stage 3 trains at least 45 epochs before early stopping may stop it, where val is one or a few recordings | -- |
-
-### 5.3 Stage 3 -- an object memory of slots, in room coordinates
-
-64 slots (256 until 2026-11-25; the two tie). Each carries a world position and velocity, where it started, its age, the time since it last matched, a recent
-match rate, an accumulated **value**, and a learned state vector. Per call: the robot's pose puts the candidates into room
-coordinates, rule-based bookkeeping decides which slot each candidate belongs to and which slots live or die, a
-minGRU updates each surviving slot's state, and a rescoring head adjusts every candidate's score
-using the slot matched to it. 43,714 parameters at a 64-wide state; the slots are state, not parameters.
-
-**It learns from candidates its stage 2 did not fit.** Stage 2 fits its training recordings much harder than it fits
-recordings it never saw, so a memory trained on stage 2's training candidates learns to rescore detections better than
-the ones it will meet. Each training recording's candidates therefore come from one of two **fold** networks, each a
-stage 2 trained without that recording, while test reads the full stage 2. This is out-of-fold prediction as used to
-train the second level of a stacked model (Wolpert, *Stacked generalization*, Neural Networks 1992), applied to a
-recurrent rescorer rather than a combiner. It has one consequence for the input: a fold network's decoder features are
-not the full network's, so the memory reads each candidate's **score and place only**, and nothing of stage 2's
-features. The folds split by recording on FROG, by calendar day on DROW and by index on JRDB.
-
-**`dt` reaches the bookkeeping, not the state update.** The recurrence was a `dt`-aware selective cell until
-2026-10-23 and is now minGRU, which takes a *step*. Elapsed seconds still drive the rule-based half -- slot
-positions, velocities, ages, time since match, and the value fade -- so the design is still rate-aware; what it no
-longer claims is a *learned* function of elapsed time. Section 5.3's table says why, and `TODO.md` steps 1-2 (DROW at
-12.5 Hz against FROG's 40.01) are where the distinction can finally be measured.
-
-**The bookkeeping is not learned, and that is the design.** Spawning, matching, eviction and retirement run under
-`no_grad` as explicit rules, because they are discrete decisions with no gradient to give. Only the slot state, the
-recurrence and the rescoring head are trained. An earlier sweep tested whether a learned association would do better and found
-**96.9-97.0%** of annotated people already had a matching slot at every rule setting -- there was nothing left to recover.
-
-| component | borrowed from | how faithfully |
-| --- | --- | --- |
-| A fixed set of slots, each a vector, competing to explain the current observations | Locatello et al., *Object-Centric Learning with Slot Attention*, NeurIPS 2020 | **The abstraction, not the mechanism.** Slot Attention assigns observations to slots by iterated competitive soft attention within a frame; here assignment is a hand-coded one-to-one match in metric space across frames, and the slots persist between calls rather than being re-initialised per input. The debt is the idea that a scene is a set of addressable object states, not the attention routine. **The attention routine was implemented and not scored**: the published update trained 19 epochs and then hit a non-finite-gradient guard whose cause was never found, and it was abandoned rather than debugged because it was tracking behind its own control. So this row's claim stands as written -- the debt is the abstraction -- and the honest footnote is that the mechanism was attempted here and has **no measurement**, not that it was tested and lost. |
-| Per-slot recurrence: **minGRU** | Feng et al., *Were RNNs All We Needed?*, arXiv 2024 | **Faithful.** The minimal GRU: one input-dependent forget gate, no reset gate, no dependence of the gate on the previous state. It is used as published, per slot, with the slot's own statistics concatenated to its input. **Adopted 2026-10-23 over the bespoke alternative described in the row below**, on the grounds that the two tie and a citable cell is more defensible than a re-implemented one. |
-| ~~`dt`-aware selective diagonal recurrence, decay learned per slot over 1-60 s~~ -- **not adopted**, kept as `--recurrence selective` | Gu & Dao, *Mamba: Linear-Time Sequence Modeling with Selective State Spaces*, arXiv 2023 | **Measured against minGRU and the plain GRU, and it ties** (0.52 pp across five runs against a 1.32 pp bar). What it took from Mamba was the shape -- a diagonal state whose decay is a *function of the input* -- plus a real-time term that is not in Mamba at all, `exp(-dt * rate)` in seconds rather than per step. **The real-time term has never acted on FROG, and that is the honest statement:** `frame_periods` feeds stage 3 a running average of stamped intervals whose 5-95% spread is 24.50-25.53 ms, so the input the mechanism exists to read is a constant to within 1%, and the 1.04 pp cost of fixing the rate priced the *learned decay*, not the `dt`. The flaky-stream sweep then found the dt-aware rule the **most** fragile of the three under dropped frames (-1.16 pp against minGRU's -0.40). It stays principled and untested: a 12.5 Hz dataset is the test, and `TODO.md` step 2 is it. |
-| Slots in **room** coordinates rather than the sensor frame | -- | **No source claimed**, and it is the choice the whole design rests on: a static object stays put in room coordinates and drifts with the robot in sensor coordinates, so "has this thing been here for a minute?" is answerable in one frame and not the other. It needs odometry, which is the cost. |
-
-**What stage 3 does not have, each removed by its own measurement**: no cross-attention association (E7), no slot-to-slot
-self-attention (E6, the only O(K^2) term), no coasting head (it fired 2/0/0 times across 72,533
-person-free frames and removing it cost nothing measurable), and no bound on the rescoring correction (O1: a +-4 logit
-tanh silences the head rather than stabilising it).
-
-### 5.4 Decoding, and the one parameter that was swept properly
-
-Stage 2's per-beam logits and votes become candidates through **`nms-mean`**: beams in probability order, each kept beam's
-vote a detection, every vote within 0.5 m suppressed, and each detection placed at the probability-weighted mean of the
-votes it suppressed. That last clause is the difference from the official DR-SPAAM `nms_predicted_center`, which keeps the
-best beam's own vote.
-
-The radius and the decoder family were both swept at matched false positives over three seeds (17,
-34): 0.4 m buys close pairs and loses far range, 0.6 m does the reverse, a range-split decoder is dominated by both its
-parents, and a union of two decoders adds nothing a single threshold can exploit. **Overall recall moves less than the
-seed spread across the whole family**, so 0.5 m is reported as the middle of a flat optimum rather than a tuned value.
-
-### 5.5 What a reader should take from this section
-
-The architecture is **one scan in, a set of object states carried out**, and its two defensible novelties are the
-whole-scan context in stage 2 and the room-frame slot memory in stage 3. Everything else is either borrowed and cited
-above, or was tried and removed with a number attached. The parts that look like simplifications -- a fixed-beam first
-layer, hand-coded association, no attention anywhere in the memory -- are each the surviving side of a measured
-comparison, and Section 6 is where the alternatives went.
-
-## 6. Design History: Architectures Tried and Dropped
-
-### The three full-scan architectures this project proposed before TAKHeLiPeD
-
-**Superseded, and kept for provenance.** Sections 5.0-5.5 of this document used to propose these three; they are the
-project's own first line of work, nothing has been trained on them since 2026-09, and the project keeps
-`SpaceTimeCNNDetector` so the decisions made on it stay reproducible while removing the other two.
-
-**One of them shaped everything that followed.** The 2026-09-10 history ablation on `SpaceTimeCNN` found it was a
-five-frame *averager*: shuffling its temporal window cost **0.5 pp** while freezing it cost 4.1. A `T`-frame architecture
-that does not care about the order of its frames is not a temporal model, and that single result is why this project
-rebuilt around an explicit memory instead of a wider window -- and why the proposed detector reads **one** scan. Its
-single-frame score of **63.0%** is what the acceptance criteria were written against.
-
-The citation audits below were done against each cited paper and several did not survive; they are kept verbatim because
-the method is reusable and because a retracted citation is worth more on the record than off it.
-
-#### 6.1 Design choices that apply to all three
-
-**Raw scan representation.** See Section 4.2 — `(T, N_beams, 1)`, no Cartesian channels.
-
-**Rotating buffer for the `T`-frame window.** Because there's no realignment step required for correctness, maintaining the `T`-scan window at inference time reduces to a fixed-size circular buffer: evict the oldest scan, append the newest, O(1) per measurement. This is already implemented — `LiveDataset.push_measure()` (`library/takheliped/datasets/live_dataset.py`) uses a `collections.deque(maxlen=time_frame)`, which evicts the oldest entry automatically on `append()`.
-
-**What got dropped, and why.** This project previously had four full-scan detector classes; two were removed for violating the non-recursive constraint (Section 2, constraint 1) — see the two removed classes below for what they were and why they were tried. What's left, `SpaceTimeCNNDetector` and `FullScanTCNDetector`, were already non-recursive before that constraint was stated explicitly; `TemporalUNetDetector` (Architecture C) was added afterward as a controlled ablation against LFE (Section 6.4).
-
-#### 6.2 Architecture A — Joint Space-Time CNN (`SpaceTimeCNNDetector`)
-
-**What it does:** reshapes the input to `(1, 1, N_beams, T)` and treats it like a 1-channel image, where the height axis is the beam index and the width axis is time. A stem + two dilated "joint" 2-D conv blocks mix beam and time together from the very first layer; multi-scale Inception-style blocks (parallel branches at kernel sizes 3/5/9, increasing dilation) then specialize along the beam axis (for scale-invariance — near people are wide in beam-space, far people are narrow) and the time axis (for motion).
-
-**Explainability, verified against each cited paper (Section 2.1.1 has the audit methodology) — not every claimed inspiration held up equally well:**
-
-| Block | Borrowed from | Why |
-|---|---|---|
-| Residual skip connections everywhere | He et al., *Deep Residual Learning for Image Recognition*, CVPR 2016 (ResNet) | **Verified accurate.** Every block does `out + skip(x)`, with a 1×1 projection shortcut when channels change — a textbook ResNet shortcut, faithfully implemented (`_JointConvBlock`, `_MultiScaleBlock`, `DilatedScanBackbone`). |
-| Squeeze-and-Excitation channel gating | Hu, Shen, Sun, *Squeeze-and-Excitation Networks*, CVPR 2018 | **Verified accurate.** `_SEBlock`'s global-avg-pool → 2-layer bottleneck MLP → sigmoid → channel-wise multiply matches Hu et al. almost line-for-line. |
-| Multi-branch, multi-kernel-size blocks merged via 1×1 conv | Szegedy et al., *Going Deeper with Convolutions*, CVPR 2015 (Inception/GoogLeNet) | **Loose inspiration, not a faithful port.** `_MultiScaleBlock` does run parallel kernel-size branches concatenated and 1×1-projected — the core motif is real — but it diverges from actual Inception: branches use anisotropic `(k,1)`/`(1,k)` kernels along a single axis rather than square 2D multi-scale kernels, there's no pre-branch 1×1 bottleneck (Inception's actual compute-saving trick), and SE + residual are bolted on, which GoogLeNet's Inception module never had. A person's beam-width varies 4× between near and far range (Section 1), which is the real motivation for the multi-kernel idea, independent of how closely it tracks GoogLeNet specifically. |
-| Joint (not factorized) space-time convolution in the early layers, cited as video-CNN literature (e.g. C3D) | ~~Tran et al., *Learning Spatiotemporal Features with 3D Convolutions*, ICCV 2015 (C3D)~~ | **Inaccurate citation — removed.** C3D's defining feature is a *true 3D convolution* over two spatial axes plus time. This architecture has only one spatial axis (beam index); the "joint" stem/blocks are ordinary `Conv2d` over a beam×time grid, not a volumetric 3D kernel. Citing C3D overstates a kinship to volumetric video CNNs this design doesn't have. No single published architecture was found that matches this beam×time-grid treatment closely enough to cite directly (it doesn't match range-image LiDAR CNNs like SqueezeSeg/RangeNet++ either, which use azimuth×elevation, not beam×time) — **the honest framing is that this is an original design combining the ResNet/SE/Inception-style ideas above, not a port or close variant of any single published architecture.** |
-
-#### 6.3 Architecture B — Causal TCN + Spatial CNN (`FullScanTCNDetector`) -- **retired 2026-10-31**
-
-**What it does:** a small causal temporal-convolutional stack runs over each beam's own `T`-frame history *first* (collapsing time to a single per-beam summary), and only then does the spatial `DilatedScanBackbone` mix across beams — so spatial mixing has access to motion-aware features from the start, which Architecture A's joint-from-layer-1 design has to learn implicitly instead.
-
-| Block | Borrowed from | Why |
-|---|---|---|
-| Causal dilated 1-D convolution, "chomp" padding | Bai, Kolter, Koltun, *An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling*, arXiv 2018 (coined "TCN" in this sense); causal dilated convs originate in van den Oord et al., *WaveNet*, arXiv 2016 | A feed-forward, fully parallel alternative to recurrence (GRU/LSTM) with the same left-to-right dependency structure — directly satisfies constraint 1 while keeping order-sensitivity (unlike plain mean-pooling, which is permutation-invariant in time). **Verified against the paper's official reference implementation (`locuslab/TCN`): this is a *simplified* TCN block, not a faithful port** — see the deviation list below. |
-| Dilated 1-D conv stack, dilation 1→2→4→8, residual skip (`DilatedScanBackbone`) | He et al. (ResNet); dilated convs from Yu & Koltun, *Multi-Scale Context Aggregation by Dilated Convolutions*, ICLR 2016 | Receptive field grows exponentially (3→7→15→31 beams) with only linear parameter growth — covers a standing person (~12 beams at 2 m) without a hand-picked fixed window. **Verified**: the dilation schedule matches Yu & Koltun, and there is a real skip connection — but it is *one* residual wrapping the entire 4-layer stack end-to-end, not He et al.'s pattern of a shortcut around every ~2-conv block. Should be described as "a single global residual wrapper," not "ResNet-style residual learning." |
-
-**Deviations from the canonical TCN block (`locuslab/TCN`'s `TemporalBlock`), confirmed by direct comparison:** this repo's `_TemporalTCNBlock` uses **one** dilated causal conv per block where the reference uses **two** (compensated by stacking two single-conv blocks at dilations 1, 2 — 2 total conv layers here vs. 4 in two canonical blocks at the same dilations); **GroupNorm instead of weight normalization** (not documented as a substitution anywhere in the code); only **two dilation levels** (1, 2) rather than the reference's arbitrary-depth schedule (receptive field 7 is just enough to cover T=5, but this is a materially shallower network than "a TCN" in the general sense); and **no final activation after the residual sum** (the reference applies `ReLU(out + res)`; this repo returns `out + skip(x)` directly). The residual connection itself and the causal chomp padding size are both correct. These are reasonable efficiency simplifications for a fixed T=5, B=1 inference setting — but the architecture should be described as **"a simplified causal TCN block, following Bai et al.'s general design but not a faithful port of their reference implementation,"** not as "a TCN" without qualification.
-
-**Architecture A vs. B is a deliberate ablation, not two unrelated designs:** "should space and time be fused jointly from layer 1, or should time be collapsed first and space handled afterward?" is analogous to the question studied for video CNNs by Xie et al., *Rethinking Spatiotemporal Feature Learning: Speed-Accuracy Trade-offs in Video Classification*, ECCV 2018 (joint 3-D convolution vs. factorized 2-D-spatial + 1-D-temporal designs). Architecture A is the "joint" point in that design space; Architecture B inverts the factorized order further by doing time *before* space rather than after.
-
-#### 6.4 Architecture C — LFE-with-Time U-Net (`TemporalUNetDetector`) -- **retired 2026-10-31**
-
-**What it does:** a standard 1-D U-Net backbone (Ronneberger et al., MICCAI 2015) with the single-channel input replaced by T-channel input (one channel per historical scan). Operates over the beam axis — each encoder stage halves N_beams by MaxPool1d(2), the bottleneck sees the full scan compressed 8×, and the decoder upsamples back with skip connections from each encoder stage restoring spatial precision. Default head is heatmap (matching LFE-Peaks).
-
-**Verified against the canonical U-Net definition — correct, no bugs.** All six defining properties were checked directly against the code: symmetric 3-stage encoder/decoder depth, a genuine two-conv "double conv" block at every stage, MaxPool1d downsampling (not strided conv), skip connections via channel-wise **concatenation** (not addition — confirmed no accidental ResNet-style shortcut bug), a bottleneck stage, and `F.interpolate(size=skip.shape[-1])` upsampling that exactly matches each skip's spatial size regardless of non-power-of-2 beam counts (450, 720). This is a faithful, correctly-implemented U-Net.
-
-**Correction — this is *not* actually "LFE's backbone + time."** The original framing below ("Architecture C adds only temporal context to LFE's backbone and head, isolating temporal contribution") was checked directly against the FROG paper's description of LFE's real architecture (§4.1) and does not hold up: LFE's own backbone is **not** a textbook U-Net. It's three residual blocks, each containing three depthwise-separable convs at kernel sizes [9, 7, 5], each with an *internal* residual addition and a "global aggregator" (global max-pool concatenated at every position) — none of which `TemporalUNetDetector` has. LFE also keeps channel width roughly constant at 32 (bumping to 64 only at the deepest level) and downsamples by 2× and 3× (chosen so that 450-point scans divide evenly), whereas this repo's `TemporalUNetDetector` doubles channels every stage (C→2C→4C→8C) and downsamples by three successive ×2 pools. LFE uses BatchNorm; this repo uses GroupNorm.
-
-So `TemporalUNetDetector` is honestly **a fresh, textbook U-Net given a temporal input** — not LFE's own backbone with time added. That's a legitimate, defensible architecture in its own right (see the citation table below), but the ablation framing needs correcting: Architecture C isolates "**temporal context + a from-scratch U-Net backbone**" against LFE, not "temporal context only." The row below is corrected accordingly.
-
-| Model | Backbone | T | Head | What changes vs previous row |
-|---|---|---|---|---|
-| LFE-Peaks | LFE's own backbone (3 residual blocks, depthwise-separable multi-kernel convs, constant ~32ch, global aggregator) | 1 | heatmap | — |
-| **Architecture C** (TemporalUNet + heatmap) | **Canonical U-Net** (symmetric encoder-decoder, doubling channels, MaxPool/concat-skip — *not* LFE's own backbone topology, see correction above) | **5** | **heatmap** | **+temporal context, and a different (though comparably-scoped) backbone** |
-| Architecture A + heatmap (SpaceTimeCNN) | dilated 2D CNN | 5 | heatmap | backbone only |
-| Architecture A + drow (SpaceTimeCNN) | dilated 2D CNN | 5 | DROW votes | head only |
-| Architecture B + drow (FullScanTCN) | TCN + dilated 1D CNN | 5 | DROW votes | fusion order |
-
-| Block | Borrowed from | Why |
-|---|---|---|
-| Encoder-decoder with skip connections | Ronneberger et al., *U-Net: Convolutional Networks for Biomedical Image Segmentation*, MICCAI 2015 | Skip connections restore fine beam-level precision lost by pooling: the bottleneck encodes "is there a cluster of short-range readings here?" globally; the skip at E1 restores exactly which beam carries that reading. |
-| T input channels | Same strategy as Architecture A's stem `Conv2d(1, C, 3×3)` treating T as the width axis | The simplest way to extend a single-frame U-Net stem to multi-frame input — not literally LFE's own stem (LFE's backbone is not this U-Net topology, see the correction above), but the same general idea of putting T in the channel dimension of the first layer. |
-| GroupNorm instead of BatchNorm | Wu & He, ECCV 2018 | LFE's Keras model uses BatchNorm, which degrades at B=1 inference; GroupNorm avoids that failure mode. Framed here purely as a normalization choice — it is not, by itself, what makes this backbone differ from LFE's (see the backbone-topology correction above; GroupNorm is one of several differences, not the only one). |
-| BEAM_BATCH=True (vs BEAM_BATCH=False for A and B) | DrSpaamDetector (same flag) | The U-Net pools over the beam axis: flattening the batch to (B×N, T, 1) would let MaxPool1d pool across scan boundaries and corrupt the encoder-decoder alignment. |
-| MaxPool1d(2) + F.interpolate(size=skip.shape[-1]) | Standard U-Net | 720 beams (FROG) and 450 beams (DROW) are not powers of 2; matching the skip's exact size avoids padding artifacts. |
-
-**What the U-Net skip connections do and do not do.** A common misreading: skip connections do NOT directly connect beam 0 to beam 719. They connect each *encoder layer* to its *mirror decoder layer at the same spatial resolution*. What connects distant beams indirectly is the bottleneck, where the N//8-beam compressed representation has a large effective receptive field through the Conv1d(k=3) layers.
-
-#### 6.5 Cross-cutting hyperparameters
-
-| Hyperparameter | Value | Why |
-|---|---|---|
-| Time window `T` | 5 frames | At a typical robot update rate of ≈ 10 Hz, T=5 covers 500 ms — long enough to observe a single walking half-cycle (≈ 400–600 ms per step, Winter 1990). |
-| Dropout | 0.1 | Light regularisation; output heads are regularised by the data volume (FROG's train split is 108,356 annotated frames — every scan is labeled, Section 3.1 — measured directly during Section 8's evaluation run, correcting an earlier ≈20k estimate here). |
-| GroupNorm | largest power-of-2 group count | Wu & He, *Group Normalization*, ECCV 2018 — batch-size-independent, unlike BatchNorm at inference `B=1`. |
-
-<details>
-<summary>Per-architecture design-choice tables (channel widths, kernel sizes, receptive fields)</summary>
-
-#### Architecture A — SpaceTimeCNNDetector
-
-| Design choice | Value(s) | Origin & reasoning |
-|---|---|---|
-| Base channels `C` | 96 | GoogLeNet/Inception's second-stage channel count. For 3-branch parallel blocks of C/3 = 32 ch each, 96 prevents channel collapse; fits within a ~2–3M parameter budget on FROG-scale scans. |
-| Stem | 1 × `Conv2d(1, C, 3×3)` | Minimal entry point, lifting 1 input channel to C. |
-| Joint blocks | 2 × `Conv2d(C, C, 3×3)` at dilations (1,1) and (2,2) | Borrowed from DeepLab v3 / ASPP (Chen et al., ICLR 2018) — two dilation levels build a modest receptive field on both axes before the factorized multi-scale stages. |
-| Spatial stages | default 3 (`n_spatial_stages`), dilations **1, 4, 16** (optional 4th: 64) | Powers-of-4 (WaveNet convention) cover more angular extent with fewer stages: 3 stages + k=9 branches give a 177-beam receptive field (≈ ±44° at 0.5°/beam). |
-| Spatial kernel sizes | (3, 5, 9) | At 0.5°/beam: a person at 2 m subtends ≈ 28 beams; at 8 m ≈ 7 beams — parallel branches let the network learn which size to weight (Inception motivation). |
-| Temporal stages | 2 × `_MultiScaleBlock` on the time axis, kernel sizes (3, 5, 7) | Stage 1 (k=3): velocity-like patterns; Stage 2 (k=5, applied to Stage 1's output): acceleration-like patterns, reaching the full T=5 window. |
-| SE reduction ratio | 8 | Default from Hu et al. (CVPR 2018); 12-channel bottleneck for C=96. |
-| Mean collapse over T | — | Motion is already encoded in the channel dimension after the temporal stages; mean-pooling discards the raw T axis without losing information. |
-
-#### Architecture B — FullScanTCNDetector
-
-| Design choice | Value(s) | Origin & reasoning |
-|---|---|---|
-| TCN channel width | 64 | Smaller than Architecture A's 96 — the TCN stage only summarizes T, it isn't the main spatial-reasoning stage. Matching `tcn_channels = backbone_channels = 64` avoids an extra projection at the handoff. |
-| Number of TCN layers | 2, dilations **1, 2** | With kernel_size=3: total receptive field = 1 + 2×1 + 2×2 = 7 > T=5. Two causal layers are the minimum to cover the full 5-frame window. |
-| Causal "chomp" padding | pad left by `(k−1)×dilation`; drop trailing `2×dilation` positions | Guarantees output position `t` depends only on input positions `≤ t` — same left-to-right dependency as a GRU, via masked convolution instead of recurrence. |
-| Last-timestep selection `[:, :, -1]` | — | The causal TCN output at `t=T−1` has seen all `T` prior steps; equivalent to a GRU's final hidden state, without the permutation-invariance of mean-pooling. |
-| DilatedScanBackbone | 4 × `Conv1d(C, C, 3)` at dilations **1, 2, 4, 8**; 1×1 end-to-end residual skip | Receptive field = 1 + 2×(1+2+4+8) = 31 beams ≈ ±7.5° ≈ 0.8 m at 3 m range — spans a standing person's shoulder width (≈ 0.5 m) with margin. |
-
-#### Architecture C — TemporalUNetDetector
-
-| Design choice | Value(s) | Origin & reasoning |
-|---|---|---|
-| Base channels | 32 (`unet_channels`) | Four stages: 32→64→128→256 channels, ~650k total parameters — lighter than SpaceTimeCNN (≈1-2M). |
-| Number of encoder stages | 3 | Three MaxPool1d(2) stages compress 720 beams to 90 in the bottleneck. |
-| Bottleneck channels | 8C = 256 | Standard U-Net doubling per stage. |
-| Decoder upsample | `F.interpolate(size=skip.shape[-1], mode='linear')` | `ConvTranspose1d` introduces checkerboard artifacts at non-power-of-2 input sizes; linear interpolation exactly matches the encoder's spatial size. |
-| Default head | heatmap | Matches LFE-Peaks, making Architecture C the cleanest extension of LFE; `--head drow` available for ablation. |
-
-</details>
-
-#### 6.6 Alternative detection head — Gaussian heatmap (`--head heatmap`)
-
-Both Architecture A and B supported a heatmap head as a drop-in replacement for the default DROW-style head; Architecture C defaulted to it. TAKHeLiPeD's head is DROW's (Section 5.2) and has no heatmap variant. Everything else (backbone, training loop, evaluation) is unchanged. This is an **ablation**, not the primary method: the DROW head is kept as default elsewhere because it keeps the comparison with DROW/DR-SPAAM/Li2Former head-neutral.
-
-| Design choice | Value | Origin & reasoning |
-|---|---|---|
-| Target type | 1D Gaussian heatmap over N_beams; one Gaussian per annotated person, summed and clipped to [0, 1] | CenterNet (Zhou et al., *Objects as Points*, CVPR 2019) object-center heatmap targets, applied in 1D. |
-| Gaussian width σ | **2 beams** (`--heatmap-sigma`, default 2.0) | FWHM ≈ 4.7 beams ≈ 2.35° at 0.5°/beam. σ=1 is too sparse; σ≥4 lets adjacent-person Gaussians overlap at typical ≤1 m inter-person spacing. |
-| Loss | Weighted BCE (`pos_weight = n_neg / n_pos`, clamped to 200) against the soft Gaussian target | Compensates the ≈50:1 background-to-foreground ratio; the soft target spreads gradient over ≈2σ beams rather than only the exact peak. |
-| Output head | `nn.Linear(C, 1)` | Strictly simpler than the DROW head's two branches — if it achieves comparable AUC with fewer parameters, that is evidence vote regression was the weak link, not the backbone. |
-| Decoder | `scipy.signal.find_peaks(sigmoid(output), height=0.3, distance=5)` | `height=0.3` suppresses background noise; `distance=5` beams (≈2.5°, ≈0.17 m at 2 m) separates peaks below typical inter-person spacing but above the Gaussian FWHM. |
-| Why it may outperform the DROW head for full-scan architectures | — | The DROW vote-regression head was designed for cutouts, where a beam at the cluster edge must predict an offset without seeing the cluster center. Full-scan backbones (31–177 beam receptive fields) *do* see the cluster center, so a heatmap peak is a more direct target. |
-| Evaluation compatibility | — | The decoder outputs (x, y, confidence) triplets placed in column 3 (person class) of the same `(N_dets, 4)` array `_process_detections`/`_prec_rec_2d` expect — no pipeline changes needed. |
-
----
-
-
-This project previously had four full-scan detector classes; two were removed for violating the "non-recursive only" constraint (Section 2). Kept here as a record of what was tried and why — not part of the current comparison.
-
-### FullScanCNNDetector — removed
-
-Used a GRU for temporal aggregation after a dilated 1D CNN backbone processed each timestep independently:
-
-```
-For each timestep t independently:
-  Conv1d(3,    64,  kernel=3, dilation=1 ) → receptive field  3 beams
-  Conv1d(64,  128,  kernel=3, dilation=2 ) → receptive field  7 beams
-  Conv1d(128, 256,  kernel=3, dilation=4 ) → receptive field 15 beams
-  Conv1d(256, 256,  kernel=3, dilation=8 ) → receptive field 31 beams
-  Conv1d(256, 256,  kernel=3, dilation=16) → receptive field 63 beams
-  → (N_beams, 256) per timestep
-
-Temporal: GRU over T, per beam → (N_beams, 256)
-Detection heads: Conv1d(256, 4) + Conv1d(256, 2)
-```
-
-Dropped because the GRU violates the non-recursive constraint. The class was deleted from `full_scan.py`.
-
-### FullScanTransformerDetector — removed
-
-Used global multi-head self-attention over all N_beams simultaneously, after a dilated CNN backbone:
-
-```
-Full-scan dilated CNN backbone  → (N_beams, T, C)
-BeamSelfAttention               → each beam attends to all N_beams (at each T)
-Temporal mean-pool over T       → (N_beams, C)
-Detection heads
-```
-
-The most expressive beam-level architecture in the family (content-adaptive, global beam-to-beam attention via a `N_beams × N_beams = 202,500`-entry attention matrix per layer), but self-attention isn't a CNN/TCN primitive, so it violates constraint 1 — and in the one same-footing benchmark run available, it was both the slowest (~1.5 s/scan on CPU) and lowest-scoring of the four full-scan models. Class deleted, along with the now-unused `BeamSelfAttention` helper. An earlier version used a GRU for temporal aggregation here too; it was replaced with mean-pooling since at T=5 the recurrence added negligible benefit while blocking DirectML — but mean-pooling is permutation-invariant in time, so this architecture structurally cannot use motion direction (approaching vs. receding) at all, unlike FullScanTCNDetector (Section 6.3).
-
-### Architecture comparison (including removed architectures, for provenance)
-
-| Architecture | Beam communication | Temporal | Fusion order | Input representation | Status |
-|---|---|---|---|---|---|
-| DrowDetector | None (per-beam cutout) | Fixed sum | space-then-time | Polar range only | active |
-| DrSpaamDetector | Local (±5 beams, auto-regressive) | Learned blending | joint (auto-regressive) | Polar range only | active |
-| ~~FullScanCNNDetector~~ | Local → growing (dilated, up to ±15 beams) | GRU | space-then-time | (r, x, y) full scan | **removed** |
-| SpaceTimeCNNDetector | Local (spatial + temporal jointly) | Implicit (2D conv) | joint | raw range only, full scan, unaligned by default* | active |
-| ~~FullScanTransformerDetector~~ | Global (all N beams) | Mean-pool | space-then-time | (r, x, y) full scan | **removed** |
-| FullScanTCNDetector | Local → growing (dilated, up to ±15 beams) | Causal TCN | **time-then-space** | raw range only, full scan, unaligned by default* | **retired 2026-10-31** (code at `98b0716`) |
-| TemporalUNetDetector | Global (bottleneck) + local (skips) | T input channels | joint | raw range only, full scan, unaligned by default* | **retired 2026-10-31** (code at `98b0716`) |
-| Li2FormerDetector | None (per-beam cutout) | Transformer (T steps) | time-then-space | Polar range only | active |
-| LFEPeaksDetector / LFEPPNDetector | Global (U-Net, full scan) | None (single scan) | n/a | Normalised range only | active |
-
-\* `--align-scans` (default on) applies odometry rotation correction; see Section 4.3.
-
-All active detectors are accessible via `takheliped.detectors.DETECTOR_REGISTRY`; the trainable ones (no published weights) via:
-
-```bash
-python train.py --detector drow|drspaam|spacetime_cnn|li2former
-```
-
----
-
-## 7. Related Work
-
-### 7.1 Cutout-based detectors — see Section 3 for full technical detail
-
-- **DROW** — Beyer, Hermans, Leibe, arXiv:1603.02636 / arXiv:1804.02463.
-- **DR-SPAAM** — Jia, Hermans, Leibe, IROS 2020, **arXiv:2004.14079** (this document previously cited `2004.14064`, an unrelated paper — a one-digit transcription error, now fixed).
-- **Li2Former** — Yang et al., IEEE TIM 2024, DOI: 10.1109/TIM.2024.3420353.
-
-All three share the cutout: a fixed-size polar window per beam, processed by a per-beam CNN with no (DROW) or only local (DR-SPAAM, ±5 beams) cross-beam communication during feature extraction, and no (DROW), auto-regressive (DR-SPAAM), or temporal-attention (Li2Former) handling of the time axis.
-
-### 7.2 Full-scan / no-cutout detectors — is this novel?
-
-**Short answer: the full-scan idea itself is not unprecedented, but the specific combination this research proposes — full-scan + raw/unaligned-by-default input + multi-frame temporal context + beam-classification-with-vote-regression, using only non-recursive primitives — appears to be.** Three prior works are close enough to discuss directly:
-
-1. **LFE-Peaks / LFE-PPN** — Amodeo et al., Frontiers in Robotics and AI, 2025, arXiv:2306.08531. **This is the closest prior work.** It applies a 1-D U-Net FCN directly to the raw, full-scan range vector (no cutout) — the same "give the network the whole raw scan" idea used here, including the non-Cartesian, single-channel input (Section 3.4). The key difference: LFE is **single-scan only** — no temporal window at all. This research's contribution relative to LFE is adding the `T`-frame time axis as a first-class input dimension via three different non-recursive fusion strategies (Section 5).
-
-   **Relationship to "extending LFE."** Both Architecture A and B can be read as principled extensions of the LFE spatial idea:
-
-   - *Replace the encoder–decoder with dilated convolutions.* LFE's U-Net compresses the beam axis then reconstructs it via upsampling + skip connections. Architectures A and B use dilated convolutions with `same` padding throughout — the beam axis is never downsampled, so no decoder is needed. This is the same substitution DeepLab (Chen et al. 2015) made in image segmentation: dilated ("atrous") convolutions expand the receptive field without sacrificing spatial resolution.
-   - *Add the temporal axis, via three fusion strategies.* Architecture A fuses space and time jointly from layer 1; Architecture B summarizes time first via a causal TCN, then mixes space; Architecture C gives LFE's general "full-scan, U-Net-family backbone + heatmap head" idea a temporal input, though — as corrected in Section 6.4 — via a from-scratch canonical U-Net rather than a literal port of LFE's own multi-kernel residual backbone, so it isolates "temporal context + backbone redesign" rather than temporal context alone. Neither A nor B's question was available in LFE since it had no time axis at all.
-
-   The detection head is also different by default: LFE finds persons via local peak detection (Peaks variant) or a proposal network (PPN variant); Architectures A and B default to DROW-style per-beam 4-class logits plus 2D vote-offset regression — the same head used by every cutout baseline, making accuracy numbers directly comparable without a bridging step. The heatmap head (Section 6.6) is the point of contact with LFE's own approach.
-
-2. **PeTra** — Guerrero-Higueras et al., Frontiers in Neurorobotics, 2019, DOI: 10.3389/fnbot.2018.00085. Projects raw 2-D LIDAR returns into a 256×256 binary occupancy grid and segments leg positions with a full U-Net — also full-scan, also no cutout. Differs in task framing (binary occupancy-grid segmentation + a separate tracker, vs. per-beam multi-class detection + vote regression directly on the polar scan) and is markedly slower (≈300 ms/scan reported vs. single-digit-to-low-double-digit ms for the cutout baselines).
-   > "the occupancy map is defined as a 256 × 256 matrix, with a resolution of about 2 cm." — Section on input representation.
-
-3. **TCN + 2-D LIDAR precedent (different task)** — Luo, Poslad, Bodanese, IEEE IoT Journal, 2020, DOI: 10.1109/JIOT.2020.2984544. Applies a TCN to **already-extracted trajectories** to classify 15 activity types — TCN-after-detection, not TCN-for-detection. Evidence that TCNs are a known, working tool in this sensor domain, but doesn't address detection itself the way Architecture B does. Cited as precedent, not as a competing baseline.
-
-No paper found in this search combines full-scan (no-cutout), raw input, a multi-frame temporal window, the beam-classification-plus-vote-regression detection head used by DROW/DR-SPAAM/this project, **and** an exclusively non-recursive architecture. That combination — not any one piece alone — is the actual novelty claim to make.
-
-### 7.3 Adjacent 3-D LiDAR literature (context, not a fair baseline)
-
-Full-scan, no-cutout CNNs are the *standard*, not the exception, in 3-D LiDAR object detection — range-image-based detectors (e.g. Sun et al., *RSN: Range Sparse Net*, CVPR 2021; *Fully Convolutional One-Stage 3D Object Detection on LiDAR Range Images*, 2022) run ordinary 2-D convolutions over the whole range image. Useful context for why "full-scan CNN" is a reasonable thing to try, but these papers are 3-D, multi-object, autonomous-driving-scale, and not a fair comparison row for this project's 2-D, person-only, robot-scale setting.
-
-### 7.4 Person tracking: what this project must cite, and what it suggests (surveyed 2026-09-28)
-
-TAKHeLiPeD's stage 3 associates candidates with slots, keeps an existence score per slot, coasts through misses and retires a slot when its score fades.
-That is a tracker in structure, even though it is scored as a detector, so the literature it will be judged against is multi-object tracking (MOT) as much as person detection.
-Until this survey the repository cited only SORT, the MOTR family, CenterTrack, MAD, Tokmakov et al. 2021 and the classical laser trackers of §2.2.
-Venues below were checked against abstracts, proceedings pages or code, not re-read in full — the standard of `PROPOSAL.md` §13.
-
-#### 7.4.1 Six claims the tracking literature qualifies
-
-| claim, as this repository states it | what the literature says | consequence |
-| --- | --- | --- |
-| "A post-hoc tracker only ever sees detections that survived the threshold" (§3.5, `../memory/dataset-properties.md`) | Not even true of this repository's SORT baseline, which is fed every candidate down to 0.01 (`replay_sort`, `tracker_sweep.py`) -- SORT sees them but only filters, reporting each with its own score. **CBMOT** (below) raises a detection's score from its track's confidence, which is the capability the memory is credited with. **ByteTrack** (Zhang et al., *ECCV* 2022, arXiv 2110.06864) associates *every* box, matching low-score detections to still-unmatched tracks in a second pass, precisely to recover occluded people. **OC-SORT** (Cao et al., *CVPR* 2023) re-associates lost tracks from their last real observation | SORT is not the strongest post-hoc baseline. The one that tests "memory inside the detector" is ByteTrack with CBMOT's score refinement on the *same* 64 candidates, sub-threshold ones included (E14), plus CBMOT's rule on the memory's own bookkeeping (E15) |
-| The slot value rule is this project's design (`PROPOSAL.md` §5.5) | `v <- v + gain * (1 - v) * s` is **CBMOT**'s "multiplication" score update `c = 1 - (1 - c)(1 - s)` generalised by a gain (Benbarka, Schröder & Zell, *IROS* 2021, arXiv 2107.04327); CBMOT also decays unmatched tracklets (by a constant per step, where TAKHeLiPeD decays exponentially in seconds) and deletes them on score rather than on a miss count. Track existence as a recursively updated probability goes back to **IPDA** (Mušicki, Evans & Stanković, *IEEE Trans. Automatic Control* 1994) | Cite CBMOT and IPDA for the value rule, and keep "ours" only for value-ranked *replacement*, which never fires on FROG. D2 (latest score instead, +0.60 pp) is CBMOT's count-based-against-confidence-based comparison, where confidence-based won by up to +1.83 AMOTA on nuScenes — a contrast worth one sentence in the write-up |
-| In-network temporal state for 2D range data exists only as DR-SPAAM's template (§3.5, before this survey) | **Deep Tracking** (Ondruska & Posner, *AAAI* 2016) and **Deep Tracking on the Move** (Dequaire et al., *IJRR* 2018, from a moving platform) run a recurrent network over raw 2D laser scans and learn to keep occluded objects in memory. `PROPOSAL.md` §12 already lists them as an alternative, but §3.5's novelty argument did not | The surviving claim narrows again: **object-keyed**, and scored as person detection on a public benchmark. Their memory is an occupancy grid keyed by place, the addressing `../memory/rejected-ideas.md` shows failing when it is hand-built |
-| Memory acting *before* the threshold is what separates TAKHeLiPeD from a tracker (§3.5, `PAPER.md`) | This is the defining idea of **track-before-detect** (TBD): integrate unthresholded evidence over time and declare a weak target only once its track is convincing (particle-filter TBD, Salmond & Birch, *American Control Conference* 2001; a learned TBD, Fishel et al., *ICASSP* 2024). In video detection, **Seq-NMS** (Han et al., arXiv 1602.08465, 2016) rescores weak detections from high-scoring linked ones | Name stage 3 a **learned, causal, object-keyed track-before-detect over a detector's sub-threshold candidates**. That is accurate, citable and still distinctive; "before the threshold" alone is not |
-| JRDB "ships 2D and 3D person tracking benchmarks" (§3.5, before this survey) | JRDB's 2D tracking benchmark is **image-plane** boxes in panoramic video; its 3D benchmark is **point clouds**. It has no 2D-laser benchmark ([jrdb.erc.monash.edu/benchmark](https://jrdb.erc.monash.edu/benchmark/)); tracking is ranked by MOTA and also scored with OSPA, CLEAR-MOT, HOTA and identity metrics | A 2D-laser tracking result on JRDB means projecting the 3D tracks and their identities to the ground plane on train/val, outside the leaderboard; say so wherever it is quoted |
-| AP conceals a constant absolute false-positive rate, so a metric that charges for it is needed (`PAPER.md`) | **GOSPA** (Rahmathullah, García-Fernández & Svensson, *FUSION* 2017, arXiv 1601.05585) is an established metric on finite sets of *point* targets that decomposes into localisation error, missed targets and false targets, without normalising by cardinality — the per-frame FP/FN accounting `PAPER.md` builds by hand. **OSPA** and **OSPA(2)** (Nguyen, Rezatofighi et al., *TPAMI* 2023) are JRDB's own | Cite GOSPA as the metric the argument calls for, and report it beside AP (E16); it needs no identities, so it works on FROG |
-
-#### 7.4.2 Laser people tracking: the lineage to cite
-
-| work | what it does | where it applies here |
-| --- | --- | --- |
-| Arras, Grzonka, Luber & Burgard, *ICRA* 2008 | multi-hypothesis leg tracker: legs tracked separately, people as leg pairs, **occlusion probabilities adapted to the situation** | O2: an occluded person should coast and a vanished phantom should not (E19) |
-| Luber, Tipaldi & Arras, *IJRR* 2011, "Place-dependent people tracking" | learns per place where people appear and disappear, as priors for the tracker | the working form of place-keyed memory: it pays when a platform revisits places for long, which is exactly `../memory/rejected-ideas.md`'s reopen condition for role C |
-| Luber & Arras, *RSS* 2013; Linder, Breuers, Leibe & Arras, *ICRA* 2016 (SPENCER) | social-group tracking; laser and RGB-D tracking in dense airport crowds, released as a ROS framework | group interaction is what the slot exchange was meant to learn, and E6 found it earns nothing on FROG — a contrast to state. SPENCER is also the ready-made deployment baseline for `../TODO.md` §E |
-| Leigh, Pineau, Olmedo & Zhang, *ICRA* 2015 | leg tracker, the classical baseline of DROW and Li2Former | already cited (§2.2) |
-| Guerrero-Higueras et al., *Frontiers in Neurorobotics* 2019 (PeTra) | its title is a *tracking* paper: U-Net leg segmentation plus leg-pair tracking | already cited as a detector (§7.2); cite it as a tracker too |
-| Aguirre & García-Silvente, *Neural Computing and Applications* 35, 2023 | leg detector trained on camera auto-labels, plus a Kalman tracker, reported above Leigh's | self-supervision (E18) |
-| Jia, Steinweg, Hermans & Leibe, *ICRA* 2021 | 2D-LiDAR detectors trained on camera pseudo-labels, close to manual-label performance | self-supervision (E18); same group and code base as DR-SPAAM |
-| Plozza et al., *SAS* 2024 (arXiv 2412.15000) | DR-SPAAM + Norfair, MOTA 85.45%, 20 Hz on a Jetson Xavier NX | already cited (§3.5); its recordings are the transfer test |
-| Arreghini, Nava, Carlotti, Paolillo & Giusti, arXiv 2607.21309 (July 2026) | planar-LiDAR person detection and 2D pose from factorised space-time blocks over **30 scans (3 s at 10 Hz)**, odometry-reprojected; a Kalman filter tracks in field tests; **65.9 / 66.4% AP on FROG** at d = 0.5 m, 2.9-3.4 ms on a robot CPU, ~40k parameters, trained by cross-modal self-supervision on the authors' own data | the newest published FROG detector, and a temporal one: a 3 s window lands at LFE's level, which agrees with `PAPER.md`'s claim that a window is not the lever. Confirm its training regime (zero-shot or FROG-trained) before it enters `../memory/performance-log.md` |
-| Wang, Thorpe, Thrun, Hebert & Durrant-Whyte, *IJRR* 2007 (SLAMMOT); Vu & Aycard, *ICRA* 2009 | detection and tracking of moving objects (DATMO) from a moving laser platform, separating static from dynamic structure | the classical frame for room-coordinate slots (D1) and odometry drift (E2, E11). Vu & Aycard is prof. Aycard's own laser DATMO work: context for the citation request, **not** the reference for `AlgorithmicDetector` |
-
-#### 7.4.3 Tracking methods closest to stage 3
-
-| work | mechanism | relation to TAKHeLiPeD |
-| --- | --- | --- |
-| Tracktor (Bergmann, Meinhardt & Leal-Taixé, *ICCV* 2019) | the detector's own regression head carries last frame's boxes forward, so the detector *is* the tracker | a detector-in-the-loop precedent for E12's feedback, beside CenterTrack (cited) |
-| Detect to Track and Track to Detect (Feichtenhofer, Pinz & Zisserman, *ICCV* 2017) | joint detection and cross-frame regression; tracks rescore detections | the video-detection precedent for "tracking raises detection AP" |
-| MOTRv2 (Zhang, Wang & Zhang, *CVPR* 2023) | a pretrained detector's proposals become the queries of an end-to-end tracker | the transformer form of stage 2's candidates feeding stage 3 |
-| SimTrack (Luo, Yang & Yuille, *ICCV* 2021); PnPNet (Liang et al., *CVPR* 2020) | joint detection and tracking from raw point clouds, association, birth and death read off one map; tracking in the loop of an end-to-end LiDAR network | "memory inside the detector" in 3D LiDAR, beside MAD (cited) |
-| 3D-MAN (Yang et al., *CVPR* 2021); PF-Track (Pang et al., *CVPR* 2023) | a memory bank of past proposals attended by the detector; past and future reasoning over object queries, cutting ID switches by 90% | same; PF-Track's future reasoning is what stage 3's constant-velocity prediction does by rule |
-| Tokmakov, Jabri, Li & Gaidon, *ICML* 2022 | object permanence learned **self-supervised**, by a random walk along memory | slots trained on unlabelled recordings (E18) |
-| ImmortalTracker (Wang et al., arXiv 2111.13672) | never terminates a track; predicts through darkness | E1's "never emptied" is already its best row (83.88%); an immortal-slot arm costs one evaluation |
-| SimpleTrack (Pang et al., *ECCV Workshops* 2022) | decomposes 3D MOT into pre-processing, association, motion model and life cycle; two-stage association | the vocabulary for stage 3's fixed rules in a write-up |
-| GNN-PMB (Liu et al., arXiv 2206.10255) | Poisson multi-Bernoulli filter on LiDAR detections, with an existence probability per track | the random-finite-set statement of a slot's value |
-| DeepMOT (Xu et al., *CVPR* 2020) | a differentiable Hungarian proxy trains trackers on MOTA and MOTP | the relaxation D5 names for making spawn and eviction trainable |
-| Schöller, Aravantinos, Lay & Knoll, *RA-L* 2020 | a constant-velocity model beats learned pedestrian predictors | justifies stage 3's constant-velocity slot prediction |
-
-#### 7.4.4 Metrics
-
-| metric | needs identities | fits |
-| --- | --- | --- |
-| GOSPA (*FUSION* 2017) | no | FROG and DROW, every frame; splits into localisation, missed and false |
-| OSPA; OSPA(2) (*TPAMI* 2023) | OSPA no; OSPA(2) yes | JRDB's own |
-| CLEAR-MOT: MOTA, MOTP (Bernardin & Stiefelhagen, 2008) | yes | JRDB (ranked by MOTA), Plozza et al. |
-| HOTA (Luiten et al., *IJCV* 2021) | its DetA no; AssA yes | DetA is a detection score; AssA needs identities |
-| IDF1 (Ristani et al., *ECCV Workshops* 2016) | yes | as above |
-
-FROG carries no identities, so only the identity-free rows apply to this project's headline dataset.
-
-#### 7.4.5 Experiments this suggests
-
-Proposed 2026-09-28, approved 2026-10-02, and **E14-E16 and E20-E22 run 2026-10-02/03**; the predictions and the scored outcome are in `../memory/experiments/2026-09-tracking-claims.md`. In one paragraph: SORT and ByteTrack as published lose to the bare candidates (77.40 / 76.49% against 77.66%); ByteTrack with CBMOT's track confidence, tuned on val, gains +3.30 pp (80.96%), but only with a confidence decay, since persistent phantoms otherwise saturate as people do; the proposed memory is +2.90 pp above that, every seed's interval above zero, and its edge over the tuned rule sits on occluded people and new trajectories; GOSPA ranks it best by a smaller margin (0.502 against 0.530); and the whole streaming detector runs at 12.9 ms per frame on the GPU and 19.5 ms on four CPU threads. E19 ran as S2; E17 and E18 wait for JRDB.
-
-| # | what | cost | what it decides |
-| --- | --- | --- | --- |
-| E14 | ByteTrack, and OC-SORT's re-update, on the same stage-2 candidates with the sub-threshold ones included, scored by AP with a track score | evaluation only | whether the memory's +5.68 pp exceeds a 2022 post-hoc tracker given the same sub-threshold evidence — the first comparison a tracking reviewer will ask for |
-| E15 | CBMOT's score refinement: rescore each candidate from its slot's rule value, which `manage_slots` already computes, with no learned head | evaluation only | the hand-coded twin of E10; with E14, whether the learned part adds anything to rules published in 2021-2022 |
-| E16 | GOSPA per frame beside AP, for the published detectors, stage 2 and stage 3 | evaluation only, same pass as E14 | puts `PAPER.md`'s false-positive argument into an established metric |
-| E17 | score the slots *as a tracker* (HOTA, MOTA, IDF1, OSPA(2)) where identities exist: JRDB's 3D tracks projected to the ground plane, and Plozza et al.'s mocap if they share it | needs the JRDB loader | a second result: a detector whose memory is also a competitive tracker, against DR-SPAAM + Norfair and DR-SPAAM + ByteTrack |
-| E18 | self-supervised slot training, or label densification from slot tracks (Tokmakov 2022; Jia 2021; Qi et al., *CVPR* 2021, offboard auto-labelling) | a research branch | whether DROW's ~95% unlabelled scans and FROG's extra recordings can train the memory |
-| E19 | an occlusion input for the coasting head: whether a nearer return lies on the slot's bearing (after Arras 2008) | one training run | O2 found the head cannot tell a remembered person from a remembered phantom; occlusion explains a person's absence and not a chair's |
-
-E14 and E15 came first because they could falsify the headline claim at no training cost; they narrowed it instead (above).
-
-#### 7.4.6 Who claims a *detection* gain from tracking or object memory (checked 2026-09-29)
-
-The owner's question: does any of this literature claim that tracking raises detection accuracy, as TAKHeLiPeD's +5.68 pp over its own candidates does?
-**Yes, outside 2D LiDAR; no one inside it.**
-Tracking-by-detection papers (ByteTrack, OC-SORT, CBMOT, Plozza et al., PeTra, Leigh, Arras, SPENCER) report tracking metrics only (MOTA, HOTA, IDF1, localisation error), never the detector's AP.
-The claims come from memory-augmented and multi-frame *detection*:
-
 | work | data | causal | claimed detection gain |
 | --- | --- | --- | --- |
-| MAD (Agro et al., *CVPR* 2025) | 3D LiDAR and camera; Waymo, AV2 | yes | **+2.5 to +7.6 AP** over the detectors it wraps, all classes |
-| MoDAR (Li, Qi et al., *CVPR* 2023, arXiv 2306.03206) | 3D LiDAR, Waymo; a Kalman tracker plus MultiPath++ forecasts fed back as virtual points | online: 9.1 s of past; offline: past and future | **pedestrian AP, online: +1.5 to +3.4** (L1/L2, three detectors, Table 1); the headline +7.2 / +11.1 L2 mAPH (online / offline) is mostly heading, which point detection does not score |
-| Detect to Track and Track to Detect (*ICCV* 2017) | video, ImageNet VID | no: tubes linked over the whole video | 74.2 -> 79.8 mAP (+5.6) over its frame-level R-FCN |
-| 3D Auto Labeling (Qi et al., *CVPR* 2021); Seq-NMS (2016) | 3D LiDAR; video | no | "significant gains", on par with human labels; weak detections rescored from linked strong ones |
-| DR-SPAAM (*IROS* 2020) | 2D LiDAR | yes, ~0.15 s template | +1.9 AP on FROG (5 scans against 1): temporal, not tracking |
-| Arreghini et al. (arXiv 2607.21309, 2026) | 2D LiDAR | yes, 3 s window | 65.9 / 66.4% FROG AP; its Kalman tracker only smooths field demonstrations |
+| MAD (Agro et al., *CVPR* 2025) | 3D LiDAR and camera; Waymo, Argoverse 2 | yes | **+2.5 to +7.6 AP** over the detectors it wraps, from a memory bank of past beliefs carrying trajectory forecasts |
+| MoDAR (Li, Qi et al., *CVPR* 2023, arXiv 2306.03206) | 3D LiDAR, Waymo; a tracker's forecasts fed back as virtual points | online, 9.1 s of past; also offline | pedestrian AP online **+1.5 to +3.4** |
+| Tokmakov et al., *Learning to Track with Object Permanence* (*ICCV* 2021) | video | yes | CenterTrack with a spatio-temporal ConvGRU memory over the whole history, to localise fully occluded objects |
+| Detect to Track and Track to Detect (Feichtenhofer, Pinz & Zisserman, *ICCV* 2017) | video, ImageNet VID | no | 74.2 -> 79.8 mAP over its frame-level detector |
+| 3D Auto Labeling (Qi et al., *CVPR* 2021); Seq-NMS (Han et al., 2016) | 3D LiDAR; video | no | weak detections rescored from linked strong ones |
+| DR-SPAAM (*IROS* 2020) | 2D LiDAR | yes, ~0.15 s template | +1.9 AP on FROG, 5 scans against 1: temporal, not tracking |
+| ST-Block (Arreghini et al., 2026) | 2D LiDAR | yes, 3 s window | 66.4% on FROG; its Kalman tracker only smooths field demonstrations |
 
-What this means for the write-up:
+MAD's motivation is this project's almost word for word: detectors see a 0.1-0.3 s window, and memory fills what occlusion and a narrow field of view remove.
+Its differences are the sensor, a forecast-carrying memory bank, and no embedded-cost constraint.
+**Cross-domain magnitudes do not compare**: MAD's and MoDAR's gains are 3D-box AP on driving data, this project's is point AP on 2D range data, so they are the same phenomenon in other sensors, never a smaller or larger number.
 
-- **TAKHeLiPeD would be the first 2D-LiDAR detector to report a detection gain from object-level memory**, as far as this search reaches: +5.68 pp AP at 0.5 m over its own candidates, three seeds.
-- **The within-model gain is the defensible number, not 83.3% against 75.6%.** The latter is ours measured here against DR-SPAAM's published figure (`../memory/interpreting-evaluation.md`), and 75.6% is DR-SPAAM's, not DROW3's 73.9%.
-- **Cross-domain magnitudes do not compare.** MAD's and MoDAR's gains are 3D-box AP on Waymo and AV2; ours is point AP on FROG. Cite them as the same phenomenon in other sensors, never as a smaller number.
-- **E14 decides what the gain is attributed to, not whether it exists.** If ByteTrack on the same candidates recovers most of it, the finding "tracking raises 2D-LiDAR detection AP by several points" is still unclaimed on this sensor; the novelty then moves from the learned memory to the finding and its cheapest mechanism.
-  **Decided 2026-10-03 (§7.4.5): both halves.** A tuned ByteTrack + CBMOT recovers 3.30 of the memory's 6.20 pp and the learned state the remaining 2.90, so the write-up reports a detection gain from tracking on 2D LiDAR, which no one has published, and a learned memory that clearly beats the best rule.
+**What is left for TAKHeLiPeD, stated precisely.**
+For knee-height 2D LiDAR person detection, it contributes an **object-keyed memory inside the detector that acts before the threshold**, at a per-frame cost that does not grow with the recording (2.57 ms a frame on FROG), over a measured horizon of about 10 s rather than DR-SPAAM's 0.15 s template or MAD's forecast bank.
+As far as this search reaches, it is **the first 2D-LiDAR detector to report a detection gain from object-level memory**: +4.77 pp of AP at 0.5 m over its own candidates on FROG at three seeds, and a gain on every dataset (section 6.6).
+The within-model gain is the defensible number, not the margin over a published figure measured elsewhere.
+The tracking literature's accurate name for the mechanism is a **learned, causal, object-keyed track-before-detect over a detector's sub-threshold candidates** (section 9.3); "acts before the threshold" alone is track-before-detect's defining idea, not a new one.
+Three findings sharpen the claim (section 5.3): the learned per-slot state is the one part whose removal costs anything; the attention usually assumed necessary for a slot memory is not needed; and feeding the slots back into the detector does nothing here, for a measured reason.
 
-#### 7.4.7 Classical trackers on the published detectors
+### 9.3 Tracking
 
-The same trackers on LFE-Peaks' and LFE-PPN's detections (`../utils/tracker_sweep.py --tracker byte / byte-cbmot`), read as `../docs/PAPER.md` reads SORT: false positives removed per false negative added, populated frames, against the untouched detector.
+Stage 3 associates candidates with slots, keeps an existence score per slot and retires a slot when its score fades: a tracker in structure, though scored as a detector, so the literature it is judged against is multi-object tracking as much as detection.
+Tracking-by-detection papers (ByteTrack, OC-SORT, CBMOT, Plozza et al., PeTra, Leigh, Arras, SPENCER) report tracking metrics only, never the detector's AP.
+
+**Detector plus tracker on 2D LiDAR exists, on embedded hardware.**
+Plozza et al. (*SAS* 2024, arXiv 2412.15000) run DR-SPAAM, not retrained, followed by Norfair, SORT generalised to several points per detection: MOTA 85.45%, under 0.2 m of position error, at 20 Hz on a Jetson Xavier NX, with no feedback from tracker to detector.
+So "nobody combines a learned 2D-LiDAR detector with tracking" is false; they do, modularly.
+
+**Five claims the tracking literature qualifies:**
+
+| claim | what the literature says | consequence here |
+| --- | --- | --- |
+| a tracker only filters, and cannot lift a person above the threshold | **CBMOT** (Benbarka, Schröder & Zell, *IROS* 2021, arXiv 2107.04327) raises a detection's score from its track's confidence; **ByteTrack** (Zhang et al., *ECCV* 2022, arXiv 2110.06864) matches low-score detections to unmatched tracks in a second pass; **OC-SORT** (Cao et al., *CVPR* 2023) re-associates lost tracks from their last observation | the baseline that tests "memory inside the detector" is ByteTrack with CBMOT's refinement on the same candidates, sub-threshold ones included, tuned on validation: section 6.1's table |
+| the slot value rule is this project's design | `v <- v + gain (1 - v) s` is CBMOT's multiplicative score update generalised by a gain; CBMOT also decays unmatched tracks and deletes them on score; track existence as a recursively updated probability goes back to **IPDA** (Mušicki, Evans & Stanković, *IEEE Trans. Automatic Control* 1994) | the value rule is cited to CBMOT and IPDA ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 3.4); only value-ranked replacement is this project's, and it never fires on FROG |
+| memory acting before the threshold is new | it is the defining idea of **track-before-detect**: integrate unthresholded evidence over time and declare a weak target once its track is convincing (Salmond & Birch, *American Control Conference* 2001; a learned form, Fishel et al., *ICASSP* 2024) | stage 3 is named a learned, causal, object-keyed track-before-detect |
+| JRDB has a 2D person tracking benchmark | its 2D benchmark is image-plane boxes in panoramic video and its 3D one point clouds; it has none on its 2D lasers | the identity figures of section 6.4 are outside the leaderboard, from 3D tracks projected to the ground plane |
+| a metric that charges for absolute false positives is needed | **GOSPA** (Rahmathullah, García-Fernández & Svensson, *FUSION* 2017, arXiv 1601.05585) decomposes into localisation error, missed and false targets without normalising by cardinality, and needs no identities | GOSPA is reported beside AP in section 6.1 |
+
+**Classical trackers on the published detectors.**
+The same trackers on LFE-Peaks' and LFE-PPN's detections, read as section 5.2 reads SORT, false positives removed per false negative added on populated frames:
 
 | | LFE-Peaks | LFE-PPN |
 | --- | --- | --- |
 | SORT, `min_hits` 3 | 4.1 (AP 63.7%) | 10.4 (AP 68.6%) |
 | ByteTrack, `min_hits` 1 | 4.4 (AP 62.7%) | **27.6** (AP 68.0%) |
 | ByteTrack, `min_hits` 10 | 3.4 (AP 60.9%) | 17.8 (AP 67.2%) |
-| merge radius 0.30 -> 0.40 m (`PAPER.md`) | **21.9** | **~63** |
+| merge radius 0.30 -> 0.40 m | **21.9** | **about 63** |
 
-ByteTrack trades far better than SORT on LFE-PPN's dense phantom field and about as well on LFE-Peaks, and the merge radius still dominates both: `PAPER.md`'s conclusion that no post-hoc stage beats a post-processing constant survives a 2022 tracker. Untuned CBMOT confidence (no decay) collapses AP on both detectors (49.8-51.2% and 36.6-39.4%), for the saturation reason above.
+ByteTrack trades far better than SORT on LFE-PPN's dense phantom field and about as well on LFE-Peaks, and the merge radius still dominates both, so section 5.2's conclusion survives a 2022 tracker.
+CBMOT's confidence without a decay collapses AP on both (49.8-51.2% and 36.6-39.4%), because persistent phantoms saturate as people do.
 
-### 7.5 Further work found through Li2Former's references (2026-11-26)
+**Laser people tracking, the lineage:**
 
-Read in Li2Former's reference list. None is a baseline this project measures; each is a citation candidate for the
-paper's related work, with the point it would support.
+| work | what it does | relation here |
+| --- | --- | --- |
+| Arras, Grzonka, Luber & Burgard, *ICRA* 2008 | multi-hypothesis leg tracker, people as leg pairs, occlusion probabilities adapted to the situation | an occluded person should be remembered and a vanished phantom should not |
+| Luber, Tipaldi & Arras, *IJRR* 2011 | learns per place where people appear and disappear, as priors for the tracker | the working form of place-keyed memory, which pays when a platform revisits places for long (section 5.2) |
+| Luber & Arras, *RSS* 2013; Linder, Breuers, Leibe & Arras, *ICRA* 2016 (SPENCER) | social-group tracking; laser and RGB-D tracking in dense airport crowds, released as a ROS framework | group interaction is what slot-to-slot attention was meant to learn, and it earned nothing on FROG |
+| Wang, Thorpe, Thrun, Hebert & Durrant-Whyte, *IJRR* 2007; Vu & Aycard, *ICRA* 2009 | detection and tracking of moving objects from a moving laser platform, separating static from dynamic structure | the classical frame for slots in room coordinates and for odometry drift |
 
-- **Taipalus and Ahtiainen**, "Human detection and tracking with knee-high mobile 2D LIDAR", IEEE ROBIO 2011,
-  pp. 1672-1677 (read 2026-11-26). The earliest knee-height 2D-LiDAR person detection on a mobile robot found here.
-  It is the sensor placement TAKHeLiPeD's name commits to, so it belongs at the head of the related work.
-  - **Setup**: a Hokuyo URG-04LX at 0.56 m, 240 deg, 682 points, 4.094 m maximum range, 10 Hz, on a differential-drive
-    robot in an office.
-  - **Method**: hand-set leg heuristics on Euclidean clusters (cross-section, circumference, straightness), legs
-    paired within 0.5 m, and a per-candidate "human existence probability" updated each scan. The probability rises
-    when the candidate has moved more than 1, 3 and 10 m, so motion is part of the evidence.
-  - **Results**: four one-subject runs differing only in clothing, true-positive rate 81.5-87.5%, mean position error
-    2.7-3.6 cm. No AP, no second detector.
-  - **What it supports here**: its stated "real drawback of LIDAR-only detection" is that stationary people look like
-    the background, and its fix is an aggressive decay of belief on stationary candidates. That is the failure stage
-    3's object memory addresses by learning rather than by a hand-set decay.
-  - Its annotated data was published at `jemma.hut.fi/LIDAR`, a Helsinki University of Technology host that no longer
-    exists under that name; not recovered.
-- **Weinrich, Wengefeld, Schroeter and Gross**, "People detection and distinction of their walking aids in 2D laser
-  range data based on generic distance-invariant features", IEEE RO-MAN 2014, pp. 767-773 (read 2026-11-26).
-  Classifying walking aids in 2D laser data before DROW. It is the prior work for this project's per-class DROW reading
-  and the inclusive memory.
-  - **Features**: from each segment's first beam, a baseline of fixed metric width (1.0 m) and depth (3.0 m),
-    cut into 15 strips of about 6.7 cm; each strip's average, minimum and maximum beam distance to the baseline is a
-    feature. The extraction area is set in metres, not beams, so a person reads the same at any range. That is prior
-    art for a metric rather than angular receptive field, the question behind this project's per-beam normalisation
-    and kernel-size plug-ins.
-  - **Data**: SPINELLO (Spinello and Siegwart, ICRA 2008, public, beam-labelled, a static laser), and their own HOME
-    (laser at 23 cm) and REHA (40 cm, with 5,093 wheelchair and 4,219 walker labels). Both are SICK S300 at 0.5 deg,
-    270 deg.
-  - **Sensor height changes the data**: clearly separated legs fall from 59% of persons at 23 cm to 35% at 40 cm, and
-    merged legs rise from 24% to 37%, because a higher plane cuts the legs nearer the hip. They therefore train one
-    classifier per dataset. This is the measured reason a detector trained at one height should not be assumed to
-    transfer to another.
-  - **Results**, as the best F1 over the AdaBoost threshold at a 0.7 m match: HOME, persons 0.97 against 0.90 for
-    Arras et al.'s features; REHA, persons with and without aids 0.99 against 0.86, and the walking aid correct for 86%
-    of detections against 57%. Feature extraction takes 2.5 ms on one 2.8 GHz core.
-  - The code is Gandalf, below.
-- **Mozos, Kurazume and Hasegawa**, "Multi-part people detection using 2D range data", International Journal of
-  Social Robotics vol. 2 no. 1, 2010, pp. 31-40. Lasers at three heights (legs, upper body, head), each with Arras et
-  al.'s boosted features. Cited by both papers above, as the multi-height alternative to one knee-height plane.
-- **Jia, Steinweg, Hermans and Leibe**, "Self-supervised person detection in 2D range data using a calibrated camera",
-  IEEE ICRA 2021, pp. 13301-13307, arXiv 2012.08890 (read 2026-11-26). It is **the source of the JRDB figures this
-  project quoted from a README**: Table II, "3D annotation" supervision, DROW3 82.9% and DR-SPAAM 84.9% at 0.5 m
-  (76.2 / 78.5% at 0.3 m).
-  - Its protocol is this project's: JRDB's two 2D lasers merged to 1,091 points, the 27 training sequences split 17
-    for training and 10 for testing, labels kept with at least 5 points within 0.5 m.
-  - Its DROW3 recipe is the one `queue_jrdb_cutout.py` follows: Adam at 1e-3, 40 epochs, batch 8, exponential decay
-    from epoch 10 to 1e-6.
-  - It trains on pseudo labels made from an RGB person detector, and reaches 77.3% (DROW3) and 75.5% (DR-SPAAM).
-- **Martín-Martín et al.**, "JRDB: A dataset and benchmark of egocentric robot visual perception of humans in built
-  environments", IEEE TPAMI vol. 45 no. 6, 2023, pp. 6748-6765. The dataset's journal citation.
-- **Chen, Liu, Wu, Wang and Song**, "LoPF: An online LiDAR-only person-following framework", IEEE TIM vol. 71, 2022,
-  DOI 10.1109/TIM.2022.3212521 (read in full 2026-11-26, the owner's copy). Person following from a **3D LiDAR**
-  (Velodyne VLP-16, 16 rings, about 1 m up) on a quadruped and a wheeled robot.
-  - **Detection, per cluster**: the ground is removed by RANSAC and outliers statistically, Euclidean clustering is
-    refined by dp-means, and each cluster gets five features. Four are hand-made: point count, nearest distance, and
-    two 2D histograms on its PCA planes. The fifth is an 8x8x4 normalised occupancy cube. A two-branch network
-    classifies the cluster: dense layers on the four, a small 3D U-Net on the cube.
-  - **Detection results**: cluster accuracy 92.75%, against 85.5% with the four hand-made features alone and 88.25%
-    with the cube alone. 71 us a cluster, 14.2 ms a second at 20 clusters and 10 Hz. Trained on 6,101 clusters from
-    L-CAS and their own recordings.
-  - **Following**: an unscented Kalman filter with nearest-neighbour association; a position filter that takes the
-    nearest candidate near the target's last place; and an online RBF-SVM re-identifier. It retrains every 30 s on
-    clusters labelled automatically (the followed target against other people, with stored object clusters as fixed
-    negatives) and is consulted only when the target is lost.
-  - **Results**: no AP. Precision 0.459 and 0.102 m position error on L-CAS against two 3D detectors, Koide et al.
-    2019 and Yan et al. 2020; following time, ID switches and precision on their own recordings. They state crowds
-    and dense occlusion as limits.
-  - **For this project**: its detection is a per-cluster classifier, DROW's per-cutout design with a 3D input, and
-    its persistence is a hand-built filter. It is not a comparison point: different sensor, different task metric. Two
-    ideas carry over, both recorded as proposals in `TODO.md`:
-    - **target re-identification by an online classifier on self-labelled data** -- the piece the ROS follow-me node
-      would need once TAKHeLiPeD's memory drives it, and their following metrics (time on target, ID switches) to
-      evaluate it;
-    - **retraining on the robot from its own labels**, which, turned to detection, is online adaptation to a place,
-      the condition under which this project's models fail most (test places unseen in training).
-- **Hou, Yu and Tao**, "BatchFormer: Learning to explore sample relationships for robust representation learning",
-  IEEE/CVF CVPR 2022, pp. 7256-7266. The mechanism behind Li2Former's batched-spatial encoder, and why its
-  reproduction at batch 1 is not Li2Former's regime (section 3.3.2).
-- **Bouazizi, Ye and Ohtsuki**, "2-D LiDAR-based approach for activity identification and fall detection", IEEE IoT
-  Journal vol. 9 no. 13, 2022 (first two pages read 2026-11-26): a static 2D LiDAR a few centimetres above the floor,
-  in a room, classifying activities and falls with LSTM and CNN models for elderly monitoring. A different task and a
-  static sensor, so context only. **Wang, Chang, Yang and Xu**, "LiDAR-based dense pedestrian detection and
-  tracking", Applied Sciences vol. 12 no. 4, 2022: further 2D-LiDAR human-perception work, context only.
+**Tracking methods closest to stage 3:**
 
-Found on the way, through the papers above and the searches for them:
+| work | mechanism | relation |
+| --- | --- | --- |
+| Tracktor (Bergmann, Meinhardt & Leal-Taixé, *ICCV* 2019); CenterTrack (Zhou, Koltun & Krähenbühl, *ECCV* 2020) | the detector carries last frame's objects forward, or reads them as a prior | the detector-in-the-loop precedent for the feedback prior, which section 5.3 measured null |
+| MOTR (Zeng et al., *ECCV* 2022); TrackFormer (Meinhardt et al., *CVPR* 2022); MOTRv2 (Zhang, Wang & Zhang, *CVPR* 2023) | objects as persistent queries of an end-to-end tracker; a detector's proposals as its queries | the transformer form of stage 2's candidates feeding stage 3's slots |
+| SambaMOTR (Segu et al., *ICLR* 2025) | a state-space model per track | the per-slot recurrence |
+| SimTrack (Luo, Yang & Yuille, *ICCV* 2021); PnPNet (Liang et al., *CVPR* 2020); 3D-MAN (Yang et al., *CVPR* 2021); PF-Track (Pang et al., *CVPR* 2023) | tracking inside an end-to-end 3D LiDAR network; a memory bank of past proposals; past and future reasoning over object queries | "memory inside the detector" in 3D LiDAR, beside MAD |
+| ImmortalTracker (Wang et al., arXiv 2111.13672) | never terminates a track | the "never emptied" arm of the slot study, which tied |
+| Schöller, Aravantinos, Lay & Knoll, *RA-L* 2020 | a constant-velocity model beats learned pedestrian predictors | stage 3's constant-velocity slot prediction |
+| GNN-PMB (Liu et al., arXiv 2206.10255) | a Poisson multi-Bernoulli filter with an existence probability per track | the random-finite-set statement of a slot's value |
 
-- **Arreghini, Nava, Carlotti, Paolillo and Giusti** (IDSIA), "Factorized spatio-temporal convolutions for human
-  pose estimation from planar lidar", arXiv 2607.21309, July 2026, read 2026-11-26. **The closest design to this
-  project's yet**:
-  - a full-scan network (no cutout), about 40k parameters, with circular 1D convolutions over a 360 deg scan;
-  - causal temporal convolutions over 3 s of scans, motion-compensated into the current pose by odometry;
-  - trained on their own data, a front laser at 95 mm and a rear one at 329 mm;
-  - FROG at 0.5 m (Table II): 66.4% in 3.36 ms on a robot's CPU, where TAKHeLiPeD reads 86.3-87.5% in about 19 ms.
+**Metrics.**
+GOSPA needs no identities and fits FROG and DROW on every frame; OSPA and OSPA(2) (Nguyen, Rezatofighi et al., *TPAMI* 2023) are JRDB's own; CLEAR-MOT's MOTA and MOTP (Bernardin & Stiefelhagen, 2008), HOTA (Luiten et al., *IJCV* 2021) and IDF1 (Ristani et al., *ECCV Workshops* 2016) need identities, which only JRDB carries here.
 
-  Its two ideas this project has not used are circular convolutions on a full circle (proposed for JRDB) and a
-  motion-compensated history fed to stage 2, which this project's coarse temporal convolution tried and rejected end
-  to end.
-- **Arreghini et al.**, "Sixth-Sense: self-supervised learning of spatial awareness of humans from a planar LiDAR",
-  ARSO 2026. The same group's prior work. Its dataset, extended in the 2026 paper, is on Zenodo
-  (DOI 10.5281/zenodo.14936069).
-  - **What it is**: two planar 2D lasers on a TIAGo robot, a front Sick TiM561 at 95 mm and a rear YDLIDAR TG15 at
-    329 mm, fused into one 360-ray scan at 1 deg; labels are per-ray presence, distance and orientation, made by an
-    RGB-D body tracker. The RGB-D camera is the only 3D sensor, and it is used for labels, so no slicing is needed.
-  - **What is public** (checked 2026-11-26): Zenodo holds one version, 2025-02-27, 3.5 GB, eleven HDF5 recordings:
-    `corridor` (7), `break_area` (2) and `lab` (2). The `lab` recordings also carry OptiTrack motion-capture positions,
-    which the released code uses as the test labels, over the full 360 deg. The 2026 paper's larger collection
-    (14 days, an added Office environment, an 8k-sample OptiTrack test) cites the same DOI but is not a released
-    version.
-  - **Code** (`idsia-robotics/sixth_sense_lhpe`, MIT): training, testing and a **pretrained model**, so their detector
-    can be scored on this project's metric and this project's on theirs.
-  - **Comparison numbers**: only the authors' own. The ARSO paper reports one operating point on the `lab` recordings,
-    71% precision and 80% recall. The 2026 paper's Table I, on its unreleased test split and as a mean of three
-    seeds, gives AP 48.5% for the Sixth-Sense fully convolutional baseline and 51.3-54.8% for the ST-Block variants.
-    No DROW3, DR-SPAAM, LFE or Li2Former figure exists on it.
-  - **Their AP is not this project's AP**, though both match at 0.5 m with one-to-one assignment:
-    - it is integrated over a fixed grid of 28 thresholds;
-    - each ground-truth person is a set of rays (the person's ray dilated by one either side) and every positive ray
-      enters the matching as its own target;
-    - a frame in which nothing matches adds its false positives and drops its false negatives.
-    **Checked on the data (2026-11-26): the released labels mark each person on three rays**, so their released scorer
-    caps recall near a third. Run on their own released model it reads 10.32% AP with recall stopping at 31%, where
-    this project's AP on the decoded people reads 63.98% (`CHANGELOG.md`). Their published figures therefore cannot
-    be reproduced from the release.
-    Since 2026-12-16 they sit in the comparison table all the same, as the authors' own and footnoted as not
-    directly comparable (`docs/COMPARISON.md`), by the owner's rule that every authors' figure goes in with its remark.
-  - **Recorded, not used** (owner, 2026-11-26), then reopened the same day and **added as a fourth dataset before
-    phase 4** (owner): trained on the head camera's 64-ray crop, the one place its training labels exist, and tested
-    on the crop and on OptiTrack's full circle, on the split of their released model (`memory/data-model.md`). Its
-    lasers sit at ankle and shin height, not knee height, and its training labels are self-supervised rather than
-    annotated.
-  - **Their released model** is the paper's fully convolutional baseline: 32,360 parameters, a 43-ray receptive field
-    with circular padding, reading the row's 30 newest fused scans. `utils/sixth_sense_baseline.py` runs it and their
-    scorer as released, and scores the same outputs with this project's AP at 0.5 m.
-- **Jia, Hermans and Leibe**, "2D vs. 3D LiDAR-based person detection on mobile robots", IROS 2022, arXiv 2106.11239
-  (saved, not yet read through). DR-SPAAM against CenterPoint on JRDB. Overall 3D wins, but on the persons the 2D
-  laser actually sees they are about equal, and 2D is faster. That bears directly on what JRDB's 2D labels can be
-  expected to score.
-- **Aguirre and García-Silvente**, "Using a deep learning model on images to obtain a 2D laser people detector for a
-  mobile robot", IJCIS vol. 12, 2019. Image-to-laser label transfer before Jia et al.
-- **Gandalf** (TU Ilmenau, `TUI-NICR/gandalf_detector`, GPL-3.0; repository read 2026-11-26): the code of Weinrich
-  et al.'s walking-aid features. It publishes no evaluation numbers, and the group's dataset page now returns 404.
-  - **Input**: one `sensor_msgs/LaserScan` on the topic `laser`. Any resolution and field of view pass through
-    unresampled. No odometry or TF is needed. Two lasers have to be merged into one scan first.
-  - **Segmentation**: in metres and beams: jump distance 0.1 m, maximum range 10 m, at least 3 beams a segment. The
-    beam count's meaning in metres changes with angular resolution.
-  - **Classifier**: AdaBoost over decision trees on the "generic distance-invariant" segment features. Two shipped
-    models: person against background (the default), and a three-stage tree for person, walker and wheelchair.
-  - **Training**: the training sensor, height and data are undocumented. Retraining is "not supported until yet" and
-    no trainer ships.
-  - **Output**: a `geometry_msgs/PoseArray` of positions, **with no class and no score**. The class shows only as a
-    marker colour, and with no score it gives one precision-recall point, F1, not AP.
-  - **Build**: ROS1 catkin, tested on Hydro and Indigo only, C++0x, OpenCV 2-era `ml`, so it would need porting to
-    this project's Noetic image.
-  - **Limits it states**: one person can give two detections, one per leg, and static objects are false positives
-    without a tracker.
+### 9.4 Person following
 
-Saved locally in `references/` (gitignored):
-Li2Former, Jia 2021, Jia 2022, JRDB (arXiv 1910.11792), BatchFormer (arXiv 2203.01522), Arreghini et al. 2026, and,
-fetched by the owner, Taipalus and Ahtiainen (DOI 10.1109/ROBIO.2011.6181529), Weinrich et al.
-(DOI 10.1109/ROMAN.2014.6926346), Bouazizi et al. (DOI 10.1109/JIOT.2021.3127186) and Chen et al., LoPF
-(DOI 10.1109/TIM.2022.3212521).
+Chen, Liu, Wu, Wang & Song, *LoPF: an online LiDAR-only person-following framework* (*IEEE TIM* 2022, doi 10.1109/TIM.2022.3212521; *read*), follow a person from a 3D LiDAR on a quadruped and a wheeled robot.
+Its detection is a per-cluster classifier, DROW's per-cutout design on a 3D input, and its persistence is a hand-built filter, so it is not a comparison point; two of its ideas carry over: **re-identifying the target by an online classifier trained on self-labelled data**, the piece a follow-me node would need on top of TAKHeLiPeD's identities, and **retraining on the robot from its own labels**, which turned to detection is online adaptation to a place, the condition under which the models here lose most (section 11).
+Its *time on target*, the share of a person's frames carrying the identity first given to them, is one of the identity metrics of section 6.4.
 
 ---
 
-## 8. Evaluation Results
+## 10. Limitations
 
-The full evaluation history — every number measured, the bugs found while producing them, and the tuning sweeps run since — has moved out of this document.
+What this study cannot claim, in one place; how to read any individual number is [`../memory/interpreting-evaluation.md`](../memory/interpreting-evaluation.md).
 
-This section used to hold that material inline; splitting it out is what keeps this document usable as a citation-grade research write-up rather than a running lab notebook.
+**Scope.**
+Four datasets, each on its published split and on the fixed splits of section 3.
+FROG is one venue, and the argument from the phantom finding to the design is FROG's.
+Sixth-Sense's test is one recording with three people, labelled by OptiTrack, which loses a person's markers on 37.9% of its rows, and its first 140 s are left unscored for a frozen laser.
+FROG and DROW carry no identities, so FROG's tracking comparison is a detection comparison against trackers; the only identity metrics are JRDB's.
 
-- **The standing comparison against published SOTA** (accuracy per architecture per dataset, ms/frame): [`../memory/performance-log.md`](../memory/performance-log.md).
-- **Individual runs and the `dtime`/NMS/threshold/tracker sweeps**: [`../CHANGELOG.md`](../CHANGELOG.md).
-- **How to read a number correctly** — which regime it's from, what it doesn't correct for, what it's not comparable to: [`../memory/interpreting-evaluation.md`](../memory/interpreting-evaluation.md).
-- **What was tried and didn't pay**, with what would reopen it: [`../memory/rejected-ideas.md`](../memory/rejected-ideas.md).
-- **The dated history of every finding and fix** — the DR-SPAAM cutout-normalization bug, the LFE-PPN anchor/recall bugs, the FROG odometry and session-splitting bugs, and everything else that happened along the way: [`../CHANGELOG.md`](../CHANGELOG.md).
+**Evidential strength.**
+The headline rows are three seeds on FROG, JRDB and Sixth-Sense and five on DROW, mean +- sd, and every fixed split three seeds, except DROW `balanced` without the range paste at one.
+The architectural and design-rule screens were made on the freeze, **one seed each against a three-seed control** (sd 0.17 pp), so "inside the range" means no evidence of a difference and never equivalence.
+The design-rule screen ran with the selective recurrence, which minGRU replaced on a 0.52 pp tie.
+The tracking comparison against ByteTrack + CBMOT is the freeze's, and has not been repeated on the final memory.
+Every third-party retrain is one seed.
+
+**Speed.**
+Every speed is one desktop (Ryzen 7 5700X; [`COMPARISON.md`](COMPARISON.md), "The host"), one session on 2026-12-21 and two cells re-timed on 2026-12-22, the CPU at four threads and batch 1.
+A desktop is not a robot's computer, and no number here was measured in ROS: the robot's image runs DROW3 alone today.
+Published speeds are their authors' hardware and are quoted, never ranked against these.
+
+**The design's own risks.**
+
+- **A person who has not moved yet cannot be judged by movement.** The separating evidence of section 2 needs a person to move eventually; a person standing still for longer than the memory's horizon looks to it like furniture, and stage 2's score is all that carries them.
+- **Odometry drift bounds how long a slot's position stays trustworthy.** It held to 0.1 m/s and 0.5 deg/s of steady drift (section 6.1), but a slip or a kidnapped robot, where the pose jumps, was not tested.
+
+**The baselines.**
+
+- **Whether LFE's 65% on FROG is its architecture or its training** cannot be separated yet (section 7.4).
+  Every comparison is against LFE as published and as released.
+- **A `balanced`-trained model is never set against LFE as published**, which trained on the published split: the difference would mix the training data with the model.
+  The matched comparison needs a static control trained on `balanced` too, which is what a retrainable LFE is for (section 11).
+- A residual mislocalisation in this project's LFE-PPN decoding, visible only at 0.3 m (-9.4 pp there against -0.6 at 0.5 m), remains open.
+- **Li2Former has no number here** (section 7.3): its released code carries no weights or recipe, its paper's recipe does not fit this host, and a port that misses its own DROW figure by 28 points would not be Li2Former's.
+- **On JRDB the published DR-SPAAM and DROW3 figures stand 9-7 pp above this detector**, trained on more recordings and chosen on test; this project's own retrains of both sit 14.0 and 11.2 pp under those figures, a gap it does not explain (section 6.4).
 
 ---
 
-## 9. Reference Quotes
+## 11. Future work
 
-A reference collection of direct quotes, for citing in an eventual writeup without re-fetching sources.
+**Detectors specialised by range.**
+On every dataset the detector reads best between 1.5 and 5 m and worst under 1 m, where the band trails the best one by at least 10 pp; beyond 5 m it degrades on DROW and JRDB, whose scans are sparsest there.
+The near and the far band fail differently, on JRDB the near band over-reporting and the far band missing, and an input sized in degrees sees a near person over a hundred beams and a far one over a handful.
+Whether a near-range and a far-range detector, or a range-conditioned head, would serve each band better than one network is left open: the measured gaps are moderate, the near band beats the cutout on DROW, the repairs screened for it moved stage 2 by about a point and tied end to end, and split by cause every band fails by ranking rather than by geometry (section 6.6).
 
-**On the cutout's limitations (motivating this research):**
-> "DROW... obtaining state of the art detection results" but uses a fixed-size cutout with "zero cross-beam communication: the CNN processes each 48-beam window in complete isolation." — Section 3.1 above, summarizing Beyer et al. 2016/2018.
+**Pre-training on the target domain** (suggested by a colleague).
+The backbone could first be pre-trained on 2D LiDAR scans from the target domain with a task that needs no person labels, for example reconstructing masked beams or predicting the next scan, and only then trained to detect people.
+Pre-training before the downstream task is standard practice in general computer-vision pipelines.
+It could also narrow the gap where training and test data come from different environments, such as different rooms and corridors, as they do in the splits this project evaluates on.
+The datasets offer the unlabelled scans for it: about 95% of DROW's recorded scans carry no annotation, and FROG and JRDB record far more than they annotate.
 
-**On DR-SPAAM's design intent:**
-> DR-SPAAM "addresses the sparsity problem of 2D LiDAR points by fusing multiple scans... using an alternative forward looking strategy that is more computationally efficient" than backward-looking fusion requiring explicit scan alignment. — paraphrased from Jia, Hermans, Leibe (IROS 2020), via secondary summary; verify exact wording against arXiv:2004.14079 before quoting in a final writeup.
+**Running TAKHeLiPeD in ROS, or at least in its Docker image.**
+The robot's image runs DROW3 alone ([`ROS_IMAGE.md`](ROS_IMAGE.md)).
+The test is a node built on the detector's per-scan `step`, a recorded dataset replayed through the image's file loader, and the detections and latency checked against the offline numbers, then the same on the robot.
+The ROS `leg_detector` would be measured there, in its own stack, rather than ported into this one (section 7.6).
 
-**On the FROG dataset's motivation (also this project's training data):**
-> "[We] propose a benchmark based on the FROG dataset, and analyze a collection of state-of-the-art people detectors." — Amodeo et al., arXiv:2306.08531 abstract.
+**Identity.**
+The slots scored by the tracking papers' own metrics on JRDB, HOTA and OSPA(2) beside the IDF1 and MOTA already measured; a loss that keeps one person in one slot, so that a memory held identities itself and needed no gallery; and Sixth-Sense's identities, if its processed files carry OptiTrack's marker identities.
+For following, the online re-identification and the on-robot retraining of section 9.4.
 
-**On LFE's full-scan, no-cutout design — the closest prior art:**
-> LFE-Peaks and LFE-PPN use "a 1-D U-Net FCN... applied directly to the normalised raw scan vector rather than cutout windows" and are "single-scan only: no odometry, no temporal history." — Section 3.4 above.
+**Measurements the baselines leave open.**
 
-**On PeTra's full-scan occupancy-grid design:**
-> "the occupancy map is defined as a 256 × 256 matrix, with a resolution of about 2 cm." — Guerrero-Higueras et al., *Frontiers in Neurorobotics* (2019), Section on input representation.
-> "PeTra spends ≈0.3 s on calculating a location estimate... LD [Leg Detector baseline] spends ≈0.1 s" — same paper, on inference cost.
+- **LFE's network ported from its own graph**, the shape-inference pass over two blocks that stopped the port (section 7.4), so that it can be retrained from scratch under one recipe beside stage 2; the port would also settle LFE-PPN's target encoding and its 0.3 m mislocalisation.
+- **Why LFE collapses on Sixth-Sense** when trained on the full circle with its loss in the window (35.88% against the crop-trained 78.33%): one retrain with the circle outside the window blanked separates the full circle's context from the masked loss.
+- **Li2Former** trained by its own recipe on a host with the memory for it.
+- **A stage 2 trained the window way on Sixth-Sense**, as its memory and the third parties were, to say whether TAKHeLiPeD's gap outside the camera's window is the training regime or the model (section 6.5).
+- **The tracking comparison replayed on the final memory**, with its strata and bootstrap intervals (section 6.1).
 
-**On TCNs vs. recurrent models generally (motivating Architecture B):**
-> Bai, Kolter, and Koltun's 2018 evaluation is the paper that established "TCN" as a name for causal dilated convolutional networks and showed they "convincingly outperform" canonical recurrent architectures (LSTM, GRU) "across a diverse range of tasks and datasets, while demonstrating longer effective memory." (Standard characterization of arXiv:1803.01271 — verify exact wording against the paper before quoting verbatim in a submitted paper.)
+**Regimes not measured.**
+Zero-shot transfer from FROG to DROW, which is also the only test left of the selective recurrence's elapsed-time term, since DROW's rate is a third of FROG's; and fine-tuning from FROG's weights, the third of the three regimes [`../memory/interpreting-evaluation.md`](../memory/interpreting-evaluation.md) defines.
+**On DROW alone**, three levers are unstarted: frame-to-frame difference channels, a range and scale jitter augmentation, and a check of the classification loss's class weighting.
 
-> The quote above is flagged "verify before quoting" because it was reconstructed from training-knowledge / search-engine summary rather than a directly fetched primary-source passage — re-fetch the primary source before using it as a verbatim quote in a submitted paper.
+**A distant walker carrying to an unseen recording** (section 6.3): stage 2 finds its training walkers at 2-4 m and loses held-out ones that return as many beams, and no lever for it has been tried.
+
+---
+
+## 12. Reproducing the numbers
+
+Setup, once:
+
+```bash
+pip install ./library                     # the library, FROG and DROW, and the bundled LFE ONNX weights
+pip install -r utils/requirements.txt
+```
+
+On Windows call the virtualenv's interpreter directly ([`../memory/gotchas.md`](../memory/gotchas.md)).
+Every command runs from `utils/`; the full command reference is [`../memory/commands.md`](../memory/commands.md).
+
+| what it produces | command |
+| --- | --- |
+| **The phantom finding**: AP, FP/frame, FN/frame and FP:FN on the populated split, and the person-free columns, for every tracker setting of section 5.2 | `python tracker_sweep.py --tracker sort --max-age 1 --min-hits 1 2 3 5 10 15 20 30 50` |
+| the same sweep with the coasting variant, the tracker-design robustness check | `python tracker_sweep.py --tracker simple --max-age 5` |
+| ByteTrack and ByteTrack + CBMOT on the published detectors | `python tracker_sweep.py --tracker byte` (and `--tracker byte-cbmot`) |
+| **the phantom and duplicate decomposition**, and the persistence figures | `python phantom_analysis.py` |
+| **both horizon curves**, the trajectory durations and the saturation points | `python horizon_sweep.py --detector lfe-peaks` (and `--detector lfe-ppn`) |
+| the displacement and trail-length oracles on populated frames | `python horizon_sweep.py --discrimination` (add `--max-gap 26` for the gap-tolerant row) |
+| recall by range, the sub-threshold miss budget and the close-pair residual | `python range_probe.py` |
+| the merge-radius exchange rates against SORT | `python nms_sweep.py --skip lfe_ppn --score-by operating-point` |
+| the persistence map; the background model | `python persistence_map.py`; `python persistence_map.py --background` |
+| **AP against the published figures** on FROG's benchmark split | `python evaluate.py --dataset frog --frog-mode official --split test --eval-stride 5 --lfe-peaks --lfe-ppn --no-bench` |
+| false positives on the person-free frames | `python evaluate.py --dataset frog --frog-mode transferred --split test --lfe-peaks --lfe-ppn --no-bench` |
+| AP at the tighter association distance | add `--eval-r 0.3` to either `evaluate.py` command |
+| the shuffled-history ablation of section 5.1 | `python evaluate.py --dataset frog --split test --spacetime-cnn <ckpt> --eval-history-mode shuffle --no-bench` |
+| DROW's fixed partitions, regenerated by the integer program | `python drow_geometry_partition.py` |
+| **the detector at its final seeds on every dataset**: training, calibration, every score, the phantoms, JRDB's identities and the matched CPU sweep | `python queue_phase4.py` (`--list` names its jobs) |
+| a trained detector scored on a split | `python train_takheliped.py score --dataset drow --frog-mode balanced --stage2 <ckpt> --memory <ckpt> --test-strides 1` |
+| the phantom column of a trained detector | `python empty_scene.py --stage2 <ckpt> --memory <ckpt>` |
+| the comparison table's speeds, every cell in one session | `python speed_session.py` |
+
+Before running these:
+
+- **The sweeps cache their detections** (`utils/.tracker_cache/`, `.horizon_cache/`, `.range_cache/`, `.repr_cache/`, `.persist_cache/`), so the first run of each is slow and later ones are fast.
+- **`--eval-stride 5` thins what is scored, never what a tracker sees**: a tracker is a deployment-time filter and is always fed every frame, in order, with ego-motion compensation.
+- **`range_probe.py` reports recall at one operating point**, which is not AP and never shares a column with one.
+- **State the association distance with any FROG AP.** The FROG benchmark reports AP at 0.5 m and at 0.3 m and an mAP averaged over [0.3 : 0.05 : 0.5], and its leading column is that mAP.
+
+---
+
+## 13. Sources
+
+### 13.1 The datasets and the published detectors
+
+The full citations, with the table, figure and row each published figure comes from, are in [`COMPARISON.md`](COMPARISON.md), "Where the published figures come from".
+
+- FROG and LFE: Amodeo, Pérez-Higueras, Merino & Caballero, *Frontiers in Robotics and AI* 12, 2025, doi 10.3389/frobt.2025.1671673, arXiv 2306.08531.
+- DROW: Beyer, Hermans & Leibe, *ICRA* 2016, arXiv 1603.02636; DROW3: Beyer, Hermans, Linder, Arras & Leibe, *RA-L* 3(3), 2018, arXiv 1804.02463.
+- DR-SPAAM: Jia, Hermans & Leibe, *IROS* 2020, arXiv 2004.14079, and its official code.
+- Li2Former: Yang, Yang, Yao, Liu & Chen, *IEEE TIM* 73, 2024, 8505612, doi 10.1109/TIM.2024.3420353; code `ai-winter/Li2Former-v1`.
+- JRDB: Martín-Martín et al., *IEEE TPAMI* 45(6), 2023; its 2D-laser protocol and figures: Jia, Steinweg, Hermans & Leibe, *ICRA* 2021, arXiv 2012.08890.
+- Sixth-Sense: Arreghini et al., *ARSO* 2026, dataset Zenodo doi 10.5281/zenodo.14936069, code `idsia-robotics/sixth_sense_lhpe`; ST-Block: Arreghini, Nava, Carlotti, Paolillo & Giusti, arXiv 2607.21309, 2026.
+
+### 13.2 What the design borrows
+
+- Temporal convolution and streaming: WaveNet (van den Oord et al., 2016); TCN (Bai, Kolter & Koltun, 2018); streaming keyword spotting (Rybakov et al., *Interspeech* 2020); Continual Inference Networks (Hedegaard & Iosifidis, *ECCV* 2022).
+- Backbones and normalisation: U-Net (Ronneberger, Fischer & Brox, *MICCAI* 2015); ConvNeXt (Liu, Mao, Wu, Feichtenhofer, Darrell & Xie, *CVPR* 2022); MedNeXt (Roy et al., *MICCAI* 2023); nnU-Net Revisited (Isensee et al., *MICCAI* 2024); PoolFormer's Modified Layer Normalization (Yu et al., *MetaFormer Is Actually What You Need for Vision*, *CVPR* 2022, and its supplementary material); Group Normalization (Wu & He, *ECCV* 2018).
+- Recurrent cells: Mamba (Gu & Dao, 2023); S5 (Smith, Warrington & Linderman, *ICLR* 2023); LRU (Orvieto et al., *ICML* 2023); minGRU (Feng et al., 2024).
+- Object-centric memory: Slot Attention (Locatello et al., *NeurIPS* 2020); MOTR (Zeng et al., *ECCV* 2022); TrackFormer (Meinhardt et al., *CVPR* 2022); SambaMOTR (Segu et al., *ICLR* 2025); CenterTrack (Zhou, Koltun & Krähenbühl, *ECCV* 2020); TimePillars (arXiv 2312.17260, 2023).
+- Tracking and track management: SORT (Bewley et al., *ICIP* 2016); ByteTrack (Zhang et al., *ECCV* 2022); CBMOT (Benbarka, Schröder & Zell, *IROS* 2021); IPDA (Mušicki, Evans & Stanković, *IEEE Trans.
+  Automatic Control* 1994); GOSPA (Rahmathullah, García-Fernández & Svensson, *FUSION* 2017).
+
+### 13.3 Quotes
+
+Direct quotes from the papers this write-up rests on, each checked against its source.
+
+**On how the FROG benchmark chose its recordings** (Amodeo et al., 2025):
+
+> training and validation data are sourced from two sequences "recorded around the time of greatest attendance (around noon, maximizing the number of person annotations)"
+
+> the test set comes "from another different sequence"
+
+> scans "with empty lists of person annotations" are excluded
+
+**On LFE-Peaks' decoding** (Amodeo et al., 2025, section 5.2.4):
+
+> "Centroids that are close together are interpreted as legs or part of legs, and merged together into final person detections using a NMS-like process"
+
+**On stage 2's normalisation** (Yu et al., 2022): Modified Layer Normalization "computes the mean and variance along token and channel dimensions", where vanilla LayerNorm uses the channel dimension only.
+
+**On stationary people** (Taipalus & Ahtiainen, 2011): the "real drawback of LIDAR-only detection" is that stationary people look like the background.
+
+**On PeTra's input** (Guerrero-Higueras et al., 2019):
+
+> "the occupancy map is defined as a 256 × 256 matrix, with a resolution of about 2 cm."
+
+> "PeTra spends ≈0.3 s on calculating a location estimate"

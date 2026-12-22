@@ -113,7 +113,7 @@ python memory/scripts/verify_memory.py
 
 It checks links, both indexes, and the markdown rules below.
 Structural problems fail the run; style problems warn unless you pass `--strict`.
-CI runs the plain (non-strict) form — `docs/RESEARCH.md` predates the one-sentence-per-line convention below and is out of scope for a full reformat, so its style warnings are expected and don't block a push; `memory/`, `AGENTS.md`, `README.md`, `TODO.md`, and `CHANGELOG.md` should stay clean of them.
+CI runs the plain (non-strict) form, so style warnings don't block a push; `docs/RESEARCH.md` and `docs/ARCHITECTURE.md` are clean of them since their rewrite on 2026-12-23, and they, `memory/`, `AGENTS.md`, `README.md`, `TODO.md` and `CHANGELOG.md` should stay so.
 
 The full rule set is in [`../.markdownlint.jsonc`](../.markdownlint.jsonc), for editors and for `markdownlint-cli2` if Node is available.
 `verify_memory.py` enforces the subset that matters with no dependencies at all.
@@ -207,7 +207,7 @@ Both mistakes were made and caught here.
 
 **DON'T change a calibrated constant without re-running every table downstream of it.**
 Nothing in this repo notices, and the tables do not say which constant they were measured under.
-`LFEPPNDetector.nms_radius` moved from 0.8 m to 0.30 m in the working tree — a *correct* recalibration, against the published AP at both association distances — and for as long as nobody re-ran the false-positive passes, `PAPER.md`, `performance-log.md`, `dataset-properties.md` and `CHANGELOG.md` all kept quoting LFE-PPN figures from before the move. They were wrong by up to 2x. It surfaced only because two documents disagreed with each other and someone chased it (`CHANGELOG.md` 2026-09-11).
+`LFEPPNDetector.nms_radius` moved from 0.8 m to 0.30 m in the working tree — a *correct* recalibration, against the published AP at both association distances — and for as long as nobody re-ran the false-positive passes, the write-up, `performance-log.md`, `dataset-properties.md` and `CHANGELOG.md` all kept quoting LFE-PPN figures from before the move. They were wrong by up to 2x. It surfaced only because two documents disagreed with each other and someone chased it (`CHANGELOG.md` 2026-09-11).
 The cheap habit: when a default changes, grep the docs for the numbers that default produces, before committing.
 
 **DON'T write a matching shortcut that a future parameter change can invalidate silently.**

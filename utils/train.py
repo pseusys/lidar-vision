@@ -28,7 +28,7 @@ All detectors produce (default --head drow):
 With --head heatmap:
   heatmap : (N_beams, 1)  raw logit; sigmoid gives per-beam person probability.
   Decoded at eval time via scipy.signal.find_peaks(sigmoid(heatmap), height=0.3,
-  distance=5).  See RESEARCH.md section 2.3 ("Alternative detection head") for rationale.
+  distance=5).  See memory/detector-architectures.md for both heads.
 
 Odometry alignment (--align-scans, default: on)
 -----------------------------------------------

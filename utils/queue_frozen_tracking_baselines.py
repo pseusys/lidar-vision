@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The tracking baselines re-run on the **frozen** candidates.
 
-`docs/PAPER.md`'s argument 2 -- "the gain is the learned memory, not association" -- is the one a tracking reviewer will
+`docs/RESEARCH.md` section 6.1's second result -- "the gain is the learned memory, not association" -- is the one a tracking reviewer will
 attack, and its table is measured on the **superseded** stage 2: nothing 82.19%, SORT 82.31%, ByteTrack 81.17%,
 ByteTrack+CBMOT tuned 83.51%, the memory 86.01%, hence **+2.36 pp over the tuned tracker**. The frozen candidates are a
 different network (82.80%, soft Gaussian target, no aggregator) and the memory's gain over them is +3.49 pp rather than +3.82,

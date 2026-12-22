@@ -106,7 +106,7 @@ class TestLabellingTheTwoPopulations:
 
     A detection on a **person-free** frame is a phantom by construction -- that split holds no annotated people at all,
     which is why it exists. On a populated frame a detection near an annotated person is that person; a populated frame's
-    *other* false positives are deliberately left out rather than pooled with the empty-room ones, because `docs/PAPER.md`
+    *other* false positives are deliberately left out rather than pooled with the empty-room ones, because `docs/RESEARCH.md`
     argues precisely that the two hide each other when a ratio mixes them.
     """
 

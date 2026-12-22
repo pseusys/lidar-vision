@@ -70,6 +70,8 @@ This project has no API keys, tokens, or credentials anywhere in the repo; `depl
 | Understand a detector's architecture or the research rationale | [`memory/detector-architectures.md`](memory/detector-architectures.md) |
 | **Discount an accuracy or speed number correctly** | [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md) |
 | See where this project stands against published SOTA | [`memory/performance-log.md`](memory/performance-log.md) |
+| Read the research argument: the problem, how the design was reached, what the results show, related work | [`docs/RESEARCH.md`](docs/RESEARCH.md) |
+| Know what the detector is, stage by stage, with each dataset's values | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | See the final table, every detector on every dataset, and the host it was timed on | [`docs/COMPARISON.md`](docs/COMPARISON.md) |
 | Compare a tuning sweep against past runs | [`CHANGELOG.md`](CHANGELOG.md) |
 | Understand a dataset file format, or what a rebuild invalidates | [`memory/data-model.md`](memory/data-model.md) |
@@ -90,7 +92,10 @@ Full index: [`memory/README.md`](memory/README.md).
 lidar-vision/
 ├── AGENTS.md / README.md / CHANGELOG.md / TODO.md
 ├── memory/                     ← the knowledge base (start at memory/README.md)
-├── docs/RESEARCH.md            ← the research write-up: architecture design, citations, related work (mechanism only — results live in memory/, history in CHANGELOG.md)
+├── docs/RESEARCH.md            ← the research write-up: the problem, how the design was reached, what the results show, the baselines' fidelity, related work, limitations
+├── docs/ARCHITECTURE.md        ← the detector as built: its stages, the per-dataset parts and values, its results, cost and training
+├── docs/COMPARISON.md          ← every detector on every dataset, with each published figure's source
+├── docs/ROS_IMAGE.md           ← building and running the ROS/Docker image
 ├── docs/*.temp.md              ← temporary docs: the working view of a concept still being refined, deleted when it settles (memory/dos-and-donts.md)
 ├── deploy/conf.env             ← ROS runtime config, committed — no secrets in this project
 │
@@ -167,7 +172,7 @@ Add the item the moment it is agreed, with What / How / Why filled in.
 `TODO.md` is the working queue, not the record -- the record is `CHANGELOG.md` -- and a closed row kept "for reference" is a
 second copy that ages out of agreement with the first.
 Before deleting, check the entry really carries the finding: if the row holds something the entry does not, move it where it
-belongs (`memory/`, or `docs/RESEARCH.md` for anything describing an architecture) and delete it after.
+belongs (`memory/`, `docs/ARCHITECTURE.md` for the design as built, or `docs/RESEARCH.md` for how it was reached) and delete it after.
 **Never renumber, and never let a number out of these three files.** `item 29` has to mean the same item in every
 commit message and in both `TODO.md` and `CHANGELOG.md`, so the gaps deleting a row leaves are deliberate and the
 table says so at the top. But the numbering is **operational notation**: it is how a row, an entry and a commit refer

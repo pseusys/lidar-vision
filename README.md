@@ -19,10 +19,10 @@ It names the detector that the older documents call "the three-horizon detector"
 **Stage 1** turns each beam into 10 features with no parameters, after mapping every dataset's "no return" encoding onto one value, so the model is fed raw scans.
 **Stage 2**, a single-scan ConvNeXt 1D U-Net over the whole scan (0.96 M parameters) with DROW's vote head, emits candidates, sub-threshold ones included; it has no state.
 **Stage 3**, an **object memory** (~44 k parameters, 64 slots in room coordinates: rule-based bookkeeping, a minGRU recurrence and a distance-biased recall attention), rescores those candidates from what it remembers of each place.
-The architecture as built, and the parts switched on per dataset by a measured property, are [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the temporal horizons it is built on are argued in [`docs/PROPOSAL.md`](docs/PROPOSAL.md) and measured in [`docs/PAPER.md`](docs/PAPER.md).
-For how this differs from the cutout-based baselines, see [`memory/detector-architectures.md`](memory/detector-architectures.md) and [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines).
+The architecture as built, and the parts switched on per dataset by a measured property, are [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the problem, the temporal horizons it is built on, how the design was reached and what the results show are [`docs/RESEARCH.md`](docs/RESEARCH.md).
+For how this differs from the cutout-based baselines, see [`memory/detector-architectures.md`](memory/detector-architectures.md) and [§7 of the research write-up](docs/RESEARCH.md#7-the-published-detectors-and-how-faithfully-they-are-reproduced).
 
-## Where things stand
+## Results
 
 **Person AP at a 0.5 m match radius on every annotated test frame, the whole detector**, mean ± sd over seeds; the speed is the median on four CPU threads of a Ryzen 7 5700X, one scan at a time.
 
@@ -37,7 +37,7 @@ The full table, every detector on every dataset and split with each published fi
 A *published* figure is its authors' own, through their pipeline, and is not directly comparable for the reason its footnote there gives.
 Every speed, ours and the third parties', comes from one matched session on an idle host (2026-12-21), the two networks retrained after it timed the same way on 2026-12-22.
 
-- **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned SORT tracker on those candidates bought +1.32 pp where the memory bought +3.68 ([`docs/PAPER.md`](docs/PAPER.md), measured at the freeze).
+- **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned ByteTrack + CBMOT on those candidates bought +1.33 pp where the memory bought +3.49 ([§6.1 of the research write-up](docs/RESEARCH.md#61-frog-the-three-results-and-the-bound), measured on the architecture frozen 2026-10-30).
 - **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB the authors' published figures stand 7-9 pp above it.
 - **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 145 ms at one scan (360 ms at its released five) and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
 - **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
@@ -46,31 +46,35 @@ The regime behind every number, and the caveats that stop two of them being comp
 
 ## Documentation
 
-The research write-up, [`docs/RESEARCH.md`](docs/RESEARCH.md), is the reference for everything below:
+| Document | What it holds |
+| --- | --- |
+| [`docs/RESEARCH.md`](docs/RESEARCH.md) | the research write-up: the problem and its metric, the phantom finding, the datasets and their splits, the idea, how the design was reached and what was tried on the way, what the results show on each dataset, how faithfully the published detectors are reproduced, related work, limitations, future work, how to reproduce the numbers, and sources |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | the detector as built: every stage, the parts switched on per dataset and when, each dataset's values and results, its cost, and how to train it |
+| [`docs/COMPARISON.md`](docs/COMPARISON.md) | every detector on every dataset and split, with each published figure's source and the host the speeds were timed on |
+| [`docs/ROS_IMAGE.md`](docs/ROS_IMAGE.md) | building and running the ROS/Docker deployment |
+
+Within the write-up:
 
 | Question | Section |
 | --- | --- |
-| What problem this is, and how it is scored | [§1 Problem statement](docs/RESEARCH.md#1-problem-statement) |
-| Which detectors are replicated, which are novel, and how faithfully | [§2.1 Provenance](docs/RESEARCH.md#21-provenance-replicated-vs-novel) |
-| How DROW, DR-SPAAM, Li2Former and LFE actually work | [§3 Previous research and baselines](docs/RESEARCH.md#3-previous-research-and-baselines) |
-| Preprocessing: features, coordinates, odometry alignment, cutouts | [§4 Preprocessing](docs/RESEARCH.md#4-preprocessing) |
-| Architectures that were tried and dropped, with the reasons | [§6 Design history](docs/RESEARCH.md#6-design-history-architectures-tried-and-dropped) |
-| Where this sits in the literature | [§7 Related work](docs/RESEARCH.md#7-related-work) |
+| What problem this is, and how it is scored | [§1 The problem](docs/RESEARCH.md#1-the-problem) |
+| Why the false positives are the error to attack | [§2 The phantom finding](docs/RESEARCH.md#2-the-finding-the-work-starts-from-phantoms-the-benchmark-cannot-see) |
+| How each dataset is split, and why | [§3 Datasets and splits](docs/RESEARCH.md#3-datasets-and-splits) |
+| How the design was reached, and what was tried and dropped | [§5 How the design was reached](docs/RESEARCH.md#5-how-the-design-was-reached) |
+| How DROW3, DR-SPAAM, Li2Former and LFE work, and how faithfully they are reproduced | [§7 The published detectors](docs/RESEARCH.md#7-the-published-detectors-and-how-faithfully-they-are-reproduced) |
+| Where this sits in the literature | [§9 Related work](docs/RESEARCH.md#9-related-work) |
 
 The rest:
 
 - [`AGENTS.md`](AGENTS.md) — orientation, repo layout, and the working rules
 - [`memory/`](memory/README.md) — the knowledge base: how things work now, the house rules, the environment traps, and what was tried and rejected
-- [`docs/PROPOSAL.md`](docs/PROPOSAL.md) — TAKHeLiPeD's design document: the three horizons, the slot rules, the configuration and the build plan
-- [`docs/PAPER.md`](docs/PAPER.md) — the measurements the design is argued from, and how to reproduce each one
-- [`docs/ROS_IMAGE.md`](docs/ROS_IMAGE.md) — building and running the ROS/Docker deployment
 - [`CHANGELOG.md`](CHANGELOG.md) — what changed, when, and the evidence
 - [`TODO.md`](TODO.md) — what's open
 
-**On older documents.** Three earlier full-scan architectures preceded TAKHeLiPeD.
+**On older documents.** Three whole-scan architectures preceded TAKHeLiPeD ([§5.1](docs/RESEARCH.md#51-a-first-line-of-work-whole-scan-networks-over-a-window-of-scans)).
 **Two of them, `FullScanTCNDetector` and `TemporalUNetDetector`, were retired on 2026-10-31**; their code last existed at commit `98b0716`.
-**`SpaceTimeCNNDetector` stays in the registry**, because the history ablation that reorganised this project's queue was measured on it, and keeping the class is what keeps that decision reproducible.
-Every accuracy number all three carried is **retracted pending re-measurement** — they are documented in [§5](docs/RESEARCH.md#5-proposed-architectures) and [§6](docs/RESEARCH.md#6-design-history-architectures-tried-and-dropped) for provenance, not quoted as results.
+**`SpaceTimeCNNDetector` stays in the registry**, because the history ablation that reorganised this project was measured on it, and keeping the class is what keeps that decision reproducible.
+Every accuracy number the three carried is retracted, not quoted as a result.
 
 ## Setup
 
@@ -111,7 +115,7 @@ See [`memory/deployment.md`](memory/deployment.md) for what runs, what doesn't, 
 - **The robot's rule-based detector** — the classical leg+chest clustering-and-tracking detector in `library/cpp_core/`, run by the ROS node `algorithmic_detector`, is **prof. O. Aycard's** algorithm and implementation (`sources/detector.cpp`, *"Person detector using 2 lidar data — Written by O. Aycard"*).
   It must be credited to him in anything published from this repository.
   It is not part of the research comparison: it was never published, so it cannot be cited ([`memory/deployment.md`](memory/deployment.md)).
-- **DROW3, DR-SPAAM, Li2Former, LFE-Peaks, LFE-PPN and Sixth-Sense's network** are their authors' work, run here from their released weights and code; each is credited with its papers in [§3 of the research write-up](docs/RESEARCH.md#3-previous-research-and-baselines), and every published figure quoted is cited in [`docs/COMPARISON.md`](docs/COMPARISON.md).
+- **DROW3, DR-SPAAM, Li2Former, LFE-Peaks, LFE-PPN and Sixth-Sense's network** are their authors' work, run here from their released weights and code; each is credited with its papers in [§7 of the research write-up](docs/RESEARCH.md#7-the-published-detectors-and-how-faithfully-they-are-reproduced), and every published figure quoted is cited in [`docs/COMPARISON.md`](docs/COMPARISON.md).
 - **The FROG, DROW, JRDB and Sixth-Sense datasets** are their authors' and carry their own licences, which every exported weight file records ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), section 7.3).
 - **TAKHeLiPeD, and the evaluation and training pipeline around all of the above**, are this project's own.
 

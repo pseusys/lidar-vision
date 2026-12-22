@@ -6,11 +6,11 @@ Why a single-frame detector misses what it misses, measured rather than assumed.
 Produced by `utils/range_probe.py` (one detector pass, per-person records) and `utils/repr_probe.py` (no detector at all, 1-NN on four window parameterisations).
 Both cache, both run in minutes, neither trains anything.
 `utils/stage2_probe.py` does the same for TAKHeLiPeD's stage 2 against LFE, with the decoder swapped under fixed weights (last section).
-This is `docs/PROPOSAL.md`'s Tier 0, run 2026-09-11 on the FROG `official` test recording.
+This is the design proposal's Tier 0 (`docs/RESEARCH.md` section 5.5), run 2026-09-11 on the FROG `official` test recording.
 
 ## The question these answer
 
-`docs/PROPOSAL.md` states a **governing hypothesis**: *DROW's 4.7 pp advantage over LFE-PPN comes from the cutout's distance normalisation, not from its 8.8x parameter count.*
+The design proposal stated a **governing hypothesis**: *DROW's 4.7 pp advantage over LFE-PPN comes from the cutout's distance normalisation, not from its 8.8x parameter count.*
 Scale or capacity — the answer decides most of that document's Tier 2.
 
 **The obvious test is unavailable and it is worth knowing why.**
@@ -218,7 +218,7 @@ Read it as corroboration only.
 
 ## What this changes
 
-- **The governing hypothesis is supported, with its axes reordered.** The gap is representation, not capacity — but per-beam **depth** normalisation is the larger term, and `docs/PROPOSAL.md` had the angular term as its headline candidate.
+- **The governing hypothesis is supported, with its axes reordered.** The gap is representation, not capacity — but per-beam **depth** normalisation is the larger term, and the design proposal had the angular term as its headline candidate.
 - **A new top candidate, cheaper than the one it displaces:** give the full-scan FCN a locally range-centred input channel (`r_i` minus a windowed median, the high-pass equivalent of the cutout's `- z`) alongside `1 - r/10`. An input transform plus one training run, against a build plus a run for range-conditioned dilation.
 - **Range-conditioned dilation stays, demoted to second**, and now has a measured size: ~2.5 pp of 1-NN error overall, up to 6.4 pp at 8-10 m.
 - **The head swap gets a sharper motive.** It is no longer "why does PPN beat Peaks by 3.6 pp" but "PPN's metric decode is worth +10.2 pp at 8-10 m and -4.1 pp at 0-1 m — what happens if the Peaks head decodes metrically too?"
@@ -374,7 +374,7 @@ Each arm moves one thing in today's stage 2 (C1) toward LFE's or DR-SPAAM's sett
 ## Caveats that apply to every number here
 
 - **Single operating point.** `score >= 0.3` throughout; AP integrates the whole curve. The two are not interchangeable and the recall figures here must never share a column with an AP.
-  They are, however, on exactly the same data: `--stride 5` yields 30,737 annotated people, the frames `docs/PAPER.md`'s results table counts its errors on and its tracker table scores AP on (65.1% / 69.6%; over every annotated frame, the results table's AP, 65.2% / 69.5%). Same frames, different quantity.
+  They are, however, on exactly the same data: `--stride 5` yields 30,737 annotated people, the frames `docs/RESEARCH.md` section 2's table counts its errors on and its tracker table scores AP on (65.1% / 69.6%; over every annotated frame, the results table's AP, 65.2% / 69.5%). Same frames, different quantity.
 - **One recording.** FROG `official` test is `frog_16-41`, one venue. `dataset-properties.md`'s warnings about the museum carry over.
 - **`--stride 5`** on 30,737 of ~154k person-observations, systematic not random. Consistent with the `--stride 50` smoke run to within 0.2 pp on every headline figure.
 - **The 1-NN probe uses train as reference and test as query**, different recordings, so there is no leakage — but also no tuning, so 1-NN error is an honest-but-blunt instrument.

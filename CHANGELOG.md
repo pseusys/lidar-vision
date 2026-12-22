@@ -38,6 +38,30 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The documentation consolidated: RESEARCH rewritten around TAKHeLiPeD, ARCHITECTURE the final design only, three docs folded in and deleted, PeTra and ST-Block out of the comparison (2026-12-23)
+
+*keywords: A53, item 195, item 200, item 201, docs/RESEARCH.md, docs/ARCHITECTURE.md, docs/COMPARISON.md, docs/PAPER.md, docs/PROPOSAL.md, docs/STAGE2_NORMALISATION.md, HIGHLIGHTS.md, SHOWCASE.md, PeTra, ST-Block, not directly comparable, pre-training, a colleague, ROS check, Docker, reflow*
+
+Decided 2026-12-23: the documentation covers this project's own ideas, its research process, the implementation, the final architecture with its reasons, the comparison with other models, and quotes, with no duplicates and no short versions.
+Only the latest design stays in `docs/ARCHITECTURE.md`; how it was reached goes to `docs/RESEARCH.md`.
+
+- **`docs/RESEARCH.md` rewritten around TAKHeLiPeD** (A53), 1,158 lines, one sentence a line: the problem and its metric; the phantom finding; the datasets and their splits; the three horizons and the design principles; how the design was reached (the whole-scan line of work condensed, the trackers and oracles after a frozen detector, the design as proposed and each removal by its measurement, the bookkeeping screen, Slot Attention's instability, the freeze and what the final training changed, the attribution ladder); what the detector shows on each dataset (FROG's three results and the bound, DROW's normalisation story and recipe ladder, the walkers by range, JRDB, Sixth-Sense's full circle, what the datasets agree on); the published detectors and the fidelity audit of each; the shared preprocessing; related work; limitations; future work; how to reproduce the numbers; sources and quotes.
+  Its old framing, *full-scan, non-recursive convolutional architectures*, is now section 5.1.
+- **`docs/ARCHITECTURE.md` holds the final design only**, 636 lines: the stages, the normalisation (folded from `docs/STAGE2_NORMALISATION.md`), decoding, the memory, calibration, the identity gallery, the plug-ins and their condition, each dataset's values and results, cost, and training.
+  The history it carried (why FROG, how the architecture was chosen, the freeze's tables, the plug-in ladders per dataset, the phantom column's recalibration) moved to `docs/RESEARCH.md` sections 3, 5 and 6.
+- **Deleted**: `docs/PAPER.md` (the pre-print draft), `docs/PROPOSAL.md` (the design document of 2026-09-14) and `docs/STAGE2_NORMALISATION.md`, each folded in first.
+  The two "extract" documents were already gone, `HIGHLIGHTS.md` on 2026-09-09 and `SHOWCASE.md` on 2026-10-10.
+  Every reference in code, tests, `memory/`, `README.md`, `AGENTS.md` and `TODO.md` re-points to the section that now holds its content, references to RESEARCH's old section numbers are mapped to the new ones, and one link in this file to a deleted page is unlinked.
+- **PeTra and ST-Block dropped from `docs/COMPARISON.md`**, columns, footnotes and the row of work left, as not directly comparable: PeTra segments legs and gives no detection score, so its FROG figure exists only through the FROG authors' unreleased adaptation; ST-Block released no code or weights and was scored on an unreleased test under a per-ray AP.
+  Both stay in `docs/RESEARCH.md` as related work, with that reason (section 7.6). Row 195 closed and deleted.
+  The table's *later* and *pending* marks went with them, and Sixth-Sense's model's footnote now carries the per-ray AP caveat.
+- **`README.md`**: a document map in place of the old section table, the links into RESEARCH's new sections, and the results section's tracker comparison corrected: it quoted +1.32 / +3.68 pp from an earlier recipe, where the freeze's matched comparison reads +1.33 for the tuned ByteTrack + CBMOT and +3.49 for the memory.
+- **Two statements corrected in passing**: the 99th percentile is 12-52% of the scan period across the datasets (27-75% predated the final speed session), and every fixed split is three seeds since 2026-12-18, not one.
+- **`TODO.md`**: A53 closed and deleted, with the pre-print and review rows; §E's deployment question points to item 200; two items added, with What / How / Why:
+  - **item 200**, TAKHeLiPeD checked in ROS, or at least in its Docker image, on a replayed recording;
+  - **item 201**, pre-training on the target domain, suggested by a colleague, parked as future work.
+- **Checks**: `verify_memory.py` 0 errors and 3,093 warnings (3,517 before), none in RESEARCH or ARCHITECTURE; every anchor link into a document resolves; line endings kept.
+
 ## DR-SPAAM retrained on JRDB by its own recipe: 70.91% against its authors' 84.9%; both new networks archived and timed (2026-12-22)
 
 *keywords: queue_drspaam_jrdb.py, drspaam_jrdb_recipe.pth, drspaam_jrdb_recipe_test_streaming.json, drspaam-window 17, panoramic, epoch-20 spike, cpu_latency.TRAINED, replaced-2026-12-21, cells_2026-12-21.json, speed sitting, Task Scheduler at Normal priority, third-party archive, item 196*
@@ -6044,7 +6068,7 @@ DROW3's own head is a softmax over them; whether it becomes DROW's default head,
 *keywords: item 117, docs/STAGE2_NORMALISATION.md, GroupNorm(1, C), Modified Layer Normalization, MLN, PoolFormer, MetaFormer, Yu et al. CVPR 2022, ConvNeXt LayerNorm per position, --norm scan, --norm position, ChannelNorm*
 
 The owner asked for a separate note on the component that departs from its source.
-[`docs/STAGE2_NORMALISATION.md`](docs/STAGE2_NORMALISATION.md) says what ConvNeXt's per-position LayerNorm does, what
+`docs/STAGE2_NORMALISATION.md` (folded into `docs/ARCHITECTURE.md` section 3.2 on 2026-12-23) says what ConvNeXt's per-position LayerNorm does, what
 stage 2's `GroupNorm(1, C)` does instead, how it got in, what each measures on DROW and FROG, and how the architecture
 should be described. The one new fact in it: the scan-wide normalisation is published -- it is PoolFormer's *Modified
 Layer Normalization*, "mean and variance along token and channel dimensions", which its authors implement as

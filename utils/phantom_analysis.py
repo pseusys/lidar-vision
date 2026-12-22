@@ -3,7 +3,7 @@
 Characterise a detector's false positives on FROG: are they furniture or noise,
 and on a populated split how many are genuine phantoms rather than duplicates?
 
-Two measurements, both feeding docs/PAPER.md's theory section.
+Two measurements, both feeding docs/RESEARCH.md section 2.
 
 **Persistence** (`--persistence`). Two mechanisms predict the same false-positive
 *rate* and opposite temporal behaviour:

@@ -11,7 +11,7 @@ kept as the record of the defect:
    which their results name, and are read rather than retrained, drift training being off (owner, 2026-11-28);
 2. FROG's adopted memory on the same sweep, the room frame's price on the dataset its claim was first made on;
 3. October's room-frame memory and its jittered-odometry twin (`slot_experiments.py odometry`), whose curves put the
-   room frame's crossover against the sensor frame's flat 82.57%, quoted in `docs/PAPER.md` -- if their checkpoints
+   room frame's crossover against the sensor frame's flat 82.57%, quoted in `docs/RESEARCH.md` -- if their checkpoints
    still load.
 
     python queue_drift_rate.py --list

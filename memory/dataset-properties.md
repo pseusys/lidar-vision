@@ -56,7 +56,7 @@ detector in one venue.
 - **Not a promise.** It is what a *perfect* trajectory reasoner could reach given
   the static detector's existing output. A real model gets some fraction of it,
   and the only measured attempt so far — SORT — got a *negative* share of the
-  recall half (it trades recall away, see `docs/PAPER.md`).
+  recall half (it trades recall away, see `docs/RESEARCH.md` section 5.2).
 - **Not a bound on accuracy in general.** It bounds what *temporal* reasoning
   adds on top of a fixed static detector. A better static detector moves every
   row, and given that stationary people are the ones being missed (below), that
@@ -164,7 +164,7 @@ Ground-truth trajectories cross-tabulated against whether the detector found tha
 
 **So the recall margin is 3-11 percentage points, not the 12-21% miss rate.** It does grow with horizon — 5.3 -> 10.6pp for LFE-Peaks, 2.7 -> 6.1pp for LFE-PPN between 1 s and 10 s — which is another argument for a long horizon, but it starts from a much lower base than the raw miss rate suggests.
 
-**The distinction that keeps this from being fatal: temporal integration is not motion.** Everything above bounds methods that discriminate *by displacement*. A stationary person still produces a weak but **consistent** return, and averaging across frames raises signal-to-noise with zero motion involved. This project has already measured that effect at **3.6pp** in an architecture that provably ignores temporal ordering (`CHANGELOG.md`, the history ablations: 4.1pp total temporal contribution, only 0.5pp of it ordering). A tracker cannot do this — it sees only the detector's output, never the returns, even when it is fed every candidate down to 0.01 as this repository's SORT replay is (`../docs/RESEARCH.md` §7.4.1) — so it is headroom that belongs specifically to a temporal *architecture*, and it is not bounded by the table above.
+**The distinction that keeps this from being fatal: temporal integration is not motion.** Everything above bounds methods that discriminate *by displacement*. A stationary person still produces a weak but **consistent** return, and averaging across frames raises signal-to-noise with zero motion involved. This project has already measured that effect at **3.6pp** in an architecture that provably ignores temporal ordering (`CHANGELOG.md`, the history ablations: 4.1pp total temporal contribution, only 0.5pp of it ordering). A tracker cannot do this — it sees only the detector's output, never the returns, even when it is fed every candidate down to 0.01 as this repository's SORT replay is (`../docs/RESEARCH.md` section 9.3) — so it is headroom that belongs specifically to a temporal *architecture*, and it is not bounded by the table above.
 
 **Caveat:** the 30 s row inverts the pattern in both detectors (`miss | still` falls to 10.3% / 4.2%, `miss | moving` rises). Treat it as a selection artifact and do not quote it: a person tracked continuously for 30 s is by construction well-observed — close, unoccluded, never leaving the field of view — so the long-horizon subset is not a random sample of people.
 
@@ -217,7 +217,7 @@ Produced by `utils/takheliped_oracle.py` (`checkpoints_three_horizon/oracle_ours
 | --- | --- | --- | --- | --- |
 | three-horizon stage 2 | 86.1% | **92.6%** | +6.5 pp | 0.8% |
 
-The headroom `docs/PROPOSAL.md` §9 asks about is **+6.5 pp above our own candidates, not the +9.6 pp measured above LFE-Peaks**.
+The headroom the design proposal asked about (`docs/RESEARCH.md` section 6.1) is **+6.5 pp above our own candidates, not the +9.6 pp measured above LFE-Peaks**.
 Our stage 2 misses far fewer people outright — 0.8% never detected against LFE-Peaks' 3.8% — so less is left for memory to recover.
 
 **Stage 3 takes 17.5% of that ceiling, and pays more than it takes.**
@@ -266,7 +266,7 @@ ends worse in absolute terms whatever the filter.
 Putting both halves together, a perfect trajectory-reasoning system on FROG could reach
 roughly **82.8% recall at 0.72 phantoms/frame** (LFE-Peaks), from 75.9% at 1.53.
 
-Contrast that with the measured *causal* tracker (`docs/PAPER.md`): SORT at `min_hits = 10`
+Contrast that with the measured *causal* tracker (`docs/RESEARCH.md` section 5.2): SORT at `min_hits = 10`
 removed 28.1% of phantoms **and gave up 5.6 pp of AP**. **The oracle improves both at once;
 the tracker can only trade one for the other.** That difference — not the raw numbers — is
 the case for a temporal architecture over a tracking cascade.
@@ -402,7 +402,7 @@ per-object gap-bridging and a map does not help it.
   23.2%. **Do not quote 89.7% as an achievable target.** Measured properly on populated frames
   (`horizon_sweep.py --discrimination`), the best acausal trail-length filter reaches an
   exchange rate of **2.5 false positives per false negative**, and keyed on *displacement* --
-  the feature `docs/PAPER.md` actually argues for -- **2.58**, against SORT's 4.06 and the merge
+  the feature `docs/RESEARCH.md` section 5.2 actually argues for -- **2.58**, against SORT's 4.06 and the merge
   radius's 21.9. (Earlier drafts said 4.20; it is not reproducible, `CHANGELOG.md` 2026-11-27.) The removal figure had no cost column and the cost column is most of the
   story.
 
@@ -606,7 +606,7 @@ previously 2.36 / 69.9%, taken before its `nms_radius` was recalibrated 0.8 m ->
 **Phantoms are static scene structure, not noise.** They persist almost as reliably as real people do.
 Two consequences, both negative and both worth knowing before building anything:
 
-- **A confirm-then-report filter cannot remove them.** It can only remove a phantom that fails to reappear, and 88% reappear immediately. Measured directly: SORT over these detectors buys ~13% phantom reduction for 1.5pp of AP, ~50% for ~25pp, and still leaves a third to a half of person-free frames carrying one (`performance-log.md`, `docs/PAPER.md`).
+- **A confirm-then-report filter cannot remove them.** It can only remove a phantom that fails to reappear, and 88% reappear immediately. Measured directly: SORT over these detectors buys ~13% phantom reduction for 1.5pp of AP, ~50% for ~25pp, and still leaves a third to a half of person-free frames carrying one (`performance-log.md`, `docs/RESEARCH.md` section 5.2).
 - **Nor does scene occupancy explain them.** Separating duplicate detections on already-detected people from genuine phantoms, the genuine rate is **1.387 per populated frame against 1.391 per person-free frame** (LFE-Peaks) and **3.416 against 3.174** (LFE-PPN) — the same to within 0.3% and 7.6% respectively. Empty scenes do not provoke the failure; they stop concealing it.
 
 **A denser phantom field is harder to filter temporally, not easier.** LFE-PPN has the larger *transient* fraction (22% against 12%) yet benefits *less* from tracking at every setting, because at 4.23 phantoms per frame a flickering phantom is usually close enough to a *different* phantom for a tracker to associate them into one continuing track. Phantom density, not phantom persistence alone, sets what association can do.
@@ -848,7 +848,7 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
 ## What is not measured yet
 
 - **Whether temporal *ordering* carries information about the label at all**, model-free. The 0.5pp shuffle result tested one architecture with a known-weak spatial backbone; it is not evidence about the data.
-- **Whether missed people leave sub-threshold evidence.** If the 21% of people a detector misses mostly produce weak-but-persistent responses, a temporal model has recall headroom that a tracker which only filters cannot reach. A tracker that *rescores* from track confidence can (CBMOT, `../docs/RESEARCH.md` §7.4.1), so that part of the headroom is not exclusive to an architecture, and E14-E15 measure how much of it a rule reaches.
+- **Whether missed people leave sub-threshold evidence.** If the 21% of people a detector misses mostly produce weak-but-persistent responses, a temporal model has recall headroom that a tracker which only filters cannot reach. A tracker that *rescores* from track confidence can (CBMOT, `../docs/RESEARCH.md` section 9.3), so that part of the headroom is not exclusive to an architecture, and E14-E15 measure how much of it a rule reaches.
 - **JRDB's displacement horizons and phantoms**: only its forecast, its in-view spans and its stage-2 fit are measured
   (the section above); `motion_analysis.py` and `phantom_analysis.py` have not been run on it.
 - **The horizon questions on any venue but FROG's and DROW's.** JRDB and Sixth-Sense have their detector readings,

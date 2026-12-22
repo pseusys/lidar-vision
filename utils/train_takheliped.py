@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the three-horizon detector (`docs/PROPOSAL.md` section 8, section 10) with the training budgets the three-memory design settled on.
+"""Train the three-horizon detector (`docs/ARCHITECTURE.md` section 7) with the training budgets the three-memory design settled on.
 
 `step1` -- stage 3 alone on saved LFE-Peaks candidates: detections down to a 0.01 score, the best 64 per frame, on every frame
 of FROG `official` train, val and test, cached once. Recordings play as parallel streams, trained in chunks with truncated
@@ -1009,7 +1009,7 @@ def coast_targets(slot_xy: torch.Tensor, coasting: torch.Tensor, gt_xy: torch.Te
 
 
 def exchange_rate(fp_base: float, fn_base: float, fp_new: float, fn_new: float) -> float:
-    """False positives removed per false negative added, against a baseline (`docs/PAPER.md`); unbounded if none are added."""
+    """False positives removed per false negative added, against a baseline (`docs/RESEARCH.md` section 5.2); unbounded if none are added."""
     added = fn_new - fn_base
     return math.inf if added <= 0 else (fp_base - fp_new) / added
 
@@ -4169,14 +4169,14 @@ def build_parser() -> argparse.ArgumentParser:
                        help="give the bottleneck the whole-scan max beside its own features, which is the one path by "
                             "which one end of the field of view reaches the other end's logits. "
                             "--no-aggregator ablates it and halves `aggregate`'s input width. Named as a defining "
-                            "feature of this architecture in docs/RESEARCH.md 5.2 and never tested, which matters now "
-                            "that the sweep has shown the widths flat and the block interchangeable")
+                            "feature of this architecture in the write-up of the time, and removed on a tie once tested "
+                            "(docs/RESEARCH.md section 5.3)")
     step2.add_argument("--block", choices=sorted(BLOCKS), default="convnext",
                        help="which block carries the U-Net's depth. convnext: depthwise large kernel, "
                             "inverted bottleneck. residual: two full convolutions with a GELU between, no depthwise "
                             "separation and no widening")
     step2.add_argument("--dropout", type=float, default=0.1, help="dropout on the head's input, 0.1 since 2026-10-06; 0 reproduces every result before, "
-                                                                 "`docs/RESEARCH.md` section 5.4 intends 0.1 for this project's own architectures")
+                                                                 "the value the earlier whole-scan architectures were designed with")
     step2.add_argument("--checkpoint-every", type=float, default=0.0, help="epochs between checkpoints kept whatever they score, "
                                                                           "so test AP can be measured against training duration; 0 keeps only the best")
     step2.add_argument("--max-range-m", type=float, default=MAX_RANGE_M, help="the model's range: a reading that is missing, non-positive or at or "

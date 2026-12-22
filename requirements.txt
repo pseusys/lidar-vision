@@ -66,5 +66,5 @@ rosbags==0.11.9
 
 # --- checks -----------------------------------------------------------------
 pytest==9.1.1
-onnx==1.22.0             # the multiply-add counting script (PROPOSAL.md §7.2)
+onnx==1.22.0             # the multiply-add counting script
 ruff==0.16.10            # the linter memory/coding-guidelines.md enforces on library/, utils/ and memory/scripts/

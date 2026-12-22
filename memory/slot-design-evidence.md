@@ -4,7 +4,7 @@
 
 Stage 3 (`ObjectMemory`) is the part of this project with no direct precedent, so each of its choices has to be stated with the
 measurement that supports it -- or stated as unsupported. This is that list. Build status and open work are in `TODO.md`;
-history and full numbers in `CHANGELOG.md`; the design's own reasoning in `docs/PROPOSAL.md` §5.5.
+history and full numbers in `CHANGELOG.md`; the design as built in `docs/ARCHITECTURE.md` section 3.4, and how it was reached in `docs/RESEARCH.md` section 5.3.
 
 ## How to read the numbers here
 
@@ -58,7 +58,7 @@ history and full numbers in `CHANGELOG.md`; the design's own reasoning in `docs/
 | **Room coordinates** for slots, so a static object keeps zero velocity | D1 at **three seeds**, sensor frame instead: 82.02 / 82.57 / 82.01 (mean **82.20**, sd 0.32) against B0's 83.34, **-1.14 pp, Welch t = 3.40, p = 0.034** | **supported**, the only internal choice that is. Two caveats stay attached: the ablation also disturbs association (the robot's own motion pushes a static object out of the 0.6 m gate, so -1.14 pp is a lower bound on the frame's own contribution), and recall at matched false positives barely moves (-0.17 pp, p = 0.41), so the gain is in ranking rather than at the operating point |
 | **256 slots** | 64 / 128 / 256 score 80.12 / 80.20 / 80.10%, and the memory never fills | **settled**: capacity is not a limit, and no slot is ever evicted for it |
 | **Mutual-nearest association within a 0.6 m gate**, and a **10 s fade** | S1, a rule-only replay over 3 gates x 3 fades: people with a live slot within 0.5 m move 99.0-99.3%, and with a *matched* slot 96.9-97.0%, across the whole grid | **settled, and the rules are not the limit**: every remaining loss is downstream, in the learned head. This is why a learned association (S4) was dropped without a training run |
-| **Accumulated value** holds a slot, not the latest score | D2, latest score instead: **83.94%, +0.60 pp**; recall 92.7%, B0's best | **not supported**. The ablation does not lose. Either the learned slot state already covers a briefly hidden person, or FROG does not test the case. Do not claim this rule without more seeds. **And it is not ours:** the update is CBMOT's score update `1 - (1-c)(1-s)` with a gain (Benbarka et al., IROS 2021), and D2 is its count-based ablation, which lost there by up to 1.83 AMOTA on nuScenes (`../docs/RESEARCH.md` §7.4.1) |
+| **Accumulated value** holds a slot, not the latest score | D2, latest score instead: **83.94%, +0.60 pp**; recall 92.7%, B0's best | **not supported**. The ablation does not lose. Either the learned slot state already covers a briefly hidden person, or FROG does not test the case. Do not claim this rule without more seeds. **And it is not ours:** the update is CBMOT's score update `1 - (1-c)(1-s)` with a gain (Benbarka et al., IROS 2021), and D2 is its count-based ablation, which lost there by up to 1.83 AMOTA on nuScenes (`../docs/RESEARCH.md` section 9.3) |
 | **Learned, input-dependent decay** per slot (1-60 s) | D3, one fixed 8 s decay: **82.44%, -0.90 pp**; recall 92.1%, below every B0 seed; 17,536 parameters cheaper | **weakly supported**: right direction, inside the threshold, one seed |
 | **A slot is created by any candidate above 0.01** | replay: 0.11-0.25 spawns per frame at any setting, and capacity is never reached | **settled as safe**, though confirmation-before-creation has not been tried |
 | **Rescoring starts silent** | T1, zero-initialised head instead of a scalar gate: AP +1.05 (inside the threshold), recall at matched FP **93.4%** and coasting precision **32.2%**, both above every B0 seed | **the mechanism is confirmed, the parameterisation is not**: with a scalar gate at zero the head's own gradient is scaled by zero, which a test pins directly |
@@ -425,7 +425,7 @@ against a three-seed control -- and choosing a two-sample statistic now, after s
 gives the answer we want. So the recorded verdict stays the pre-registered one. If a two-sample reading is wanted, it should be
 pre-registered before any further seed is run.
 
-**What it settles.** `docs/RESEARCH.md` §3.5 lists three things separating this design from a tracker with a learned scorer, and
+**What it settles.** `docs/RESEARCH.md` section 9.2 lists three things separating this design from a tracker with a learned scorer, and
 "the slot state is learned, not hand-coded" was the weak one, resting only on D3's 0.90 pp, which sits inside its bar. It is now
 much the strongest: without the state the arm loses more than any other arm has ever lost, on all four metrics at once, and past
 its bar on three. Recall at matched false positives, at 1.9x its bar, and coasting precision, at 1.7x, carry the claim -- not AP.

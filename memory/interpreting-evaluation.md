@@ -195,7 +195,7 @@ findings that do carry weight have more behind them: the memory's value over its
 of both attention mechanisms (E13, three seeds), and per-object addressability (a 3.44 pp gap against a 1.32 pp
 bar). Quote those as results and the rest as screening.
 
-**This paragraph belongs in the paper's limitations**, not only here (`docs/PAPER.md`).
+**This paragraph belongs in the write-up's limitations**, not only here (`docs/RESEARCH.md` section 10).
 
 ## A CPU millisecond moves between sessions, so only arms measured back to back can be compared (2026-10-20)
 
@@ -335,7 +335,7 @@ could come from having trained on person-free frames, with the architecture cont
 Row 4 is the one this project can run without porting anything, and it has been run: person-free training
 cuts stage 2's phantoms 21% and leaves the output unchanged (`CHANGELOG.md`, 2026-11-04). Row 3 needs a
 retrainable static control, which is what the LFE PyTorch port in `TODO.md` is for; until it exists,
-`docs/PAPER.md` states the confound as a limitation rather than claiming row 2.
+`docs/RESEARCH.md` section 10 states the confound as a limitation rather than claiming row 2.
 
 **Separating the two effects is itself a result**: *how much of empty-scene robustness comes from seeing
 empty scenes, and how much from architecture?* is unanswered for this task, and only the four cells answer
@@ -472,7 +472,7 @@ A model still improving (val wp-AUC rising, patience not triggered) at a cheap s
 **+1.9pp.** DR-SPAAM's own published FROG numbers at d = 0.5 m are `T=1` **73.7%** and `T=5` **75.6%** (73.3% / 75.3% in the paper's mAP column, `performance-log.md`) — the best temporal model in the literature gains about two points from five frames on this benchmark.
 LFE-Peaks reaches 65.6% from a **single frame** with ~65K parameters at 1.76 ms; neither LFE model carries any memory between scans.
 
-**Those five frames span about 0.15 s.** The FROG paper gives only "a temporal window size of 5 scans" and names no stride. It trained DR-SPAAM with the official repository (`VisualComputingInstitute/2D_lidar_person_detection`), whose DR-SPAAM config sets `scan_stride: 1` and whose loader takes scans `scan_idx - i * scan_stride`, i.e. consecutive; FROG's own export (`robotics-upo/2DLaserPeopleBenchmark`, `convert_frog_bags.py`) keeps every scan. Five consecutive scans at FROG's measured 26.2 Hz (`dataset-properties.md`) are 4/26.2 = 0.15 s apart end to end -- inferred from the code, since FROG's own DR-SPAAM config is not published. Even run as a stream, DR-SPAAM's template update (α = 0.5) halves an older scan's weight per scan. So the published temporal gain comes from the span `docs/PROPOSAL.md` gave stage 2's fine temporal convolution (~0.08 s), well inside its calibration horizon (the coarse convolution's ~1.3 s); both were removed after failing their ablations, and the short and long horizons, now the object memory's, have no published counterpart on this sensor.
+**Those five frames span about 0.15 s.** The FROG paper gives only "a temporal window size of 5 scans" and names no stride. It trained DR-SPAAM with the official repository (`VisualComputingInstitute/2D_lidar_person_detection`), whose DR-SPAAM config sets `scan_stride: 1` and whose loader takes scans `scan_idx - i * scan_stride`, i.e. consecutive; FROG's own export (`robotics-upo/2DLaserPeopleBenchmark`, `convert_frog_bags.py`) keeps every scan. Five consecutive scans at FROG's measured 26.2 Hz (`dataset-properties.md`) are 4/26.2 = 0.15 s apart end to end -- inferred from the code, since FROG's own DR-SPAAM config is not published. Even run as a stream, DR-SPAAM's template update (α = 0.5) halves an older scan's weight per scan. So the published temporal gain comes from the span the design proposal gave stage 2's fine temporal convolution (~0.08 s, `docs/RESEARCH.md` section 5.3), well inside its calibration horizon (the coarse convolution's ~1.3 s); both were removed after failing their ablations, and the short and long horizons, now the object memory's, have no published counterpart on this sensor.
 
 Keep that ceiling in view before reading any temporal result here as a large effect.
 It also frames the risk this project actually runs: every one of its three novel architectures exists *for* the temporal channel, so if the trained model turns out to be a static shape detector, LFE already does that job far more efficiently and the architectures have no rationale.
@@ -536,12 +536,12 @@ Two ways out, and only the first is free: `empty_scene.py --no-calibration` subs
 
 ## A number in a draft is not evidence that it was measured
 
-**Found 2026-10-10.** `docs/PAPER.md` carried LFE-Peaks at **59.8%** and LFE-PPN at **63.5%** on the `balanced` partition, inside a sentence arguing that "the target any temporal architecture of ours must beat is fixed".
+**Found 2026-10-10.** The write-up's draft carried LFE-Peaks at **59.8%** and LFE-PPN at **63.5%** on the `balanced` partition, inside a sentence arguing that "the target any temporal architecture of ours must beat is fixed".
 No `CHANGELOG.md` entry held those numbers, no file under `memory/` held them, `TODO.md` listed the measurement as still pending — and the owner confirmed that **nothing has ever been run on `balanced`**.
 They were deleted rather than re-derived.
 
 **What this changes about reading the documents here.** `verify_memory.py` checks links, indexes and markdown style; **nothing checks that a number in `docs/` corresponds to a measurement**, and the convention that every figure is traceable to a `CHANGELOG.md` entry is enforced by review alone.
-So when a number appears only in `docs/` — in `PAPER.md`, `PROPOSAL.md` or `RESEARCH.md` — and nowhere in `CHANGELOG.md` or `memory/`, treat it as unverified until the entry is found, especially where it supports a claim rather than merely illustrating one.
+So when a number appears only in `docs/` — in `RESEARCH.md`, `ARCHITECTURE.md` or `COMPARISON.md` — and nowhere in `CHANGELOG.md` or `memory/`, treat it as unverified until the entry is found, especially where it supports a claim rather than merely illustrating one.
 The three partitions make this easy to get wrong in one direction in particular: `official` and `transferred` share their train and val halves by construction, so a result on one often *is* a result on the other, while `balanced` shares nothing and needs its own training run.
 
 ## A frame rate is the elapsed time over the frames, never the median interval
