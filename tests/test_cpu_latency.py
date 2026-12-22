@@ -222,6 +222,42 @@ class TestWhichNetworkIsTimed:
         assert seen == dict(name="drow", path=cpu_latency.JRDB_DROW3, dataset="jrdb")
         assert cpu_latency.JRDB_DROW3.name == "drow_t1_drspaam_jrdb.pth"
 
+    @staticmethod
+    def _loads(monkeypatch):
+        """What `build` asked `evaluate.load_network` for, with a stand-in network that moves and evaluates."""
+        import evaluate
+
+        seen = {}
+
+        class Retrained:
+            def to(self, device):
+                return self
+
+            def eval(self):
+                return self
+
+        monkeypatch.setattr(evaluate, "load_network",
+                            lambda name, path, dataset: seen.update(name=name, path=path, dataset=dataset) or (Retrained(), 1))
+        return seen
+
+    def test_frog_times_the_drow3_retrained_on_it_by_the_frog_authors_protocol(self, monkeypatch):
+        """FROG's DROW3 cell holds the one-scan network trained here as the FROG authors trained theirs, not the
+        released five-scan DROW network."""
+        seen = self._loads(monkeypatch)
+        build("drow", "frog", "cpu")
+
+        assert seen == dict(name="drow", path=cpu_latency.TRAINED["frog", "drow"], dataset="frog")
+        assert cpu_latency.TRAINED["frog", "drow"].name == "drow_t1_drspaam_frog.pth"
+
+    @pytest.mark.parametrize("name", ["drspaam", "drspaam_stream"])
+    def test_jrdb_dr_spaam_is_the_network_retrained_on_its_own_jrdb_recipe(self, monkeypatch, name):
+        """Both of DR-SPAAM's forms on JRDB read the network trained here on its authors' JRDB recipe."""
+        seen = self._loads(monkeypatch)
+        build(name, "jrdb", "cpu")
+
+        assert seen == dict(name="drspaam", path=cpu_latency.TRAINED["jrdb", "drspaam"], dataset="jrdb")
+        assert cpu_latency.TRAINED["jrdb", "drspaam"].name == "drspaam_jrdb_recipe.pth"
+
     @pytest.mark.parametrize("device, provider", [("cpu", "CPUExecutionProvider"), ("gpu", "DmlExecutionProvider")])
     def test_lfe_on_drow_is_their_drow_trained_graph_on_their_grid(self, monkeypatch, device, provider):
         from takheliped.detectors import lfe_detector

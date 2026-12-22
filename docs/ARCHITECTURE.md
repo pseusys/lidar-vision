@@ -777,7 +777,8 @@ run trains on 14. **Li2Former's 81.4% is not comparable at all.** Its paper (Sec
 JRDB's 2D input from a 10 cm knee-height slice of the 3D point cloud and ignores labels under four points; this run
 reads JRDB's 2D lasers. **The like-for-like reference**, DROW3's cutout retrained here on these files under
 DR-SPAAM's JRDB recipe, reads **71.71%**: level with stage 2 alone and 5.6 pp under the whole detector, the same order
-as on DROW. Its CPU time on JRDB's own scans is a phase-5 measurement.
+as on DROW. Its CPU time on JRDB's own scans, from phase 5's speed session, is 231.16 ms. DR-SPAAM itself, retrained
+here on its own JRDB recipe (2026-12-22, one seed), reads **70.91%** in its streaming form, 0.8 pp under that cutout.
 
 **JRDB's false positives are the detector's, not the labels'** (`utils/jrdb_false_positives.py`, 2026-11-27). Its
 false positives a frame are the highest of the three datasets. Read against the rosbags' stitched panorama and

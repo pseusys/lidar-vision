@@ -24,9 +24,10 @@ real frame period: FROG's **25 ms** (the stamped median said 26.2 Hz and made ev
 preprocess is rarely the frame that is slow to decode, so adding each phase's own tail describes a frame that never happened.
 On this host that mistake read TAKHeLiPeD's tail as 27.90 ms against a measured 25.32 -- 112% of the budget against 101%.
 
-**Each cell's own network.** DR-SPAAM is its released ten-scan network, windowed (`drspaam`, a `T`-scan window encoded per
-frame) and as its authors published it (`drspaam_stream`, one scan a frame and the attention template carried). JRDB's DROW3
-is DROW3 at one scan retrained here; LFE's DROW and JRDB cells are their own models trained there, exported by
+**Each cell's own network.** DR-SPAAM on FROG and DROW is its released ten-scan network, windowed (`drspaam`, a `T`-scan
+window encoded per frame) and as its authors published it (`drspaam_stream`, one scan a frame and the attention template
+carried); on JRDB it is the one retrained here on its authors' JRDB recipe. FROG's DROW3 is DROW3 at one scan retrained
+here by the FROG authors' protocol, JRDB's on DR-SPAAM's JRDB recipe; LFE's DROW and JRDB cells are their own models trained there, exported by
 `lfe_to_onnx.py`. Sixth-Sense's cells are the networks trained here on its camera crop -- DROW3, DR-SPAAM and LFE --
 timed as they are scored, round the test recording's full circle at its 100 ms period.
 **On the GPU**, torch's detectors run on ROCm in `.venv`, and LFE's graphs on onnxruntime's DirectML provider in
@@ -83,8 +84,11 @@ TAKHELIPED_LATENCY = REPO / "checkpoints_three_horizon" / "a61" / "latency_cpu_t
 JRDB_DROW3 = REPO / "checkpoints_jrdb" / "drow_t1_drspaam_jrdb.pth"
 #: The torch cells whose networks were trained here, by (dataset, detector): Sixth-Sense's on its full circle with the
 #: loss in the camera's window, as `queue_sixth_sense_window.py` writes them and its cells read them (2026-12-20).
-#: DR-SPAAM's both forms read the one network.
-TRAINED = {("jrdb", "drow"): JRDB_DROW3,
+#: DR-SPAAM's both forms read the one network. FROG's DROW3 and JRDB's DR-SPAAM replaced the released networks in their
+#: cells on 2026-12-22, once the runs retraining them were scored.
+TRAINED = {("frog", "drow"): REPO / "checkpoints" / "drow_t1_drspaam_frog.pth",
+           ("jrdb", "drow"): JRDB_DROW3,
+           ("jrdb", "drspaam"): REPO / "checkpoints_jrdb" / "drspaam_jrdb_recipe.pth",
            ("sixth-sense", "drow"): REPO / "checkpoints_sixth_sense" / "drow3_sixth_sense_window.pth",
            ("sixth-sense", "drspaam"): REPO / "checkpoints_sixth_sense" / "drspaam_sixth_sense_window.pth"}
 #: The dataset `evaluate.py` reads a table's scans as, where its name differs: Sixth-Sense's cells are its full circle.

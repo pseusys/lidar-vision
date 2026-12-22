@@ -106,7 +106,7 @@ so every temporal claim below belongs to the memory.
 | --- | --- | --- | --- | --- |
 | LFE-Peaks, authors' weights | 65.2% | 1.39 | 51.0% | 1.10 |
 | LFE-PPN, authors' weights | 69.5% | 3.17 | 64.0% | 2.08 |
-| DROW3 `T=1`, **trained here** by the authors' protocol ⁶ | 71.75% *(published 73.9%)* | not read | not read | not timed ⁶ |
+| DROW3 `T=1`, **trained here** by the authors' protocol ⁶ | 71.75% *(published 73.9%)* | not read | not read | 144.64 ⁶ |
 | DR-SPAAM, **authors' published FROG figures** ¹ | 73.7% (`T=1`), 75.6% (`T=5`) | not reported | not reported | 176.85 ² |
 | **stage 2 alone**, one scan per call | **82.79%** | 1.64 ³ | not read | 6.52 + 1.48 ⁴ |
 | **stage 2 + object memory** | **87.56%** | **0.353** ³ | **22.0%** | **10.55** *(p99 13.12)* ⁵ |
@@ -116,7 +116,9 @@ so every temporal claim below belongs to the memory.
 beam**, which is where the order of magnitude goes. Its windowed form, re-encoding ten scans a frame, reads 938.42 ms.
 Every speed in this table and the paper comes from **one matched session on 2026-12-21** ([`COMPARISON.md`](COMPARISON.md),
 "How the speed was taken"): the same 2,000 consecutive FROG test scans, in order, batch 1, at the four threads the header
-states, every detector under PyTorch's stock CPU wheel, two interleaved rounds on an otherwise idle host.*
+states, every detector under PyTorch's stock CPU wheel, two interleaved rounds on an otherwise idle host. The two
+networks retrained afterwards, DROW3 here and DR-SPAAM on JRDB, were timed the same way on 2026-12-22 beside an unchanged
+cell that read within 0.5% of the session.*
 
 *³ Each detector at its own operating threshold, over all 72,533 person-free frames: the LFE rows at their authors' 0.3,
 ours at the threshold its calibration fixes, 0.5. The whole detector's three seeds read 0.328 / 0.367 / 0.365 (sd 0.022).
@@ -125,7 +127,7 @@ detector's run, medians of each, not a separately timed run. ⁵ Every seed's wh
 and the memory, streamed one scan at a time; the median over three seeds and two rounds, in the same session as the
 baseline rows, so the rows compare. ⁶ Trained on FROG's training split as the FROG authors' section 5.2.3 describes, one
 seed: 2.2 pp under their figure, the closest of DROW3's three retrains here to its published one
-([`COMPARISON.md`](COMPARISON.md)). Not timed; its released `T=5` form, five times the cutouts, costs 360.09 ms.*
+([`COMPARISON.md`](COMPARISON.md)). Its released `T=5` form, five times the cutouts, costs 360.09 ms.*
 
 **Three results carry the argument.**
 
@@ -178,7 +180,7 @@ Streamed one scan at a time on four CPU threads at batch 1, against FROG's own 2
 The 64 slots are part of that room: on DROW the memory phase fell from 5.94 ms at 256 slots to 4.23 ms at 64 in phase 4's sweep, under the slower CPU build that session used.
 A GPU is no faster at batch 1 — 11.89 ms on FROG in the same session — because a single scan leaves it waiting on kernel launches, so the CPU figure is the one that decides a deployment.
 On DROW, JRDB and Sixth-Sense, whose scans arrive more slowly, the 99th percentile is 13%, 25% and 12% of the period (sections "The same detector on DROW and JRDB" and "The same detector on Sixth-Sense").
-On the same CPU in the same session, a FROG frame costs DROW3's released cutout network 360 ms and DR-SPAAM's streaming form 177 ms, 34 and 17 times as much.
+On the same CPU, a FROG frame costs DROW3's cutout network 145 ms at one scan and 360 ms in its released five-scan form, and DR-SPAAM's streaming form 177 ms: 14, 34 and 17 times as much.
 
 **What the design still owes the reader, and the bound that answers it.** The memory's advantage shrinks as stage 2 improves —
 **+5.68 pp** over candidates scoring 77.66%, **+3.69** over candidates scoring 82.2%, and **+2.76** over candidates of the same
@@ -297,6 +299,8 @@ On DR-SPAAM's test, with val held out of training, the whole detector reads **76
 The published figures on the same 10 recordings are DR-SPAAM's 84.9% and DROW3's 82.9% (Jia et al., *ICRA* 2021, Table II), 7-9 pp above, trained on 17 recordings where ours trains on 14 and with the checkpoint chosen on test.
 Li2Former's 81.4% is not comparable: it is read on a slice cut from JRDB's 3D point cloud, not on its 2D lasers.
 The like-for-like reference, DROW3's cutout retrained here on these files under DR-SPAAM's own JRDB recipe, reads 71.71% at one seed: level with stage 2 alone and 4.3 pp under the whole detector.
+DR-SPAAM itself, trained here on its authors' own JRDB recipe -- ten scans, its 17-beam attention window wrapped round the circle, 20 epochs, last weights -- reads 70.91% in its streaming form at one seed: 0.8 pp under DROW3's one-scan retrain and 5.1 pp under the whole detector, where on DROW its ten scans added 4.2 pp.
+The authors' 84.9% stands 14.0 pp above it, and their DROW3 figure 11.2 pp above DROW3's retrain: the same gap for both, which reads as their training and checkpoint choice, not as one detector's.
 **JRDB is also the one dataset that labels identities.**
 Passed through a gallery that hands a lost identity to a newcomer who appears soon after and near where it was lost, its radius and wait chosen on val, the memory's slots reach an IDF1 of **51.08 ± 1.49%** against SORT's 50.84 ± 0.36% under its own val-chosen gallery: a tie on identity, with the memory ahead on detection, MOTA 42.83% against 34.69%.
 
@@ -497,8 +501,8 @@ Each fixed split is **one seed**, a screen of whether the fix moves the number r
 The architectural and design-rule screens were made on the freeze, **one seed each against its three-seed control** (86.11 / 86.33 / 86.43, sd 0.17 pp), so "inside the range" means *no evidence of a difference* and never equivalence; the bar is 1.32 pp and nine questions tie inside it.
 The design-rule screen additionally ran with the `selective` recurrence, which ties with the adopted minGRU within 0.52 pp ([`ARCHITECTURE.md`](ARCHITECTURE.md) section 2).
 
-**Speed.** Every `ms/frame` is this host, one session (2026-12-21), CPU at four threads and batch 1. Published figures are their
-authors' hardware and are quoted, never compared directly; a GPU number does not stand in for a CPU one.
+**Speed.** Every `ms/frame` is this host, one session (2026-12-21; the two networks retrained after it, 2026-12-22), CPU at four threads and batch 1.
+Published figures are their authors' hardware and are quoted, never compared directly; a GPU number does not stand in for a CPU one.
 
 **The baselines.**
 
@@ -603,8 +607,8 @@ Not yet written, and not yet measured:
 - **The tracking comparison on phase 4's memory.** Argument 2 is the freeze's; the trackers read the same stage-2 checkpoints, and only the replay of the memory's row and its strata is missing.
 - ~~**Sixth-Sense**, held out of this draft until its results are understood.~~ **Written** (section "The same detector on Sixth-Sense"): the memory fed the full circle gains on eight readings of nine, and the test's frozen rows are left unscored.
 - ~~**Every speed in the comparison table, timed again in one matched session.**~~ **Timed** on 2026-12-21 on an idle host: CPU and GPU, every detector and seed, on each dataset's own scans (`COMPARISON.md`, "How the speed was taken").
-- **The third parties after the move**: DR-SPAAM on JRDB's 2D lasers beside its authors' 84.9%, trained 2026-12-22 and not yet scored, and why LFE collapses when trained on Sixth-Sense's circle with its loss in the window.
-  DROW3 retrained on FROG beside its authors' 73.9% is **measured**: 71.75% (the FROG table above).
+- **The third parties after the move**: why LFE collapses when trained on Sixth-Sense's circle with its loss in the window.
+  DROW3 retrained on FROG beside its authors' 73.9% and DR-SPAAM retrained on JRDB's 2D lasers beside its authors' 84.9% are **measured**: 71.75% (the FROG table above) and 70.91% (section "The same detector on DROW and JRDB").
 - ~~**The third parties on every dataset.**~~ **Measured** where the host and calendar allowed (`COMPARISON.md`): retrained here on FROG, DROW, JRDB and Sixth-Sense, with Li2Former an honest skip. TAKHeLiPeD leads every cell measured here but on Sixth-Sense (section "The same detector on Sixth-Sense"); on JRDB the authors' published DROW3 and DR-SPAAM figures stand 7-9 pp above it, trained on more recordings and chosen on test.
 - ~~**The weights.**~~ **Exported**: every seed's stage 2 and memory on every row and sub-row, 26 pairs, and the third parties' networks trained here, kept outside git until each dataset's licence is checked (`ARCHITECTURE.md`).
 - ~~**Anything at all on `balanced`.**~~ **Measured**: on FROG `balanced` the whole detector reads 83.75 ± 0.37% and on DROW `balanced` 75.77 ± 2.84% with the range paste, three seeds each (section "The same detector on DROW and JRDB"), Sixth-Sense's two fixed splits likewise (section "The same detector on Sixth-Sense"), and the published LFE pair 59.8% and 63.5% on FROG `balanced`.

@@ -132,10 +132,12 @@ That day's queue read DROW3 on FROG at 447 ms against 318-321 by hand on an idle
 After the last network the table holds is trained: this project's further seeds on its own splits, Li2Former's retrain on DROW, Sixth-Sense's network on the other datasets, and the third parties on Sixth-Sense.
 LFE's JRDB and Sixth-Sense models are exported to ONNX first, in `.venv-lfe` (`lfe_to_onnx.py --dataset jrdb`, then `--dataset sixth-sense`); the smoke fails on a graph that is missing.
 Nothing is timed before then, so no cell ever needs a second session.
+A cell whose network is replaced after the session is the exception: it is timed again under the same protocol in a short sitting of its own, with an unchanged cell re-timed beside it as the check that the host has not moved, and its old runs kept aside under a dated folder (`results/speed_session/replaced-2026-12-21/` for FROG's DROW3 and JRDB's DR-SPAAM, whose cells became the networks retrained here).
 A timing from an earlier session, the partial round of 2026-12-13 included, is a check on this one and never a cell.
 
 **The host.**
-Idle, and the sweep started by hand from a terminal at Normal priority, never from a queue or the Task Scheduler, whose tasks run at BelowNormal.
+Idle, and the sweep started at Normal priority, never from a queue.
+By hand from a terminal, or through the Task Scheduler with the task's priority set to 4 (Normal) and its processes read back at Normal (owner, 2026-12-22, after the session of 2026-12-21 ran that way); a task left at the Scheduler's default runs at BelowNormal, which was this rule's reason.
 No training, no queue and no other Python process; Steam and Edge closed; VS Code's C/C++ extension not indexing.
 Each step logs the host's CPU load, averaged over three seconds, just before it starts.
 A step that would start with the host more than 10% busy is not timed then but moved to the end of its round, which keeps the same measurement a re-run would and spends no time on the busy one; a step still busy there is timed and marked `busy` in the session's journal.
@@ -156,7 +158,7 @@ Each frame's phases are added before any percentile is taken.
 
 - **TAKHeLiPeD**: every seed's memory on every row and sub-row, as phase 4 timed them, each with its own `--out` (`tracking_baselines.py latency`); Sixth-Sense on the wrapped circle, the view it is deployed in.
 - **Third-party detectors**: every detector with a cell on the dataset, on its own scans (`cpu_latency.py --dataset <d> --device cpu|gpu`), and Sixth-Sense's released model (`sixth_sense_baseline.py --latency 2000`).
-  Every row times all five third-party columns, each with the network trained for that row: LFE's own models on DROW, JRDB and Sixth-Sense, DROW3 and DR-SPAAM trained on JRDB and on Sixth-Sense's camera crop.
+  Every row times all five third-party columns, each with the network trained for that row: LFE's own models on DROW, JRDB and Sixth-Sense, DROW3 at one scan trained on FROG by the FROG authors' protocol and on JRDB by DR-SPAAM's recipe, DR-SPAAM trained on JRDB by its own recipe, and both on Sixth-Sense's full circle with the loss in the camera's window (`cpu_latency.TRAINED`); DR-SPAAM on FROG and both on DROW are their released weights.
   Sixth-Sense's cells are timed as they are scored, round the test recording's full circle (`sixth-sense-circle`), and LFE reads that circle on the 360-ray grid it is tested on.
 - **Sixth-Sense's network on FROG, DROW and JRDB**: the run trained on each by their own script, on that dataset's test written in their layout, one row at a time as the released model is timed (`sixth_sense_retrain.py latency --dataset <d>`).
   Its history is read from the file, where a robot would move its 29 past scans into the current pose, so the figure is a floor, as the released model's is.

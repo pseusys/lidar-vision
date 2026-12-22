@@ -33,7 +33,7 @@ Re-deriving a published accuracy figure through this pipeline adds risk without 
 | LFE-PPN | published | gap¹ | 69.2% *(ours 69.5%, every annotated test frame)* | gap¹ |
 | ST-Block (Arreghini et al., IDSIA) | published, 2026 | n/a | 66.4% *(arXiv 2607.21309, Table II, FROG at 0.5 m: full 720-ray input, peak F1 72.0, EER 72.0, **3.36 ms on a robot's CPU** (Intel i7-10700); 65.9% at 180 rays in 2.87 ms. A ~40k-parameter full-scan network with factorized circular spatial and causal temporal convolutions over 3 s of motion-compensated scans, trained on their own 360° data, and for this row its `RS` variant trained on FROG through an adapter layer (row `Ours (High Resolution)`); checked against the PDF 2026-11-26 and 2026-12-20)* | n/a |
 | DROW3 | published | 71.7% *(Beyer, Hermans, Linder, Arras, Leibe, RA-L 2018, arXiv:1804.02463, Fig. 4: the "DROW3x + validation" curve, which is the configuration our downloaded weights are; 68.1% train-only)* | 73.9% *(retrained here by the FROG authors' protocol, one seed: 71.75%, 2026-12-21, below)* | 82.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; the official README repeats it. The same input as this column: JRDB's two 2D lasers merged to 1,091 points, the same 10 test sequences, labels kept with at least 5 points within 0.5 m; trained on 17 sequences where ours trains on 14)* |
-| DR-SPAAM | published | 70.3% *(Jia et al., IROS 2020, Table I, row `DR-SPAAM`, AP at 0.5 m on DROW test: ten past scans, 56-point cutouts, no odometry, the paper's voting decode; its release's README reads 72.3% for the same detector with a 0.5 m non-maximum suppression in place of the voting -- settled 2026-12-20, below)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell)* |
+| DR-SPAAM | published | 70.3% *(Jia et al., IROS 2020, Table I, row `DR-SPAAM`, AP at 0.5 m on DROW test: ten past scans, 56-point cutouts, no odometry, the paper's voting decode; its release's README reads 72.3% for the same detector with a 0.5 m non-maximum suppression in place of the voting -- settled 2026-12-20, below)* | **75.6%** *(`T=5`)* / 73.7% *(`T=1`)* | 84.9% *(Jia et al., ICRA 2021, Table II, "3D annotation" supervision, AP at 0.5 m; same protocol as the DROW3 cell; retrained here on its own JRDB recipe, one seed: 70.91% streaming, 2026-12-22, below)* |
 | Li2Former | published | 76.4% *(Yang et al., IEEE TIM 73, 2024, doi:10.1109/TIM.2024.3420353, Table I: Li2Former-A, `T=5`, person AP at 0.5 m on DROW test; 74.8% without the AFM; 72.5% at `d=0.3`; peak F1 72.0, EER 71.8 -- checked against the PDF 2026-11-26)* | gap² | 81.4% *(paper, Table I -- **not comparable**: their JRDB input is a 10 cm knee-height slice cut from JRDB's 3D point cloud, with labels under 4 points ignored, not the 2D lasers this table reads)* |
 | **SpaceTimeCNN** | ours, superseded | not measured | **63.0%**³ | n/a |
 | **FullScanTCN**, **TemporalUNet** | ours, **retired 2026-10-31** | not measured | not measured | n/a |
@@ -105,7 +105,8 @@ Trained on 14 of DR-SPAAM's 17 training recordings, with 3 held out as val; stag
 AP at 0.3 m: 54.7% stages 1-2, 54.3% with the memory, which **adds nothing on JRDB** (-0.37 pp at 0.5 m; val never beat the candidates). **That null was the stopping rule** (2026-11-21): seed 0 stopped on its epoch-1 weights, and seeds 1 and 2, trained past JRDB's val, read 64.86 and 69.88% whole (+8.12 / +11.78 pp over their candidates) -- one-seed numbers until phase 4.
 The protocol is not what keeps it low: ignoring the labels the laser cannot see, instead of charging the detections on them, gives 60.3%, and against every label within 25 m it is 28.1% (`interpreting-evaluation.md`).
 The in-house cutout reference, DROW3 `T=1` on DR-SPAAM's JRDB recipe and these frames, **reported 2026-11-26: 71.71%** at 0.5 m on the same 52,049 labels, against the current recipe's 77.32% whole detector and 71.11% stage 2 at seed 0 (`CHANGELOG.md`); the published DROW3 cell beside it is 11.2 pp above that retrain, as on DROW the published 71.7% is 8.5 pp above the retrain's 63.20%.
-**Not yet set against the published JRDB cells**: those are README figures whose split and class are unverified, and no cutout detector has been retrained here on these files, which is the comparison that counted on DROW.
+DR-SPAAM retrained on the same files by its own JRDB recipe, **reported 2026-12-22: 70.91%** streaming, 14.0 pp under its published 84.9% (section "DR-SPAAM retrained on JRDB by its authors' recipe" below).
+**Since set against the published JRDB cells**: they are Jia et al.'s Table II, not README figures (checked 2026-12-20), and both cutout detectors have been retrained here on these files, the comparison that counted on DROW.
 CPU, matched and interleaved with the frozen FROG detector, 4 threads, three rounds: **20.2 ms per frame** median (p99 23.0) over 900 consecutive scans -- JRDB's longest test recording holds 901 -- against FROG's 15.8 ms (p99 18.5) over 2,000; the difference is decoding (4.2 against 1.4 ms) and stage 2's 1,091 beams (10.1 against 8.4 ms), inside JRDB's 66.7 ms period.
 
 ¹⁴ **DROW-native, one seed, 2026-11-05** (`CHANGELOG.md`), trained and scored at DROW's own **29.99 m** sensor limit rather than FROG's 10 m, on DROW test's 2,428 annotated frames. **Read it as a floor, not a competitive number**: it is 24.3 pp below the weakest published DROW baseline here, which was the expectation recorded before the run. What it establishes is the memory's contribution -- **+22.56 pp over its own candidates against +3.49 pp on FROG, 6.5x** -- and at matched false positives (its own threshold 0.1358, 7.699 FP/frame) it reaches **93.88% recall against the candidates' 90.38%**, so the recall it appears to lose at the shared 0.3 threshold is decalibration. Two cautions: the 29.5% stage-2 cell is its **best** checkpoint through stage 2's **own** decoder, while the 46.0% row's internal baseline is the **averaged** checkpoint through the NMS candidate decoder (23.45%), so the two cells are not a 16 pp gain -- and **that averaged checkpoint is the mean of epochs 1.00-2.00 of a run that peaked at 5.49** (20.58% on DROW val), the standard window menu being placed for FROG's early peak, so the memory here was trained over a stage 2 averaged well before its peak (found 2026-11-13, "Weight averaging's windows" above); and DROW annotates in bursts of 20 over 7.5 s with 24 s gaps that exceed the slots' 10 s fade, so no gradient crossed a gap and the figure measures this memory over 7.5 s windows (`dataset-properties.md`). **The 29.5% cell is the headline recipe's, not the best stage-2 AP on record for DROW**: a multi-class sigmoid head reached 32.10% on 2026-11-07, one seed and one confound away from being a figure, and a 10 m-trained arm reaches 36.36% on the labels inside 10 m. Both are below in "Four levers on DROW's 20.5 pp gap"; neither has a whole-detector number yet, which is why this row is still the chain's.
@@ -474,7 +475,29 @@ Scored on all 50,088 annotated test frames.
 - 66,500 minibatches: the loader yields 106,400 annotated training frames of 120,396, where the section on reading our FROG row counts the paper's 108,356 `split == 0` frames and ~67,700 minibatches; the 1,956-frame difference is not traced.
 - Validation loss was flat from the first epoch, 0.1613 to 0.1605 at the fifth, while training loss fell from 0.1529 to 0.1302; the 20,000-frame validation subset read 67.1%.
 - 6 h 15 min of training on the RX 9060 XT, ~3.1 minibatches a second; the test score took 2 h 05 min on the CPU.
-- No CPU ms/frame of its own: the cell's speed is the released `T=5` network's, 360.09 ms on four threads, which makes five times this network's cutouts.
+- **CPU 144.64 ms a frame** (p99 162.60, 651% of FROG's 25 ms), GPU 13.07, timed 2026-12-22 (the session section's "The two replaced cells"): 2.5 times less than the released `T=5` network's 360.09 ms for a fifth of its cutouts.
+
+### DR-SPAAM retrained on JRDB by its authors' recipe (2026-12-22)
+
+The JRDB cell's temporal reference: DR-SPAAM's own network and ten scans, trained here on JRDB's two 2D lasers by its authors' `base_dr_spaam_jrdb_cfg.yaml` (`utils/queue_drspaam_jrdb.py`).
+The path DROW3's JRDB retrain took, with what that config changes: a 17-beam attention window wrapped round the circle (`--drspaam-window 17 --panoramic`), batch 4 for 20 epochs, the rate held to epoch 5, person class, last weights, one seed.
+Scored in its streaming form on all 6,915 annotated test frames, the 52,049 labels the laser sees.
+
+| person AP at 0.5 m, JRDB test | |
+| --- | ---: |
+| DR-SPAAM, retrained here, streaming | **70.91%** |
+| DROW3 `T=1`, retrained here on DR-SPAAM's JRDB recipe | 71.71% |
+| TAKHeLiPeD, three seeds | 76.03% +- 1.01 |
+| *published:* DR-SPAAM / DROW3, Jia et al. 2021, Table II | *84.9% / 82.9%* |
+
+- **Ten scans and the attention add nothing on JRDB here**: 0.8 pp under DROW3's one-scan retrain, where on DROW they added 4.2 pp (the next section).
+  One seed each, so a gap this size is inside what a second seed could move.
+- **The gap to the published figure is about the same for both detectors**, 14.0 pp for DR-SPAAM and 11.2 for DROW3, which reads as the published runs' training (17 recordings to our 14, the checkpoint chosen on test) rather than as either detector's.
+- **TAKHeLiPeD stands 5.1 pp above it.**
+- Validation loss sat at 0.42-0.49 from epoch 2, with two one-epoch spikes in the classification term: epoch 13 (0.62) and epoch 20 (0.51), the last, whose weights are kept as the recipe keeps them (owner, 2026-12-22: "we should keep the authors recipe").
+  Training loss was flat at 0.175 from epoch 13; the 3,401 validation frames read 68.3%.
+- 24 h 21 min of training on the RX 9060 XT, ~1.09 minibatches a second over 4,390 an epoch; the streaming test score took 70 min on the CPU.
+- **CPU 284.17 ms a frame streaming** (p99 313.34, 470% of JRDB's 66.7 ms), GPU 30.71, timed 2026-12-22: what the released network costs, 283.46, since the wider wrapped window changes the mask, not the work.
 
 ### DR-SPAAM retrained on DROW by its authors' recipe (2026-12-12)
 
@@ -540,6 +563,7 @@ Scored as every JRDB cell is, DR-SPAAM's way, against the labels the laser sees 
 | LFE-Peaks | **43.70%** | 29.5% / 79.6% | 14.3 |
 | LFE-PPN | **5.45%** | 9.4% / 27.7% | 20.1 |
 | DROW3 `T=1`, trained here on DR-SPAAM's JRDB recipe | 71.71% | | |
+| DR-SPAAM, trained here on its own JRDB recipe, streaming (2026-12-22) | 70.91% | | |
 | TAKHeLiPeD, three seeds | 76.03% +- 1.01 | | |
 
 - **The two heads swap places from DROW**, where PPN led (22.70 against 17.91%).
@@ -1521,6 +1545,23 @@ TAKHeLiPeD's figures are the median over every seed and both rounds.
   It reads its 30-scan history from the file, already in the current pose, so every figure of it is a floor.
 - At batch 1 the GPU does not help TAKHeLiPeD or LFE, and helps the cutout detectors 7-12x.
 - Three cells got a third round, their first two disagreeing by more than 5%: LFE-Peaks and Sixth-Sense's model on FROG's GPU, windowed DR-SPAAM on DROW's CPU. One step was timed with the host at 10.6% busy (a TAKHeLiPeD FROG seed on the GPU) and is marked in the journal.
+
+#### The two replaced cells, timed again (2026-12-22)
+
+FROG's DROW3 cell and JRDB's DR-SPAAM cell became the networks retrained here once those runs were scored, so `cpu_latency.TRAINED` points at them and the session re-timed only them, 22:19-23:09 through the Task Scheduler at Normal priority, Edge closed.
+The released networks' runs of 2026-12-21 are kept under `results/speed_session/replaced-2026-12-21/`, the cells before as `cells_2026-12-21.json`; every other cell is unchanged.
+
+| row | detector | CPU | CPU p99 | p99 of period | GPU | the released network, 2026-12-21 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| FROG `official` | DROW3 (`T=1`, trained here) | 144.64 | 162.60 | 651% | 13.07 | `T=5`: 360.09 / 34.20 |
+| JRDB | DR-SPAAM streaming (trained here) | 284.17 | 313.34 | 470% | 30.71 | 283.46 / 30.60 |
+| | DR-SPAAM windowed (trained here) | 1639.06 | 1688.10 | 2530% | 171.01 | 1530.44 / 170.89 |
+| JRDB, the check | DROW3 (`T=1`, trained here), unchanged | 231.97 | 244.42 | 366% | 19.66 | the cell: 231.16 / 19.76 |
+
+- **The host had not moved**: the unchanged cell, timed after the sitting, read within 0.4% on the CPU and 0.5% on the GPU of the session's.
+- **DROW3 at one scan costs 2.5 times less than at five, not five**: 720 cutouts a frame against 3,600, its network pass 140.7 ms against 356.6, so a fixed cost per pass remains; 14x TAKHeLiPeD's median on FROG, and on the GPU level with the FROG paper's 13.08 ms for its own `T=1` on a TITAN RTX.
+- **DR-SPAAM's wrapped 17-beam window costs what the released 11-beam one did** in the streaming form, 284.17 against 283.46 ms; windowed, it reads 7% over.
+- Streaming DR-SPAAM's CPU rounds disagreed (284.17 and 304.42 ms) and a third read 283.25; windowed DR-SPAAM's first CPU round met the host 13.2% busy after the previous run and is marked in the journal, its second at 8% reading within 0.8% of it.
 
 **Re-measured 2026-10-11 under one protocol** (`utils/cpu_latency.py`). That is the point of this table
 rather than a detail of it: the rows below it were produced by **two different scripts**, on synthetic input, at an unstated

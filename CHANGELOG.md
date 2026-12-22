@@ -38,6 +38,31 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## DR-SPAAM retrained on JRDB by its own recipe: 70.91% against its authors' 84.9%; both new networks archived and timed (2026-12-22)
+
+*keywords: queue_drspaam_jrdb.py, drspaam_jrdb_recipe.pth, drspaam_jrdb_recipe_test_streaming.json, drspaam-window 17, panoramic, epoch-20 spike, cpu_latency.TRAINED, replaced-2026-12-21, cells_2026-12-21.json, speed sitting, Task Scheduler at Normal priority, third-party archive, item 196*
+
+The owner's order (2026-12-21): "then row 136 and 196 (if finishes early)"; on 2026-12-22: "pause the workflow after the training and present results to me".
+Then, on the score, the archive and the timing: "Yes, let's do the test, archive and time both networks."
+On the epoch-20 spike: "As for the epoch-20 spike, I think we should keep the authors recipe."
+On the speed session's priority: "Yes, speed session should be allowed launching in normal priority."
+
+- **The run** (`utils/queue_drspaam_jrdb.py`, behind row 136's in one detached chain): DR-SPAAM's network and ten scans on JRDB's two 2D lasers, with what its authors' `base_dr_spaam_jrdb_cfg.yaml` changes: a 17-beam attention window wrapped round the circle, batch 4 for 20 epochs, the rate held to epoch 5, last weights, one seed.
+  The full suite passed first (20:12-20:33); trained 2026-12-21 20:33 to 2026-12-22 20:55, exit 0.
+  Validation loss sat at 0.42-0.49 from epoch 2, with one-epoch spikes in the classification term at epoch 13 (0.62) and epoch 20 (0.51); the last weights are kept, as the recipe keeps them (owner); the 3,401 validation frames read 68.3%.
+- **Paused before its score** on the owner's word: a placeholder at the score's output made `run_queue` skip it, deleted once the chain closed.
+- **Person AP at 0.5 m on all 6,915 annotated JRDB test frames, streaming: 70.91%** (`results/drspaam_jrdb_recipe_test_streaming.json`, 70 min on the CPU), against the authors' 84.9%, DROW3's one-scan retrain's 71.71% and TAKHeLiPeD's 76.03 +- 1.01.
+  14.0 pp under the authors' figure, where DROW3's retrain sits 11.2 pp under theirs; ten scans add nothing here over one (-0.8 pp), where on DROW they added 4.2.
+- **Archived**: both networks retrained on 2026-12-21 and 2026-12-22 are copied into `weights_archive/third-party-2026-12-20/`, its `MANIFEST.md` and `SHA256SUMS` updated, 33 files and 266 MB, every hash checking.
+- **Timed**, tests first (three in `tests/test_cpu_latency.py` failed on the missing mapping, then passed): `cpu_latency.TRAINED` points FROG's DROW3 and JRDB's DR-SPAAM at the networks retrained here, now the cells' own.
+  The 12 runs of the released networks from 2026-12-21 moved to `results/speed_session/replaced-2026-12-21/`, the cells before kept as `cells_2026-12-21.json`, and `speed_session.py` re-timed only the replaced cells, 22:19-23:09, through the Task Scheduler at Normal priority with Edge closed.
+  FROG's DROW3 at `T=1`: CPU 144.64 ms (p99 651% of 25 ms), GPU 13.07, against the released `T=5`'s 360.09 / 34.20.
+  JRDB's DR-SPAAM: streaming CPU 284.17 / GPU 30.71, windowed 1,639.06 / 171.01, against the released network's 283.46 / 30.60 and 1,530.44 / 170.89.
+  An unchanged cell timed after them, JRDB's DROW3, read 231.97 / 19.66 against the session's 231.16 / 19.76.
+- **The speed protocol** now allows the Task Scheduler at Normal priority (owner, 2026-12-22), and a cell whose network is replaced after the session is timed again in a sitting of its own beside an unchanged check cell (`memory/interpreting-evaluation.md`, `speed_session.py`'s docstring).
+- **Written into** `docs/COMPARISON.md` (JRDB's DR-SPAAM cell reads `70.91 (*84.9*)`, both cells' speeds and footnotes, "How the speed was taken"; nothing is left to fill before the move), `docs/PAPER.md` (the JRDB paragraph, the FROG table's DROW3 speed, the cost line), `README.md`, `docs/ARCHITECTURE.md`'s JRDB reference and `memory/performance-log.md` (a section for the run, the replaced cells' table).
+- **Row 196 closed** and deleted from `TODO.md`.
+
 ## DROW3 retrained on FROG by the FROG authors' protocol: 71.75% against their 73.9% (2026-12-21)
 
 *keywords: queue_drow3_frog.py, drow_t1_drspaam_frog.pth, drow_t1_drspaam_frog_test.json, DROW3 T=1 on FROG, FROG section 5.2.3, lidar_queues_136_196, item 136, item 192*
