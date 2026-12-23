@@ -9,7 +9,7 @@ minutes, so three arms at three seeds cost roughly the same as half of one stage
                 LFE-Peaks in the output head, so the head is already the good part -- the question is whether a frame
                 that makes one person one target, rather than a different target for every bearing that sees it, is
                 easier to learn. The two name the same point, so only the decoders' input is rotated.
-    residual    item 19a. A plain residual block (He et al., CVPR 2016) in place of ConvNeXt's: two full convolutions,
+    residual    A plain residual block (He et al., CVPR 2016) in place of ConvNeXt's: two full convolutions,
                 no depthwise separation, no inverted bottleneck. The block has never been ablated.
     wide        The widths doubled to 64/128/256. The width arm priced *shrinking* to LFE's widths at 1.4 pp
                 and bought no speed at batch 1, so capacity is not where the score is -- but widening was never tried,

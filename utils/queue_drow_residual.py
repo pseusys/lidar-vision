@@ -2,7 +2,7 @@
 """Item 107's training tests of the residual DROW gap, then reading 13 of `drow_locality_property.py`.
 
 Our stage 2 transfers almost like the cutout where a person is close, many beams wide, and worst where they are far,
-a few beams wide (reading 12). The hypothesis this queue tests, its predictions in `TODO.md` row 107 before it ran:
+a few beams wide (reading 12). The hypothesis this queue tests, its predictions written down before it ran:
 where local evidence is weak the whole-scan network leans on context priors learnt from the training recordings, and
 those misfire on new ones.
 

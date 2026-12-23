@@ -880,7 +880,7 @@ class ChannelNorm(nn.Module):
         return layer_norm(x.transpose(1, 2), (x.shape[1],), self.weight, self.bias, self.eps).transpose(1, 2)
 
 
-#: How a block normalises (item 107 (f)). `scan`, every checkpoint's: `GroupNorm(1, C)`, over the channels **and every
+#: How a block normalises. `scan`, every checkpoint's: `GroupNorm(1, C)`, over the channels **and every
 #: beam of the scan**, so each layer rescales each beam by the whole scene's statistics. `position`: ConvNeXt's own
 #: LayerNorm, per beam over its channels, which keeps a beam's features its own and the receptive field finite.
 NORMS = {"scan": lambda channels: nn.GroupNorm(1, channels), "position": ChannelNorm}

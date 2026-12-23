@@ -2,7 +2,7 @@
 """The stage-2 levers DROW's gap has left, two seeds each, on the headline's own recipe -- after one score.
 
 **First, the cutout's own train-test gap on DROW.** Our stage 2 fits DROW's train split at 63.57% and reaches test at
-29.45%, where FROG keeps them within 13 pp; item 92's retrained DROW3 scored on its training split says whether a local,
+29.45%, where FROG keeps them within 13 pp; DROW3 retrained on DR-SPAAM's recipe and scored on its training split says whether a local,
 depth-normalised window generalises on the same data path. It is the first cell of the four-cell design.
 
 Read against the headline's two seeds -- 29.45% and 26.26%, a 3.19 pp spread -- or, for the multi-class head, against

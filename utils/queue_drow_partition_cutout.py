@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2 of `TODO.md` row 106: DROW3's cutout trained on `geometry-balanced`, then scored on its test and train.
+"""Phase 2 of the geometry repartition: DROW3's cutout trained on `geometry-balanced`, then scored on its test and train.
 
 On the geometry-balanced partition our stage 2's train / test AP ratio is 1.76, short of the 1.4 the rule asked for,
 but that bar came from FROG (1.16) and from the cutout on official DROW (1.05), neither measured on this partition. The

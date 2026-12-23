@@ -29,10 +29,16 @@ are the 360 rays in the camera's frame with the 66-ray crop's labels, turned thr
 144-209 as written -- lies on whole sectors of their 6-ray grid, 24 to 34, and their loss keeps to it
 (`lfe_upstream.py --window`, `lfe_window.py`); test is the same circle the crop-trained model is read on.
 
+`sixth-sense-window-blanked` is its control (decided 2026-12-23): the same layout, trained the same way, with every
+training ray outside the window written as the fused scan's empty 10 m, which their loader reads as no return -- the
+crop's view at the circle's width. Back near the crop-trained figure says the circle's context collapses the window
+run; still collapsed says the masked loss does. A test circle's score is also split at the camera's window (`by_window`).
+
     python lfe_on_drow.py export                     # drow_train_val.h5, drow_train.h5, drow_test.h5
     python lfe_on_drow.py export --dataset jrdb      # jrdb_train_val.h5, jrdb_train.h5, jrdb_test.h5
     python lfe_on_drow.py export --dataset sixth-sense
     python lfe_on_drow.py export --dataset sixth-sense-window
+    python lfe_on_drow.py export --dataset sixth-sense-window-blanked
     python lfe_on_drow.py score DETECTIONS.npz --split test --json ../results/lfe_drow_seg_test.json
 """
 import argparse
@@ -49,6 +55,7 @@ from lfe_upstream import (DROW_DATA, JRDB_DATA, JRDB_SCAN, SIXTH_SENSE_CIRCLE_SC
 from takheliped.datasets.jrdb_dataset import jrdb_laser_angles
 from takheliped.datasets.sixth_sense_dataset import N_RAYS, SixthSense_Dataset, circle_angles, crop_angles
 from takheliped.utils.drow_utils import laser_angles
+from sixth_sense_parts import window_frames
 from train_takheliped import (DROW, JRDB, MATCH_RADIUS_M, SIXTH_SENSE, SIXTH_SENSE_CIRCLE, DatasetSpec, load_frames,
                               score_detections)
 
@@ -67,7 +74,8 @@ class Layout:
     on a closed circle, the extra beams wrapped from its start -- their constants for it, and the partition its splits
     are read from. `test` is the test split's own layout where it is read on another scan than training's. `turn`
     writes a closed circle that many beams on, written beam `j` being the scan's `j + turn` and `ours` its bearing; and
-    `window`, (first, count), the written beams the labels cover, to which training keeps its loss."""
+    `window`, (first, count), the written beams the labels cover, to which training keeps its loss; `blank_outside`
+    writes every other beam of a training file as `far_m`, no return."""
     name: str
     ours: np.ndarray
     width: int
@@ -81,6 +89,7 @@ class Layout:
     test: Optional["Layout"] = None
     turn: int = 0
     window: Optional[Tuple[int, int]] = None
+    blank_outside: bool = False
 
     def of(self, split: str) -> "Layout":
         """The layout `split` is written and scored on."""
@@ -128,6 +137,10 @@ LAYOUTS = {"drow": Layout("drow", laser_angles(450).astype(np.float64), 450, SCA
                                          crop_angles(N_RAYS) + np.radians(float(SIXTH_SENSE_TURN)),
                                          SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, SIXTH_SENSE_LFE_WINDOW,
                                          test=_SIXTH_SENSE_TEST, turn=SIXTH_SENSE_TURN, window=SIXTH_SENSE_WINDOW)}
+LAYOUTS["sixth-sense-window-blanked"] = replace(LAYOUTS["sixth-sense-window"], name="sixth-sense-window-blanked",
+                                                blank_outside=True)
+#: A detection this confident or more counts as reported, the 2026-12-20 table's confident column.
+CONFIDENT = 0.5
 
 #: One split as `write_h5` takes it: every scan `[F, 450]`, its time `[F]`, the annotated scans' indices, their
 #: people as (range, bearing) in this project's frame, and the value written to their `split` field (0 train, 1 val).
@@ -164,7 +177,11 @@ def write_h5(path: Path, parts: Sequence[Part], layout: Layout = LAYOUTS["drow"]
     scans, times, rows, split = [], [], [], []
     for part_scans, part_times, annotated, people, split_id in parts:
         annotated = np.asarray(annotated, np.int64)
-        scans.append(layout.widen(np.roll(np.asarray(part_scans, np.float32)[annotated], -layout.turn, axis=1)))
+        written = layout.widen(np.roll(np.asarray(part_scans, np.float32)[annotated], -layout.turn, axis=1))
+        if layout.blank_outside:
+            first, count = layout.window
+            written[:, :first] = written[:, first + count:] = layout.far_m
+        scans.append(written)
         times.append(np.asarray(part_times, np.float64)[annotated])
         rows.extend(circles(p, layout) for p in people)
         split.append(np.full(len(annotated), split_id, np.uint8))
@@ -192,6 +209,26 @@ def npz_frames(npz: Path, people_xy: Sequence[np.ndarray], layout: Layout = LAYO
 def score(npz: Path, people_xy: Sequence[np.ndarray], radius: float = MATCH_RADIUS_M, layout: Layout = LAYOUTS["drow"]) -> dict:
     """`npz_frames` scored."""
     return score_detections(npz_frames(npz, people_xy, layout), radius)
+
+
+def by_window(frames: Sequence[tuple]) -> dict:
+    """Person AP inside the camera's window and outside it, detections and people cut alike at its edge
+    (`sixth_sense_parts.window_frames`), with each side's detections at `CONFIDENT` or more a frame."""
+    split = {}
+    for side in ("inside", "outside"):
+        part = window_frames(frames, inside=side == "inside")
+        confident = float(np.mean([np.count_nonzero(np.asarray(s) >= CONFIDENT) for s, _, _ in part]))
+        split[side] = dict(score_detections(part), confident_per_frame=confident)
+    return split
+
+
+def scored(npz: Path, people_xy: Sequence[np.ndarray], layout: Layout) -> dict:
+    """`score`, and on Sixth-Sense's test circle `by_window` too."""
+    frames = npz_frames(npz, people_xy, layout)
+    result = score_detections(frames)
+    if layout is _SIXTH_SENSE_TEST:
+        result["window"] = by_window(frames)
+    return result
 
 
 def _part(name: str, split_id: int, layout: Layout) -> Part:
@@ -231,7 +268,7 @@ def main() -> None:
         return
     layout = layout.of(args.split)
     people = load_frames(args.split, layout.partition, layout.spec).people_xy
-    result = dict(score(args.npz, people, layout=layout), npz=args.npz.name, dataset=args.dataset, split=args.split)
+    result = dict(scored(args.npz, people, layout), npz=args.npz.name, dataset=args.dataset, split=args.split)
     print(f"{args.npz.name} on {args.dataset} {args.split}: AP {result['ap']:.2%} over {result['frames']} frames, {result['people']} people")
     if args.json is not None:
         args.json.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")

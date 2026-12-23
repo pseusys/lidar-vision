@@ -3,7 +3,7 @@
 
 Sessions whole and every split's enclosed share balanced (`utils/sixth_sense_partition.py`). Its test is no longer the
 OptiTrack recording alone, so it is scored on the crop against the head camera's tracker -- train's and val's own setup
--- which `queue_sixth_sense_balanced.py` and item 178 read for `balanced` and official. One seed, as every second
+-- which `queue_sixth_sense_balanced.py` and the val-setup reading of 2026-12-04 read for `balanced` and official. One seed, as every second
 partition: read and decided on before anything more runs.
 
     python queue_sixth_sense_geometry.py --list

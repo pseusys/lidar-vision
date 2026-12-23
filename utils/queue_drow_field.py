@@ -5,7 +5,7 @@ With `--norm position` stage 2 reads 256 beams (128 deg) instead of the whole sc
 training people -- 64-65% train AP past 5 m against the cutout's 35-52% -- that it cannot reach on the test recordings.
 Three smaller fields at almost unchanged capacity, measured by gradient: kernel 5 (180 beams, 958k parameters),
 kernel 3 (104 beams, 957k), and kernel 3 without bottleneck blocks and one block per stage (58 beams, 517k). The
-prediction, in `TODO.md` row 107 before this ran: if distant context is what reaches far training people, far-range
+prediction, written down before this ran: if distant context is what reaches far training people, far-range
 train AP falls toward the cutout's and far-range test AP rises; nothing moving at range says the field is not it.
 
     python queue_drow_field.py --list

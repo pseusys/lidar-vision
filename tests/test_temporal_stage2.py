@@ -1,4 +1,4 @@
-"""Stage 2's coarse temporal convolution, restored from e76aa94 with its taps in seconds (item 125).
+"""Stage 2's coarse temporal convolution, restored from e76aa94 with its taps in seconds.
 
 A zero-initialised convolution over past frames' bottleneck features, each rotated onto the current sectors by the
 heading change and carrying its pose in the current frame, is added to the bottleneck's `context`. Off -- the default --

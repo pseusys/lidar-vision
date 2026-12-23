@@ -223,7 +223,7 @@ class TestLabelsTheRangeLimitCannotRepresent:
     beam reporting empty space at 10 m. The target is still placed, so the loss asks for a detection the input
     cannot support -- the one way a forgotten flag costs a run without ever raising.
 
-    It warns rather than refuses, because item 74 runs exactly this configuration on purpose: a FROG model
+    It warns rather than refuses, because a transfer reading runs exactly this configuration on purpose: a FROG model
     carries FROG's 10 m onto DROW, and the restricted-label column is what it is scored against.
     """
 

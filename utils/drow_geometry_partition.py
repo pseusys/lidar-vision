@@ -4,7 +4,7 @@
 DROW's official test recordings are enclosed and its training recordings open -- the median return within 10 m is 1.74 m
 on test against 4.33 m on train -- and on held-out val our stage 2's scores stop comparing between scans exactly on
 the enclosed ones (`CHANGELOG.md`, 2026-11-09). Retraining on a partition where every split carries DROW's overall
-share of enclosed scans asks whether that is the cause (`TODO.md` row 106).
+share of enclosed scans asks whether that is the cause.
 
 **What is preserved, the condition set 2026-11-09: as much of original DROW as possible.**
 
@@ -27,7 +27,7 @@ share. `geometry-balanced` balanced the geometry alone and left walkers at 1.0% 
 against 5.3% overall, so its walker AP rested on 179 test labels. `geometry-balanced` stays generated, so every number
 read on it can still be reproduced.
 
-**And the learning curve's two** (item 107): `official-places-50` and `official-places-25`, official DROW with its
+**And the learning curve's two**: `official-places-50` and `official-places-25`, official DROW with its
 training recordings cut to that share of their places, kind by kind, a place kept whole or not at all, the smaller
 inside the larger; val and test are official.
 
@@ -56,7 +56,7 @@ CLASSES = ("person", "wheelchair", "walker")
 CLASS_FIELDS = {"person": "det_wp", "wheelchair": "det_wc", "walker": "det_wa"}
 #: `balanced`'s bound on every split's share of each class's labels, around DROW's overall share (decided 2026-12-04).
 CLASS_TOLERANCES = {"person": 0.03, "wheelchair": 0.03, "walker": 0.02}
-#: The learning curve's shares of official train's places, and the seed of the order they are taken in (item 107).
+#: The learning curve's shares of official train's places, and the seed of the order they are taken in.
 PLACE_FRACTIONS = (0.5, 0.25)
 PLACES_SEED = 0
 #: An enclosed scan's median return range is under this percentile of official train's.
@@ -217,7 +217,7 @@ def main() -> int:
         summaries[mode] = summary(rows, split_of_stem)
         moved = sum(len(r["medians"]) for r in rows if split_of_stem[r["stem"]] != r["split"])
         summaries[mode]["moved_annotated"] = moved
-    # The learning curve's partitions (item 107): official DROW with train cut to a share of its places, kind by kind,
+    # The learning curve's partitions: official DROW with train cut to a share of its places, kind by kind,
     # nested because both take a prefix of one seeded order; val and test untouched.
     rng = np.random.default_rng(PLACES_SEED)
     train_groups = [g for g in groups if g.official.get("train")]

@@ -673,6 +673,13 @@ python lfe_on_drow.py export --dataset sixth-sense    # sixth-sense_train_val.h5
 python queue_sixth_sense_window.py --list
 python lfe_on_drow.py export --dataset sixth-sense-window   # every split at 360 rays, turned three rays onto LFE's sectors
 python lfe_upstream.py <their script> --window 144 66 ...   # their training script with its loss inside rays 144..209
+# Why two third-party cells read low, one control each, on the CPU, ~3 h behind the suite; launch detached. LFE retrained
+# with every training ray outside the window blanked to no return, its Peaks read inside and outside the window beside
+# the crop- and window-trained ones (`score` splits any test-circle score there); and the authors' own JRDB-trained DROW3
+# and DR-SPAAM, written as this project's checkpoints and scored by the retrains' own commands.
+python queue_third_party_gaps.py --list
+python lfe_on_drow.py export --dataset sixth-sense-window-blanked   # the window layout, training rays outside it at 10 m
+python released_jrdb_weights.py      # fetches their two "ann" checkpoints if missing; writes checkpoints_jrdb/released_*
 # Sixth-Sense's own network on DROW, JRDB and FROG by their train.py: each dataset's official splits written in their
 # HDF5 layout (into sixth_sense_upstream/hdf5/<dataset>), their script run as released but for its loader in this
 # process, no TensorBoard log and no orientation term, its best weights scored on test at 0.5 m. ~9 h; launch detached.

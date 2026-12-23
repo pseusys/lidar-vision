@@ -1,4 +1,4 @@
-"""The pieces of item 102's measurement: which property of DROW makes locality matter.
+"""The pieces of the locality measurement: which property of DROW makes locality matter.
 
 Our stage 2 fits DROW's training recordings and does not carry it to the test ones, where a cutout -- a local,
 depth-normalised window per beam -- does. The script bins DROW's test frames by each candidate property and scores both
@@ -232,7 +232,7 @@ class TestTransferSummary:
 
 
 class TestPartitionVerdict:
-    """The rule written into `TODO.md` row 106 before any run, applied to the means over seeds."""
+    """The geometry repartition's rule, written before any run, applied to the means over seeds."""
 
     @staticmethod
     def rows(ratio, comparability):

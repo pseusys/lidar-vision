@@ -240,7 +240,7 @@ class TestTheNormalisation:
 class TestTheLocalLevel:
     """Item 104's arm L: a cutout-like branch -- the 1 m depth clip and a 1 m metric window -- sets each beam's logit, and
     the U-Net's logit is added with its mean over the scan removed, so whole-scan context can re-rank beams inside a
-    scan but cannot raise or lower the scan as a whole: the level that item 102 found moving between scans."""
+    scan but cannot raise or lower the scan as a whole: the level the locality measurement found moving between scans."""
 
     @staticmethod
     def _net(local_level=True, seed=0):

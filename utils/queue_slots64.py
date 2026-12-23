@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FROG's and JRDB's best memories at 64 slots (item 151's follow-up), one seed each.
+"""FROG's and JRDB's best memories at 64 slots (the slot-capacity reading's follow-up), one seed each.
 
 DROW's memory loses no accuracy at K = 64 and its memory phase runs 29% cheaper on the CPU (4.23 against 5.94 ms);
 FROG frames hold about 3 people and JRDB's about 7.5 against DROW's 0.8, so these two decide whether 64 slots can

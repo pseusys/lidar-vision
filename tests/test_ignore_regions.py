@@ -8,7 +8,7 @@ positive** when the network finds it anyway. A person in a wheelchair is a perso
 **The treatment is an ignore region, not a label.** Those beams leave the classification term entirely --
 neither positive nor negative -- which is the standard handling for a class present in the scene and absent from
 the labels. Turning them into positives would be a different claim (that the detector reports wheelchairs), and
-that is item 84's multi-class head.
+that is the multi-class head's claim.
 
 **Three things must not move**, and each has a test here: the **vote** term, since a wheelchair beam has no
 person centre to regress towards; `pos_weight`'s **positive** count, which is a count of annotated people; and

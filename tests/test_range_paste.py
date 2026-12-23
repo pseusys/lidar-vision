@@ -1,7 +1,7 @@
 """`step2 --paste`: ground-truth sampling (SECOND, Yan et al. 2018) adapted to range.
 
 DROW's walker past 2 m is fit in training and lost held out, and every class's train-to-test gap widens with range
-(`CHANGELOG.md`, item 187). So a training scan takes objects stage 2 already reads -- labelled within 2 m, with the
+(`CHANGELOG.md`, the range paste's entry). So a training scan takes objects stage 2 already reads -- labelled within 2 m, with the
 labels beside them (a walker's user) -- turned to a free bearing and pushed out to 2-7 m, their returns resampled onto
 the beam grid there: fewer beams, as the laser would see them. An object lands only where it is seen and hides nothing
 labelled, and its labels go in with it.

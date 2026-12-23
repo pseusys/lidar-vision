@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Our stage 2 on DROW repartitioned by scan geometry, and on the control built the same way: phase 1 of `TODO.md` row 106.
+"""Our stage 2 on DROW repartitioned by scan geometry, and on the control built the same way: phase 1 of the geometry repartition.
 
 DROW's official test is enclosed and its train open, and on held-out val our stage 2's scores stop comparing between
 scans exactly on the enclosed ones. `geometry-balanced` gives every split DROW's overall share of enclosed scans;
 `geometry-shifted` keeps the official test and is built by the same rule, so the two differ in geometry alone
 (`utils/drow_geometry_partition.py`). Two seeds of the unmodified stage 2 on each, at DROW's default label radii, then
-reading 10 of `drow_locality_property.py`, whose verdict is the rule written into row 106 before this ran.
+reading 10 of `drow_locality_property.py`, whose verdict is the rule written down before this ran.
 
     python queue_drow_partitions.py --list
     python queue_drow_partitions.py

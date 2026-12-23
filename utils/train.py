@@ -332,7 +332,7 @@ def _setup_datasets(args):
                               window=slice(N_RAYS // 2 - CROP_RAYS // 2, N_RAYS // 2 + CROP_RAYS // 2))
     else:
         from takheliped.datasets import DROW_Dataset
-        # DROW's partition: its three directories (`official`) or one of the geometry tables (TODO.md row 106).
+        # DROW's partition: its three directories (`official`) or one of the geometry tables.
         _mode = getattr(args, "frog_mode", "official")
         print(f"Loading DROW train set ('{_mode}') ...")
         train_ds = DROW_Dataset(split="train", mode=_mode, time_frame_size=_time_frame_size)
@@ -2450,7 +2450,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--frog-mode",   choices=PARTITIONS,
                         default="official",
                         help="the partition; DROW's are official, geometry-balanced and "
-                             "geometry-shifted (TODO.md row 106). FROG partition (default: official, the published "
+                             "geometry-shifted. FROG partition (default: official, the published "
                              "benchmark). 'transferred' trains identically and "
                              "tests on person-free frames; 'balanced' gives every "
                              "split crowded, sparse and empty scenes. Stored in the "

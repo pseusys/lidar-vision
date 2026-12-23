@@ -38,6 +38,38 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Why two third-party cells read low: one control each, written, tested and launched (2026-12-23)
+
+*keywords: item 199, item 200 parked, item 201 parked, queue_third_party_gaps.py, released_jrdb_weights.py, ckpt_jrdb_ann_drow3_e40, ckpt_jrdb_ann_dr_spaam_e20, 2D_lidar_person_detection, self_supervised_person_detection, drspaam_jrdb_released, sixth-sense-window-blanked, blank_outside, by_window, scored, CONFIDENT, window split reproduced, glob=True*
+
+Decided 2026-12-23: row 199 takes both questions, LFE's collapse on Sixth-Sense's circle and DROW3's and DR-SPAAM's 11-14 pp under their authors' JRDB figures, and rows 200 and 201 are parked.
+
+- **LFE's control** is `sixth-sense-window-blanked`, a layout of `utils/lfe_on_drow.py`: the window run's, with every training ray outside the camera's window written as the fused scan's empty 10 m, which LFE's loader normalises to 0, its no return; test is the same full circle.
+  It trains by the same chain, beside the window run's files.
+  Back near the crop-trained 78.33% says the circle's context collapses the window run -- LFE's segmentation model has a global branch (`build_seg_model(..., glob=True)`), so rays outside the window reach every ray's prediction; still collapsed says this project's masked loss (`utils/lfe_window.py`) does.
+- **The window split is now committed**: `lfe_on_drow.py score` also splits a test-circle score at the camera's window, by the cut `utils/sixth_sense_parts.py` already reads TAKHeLiPeD's Sixth-Sense gap with (+-32 deg, the camera's 64 rays), with each side's detections at 0.5 or more a frame.
+  On the two Peaks files already on disk it reproduces the 2026-12-20 table's overall AP and confident counts exactly (78.33% and 35.88%; 0.62 / 3.00 and 1.42 / 8.27 a frame) and its split within 0.4 pp: crop-trained 68.17% inside and 78.64% outside against 68.03% and 78.65%, window-trained 64.82% and 33.82% against 64.81% and 33.83%, 2,278 people inside against 2,308.
+  That table's own cut was never committed; a fixed +-32.25 deg reproduces its people count exactly.
+  Cut instead at each frame's own camera axis, which turns with the head (-44.5 to +43.5 deg, 1st to 99th percentile), the crop-trained model reads 62.28% inside and 79.44% outside and the window-trained one 58.77% and 33.95%: the collapse is outside the window either way.
+- **The authors' own JRDB networks**: their release (`github.com/VisualComputingInstitute/2D_lidar_person_detection`, its README's Google Drive folder, `self_supervised_person_detection`) holds `ckpt_jrdb_ann_drow3_e40.pth` and `ckpt_jrdb_ann_dr_spaam_e20.pth`, "ann" for trained on the annotations (the folder's readme), saved at their recipes' last epochs, 40 and 20.
+  They are downloaded into `library/takheliped/include/drspaam_jrdb_released/`, and `utils/released_jrdb_weights.py` writes them as this project's checkpoints: DR-SPAAM's 88 tensors already carry this project's names, DROW3's 81 are renamed one to one with every shape equal, and both are read with `weights_only=True`.
+  Each is scored by its retrain's own `evaluate.py` command, only the weights and the output swapped.
+  Near 82.9% and 84.9% says the gap is the training (17 recordings to 14, or how `train.py` trains on JRDB); near 71% says it is how this project reads or scores JRDB, which TAKHeLiPeD's 76.03% shares.
+- **Tests first**, failing before the code existed: `tests/test_released_jrdb_weights.py` (14), `tests/test_third_party_gaps_queue.py` (17), six more in `tests/test_lfe_sixth_sense_window.py`.
+- **Launched** under the Task Scheduler (`lidar_third_party_gaps`), on the CPU, behind the full suite as its gate.
+  The first gate, at 05:04, failed on `tests/test_queue_imports.py`: the launcher imported the converter, and with it torch, whose commit a launcher holds for its whole chain; a parse test of the speed session failed beside it on `WinError 1455`, the page file too small to load torch's libraries, which is that held commit (`memory/gotchas.md`).
+  The converter's two output paths moved into the queue module; the gate run again at 05:30 read 3,850 passed and 5 skipped in 20:46, and the jobs started at 05:50. The results are the next entry.
+
+## Item numbers out of the code: every docstring, comment and help text names what it refers to (2026-12-23)
+
+*keywords: item notation, operational notation, item 19a, item 74, item 75, item 82, item 84, item 92, item 93, item 100, item 102, item 104, item 106, item 107, item 108, item 109, item 110, item 114, item 118, item 125, item 140, item 151, item 178, item 187, drow_locality_property.py, help text*
+
+The rule of 2026-11-03 had left 75 references in 29 files of code and tests -- docstrings, comments and `--help` texts -- 28 of them in `utils/drow_locality_property.py`, whose readings already carry titles of their own.
+Each now names what it meant: the geometry repartition, the locality measurement and its two arms (N, the scan-normalised range; L, the local level), the part-by-part DROW readings, the range-limited column, the multi-class head, the featureless memory, the range paste, the slot-capacity reading; a prediction "in `TODO.md` row 107 before this ran" now reads "written down before this ran".
+Four matches stay, being data rows rather than item numbers: an array's shape in `tests/test_last_reopen_checks.py` and the stalled rows of a recording in `tests/test_sixth_sense_stall.py`.
+
+- **Checked**: every touched file compiles and passes ruff, and `tests/test_console_ascii.py` passes; the full suite ran as the gate of the queue in the entry above.
+
 ## `memory/` audited against the code and the record: the design as adopted, dead flags out, stale statuses closed (2026-12-23)
 
 *keywords: memory audit, Li2Former honest skip, retracted ordering, 64 slots, minGRU, 43,714 parameters, 2.57 ms, checkpoints_three_horizon, changelog-archive, --bench, --no-bench, --eval-zero-history, --zero-history, --fullscan-tcn, --temporal-unet, ruff.toml, Makefile .venv, A56, item 70, item 106, item 108, item 69, A32b, A63, driver revert, tripwire, slot coverage, official labels, E-codes*

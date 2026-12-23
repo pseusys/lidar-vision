@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The per-beam norm at kernel 5: its two DROW follow-ups first, then FROG end to end (`TODO.md` rows 108-110).
+"""The per-beam norm at kernel 5: its two DROW follow-ups first, then FROG end to end.
 
 Item 107 found the change -- ConvNeXt's per-beam norm in place of the scan-wide `GroupNorm`, kernel 5 in place of 7:
 DROW stage 2 29.03 -> 41.79%, FROG stage 2 81.30 -> 79.80%. Three readings of it were agreed (2026-11-12):
 
-- **row 110**, `drow_balanced_k5`: two seeds on `geometry-balanced`, read against the cutout trained there, to split
+- **the geometry-balanced follow-up**, `drow_balanced_k5`: two seeds on `geometry-balanced`, read against the cutout trained there, to split
   the remaining official gap into the train / test geometric asymmetry and the architecture's own share;
-- **row 109**, `drow_multiclass_k5`: two seeds on official DROW with `--head multiclass --class-norm softmax`, for the
+- **the multi-class follow-up**, `drow_multiclass_k5`: two seeds on official DROW with `--head multiclass --class-norm softmax`, for the
   look-alike part (a wheelchair or walker near nobody, 0.39-0.55 of the cutout's AP);
-- **row 108**, FROG end to end: stage-2 seed 2 (seeds 0-1 are `frog_field_k5_s0` / `_s1`, the same recipe), each seed
+- **FROG end to end**: stage-2 seed 2 (seeds 0-1 are `frog_field_k5_s0` / `_s1`, the same recipe), each seed
   averaged over its val-chosen window, then stage 3 at the frozen recipe on each -- `a71_freeze_s0-2`'s pipeline with
   only stage 2's norm and kernel changed, read against their 86.29%.
 

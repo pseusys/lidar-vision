@@ -276,7 +276,7 @@ class TestTheTrainingSplitOutOfFold:
 
 
 class TestWithoutFeatures:
-    """The memory read only each candidate's score and place, so any stage 2 can serve at test (item 140)."""
+    """The memory read only each candidate's score and place, so any stage 2 can serve at test (`CHANGELOG.md`, 2026-11-20)."""
 
     def test_the_features_go_and_nothing_else_moves(self):
         split = _candidates()

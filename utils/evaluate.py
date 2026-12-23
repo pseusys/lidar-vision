@@ -1028,7 +1028,7 @@ def build_parser() -> argparse.ArgumentParser:
                         choices=PARTITIONS,
                         default=None,
                         help="the partition -- FROG's, or DROW's official, geometry-balanced or "
-                             "geometry-shifted (TODO.md row 106). Defaults to the one "
+                             "geometry-shifted. Defaults to the one "
                              "stored in the checkpoint(s) being evaluated, i.e. the "
                              "partition the weights were actually trained under; "
                              "'official' for checkpoints saved before that field "

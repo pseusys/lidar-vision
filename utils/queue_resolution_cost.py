@@ -36,7 +36,7 @@ a slot spawned in one burst is retired before the next begins, and a longer chun
 frames but still no gradient crossing a gap. A null result therefore has two readings, and the fade arm is what
 separates them.
 
-**What is not here.** The multi-class head (item 84), which is a day of code before it is a run, and the DROW
+**What is not here.** The multi-class head, which is a day of code before it is a run, and the DROW
 stage 3 that waits for it -- this arm trains on today's binary stage 2 deliberately, because the mechanism it
 measures is supervision density and does not depend on the head.
 

@@ -71,7 +71,7 @@ DROW_BURST_FRAMES = 20          # 20 frames to a burst,
 DROW_BURST_PERIOD = 400         # one burst every 400 scans (`memory/dataset-properties.md`)
 MIRROR_PROBABILITY = 0.5        # share of training clips `step2 --mirror` reverses
 ROLL_PROBABILITY = 0.5          # share of training scans `step2 --roll-deg` yaws
-#: `step2 --context-dropout`'s kept window, as a share of the scan's beams, drawn uniformly per scan (item 107).
+#: `step2 --context-dropout`'s kept window, as a share of the scan's beams, drawn uniformly per scan.
 CONTEXT_KEEP = (0.3, 0.7)
 #: `step2 --enclose`'s synthetic room (`enclose`), fixed in metres before any run so it is the same on every dataset: its
 #: half-extents (a long, narrow draw is a corridor), the gap left behind the farthest labelled object, the wall's range
@@ -336,7 +336,7 @@ def source_partition(mode: str) -> str:
 
 def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     """`mode` is the partition: `official` is DROW's three directories, the geometry partitions are tables of
-    recordings drawn from all three (`takheliped/datasets/drow_partitions.py`, TODO.md row 106).
+    recordings drawn from all three (`takheliped/datasets/drow_partitions.py`).
 
     `missing_return_m` is not consulted: checked across train, val and test, DROW holds no non-finite and no
     non-positive reading, and writes a missing return as a finite value at the sensor limit (29.96-29.99 m).
@@ -496,7 +496,7 @@ def unlearnable_labels(people_polar: Sequence[np.ndarray], max_range_m: float) -
     detection the input cannot support. On DROW at FROG's default 10 m that is 8% of the test labels, and
     nothing about the run would otherwise say so.
 
-    It reports rather than refuses, because item 74 runs this configuration deliberately: a FROG-trained model
+    It reports rather than refuses, because a transfer reading runs this configuration deliberately: a FROG-trained model
     carries FROG's 10 m onto DROW, and the restricted-label column is what it is scored against.
     """
     ranges = np.concatenate([np.asarray(p, np.float64).reshape(-1, 2)[:, 0] for p in people_polar]) \
@@ -2168,7 +2168,7 @@ def band_columns(played: Dict[str, list], edges: Sequence[float]) -> Dict[str, D
 
 def restrict_to_range(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], radius_m: float,
                      detections: bool = False) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """`evaluate`'s scored frames with everything past `radius_m` of the sensor removed, for item 82's column.
+    """`evaluate`'s scored frames with everything past `radius_m` of the sensor removed, for the range-limited column.
 
     **A scoring pass, not a run.** The memory must play every candidate it was trained to see -- dropping the far
     ones before the replay would change what competes for a slot, which is a different detector rather than a
@@ -4046,7 +4046,7 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("--max-streams", type=int, default=32)
     score.add_argument("--limit-recordings", type=int, default=0)
     score.add_argument("--eval-max-range-m", type=float, default=0.0,
-                       help="item 82: also score this run against the labels inside this radius, both with the far "
+                       help="also score this run against the labels inside this radius, both with the far "
                             "detections kept and with them dropped. Scoring only -- unlike step2's --max-range-m, "
                             "which shapes the network, this narrows what a finished run is read on. 0 is off")
     score.add_argument("--eval-range-edges", type=float, nargs="+", default=None,
@@ -4115,15 +4115,15 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--input-features", choices=("beam", "lfe", "tunnel", "scan-norm"), default="beam", help="beam: the ten per-beam "
                        "features; lfe: LFE's 1 - r/max_range alone, the attribution arm F1; tunnel: the ten with every depth delta clipped "
                        "to DROW3's 1 m cutout depth; scan-norm: the ten with the range channel read as a ratio to the scan's median "
-                       "return range (item 104's arm N)")
-    step2.add_argument("--norm", choices=("scan", "position"), default="scan", help="item 107 (f): how every block normalises "
+                       "return range (the locality test's arm N)")
+    step2.add_argument("--norm", choices=("scan", "position"), default="scan", help="how every block normalises "
                        "-- scan, GroupNorm(1, C) over the channels and every beam of the scan, which every checkpoint on file "
                        "used; position, ConvNeXt's own LayerNorm, each beam over its channels alone")
     step2.add_argument("--field-m", type=float, default=0.0, help="a receptive field of about this many metres at every range: "
                        "each spatial layer, at each position, reads its whole kernel only while the field already spent there, "
                        "in metres at that position's range, stays within it, and its centre tap alone after; needs --norm "
                        "position and --no-aggregator; 0, the default, keeps the field counted in beams")
-    step2.add_argument("--context-dropout", type=float, default=0.0, help="item 107: the probability that a training scan "
+    step2.add_argument("--context-dropout", type=float, default=0.0, help="the probability that a training scan "
                        "keeps only a random window of 30-70%% of its beams, the rest read as no return and the people outside "
                        "it dropped from the targets, so no fixed layout of a training recording can be relied on; 0 is off")
     step2.add_argument("--enclose", type=float, default=0.0, help="the probability that a training scan is enclosed by a "
@@ -4139,7 +4139,7 @@ def build_parser() -> argparse.ArgumentParser:
                        "calendar days from DROW's file names (day)")
     step2.add_argument("--hold-out", action="store_true", help="train on every fold but --fold, so each network sees "
                        "(N-1)/N of the recordings; stage 3 then takes each recording's candidates from the one that held its fold out")
-    step2.add_argument("--local-level", action="store_true", help="item 104's arm L: a cutout-like branch over a 1 m metric window "
+    step2.add_argument("--local-level", action="store_true", help="the locality test's arm L: a cutout-like branch over a 1 m metric window "
                        "sets each beam's logit, and the U-Net's logit is added with its mean over the scan removed, so whole-scan "
                        "context re-ranks beams inside a scan and cannot move the scan's level")
     step2.add_argument("--channels", type=int, nargs=3, default=None, metavar="C", help="U-Net widths at N, N/2 and N/4 beams; unset is "
@@ -4248,7 +4248,7 @@ def build_parser() -> argparse.ArgumentParser:
     step2.add_argument("--val-frames", type=int, default=2000, help="evenly spaced annotated val frames per evaluation")
     step2.add_argument("--test-stride", type=int, default=1, help="score every Nth annotated test frame at the end")
     step2.add_argument("--eval-max-range-m", type=float, default=0.0,
-                       help="item 82's column, at stage 2: also score the test pass against the labels inside this radius, both "
+                       help="the range-limited column, at stage 2: also score the test pass against the labels inside this radius, both "
                             "with the far detections kept and with them dropped. Scoring only -- unlike --max-range-m, which "
                             "shapes the network. It is what reads a 10 m-trained arm against a 29.99 m one. 0 is off")
     return ap

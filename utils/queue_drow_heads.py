@@ -46,7 +46,7 @@ the whole-detector figure is where a better stage 2 pays most. If the screens la
 not an automation.
 
 **What this queue is not.** Not another capacity or dropout arm -- those are measured and both lose
-(`memory/rejected-ideas.md`, and item 75's table). Not a second seed of anything. Not an attempt to reach
+(`memory/rejected-ideas.md`, and the capacity table of 2026-11-05). Not a second seed of anything. Not an attempt to reach
 66.5% in one night: no single flag here is worth 20 pp, and the honest outcome is a better-ranked stage 2 plus
 a measurement of which of the four levers carries any of the deficit.
 
@@ -112,7 +112,7 @@ JOBS = [
     # DROW's wheelchairs and walkers as classes rather than as background or as holes.
     stage2("heads_softmax", HEADS_SOFTMAX, *MULTICLASS, "--class-norm", "softmax", needs=("frog_regression",)),
     stage2("heads_sigmoid", HEADS_SIGMOID, *MULTICLASS, "--class-norm", "sigmoid", needs=("heads_softmax",)),
-    # The range span, both halves. `range_full` is the headline recipe again with item 82's column added, which
+    # The range span, both halves. `range_full` is the headline recipe again with the range-limited column added, which
     # is the only footing the 10 m arm can be read on -- and it re-runs the headline under today's code.
     stage2("range_full", RANGE_FULL, *RESTRICTED, needs=("heads_sigmoid",)),
     stage2("range10", RANGE_10M, *RESTRICTED, limit=LIMIT_10M, needs=("range_full",)),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's person radius, 0.35 m against the adopted 0.6 m, at five seeds each: the measurement row 100 waits on.
+"""DROW's person radius, 0.35 m against the adopted 0.6 m, at five seeds each: the measurement the radius choice waited on.
 
 Two seeds each put 0.35 m at +2.38 pp (30.24% against 27.86%), but the two seeds disagree by 7 pp between themselves
 (-1.19 and +5.95 against their headline seeds), so the difference is inside its own noise and a

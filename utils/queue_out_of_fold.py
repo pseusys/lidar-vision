@@ -116,7 +116,7 @@ REFERENCES = {"jrdb": CHECKPOINTS / f"jrdb_field_k5_enclose_stage3_s{SEED}", "dr
               "frog": CHECKPOINTS / f"a71_freeze_s{SEED}", "frog_stage2": CHECKPOINTS / STAGE2_DIRS[SEED]}
 
 # ---- the hold-out stage 3 again, held to 45 epochs (decided 2026-11-19): the first stopped at its first epoch on JRDB's
-# three-recording val, which item 140 showed pointing the wrong way, and so measured the stopping rule, not the folds
+# three-recording val, which the featureless memory's run showed pointing the wrong way, and so measured the stopping rule, not the folds
 HOLD_OUT_LONG_STAGE3 = f"jrdb_field_k5_enclose_holdout_long_stage3_s{SEED}"
 HOLD_OUT_RERUN = [
     jrdb_stage3(HOLD_OUT_LONG_STAGE3, HOLD_OUT[0] / BEST, "--fold-stage2", *(str(run / BEST) for run in HOLD_OUT), "--min-epochs", "45",

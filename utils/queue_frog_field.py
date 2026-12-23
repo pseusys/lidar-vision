@@ -5,7 +5,7 @@
 look-alikes and range, every run's AP per part over the cutout's. (i): on DROW a smaller field under `--norm position`
 added 3.5 pp, but the kernels count beams, so on FROG's 0.25-deg grid the same kernels span half the angle. Kernel 5
 and kernel 3 under the per-beam norm, two FROG seeds each, read against the per-beam norm's 79.90% and the scan norm's
-81.30% (`frog_position_norm`, `frog_scan_norm`, trained the same way). Predictions in `TODO.md` row 107 before this ran.
+81.30% (`frog_position_norm`, `frog_scan_norm`, trained the same way). Predictions written down before this ran.
 
     python queue_frog_field.py --list
     python queue_frog_field.py

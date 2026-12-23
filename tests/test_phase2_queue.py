@@ -1,7 +1,7 @@
 """What phase 2's JRDB queue runs: each arm the JRDB baseline's command plus one change, at seed 0.
 
 The baseline is `queue_jrdb.py`'s frozen architecture with JRDB's own values; the arms are the per-beam norm at kernel
-5 (row 118), its stage 3 read the baseline's way (on stage 2's val-best checkpoint), and the geometry augmentation.
+5, its stage 3 read the baseline's way (on stage 2's val-best checkpoint), and the geometry augmentation.
 """
 import sys
 from pathlib import Path

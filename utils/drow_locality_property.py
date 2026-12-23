@@ -4,7 +4,7 @@
 Our stage 2 fits DROW's training recordings (63.6% train AP) and reaches its test recordings at 29.5%; DROW3's cutout,
 retrained here on the same frames, scores 66.5% / 63.2%. A cutout sees one depth-normalised metre around each beam and
 our network sees most of the scan, so the question is which property of DROW makes the wide view a liability. Three
-candidates, each measured where it can separate the two models (`TODO.md` item 102):
+candidates, each measured where it can separate the two models:
 
 1. **Scene novelty.** Each test frame's distance to the nearest *training* scan, as the mean absolute difference of
    coarse sector medians (the room's shape, which a person a few beams wide barely moves) over small rotations. The
@@ -31,7 +31,7 @@ what caught (`memory/gotchas.md`):
    30 m, and the share of test scans found byte for byte in train.
 6. **Whether 4's gap is DROW's.** The same readings for our FROG stage 2 on FROG test, every 5th annotated frame (its
    80.89%): pooled AP over within-frame hits at 0.75 or more says DROW's, 0.60 or less a trait of our model that FROG's
-   test tolerates, written before the run (`TODO.md` row 102).
+   test tolerates, written before the run.
 
 7. **What moves our score level** (`score-level`): per populated DROW test scan, the rank correlation of model-free
    scan statistics with each model's top false positive and mean true positive, and each statistic's quartiles on DROW
@@ -43,32 +43,32 @@ what caught (`memory/gotchas.md`):
    recordings, and per bin the readings no person-free scan moves. Prediction written before the run: geometry is the
    trigger if ours' deficit in the top bin is at most half the bottom bin's in both scopes.
 
-10. **The geometry partitions** (`partitions`, `TODO.md` row 106): each partition's stage-2 seeds scored on their own
+10. **The geometry partitions** (`partitions`): each partition's stage-2 seeds scored on their own
     partition's train and test, and the verdict by the rule written before any of them trained.
 11. **Item 104's arms** (`arms`): the scan-normalised range and the local level beside the headline at the same seeds,
     read the same way on official DROW.
-12. **The person's range** (`ranges`, item 107): where each split's people stand, and AP per band of range for our stage 2
+12. **The person's range** (`ranges`): where each split's people stand, and AP per band of range for our stage 2
     and the cutout on official DROW and `geometry-balanced`, and ours on FROG.
-13. **Context dropout and the learning curve over places** (`residual`, item 107), each run on its own partition, with
+13. **Context dropout and the learning curve over places** (`residual`), each run on its own partition, with
     range bands, and train against test by range for the headline and the cutout.
-14. **Context removal at inference** (`context`, item 107): each person's score with everything outside 0.75 m of them
+14. **Context removal at inference** (`context`): each person's score with everything outside 0.75 m of them
     blanked, against the intact scan's, by range band, our DROW and FROG stage 2s.
-15. **The per-beam norm** (`norm`, item 107 (f)): stage 2 normalised per beam as ConvNeXt is, against the scan-wide
+15. **The per-beam norm** (`norm`): stage 2 normalised per beam as ConvNeXt is, against the scan-wide
     GroupNorm, on DROW by range and train against test, and FROG's cost against a control trained the same way.
-16. **The receptive field** (`field`, item 107 (g)): the per-beam norm at 180, 104 and 58 beams of field against its
+16. **The receptive field** (`field`): the per-beam norm at 180, 104 and 58 beams of field against its
     256, read the same way.
 17. **DROW test part by part** (`parts`, the part-by-part method): people per scan, scan geometry, look-alikes, range, every
     run's AP per part as a share of the cutout's.
-18. **FROG's cost of a smaller field** (`frog-field`, item 107 (i)): FROG's own test pass for both norms and the per-beam
+18. **FROG's cost of a smaller field** (`frog-field`): FROG's own test pass for both norms and the per-beam
     norm at kernel 5 and kernel 3.
-19. **The two DROW follow-ups** (`followups`, rows 109 and 110): the multi-class head on the new stage 2, and the new
+19. **The two DROW follow-ups** (`followups`): the multi-class head on the new stage 2, and the new
     stage 2 on `geometry-balanced` against the cutout trained there, train / test and part by part.
-20. **FROG end to end** (`freeze`, row 108): candidates and whole detector for the frozen seeds and the per-beam norm at
+20. **FROG end to end** (`freeze`): candidates and whole detector for the frozen seeds and the per-beam norm at
     kernel 5 through the same pipeline.
-21. **The softmax multi-class head, scored as its softmax probability** (`multiclass`, row 109): `drow_softmax_k5`,
+21. **The softmax multi-class head, scored as its softmax probability** (`multiclass`): `drow_softmax_k5`,
     trained with the person score fixed (`CHANGELOG.md`, 2026-11-13), against the binary head, train / test and part by
     part. Until that fix it read `drow_multiclass_k5_long`, whose numbers are withdrawn.
-22. **Where averaging puts each stage 2** (`averaging`, row 114): the val-best checkpoint, the standard window menu's
+22. **Where averaging puts each stage 2** (`averaging`): the val-best checkpoint, the standard window menu's
     val choice and a menu of the same widths centred on the run's own val-best epoch, on val and on test -- FROG's
     frozen and per-beam stage 2s, DROW's old and per-beam ones.
 23. **Both heads on the per-beam stage 2** (`heads`): five seeds of each on official DROW, two on `geometry-balanced`,
@@ -136,7 +136,7 @@ READINGS = ("novelty", "drow-test", "drow-train", "frog-ranking", "score-level",
             "averaging", "heads", "drow-stage3")
 #: The `partitions` reading's rule, written before any of its runs.
 PARTITION_RULE = dict(balanced_ratio=1.4, balanced_comparability=0.80, shifted_ratio=1.8, shifted_comparability=0.72)
-#: The rule for reading 7, written before its run (`TODO.md` row 102): a statistic moves our level at |rho| >= 0.3 for
+#: The rule for reading 7, written before its run: a statistic moves our level at |rho| >= 0.3 for
 #: both seeds with the cutout under half of ours, and is the property if DROW test's median also leaves the
 #: interquartile range of both DROW train and FROG test.
 LEVEL_RHO = 0.3
@@ -317,7 +317,7 @@ def transfer_summary(train_frames: list, test_frames: list, enclosed: np.ndarray
 
 
 def partition_verdict(balanced: Sequence[dict], shifted: Sequence[dict]) -> Dict[str, object]:
-    """`TODO.md` row 106's rule, written before any run, on the means over seeds: geometry is the trigger if the balanced
+    """The geometry repartition's rule, written before any run, on the means over seeds: geometry is the trigger if the balanced
     partition transfers (train/test ratio <= 1.4, enclosed comparability >= 0.80) while the shifted control reproduces the
     failure (ratio >= 1.8, enclosed comparability <= 0.72); a control that does not reproduce it says the construction
     changed things; a balanced partition that does not transfer says geometry is not the trigger."""
@@ -353,12 +353,12 @@ def score_runs(mode: str, runs: Mapping[str, Sequence[Path]], device) -> Dict[st
 
 
 def arms_reading(device) -> Dict[str, object]:
-    """Reading 11: item 104's arms beside the headline at the same seeds, on official DROW (`TODO.md` row 104)."""
+    """Reading 11: the two locality arms, the scan-normalised range (N) and the local level (L), beside the headline at the same seeds, on official DROW."""
     return score_runs("official", ARM_RUNS, device)
 
 
 def partition_reading(device) -> Dict[str, object]:
-    """Reading 10: each geometry partition's stage-2 seeds on their own partition's train and test (`TODO.md` row 106)."""
+    """Reading 10: each geometry partition's stage-2 seeds on their own partition's train and test."""
     out = {mode: score_runs(mode, {mode: paths}, device)[mode] for mode, paths in PARTITION_RUNS.items()}
     out["verdict"] = partition_verdict(out["geometry-balanced"], out["geometry-shifted"])
     v = out["verdict"]
@@ -404,7 +404,7 @@ def stage2_frames(paths: Sequence[Path], split: FrameSplit, spec, device, stride
 
 
 def range_reading(device) -> Dict[str, object]:
-    """Reading 12 (item 107): where each split's people stand, and AP per band of the person's range for our stage 2 and
+    """Reading 12: where each split's people stand, and AP per band of the person's range for our stage 2 and
     the cutout on official DROW and on `geometry-balanced`, and for our FROG stage 2 on FROG."""
     out = dict(people={}, bands={})
     for spec, mode, split_name, stride in ((DROW, "official", "train", 1), (DROW, "official", "val", 1), (DROW, "official", "test", 1),
@@ -434,7 +434,7 @@ def range_reading(device) -> Dict[str, object]:
 
 
 def residual_reading(device) -> Dict[str, object]:
-    """Reading 13 (item 107): context dropout and the learning curve over training places, each run scored on its own
+    """Reading 13: context dropout and the learning curve over training places, each run scored on its own
     partition's train and official test, with AP by the person's range; and train against test by range for the
     headline and the cutout, which says where on the range axis each one fits and does not carry."""
     out = dict(runs={}, bands={}, train_bands={})
@@ -490,7 +490,7 @@ def context_probe(net, split: FrameSplit, angles: np.ndarray, device, stride: in
 
 
 def context_reading(device) -> Dict[str, object]:
-    """Reading 14 (item 107 (d)): each person's score with and without their context, by range band, for our DROW stage 2
+    """Reading 14: each person's score with and without their context, by range band, for our DROW stage 2
     on DROW test and our FROG stage 2 on FROG test."""
     out = {}
     cases = [(f"drow s{i}", path, DROW, load_frames("test", "official", DROW), 1) for i, path in enumerate(ARM_RUNS["drow_default_radii"])]
@@ -527,12 +527,12 @@ def drow_runs_by_range(runs: Mapping[str, Sequence[Path]], device) -> Dict[str, 
 
 
 def field_reading(device) -> Dict[str, object]:
-    """Reading 16 (item 107 (g)): the receptive field shrunk under the per-beam norm, read like reading 15's DROW half."""
+    """Reading 16: the receptive field shrunk under the per-beam norm, read like reading 15's DROW half."""
     return drow_runs_by_range(FIELD_RUNS, device)
 
 
 def norm_reading(device) -> Dict[str, object]:
-    """Reading 15 (item 107 (f)): the per-beam norm against the scan-wide one -- on DROW scored like reading 13, train and
+    """Reading 15: the per-beam norm against the scan-wide one -- on DROW scored like reading 13, train and
     test with AP by range; on FROG each run's own test pass, control and arm trained the same way."""
     out = dict(drow_runs_by_range({name: NORM_RUNS[name] for name in ("drow_default_radii", "drow_position_norm")}, device), frog={})
     for name in ("frog_scan_norm", "frog_position_norm"):
@@ -548,7 +548,7 @@ def parts_reading(device, mode: str = "official", runs: Mapping[str, Sequence[Pa
     """Reading 17 (the part-by-part method): DROW test split along every property measured so far -- people per scan,
     scan geometry, look-alikes near people, the person's range -- each of our runs and the cutout scored per part, and
     every run's AP over the cutout's per part, so what still fails after the per-beam norm and the field is read off.
-    `mode`, `runs` and `cutout` (the cutout trained on that partition) let rows 109 and 110 read the same way."""
+    `mode`, `runs` and `cutout` (the cutout trained on that partition) let the two DROW follow-ups read the same way."""
     runs = PARTS_RUNS if runs is None else runs
     split = load_frames("test", mode, DROW)
     ds, cfg = _load_dataset(SimpleNamespace(dataset="drow", split="test", frog_mode=mode))
@@ -578,7 +578,7 @@ def parts_reading(device, mode: str = "official", runs: Mapping[str, Sequence[Pa
 
 
 def followups_reading(device) -> Dict[str, object]:
-    """Reading 19 (rows 109 and 110): the multi-class head on the new stage 2 against the binary one on official DROW, and
+    """Reading 19: the multi-class head on the new stage 2 against the binary one on official DROW, and
     the new stage 2 on `geometry-balanced` against the cutout trained there, each with train / test and part by part."""
     official = {n: FOLLOWUP_RUNS[n] for n in ("drow_field_k5", "drow_multiclass_k5")}
     balanced = {n: FOLLOWUP_RUNS[n] for n in ("drow_geometry_balanced", "drow_balanced_k5")}
@@ -629,14 +629,14 @@ def heads_reading(device) -> Dict[str, object]:
 
 
 def multiclass_reading(device) -> Dict[str, object]:
-    """Reading 21 (row 109): the softmax multi-class head trained and scored with its person score as the softmax
+    """Reading 21: the softmax multi-class head trained and scored with its person score as the softmax
     probability, against the binary head, on official DROW, train / test and part by part."""
     runs = {n: FOLLOWUP_RUNS[n] for n in ("drow_field_k5", "drow_softmax_k5")}
     return {"official": score_runs("official", runs, device), "official_parts": parts_reading(device, "official", runs, CUTOUT)}
 
 
 def averaging_reading(device) -> Dict[str, object]:
-    """Reading 22 (row 114): where weight averaging puts each stage 2 -- the val-best checkpoint, the standard menu's
+    """Reading 22: where weight averaging puts each stage 2 -- the val-best checkpoint, the standard menu's
     val-chosen window and the placed menu's, each on `average_checkpoints`' own val sample, the three then on test (FROG
     every 5th annotated frame, DROW all of them)."""
     out = {}
@@ -677,7 +677,7 @@ def averaging_reading(device) -> Dict[str, object]:
 
 
 def frog_field_reading(device) -> Dict[str, object]:
-    """Reading 18 (item 107 (i)): FROG's own test pass for both norms and the per-beam norm at two smaller fields."""
+    """Reading 18: FROG's own test pass for both norms and the per-beam norm at two smaller fields."""
     out = {name: [json.loads((p.parent / "step2_results.json").read_text())["test"] for p in paths] for name, paths in FROG_FIELD_RUNS.items()}
     print("\nFROG official test, each run's own test pass", flush=True)
     for name, rows in out.items():
@@ -739,7 +739,7 @@ def ours_frames(split: FrameSplit, device) -> Dict[str, list]:
 
 
 def cutout_frames(ds, cfg, split: FrameSplit, weights: Path = None) -> list:
-    """DROW3's detections through `evaluate.py`'s own pass, paired with `FrameSplit`'s labels (identical, item 93);
+    """DROW3's detections through `evaluate.py`'s own pass, paired with `FrameSplit`'s labels (identical, checked 2026-11-08);
     `weights` defaults to the cutout retrained on official DROW."""
     aucs = eval_nn_model("drow", weights or CUTOUT, ds, cfg, eval_r=MATCH_RADIUS_M, batch_size=16, return_detections=True)
     return [(s, xy, people) for (s, xy), people in zip(detections_by_frame(aucs["detections"]), split.people_xy, strict=True)]

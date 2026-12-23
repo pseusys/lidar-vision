@@ -4,7 +4,7 @@
 Every ConvNeXt block in stage 2 normalises with `GroupNorm(1, C)`, which on a `[B, C, N]` tensor pools over the
 channels **and every beam of the scan**: each layer rescales each beam by the whole scene's statistics, and the
 receptive field is the whole scan whatever the kernels. ConvNeXt's own LayerNorm is per position over the channels
-(`--norm position`). The prediction, in `TODO.md` row 107 before this ran: if the scan-wide normalisation is what couples
+(`--norm position`). The prediction, written down before this ran: if the scan-wide normalisation is what couples
 each beam to its scene, DROW test AP rises well above 29% and its train / test by range flattens, while on FROG -- whose
 train and test share their scenes' statistics -- the change is small.
 
