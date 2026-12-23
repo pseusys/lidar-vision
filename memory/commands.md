@@ -681,6 +681,11 @@ python lfe_upstream.py <their script> --window 144 66 ...   # their training scr
 python queue_third_party_gaps.py --list
 python lfe_on_drow.py export --dataset sixth-sense-window-blanked   # the window layout, training rays outside it at 10 m
 python released_jrdb_weights.py      # fetches their two "ann" checkpoints if missing; writes checkpoints_jrdb/released_*
+# Why the cutout family leads on JRDB: DROW3's JRDB retrain by its authors' decoder on train and test, TAKHeLiPeD's final
+# seed 0 (stage 2 on train and test, the whole detector on test), all at stride 1, cut by range at 1/1.5/3/5/10 m;
+# ~2 h behind the suite, the cutout on the CPU; launch detached. One reading by hand:
+python queue_cutout_family.py --list
+python cutout_range_split.py --cutout ../checkpoints_jrdb/drow_t1_drspaam_jrdb.pth --dataset jrdb --split test --decoder authors --out <scratch>.json
 # Sixth-Sense's own network on DROW, JRDB and FROG by their train.py: each dataset's official splits written in their
 # HDF5 layout (into sixth_sense_upstream/hdf5/<dataset>), their script run as released but for its loader in this
 # process, no TensorBoard log and no orientation term, its best weights scored on test at 0.5 m. ~9 h; launch detached.

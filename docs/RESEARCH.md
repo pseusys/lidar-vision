@@ -26,7 +26,7 @@ Stage 1 turns each beam into 10 features with no parameters; stage 2, a single-s
 
 **What they show.**
 TAKHeLiPeD leads clearly on FROG and is level with the best published figure on DROW (section 6).
-It trails on JRDB, by about 7 points, against cutout detectors decoded as their authors decode (section 6.4), and on Sixth-Sense, where the gap lies outside the camera's window that every training label comes from (section 6.5).
+It trails on JRDB, by about 7 points, against cutout detectors decoded as their authors decode, a gap that lies between 3 and 10 m, where its stage 2 fits the training recordings as well as the cutout does and loses twice as much on new ones (section 6.4); and on Sixth-Sense, where the gap lies outside the camera's window that every training label comes from (section 6.5).
 On every dataset the temporal gain is the memory's, and on FROG it bought +3.49 pp where a tuned ByteTrack + CBMOT on the same candidates bought +1.33, measured on the architecture frozen 2026-10-30 (section 6.1).
 Every row fits its sensor's scan period on four CPU threads, the worst at 52% of FROG's 25 ms at the 99th percentile; on the same CPU the per-beam cutout detectors DROW3 and DR-SPAAM take 67 to 290 ms a frame and miss every sensor's period but Sixth-Sense's ([`COMPARISON.md`](COMPARISON.md)).
 
@@ -677,13 +677,46 @@ Its false positives a frame are the highest of the datasets.
 Read against the rosbags' stitched panorama and Velodyne clouds, those on no one sit on structure edges and furniture, as the cutout's do; almost none sit on a person the 3D labels missed, since only 0.9% of JRDB's 2D boxes have no 3D label, and false positives land on labelled people's bearings at or below chance.
 One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked robot, which the cutout does not fire on.
 
-**The near range is the weak band on JRDB**, and it fails by over-reporting rather than by missing.
-Under 1.5 m, 7.4% of the seen people, the whole detector trails the cutout by 4.8 pp (75.44% against 80.26%) and stage 2 by 15.9.
-Those bands set it against the cutout read through the vote grid as it was, so beyond 1.5 m, where the 13% of the test's people the grid could not see stand, its lead there (76.04% against 69.70%) is not a result; under 1.5 m, where the grid saw everyone, its blur still cost the cutout, so 4.8 pp is if anything short of the gap.
-At 0-1 m the whole detector misses fewer people than the cutout (0.050 against 0.085 a frame) and reports 0.216 false positives against 0.019, 0.095 of them beside a person.
+**The cutout's lead on JRDB lies between 3 and 10 m, not near the robot.**
+Read band by band of range at stride 1, labels and detections cut alike, the final seed 0 against DROW3's retrain decoded by its authors (2026-12-24):
+
+| JRDB test, person AP at 0.5 m | share of the people | DROW3, retrained here | TAKHeLiPeD, seed 0 | its stage 2 alone |
+| --- | ---: | ---: | ---: | ---: |
+| 0-1 m | 2.4% | 66.68% | 65.14% | 58.81% |
+| 1-1.5 m | 4.9% | 74.43% | 72.00% | 68.53% |
+| 1.5-3 m | 30.6% | 81.83% | 79.55% | 76.01% |
+| 3-5 m | 29.5% | **80.38%** | 69.52% | 66.81% |
+| 5-10 m | 29.2% | **71.26%** | 62.10% | 56.15% |
+| beyond 10 m | 3.3% | 25.25% | **42.38%** | 34.99% |
+| every range | 100% | 83.29% | 75.58% | 71.81% |
+
+Under 3 m, 37.9% of the people, TAKHeLiPeD trails by 1.5-2.4 pp; between 3 and 10 m, 58.7% of them, by 9.2-10.9 pp; beyond 10 m it leads by 17.1.
+A band's AP is read across its row, not against the pooled figure, since a person and the detection on them can fall either side of an edge.
+The near gap quoted before, 4.8 pp under 1.5 m (75.44% against 80.26%), set the seed-0 detector before circular padding against the cutout read through the vote grid as it was.
+The near band still fails by over-reporting: under 1 m, each detector at its own peak-F1 threshold, TAKHeLiPeD misses fewer people than the cutout (0.050 against 0.073 a frame) and reports 0.099 false positives against 0.025, half of them beside a person.
+Beyond 3 m both miss mostly by having a candidate and ranking it low, TAKHeLiPeD 1.87 of its 2.20 misses a frame and the cutout 1.43 of its 1.68, and each leaves under 0.15 people a frame with no candidate within 1 m: the gap there is ranking, as on every dataset (section 6.6).
 Wider median windows and drawing near scans more often were screened at stage 2 and do not move the near band; a merge radius widening near the robot ties (JRDB 77.65% retrained against 77.32%, DROW 75.58% against 75.48%) and stays an off plug-in; circular padding, adopted for full circles, gains +2.8 / +11.8 pp under 1.5 m at stage 2.
-Read on every dataset in finer bands, the 0-1 m band trails the best band by 10-17 pp on FROG, DROW, JRDB and Sixth-Sense alike, and DROW's cutout trails there too, so **the near range is hard for every detector, not a limit of the full-scan architecture**; on DROW the whole detector beats the cutout in every band, by +21.4 pp under 1 m, where a person no longer fits one cutout.
-Beyond 3 m on JRDB TAKHeLiPeD misses mostly by having a candidate and ranking it low (1.50 of its 1.68 misses a frame); the cutout's misses there, 0.89 of 1.78 with nothing proposed, were read through the grid as it was, where a person behind the robot could only be missed that way, so they say nothing about the cutout.
+Read on every dataset in finer bands, the 0-1 m band trails the best band by 10-17 pp on FROG, DROW, JRDB and Sixth-Sense alike, and the cutouts trail there too, DROW's and JRDB's (66.68% against its 81.83% at 1.5-3 m), so **the near range is hard for every detector, not a limit of the full-scan architecture**; on DROW the whole detector beats the cutout in every band, by +21.4 pp under 1 m, where a person no longer fits one cutout.
+
+**Both fit JRDB's training recordings alike, and stage 2 loses twice as much on new ones.**
+The same bands on train, each detector through the decoder its cell is read with, stage 2's val-best weights against DROW3's last:
+
+| JRDB, person AP at 0.5 m | DROW3 train | test | lost, pp | stage 2 train | test | lost, pp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0-1 m | 66.87% | 66.68% | 0.19 | 61.55% | 58.81% | 2.74 |
+| 1-1.5 m | 84.43% | 74.43% | 10.00 | 75.00% | 68.53% | 6.48 |
+| 1.5-3 m | 91.50% | 81.83% | 9.67 | 90.66% | 76.01% | 14.65 |
+| 3-5 m | 91.47% | 80.38% | 11.09 | 89.26% | 66.81% | 22.45 |
+| 5-10 m | 87.72% | 71.26% | 16.45 | 87.94% | 56.15% | 31.79 |
+| beyond 10 m | 54.06% | 25.25% | 28.81 | 72.23% | 34.99% | 37.23 |
+| every range | 93.73% | 83.29% | **10.44** | 94.42% | 71.81% | **22.61** |
+
+Between 1.5 and 10 m the two fit the training recordings within 2.3 pp in every band, and on the test's recordings stage 2 loses 1.5 to 2 times what the cutout loses, the more the farther the band.
+Under 1.5 m stage 2 is lower on train too, a shortfall of fit rather than of transfer; beyond 10 m it is ahead on both.
+At the 0.3 operating threshold both detectors' false positives a frame double from train to test (DROW3 4.96 to 11.06, stage 2 6.68 to 14.19), and only stage 2's misses do (0.34 to 0.69, against DROW3's 0.44 to 0.45): in new rooms stage 2 loses people as well as precision, the cutout only precision.
+This is DROW's pattern (section 6.2), milder after the per-position normalisation: a train / test ratio of 1.31 against the cutout's 1.13, where DROW's had been 2.16 against 1.05, and on both datasets stage 2's ratio climbs with range faster than the cutout's, on JRDB 1.19 to 1.57 between 1.5 and 10 m against 1.12 to 1.23.
+It is what the reading that a cutout transfers because it sees only a metre of one scan, here DR-SPAAM's 1.0 m wide and 0.5 m deep, predicts, and it does not isolate the cause: a field bounded in metres, the cutout's depth clip and a cutout-like local branch, each built into stage 2, tied on DROW or JRDB ([`../memory/rejected-ideas.md`](../memory/rejected-ideas.md), [`../memory/performance-log.md`](../memory/performance-log.md)).
+One seed each.
 
 **Identity.**
 JRDB is the one dataset that labels identities.
@@ -1068,7 +1101,8 @@ Published speeds are their authors' hardware and are quoted, never ranked agains
   The matched comparison needs a static control trained on `balanced` too, which is what a retrainable LFE is for (section 11).
 - A residual mislocalisation in this project's LFE-PPN decoding, visible only at 0.3 m (-9.4 pp there against -0.6 at 0.5 m), remains open.
 - **Li2Former has no number here** (section 7.3): its released code carries no weights or recipe, its paper's recipe does not fit this host, and a port that misses its own DROW figure by 28 points would not be Li2Former's.
-- **On JRDB DR-SPAAM and DROW3 lead this detector by about 7 pp**, retrained here and decoded as their authors decode (83.04% and 83.29%), level with their published figures; read through this project's vote grid before it grew to the scan's reach, which could not see 13% of JRDB's people, they had sat 4-5 pp under it (section 6.4).
+- **On JRDB DR-SPAAM and DROW3 lead this detector by about 7 pp**, retrained here and decoded as their authors decode (83.04% and 83.29%), level with their published figures; read through this project's vote grid before it grew to the scan's reach, which could not see 13% of JRDB's people, they had sat 4-5 pp under it.
+  The gap lies between 3 and 10 m, where stage 2 fits the training recordings as the cutout does and loses 1.5 to 2 times as much on the test's; the repairs that gave stage 2 a cutout's locality tied (section 6.4).
 
 ---
 

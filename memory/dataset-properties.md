@@ -631,6 +631,10 @@ Its odometry is clean (static structure aligns to 3.6 cm, `utils/odometry_alignm
 
 **What sets JRDB apart is how completely stage 2 learns its training recordings**: 95.60% AP on train against 71.11% on test, false positives 6.2 -> 13.9 a frame.
 FROG's stage 2 reads 93.66 / 80.89% with false positives *falling*, 2.9 -> 2.1; DROW's 63.57 / 29.45%.
+**Against the cutout, the reference this split needs** (2026-12-24, the final seed 0, each through the decoder its cell is read with): DROW3's JRDB retrain reads 93.73% on train and 83.29% on test, losing 10.44 pp where stage 2 loses 22.61 (94.42 -> 71.81%).
+Band by band between 1.5 and 10 m the two fit train within 2.3 pp, and stage 2 loses 14.65 / 22.45 / 31.79 pp at 1.5-3 / 3-5 / 5-10 m against the cutout's 9.67 / 11.09 / 16.45.
+At the 0.3 operating threshold both detectors' false positives double from train to test (cutout 4.96 -> 11.06 a frame, stage 2 6.68 -> 14.19), and only stage 2's misses do (0.34 -> 0.69; cutout 0.44 -> 0.45).
+So the whole-scan network does not fit JRDB's training places better than a 1 m window does; it carries less of the fit to new ones, the farther the person the less: DROW's pattern of 2026-11-08, milder under the per-position normalisation (`docs/RESEARCH.md` section 6.4).
 Stage 3 trains on the training split's candidates, so on JRDB it meets at test twice the false positives it ever trained against, and the memory adds nothing (`CHANGELOG.md`, 2026-11-18).
 Trained instead on out-of-fold candidates -- each training recording's from a stage 2 that never saw it -- the same memory adds +7.95 and +7.75 pp over its candidates (`CHANGELOG.md`, 2026-11-18): the null was the training candidates, not the people.
 **Reopened 2026-11-21**: the in-fold runs with features that showed the null stopped on their epoch-1 weights, which pass the candidates through, so their null is the stopping rule's as much as the candidates'. The baseline's seeds 1 and 2, in-fold with features and trained to their val best at epochs 33 and 52, add **+8.12 and +11.78 pp** (56.74 -> 64.86%, 58.10 -> 69.88%). The featureless in-fold memory did train and lost 2.21 pp. **Settled 2026-11-22**: held to 45 epochs (val best at 40), the in-fold memory with features on the adopted stage 2 adds +1.86 pp (71.01 -> 72.87%), against out of fold's +6.56. On the stage 2 that memorises its training places hardest, out-of-fold candidates are needed; the baseline's larger in-fold lifts come from a stage 2 that memorises less.
@@ -675,12 +679,11 @@ The cutout's column was read through `evaluate.py`'s vote grid as it stood befor
   - in `packard-poster-session_1`, a round pillar about 1.1 m away;
   - in `gates-159-group-meeting_0`, a door edge.
   They score low (median 0.59 against the 0.49 threshold), so they cost the high-recall end of the curve.
-- **The near band, priced** (`jrdb_visibility.py --range-edges 1.5`, labels and detections both cut).
-  Under 1.5 m, 3,838 seen people (7.4%), TAKHeLiPeD's whole detector reads 75.44% against the cutout's 80.26%, and its stage 2 64.41%.
-  Beyond 1.5 m it reads 76.04% against 69.70%, **which is not a result**: the cutout was read through the vote grid as it was, which could not see the 13% of the test's people who stand behind the robot, all of them in this band (corrected 2026-12-23; `interpreting-evaluation.md`).
-  Under 1.5 m the grid saw everyone, but its blur still cost the cutout, so the near gap is if anything wider.
-  At peak F1 it reports 0.89 detections a frame under 1.5 m, where 0.56 people stand, against the cutout's 0.41.
-  The pooled 77.32% is above both bands, so the near band is a weakness of its own, not a drag on the rest (`docs/RESEARCH.md` section 6.4).
+- **The near band is not where the cutout leads** (read again 2026-12-24, `queue_cutout_family.py`: the final seed 0 against the cutout decoded by its authors, labels and detections cut alike, stride 1).
+  Under 1.5 m, 3,838 seen people (7.4%), the whole detector trails the cutout by 1.5 pp under 1 m (65.14% against 66.68%) and 2.4 pp at 1-1.5 m (72.00% against 74.43%).
+  The 4.8 pp read on 2026-11-27 (75.44% against 80.26%) set the seed-0 detector before circular padding against the cutout through the old vote grid, and its band beyond 1.5 m, 76.04% against 69.70%, held the 13% of the test's people that grid could not see.
+  The lead lies at 3-10 m, 58.7% of the people: 80.38% against 69.52% at 3-5 m, 71.26% against 62.10% at 5-10 m; beyond 10 m TAKHeLiPeD leads, 42.38% against 25.25% (`docs/RESEARCH.md` section 6.4).
+  The near band still over-reports: under 1 m, at each one's peak-F1 threshold, 0.099 false positives a frame against the cutout's 0.025, and fewer misses, 0.050 against 0.073.
 - **The height cue undercounts tall things near the robot.** The Velodyne's vertical field cuts off their top, so the wall corner and the door edge sort as "low objects".
   "A tall structure" is therefore a floor and "a low object" a ceiling, most of all within 1.5 m.
   A person with no 2D box would sort as a tall structure: all six whole-detector samples drawn in that category are structures.

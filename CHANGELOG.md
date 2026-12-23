@@ -38,6 +38,52 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Why the cutout family leads on JRDB: the same fit on train, half the loss on test, and the lead between 3 and 10 m (2026-12-24)
+
+*keywords: item 205 closed, queue_cutout_family.py, cutout_range_split --decoder authors, authors_detections, families_jrdb, train against test, train/test ratio, 93.73, 94.42, 10.44, 22.61, range bands re-read, 3-10 m, near band, 65.14, 66.68, locality*
+
+Asked 2026-12-23, after the detector families were compared, with a 4-5 h budget: DROW3 and DR-SPAAM lead TAKHeLiPeD on JRDB by about 7 pp, at many times its CPU cost, and the reading offered was that a cutout, seeing about a metre of one scan, carries to new places what a whole-scan network learns of its training ones.
+Two checks off one chain, `utils/queue_cutout_family.py`, 3 h behind the suite, every job exit 0:
+- DROW3's JRDB retrain on train and on test, decoded by its authors' suppression: `cutout_range_split.py --decoder authors` (new; `authors_detections` hands `decode_theirs`'s detections to the same band split, 5 tests written first, red on the missing import);
+- TAKHeLiPeD's final seed 0 by `train_takheliped.py score`: stage 2 alone on train and on test, the whole detector on test;
+- all at stride 1, cut by range at 1, 1.5, 3, 5 and 10 m, labels and detections alike (`range_bands`).
+
+The test readings reproduce the cells they are read against: the cutout 83.29%, the whole detector 75.58% and its candidates 71.64%.
+
+**Both fit train alike; stage 2 loses twice as much on test.**
+
+| JRDB, person AP at 0.5 m | DROW3 train | test | lost, pp | stage 2 train | test | lost, pp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0-1 m | 66.87% | 66.68% | 0.19 | 61.55% | 58.81% | 2.74 |
+| 1-1.5 m | 84.43% | 74.43% | 10.00 | 75.00% | 68.53% | 6.48 |
+| 1.5-3 m | 91.50% | 81.83% | 9.67 | 90.66% | 76.01% | 14.65 |
+| 3-5 m | 91.47% | 80.38% | 11.09 | 89.26% | 66.81% | 22.45 |
+| 5-10 m | 87.72% | 71.26% | 16.45 | 87.94% | 56.15% | 31.79 |
+| beyond 10 m | 54.06% | 25.25% | 28.81 | 72.23% | 34.99% | 37.23 |
+| every range | 93.73% | 83.29% | **10.44** | 94.42% | 71.81% | **22.61** |
+
+- Between 1.5 and 10 m the two fit train within 2.3 pp in every band, and stage 2 loses 1.5 to 2 times as much on test, the more the farther the band: a train / test ratio of 1.31 against 1.13, DROW's pattern of 2026-11-08 (2.16 against 1.05), milder under the per-position normalisation.
+- Under 1.5 m stage 2 is lower on train too, a shortfall of fit; beyond 10 m it is ahead on both.
+- At the 0.3 operating threshold both detectors' false positives double from train to test (4.96 -> 11.06 and 6.68 -> 14.19 a frame), and only stage 2's misses do (0.34 -> 0.69; the cutout 0.44 -> 0.45).
+- **The reading holds as a description and not as a cause.** The repairs that gave stage 2 a cutout's locality, a field bounded in metres (`--field-m`), the cutout's depth clip (`--input-features tunnel`) and a cutout-like local branch (`--local-level`), tied on DROW or JRDB, so what the cutout has that transfers is not isolated.
+
+**Where on the range, replacing the bands withdrawn 2026-12-23.** JRDB test, the whole detector against the cutout:
+
+| band | share of the people | DROW3 | TAKHeLiPeD | difference, pp |
+| --- | ---: | ---: | ---: | ---: |
+| 0-1 m | 2.4% | 66.68% | 65.14% | -1.54 |
+| 1-1.5 m | 4.9% | 74.43% | 72.00% | -2.43 |
+| 1.5-3 m | 30.6% | 81.83% | 79.55% | -2.28 |
+| 3-5 m | 29.5% | 80.38% | 69.52% | -10.86 |
+| 5-10 m | 29.2% | 71.26% | 62.10% | -9.16 |
+| beyond 10 m | 3.3% | 25.25% | 42.38% | +17.14 |
+
+- **The near band is not where the gap is**: 1.5-2.4 pp under 1.5 m, where 2026-11-27 read 4.8 on the seed 0 before circular padding against the cutout through the old grid; it still over-reports (0.099 false positives a frame under 1 m against 0.025) and misses fewer (0.050 against 0.073).
+- **The gap lies at 3-10 m**, 58.7% of the people, and is ranking: beyond 3 m both miss mostly by ranking a candidate low, 1.87 of TAKHeLiPeD's 2.20 misses a frame and 1.43 of the cutout's 1.68, and each leaves under 0.15 people a frame with no candidate within 1 m.
+
+**Written into** `docs/RESEARCH.md` section 6.4 (both tables, the near-band paragraph rewritten), its summary and section 10; `memory/dataset-properties.md` (the cutout as the reference in JRDB's memorisation section, the near-band bullet replaced); `memory/commands.md`; row 201 (pre-training on the target domain, parked) cites the gap, the lever it names for train-to-test transfer.
+The suite passed as the chain's gate with the new code in place.
+
 ## Two JRDB range-band claims withdrawn: they were read through the vote grid that could not see behind the robot (2026-12-23)
 
 *keywords: range bands, jrdb_visibility --range-edges, 69.70, 76.04, 80.26, proposing nothing, 0.89 of 1.78, vote grid as it was, stale section pointers*
