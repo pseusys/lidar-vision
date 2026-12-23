@@ -633,4 +633,15 @@ The JSON carries both checkpoints' stored `args` (so the shape keys, the stamped
 `load_pair(<name>.json)` rebuilds both networks with neither pickle nor a dataset.
 Fold networks are not exported; the recipe regenerates them.
 `export_weights.py --all --zip` collects every seed of every dataset and every sub-row's three seeds, marks the median-val seed of each group as recommended, and writes them to `weights_archive/<release>/` with an `index.json`, a `MANIFEST.md` and a ZIP beside them.
-**The current release is `phase4-2026-12-20`**, 26 pairs in 101 MB; `weights_archive/` is gitignored, and no release is published until each dataset's licence is checked.
+**The current release is `phase4-2026-12-20`**, named after the multi-seed training of the final design, the fourth phase of the project's plan, and holding 26 pairs in 101 MB; `weights_archive/` is gitignored, and no release is published until each dataset's licence is checked.
+
+Weights trained on a dataset inherit its licence, as read on 2026-12-04 and written into every exported JSON:
+
+| dataset | licence | source |
+| --- | --- | --- |
+| DROW | CC BY-NC-SA 3.0 | its authors' README |
+| JRDB | CC BY-NC-SA 3.0 | a secondary source; Monash's own terms still to read |
+| Sixth-Sense | CC BY 4.0 | the Zenodo record's Rights field |
+| FROG | none stated on its dataset page | its benchmark repository not yet read; nothing trained on it is published without its authors' word |
+
+So weights trained on DROW or JRDB would be released non-commercial and share-alike, and FROG's wait on its authors.

@@ -1,4 +1,5 @@
-# Training environment on AMD ROCm for Windows (TODO.md A43; CHANGELOG.md 2026-09-14).
+# Training environment on AMD ROCm for Windows, the one every number in docs/ was measured in (CHANGELOG.md 2026-09-14).
+# On any other platform use utils/requirements.txt: the same packages, with PyTorch from PyPI.
 #
 # Target: Windows 11, AMD Radeon RX 9060 XT, Python 3.12 (required by the ROCm
 # wheels, memory/gotchas.md), AMD
@@ -29,7 +30,7 @@ rocm @ https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm-7.2.1.tar.gz
 # --- PyTorch 2.9.1 built for ROCm 7.2.1 ------------------------------------
 # torchaudio is left out: nothing in library/, utils/ or tests/ imports it.
 # torchvision is needed from 2026-11-01: Li2Former's own `matcher.py` imports
-# `box_area` from it at module scope (item 31), so the upstream model cannot be
+# `box_area` from it at module scope, so the upstream model cannot be
 # imported without it -- even though its published config uses no box loss.
 # It must be AMD's ROCm build from this same index. PyPI's torchvision 0.24.1
 # installs but cannot load against this torch ("operator torchvision::nms does
@@ -44,7 +45,7 @@ torchvision @ https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torchvision-0.
 # satisfy, so it does not pull a CPU torch over the ROCm one.
 -e ./library
 
-# --- runtime dependencies, pinned to the versions working in .venv312 -------
+# --- runtime dependencies, pinned to the versions working in .venv ----------
 numpy==1.26.4            # library requires numpy 1.x
 scipy==1.17.1
 h5py==3.16.0

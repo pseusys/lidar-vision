@@ -12,7 +12,7 @@ SHELL = /bin/bash
 # The environment is `.venv`, not `venv`: that is what was built by hand on this
 # machine and what AGENTS.md I5, memory/commands.md and every documented command
 # name. Building `venv` here created a second, different interpreter beside it,
-# so `make test` ran against an environment nobody else used (TODO.md A6).
+# so `make test` ran against an environment nobody else used.
 ifeq ($(OS),Windows_NT)
 PYTHON := $(shell command -v python 2>/dev/null || command -v python3 2>/dev/null)
 VENV_BIN := .venv/Scripts
@@ -34,11 +34,11 @@ help:
 	@ # Display help information
 	echo "Welcome to the 'lidar-vision' project!"
 	echo "This is the available make command list:"
-	echo "    'make venv': create the .venv python virtual environment and install latest jupyter server libraries as well as takheliped library, enable required params."
+	echo "    'make venv': create the .venv python virtual environment and install the takheliped library with the portable requirements (utils/requirements.txt)."
 	echo "    'make build-lib': build takheliped C++ lib, install the lib if run as superuser."
 	echo "    'make test': run project-internals unit tests (tests/, pytest, CPU-only)."
 	echo "    'make build-image': build required Docker image locally and test successful creation."
-	echo "    'make launch-docker-local': launch ROS pipeline in docker on local device, don't even ty to connect to any robot."
+	echo "    'make launch-docker-local': launch ROS pipeline in docker on local device, don't even try to connect to any robot."
 	echo "    'make launch-docker-robot': test RobAIR connection and run ROS pipeline on the RobAIR."
 	echo "        WARNING: the default RobAIR IP address is 192.168.1.201; to use another IP use the following syntax: 'make launch-docker-robot ROBAIR_IP=X.X.X.X'."
 	echo "    'make clean-docker': clean all Docker related artifacts, stop container and remove image, that is useful because Docker image caches are HUGE."
@@ -49,12 +49,12 @@ help:
 
 
 # A file target, not a phony one: `test` depends on it, and a phony `venv` made
-# every `make test` reinstall pip, jupyter and the library before running.
+# every `make test` reinstall pip and the library before running.
+# utils/requirements.txt installs the library too, and names its path from the root.
 $(VENV_PYTHON):
 	@ # Create python virtual environment
 	$(PYTHON) -m venv .venv
-	$(VENV_PYTHON) -m pip install --upgrade pip jupyter~=1.0
-	$(VENV_PYTHON) -m pip install -e library
+	$(VENV_PYTHON) -m pip install --upgrade pip
 	$(VENV_PYTHON) -m pip install -r utils/requirements.txt
 
 venv: $(VENV_PYTHON)
@@ -96,16 +96,9 @@ launch-docker-robot:
 
 
 
-report:
-	@ # Compile report LaTeX
-	docker run --rm -i -v $(CURDIR)/report:/workdir arkark/latexmk /bin/bash -c "latexmk -pdf main.tex && chown -R '$(shell id -u):$(shell id -g)' /workdir"
-.PHONY: report
-
-
-
 clean-docker:
 	docker rmi takheliped
-	docker rm -f ros-desktop-follow-the-drow
+	docker rm -f ros-desktop-takheliped
 .PHONY: clean-docker
 
 clean-local:
@@ -118,7 +111,6 @@ clean-local:
 	rm -rf library/takheliped/include
 	rm -rf deploy/out
 	rm -rf **/__pycache__
-	rm -rf report/out
 .PHONY: clean-local
 
 clean: clean-docker clean-local

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the three-horizon detector (`docs/ARCHITECTURE.md` section 7) with the training budgets the three-memory design settled on.
+"""Train TAKHeLiPeD (`docs/ARCHITECTURE.md` section 7) with the training budgets its design settled on.
 
 `step1` -- stage 3 alone on saved LFE-Peaks candidates: detections down to a 0.01 score, the best 64 per frame, on every frame
 of FROG `official` train, val and test, cached once. Recordings play as parallel streams, trained in chunks with truncated

@@ -52,11 +52,13 @@ The regime behind every number, and the caveats that stop two of them being comp
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | the detector as built: every stage, the parts switched on per dataset and when, each dataset's values and results, its cost, and how to train it |
 | [`docs/COMPARISON.md`](docs/COMPARISON.md) | every detector on every dataset and split, with each published figure's source and the host the speeds were timed on |
 | [`docs/ROS_IMAGE.md`](docs/ROS_IMAGE.md) | building and running the ROS/Docker deployment |
+| [`utils/README.md`](utils/README.md) | every script, grouped by what it is for: training and scoring, the datasets, the comparison, the research analyses, the job chains |
 
 Within the write-up:
 
 | Question | Section |
 | --- | --- |
+| The whole argument, on one screen | [Summary](docs/RESEARCH.md#summary) |
 | What problem this is, and how it is scored | [§1 The problem](docs/RESEARCH.md#1-the-problem) |
 | Why the false positives are the error to attack | [§2 The phantom finding](docs/RESEARCH.md#2-the-finding-the-work-starts-from-phantoms-the-benchmark-cannot-see) |
 | How each dataset is split, and why | [§3 Datasets and splits](docs/RESEARCH.md#3-datasets-and-splits) |
@@ -78,11 +80,23 @@ Every accuracy number the three carried is retracted, not quoted as a result.
 
 ## Setup
 
+Python 3.12, from the repository root, either way.
+On any platform, with PyTorch from PyPI (the CUDA build on Linux, the CPU build on Windows and macOS):
+
 ```bash
-py -3.12 -m venv .venv                                                       # 3.12 explicitly; see memory/gotchas.md
-.venv/Scripts/python.exe -m pip install --no-cache-dir -r requirements.txt   # library + datasets + bundled weights, ~2 GB
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r utils/requirements.txt                    # .venv/Scripts/python.exe on Windows
 ```
 
+Or as on the host every number here was measured on, Windows 11 with an AMD GPU through ROCm 7.2.1:
+
+```bash
+py -3.12 -m venv .venv                                                       # 3.12 explicitly; see memory/gotchas.md
+.venv/Scripts/python.exe -m pip install --no-cache-dir -r requirements.txt
+```
+
+Both install the same packages at the same versions, PyTorch's build aside, and the library with them.
+The library's first install downloads DROW and FROG with the published weights, about 2 GB, and Sixth-Sense's 3.5 GB of recordings into `library/takheliped/include/`; JRDB needs its authors' registration and is unpacked by hand ([`memory/commands.md`](memory/commands.md), "Install and build").
 No secrets to configure — this project has none (`AGENTS.md`).
 GPU is auto-selected CUDA/ROCm -> DirectML -> CPU; read [`memory/gotchas.md`](memory/gotchas.md) before assuming DirectML training will just work.
 

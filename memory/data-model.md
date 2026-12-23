@@ -130,6 +130,9 @@ Its pairing was chosen from the six possible populated-only/raw matchings to min
 - Its **test** split is `16-41 + 15-53` because the published baselines (LFE, DROW3, DR-SPAAM) were trained by their authors on 11-36 and 12-43. Neither is in it, so their numbers there are honest — and it contains frog_16-41 whole, so the official-test number is extractable from the same pass.
 - Its **val** split *does* contain 11-36, which those authors trained on. **Never report a published baseline's number on `balanced` val.**
 
+**And never mix partitions**: 11-36 is also half of `official`'s train, so validating on `balanced` while training on `official` scores a model on its own training data.
+State the deviation when quoting a `balanced` number beside a published one: the published baselines trained on 11-36 + 12-43, where `balanced` trains on 12-43 + 14-57.
+
 Whole recordings rather than patches, deliberately: dealing blocks of one recording across splits would give every split all six environments, but adjacent blocks share venue, lighting and the same people in the same clothes — a diversity gain nothing could verify, bought with the leakage property this project spent a session eliminating.
 
 ### The run-up: frames too close to a sequence start
@@ -248,6 +251,7 @@ The counts and scripts are in `checkpoints_three_horizon/a56/duplicates/`.
 The FROG authors publish real, official per-session odometry as `frog_<HH-MM>_odom.npz` (`ts` + `data` arrays: X, Y, heading, ~10 Hz — sparser than scan rate, aligned via `np.interp`) at `https://robotics.upo.es/datasets/frog/laser2d_people/data/`.
 **Heading is interpolated unwrapped and wrapped back** (`_load_odom()`, fixed 2026-09-14).
 Before that, a 1° turn across ±180° was interpolated straight through 0°, which put single-frame heading jumps of up to 144° into the test recording — 54 of 50,041 consecutive-scan pairs above 2°, now 2, both across 124-248 ms gaps (`CHANGELOG.md`).
+So every FROG checkpoint trained with `--align-scans` before 2026-09-14 saw wrongly interpolated headings in the windows touching such a crossing, and no number from one is compared with a newer one without saying so.
 `FROG_Dataset.download()` defaults to `which="all"` and fetches every `.h5` plus its odometry; the constructor's auto-download asks for only the split it needs, so a training run never silently pulls ~1.4 GB it will not open.
 `_session_odom_filenames()` parses `\d{2}-\d{2}` tokens out of the `.h5` filename to match each *recording* — not each session, since one recording now contains dozens — to its own real odometry file.
 All six sessions' odometry is on disk as of 2026-09-10.

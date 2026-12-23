@@ -15,7 +15,8 @@ py -3.12 -m venv .venv                                                          
 .venv/Scripts/python.exe -c "import torch; print(torch.cuda.is_available())"     # ROCm exposes the GPU as torch.cuda
 ```
 
-Do not use bare `python3` or `make venv` — see `gotchas.md`.
+Do not use bare `python3` or `make venv` on this host — see `gotchas.md`.
+On any other machine, `utils/requirements.txt` is the portable environment: the same packages at the same versions, PyTorch from PyPI, and `make venv` builds it.
 
 ## Install and build
 

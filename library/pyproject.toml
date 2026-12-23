@@ -31,7 +31,7 @@ dynamic = ["version"]
 
 
 [project.urls]
-Homepage = "http://github.com/pseusys/follow_the_drow"
+Homepage = "https://github.com/pseusys/lidar-vision"
 
 
 [tool.setuptools.packages.find]

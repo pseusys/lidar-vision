@@ -1,6 +1,38 @@
-# Install the follow_the_drow library (downloads dataset + weights on first install)
--e ../library
-tqdm
-pytorch-lightning>=2.0
-scikit-learn
-pytest
+# The portable environment: any operating system, any PyTorch build. Run from the repository root:
+#
+#   python -m venv .venv        # Python 3.12, the version every pin below was tested with
+#   .venv/bin/python -m pip install -r utils/requirements.txt          # .venv/Scripts/python.exe on Windows
+#
+# The root requirements.txt is the environment every number in docs/ was measured in -- Windows 11, an
+# AMD GPU through ROCm -- and it pins AMD's own PyTorch wheels, which install nowhere else. This file
+# names the same packages at the same versions and takes PyTorch from PyPI instead: the CUDA build on
+# Linux, the CPU build on Windows and macOS. For another build, install it first from pytorch.org and
+# pip keeps it. The test suite needs no GPU, so the CPU build is enough to run it.
+#
+# The first install of the library downloads ~2 GB of datasets and published weights into
+# library/takheliped/include/, and only if that directory is missing. The path below is relative to
+# the directory pip is run from, not to this file, which is why it is run from the root.
+-e ./library
+
+torch==2.9.1
+torchvision==0.24.1      # Li2Former's own matcher.py imports it at module scope
+numpy==1.26.4            # the library requires numpy 1.x
+scipy==1.17.1
+h5py==3.16.0
+opencv-python==4.11.0.86
+scikit-learn==1.9.0
+matplotlib==3.11.1
+onnxruntime==1.28.0      # LFE-Peaks and LFE-PPN, run from their ONNX graphs
+safetensors==0.8.0       # the weight release format (utils/export_weights.py)
+munkres==1.1.4           # Sixth-Sense's own scorer, run as released (utils/sixth_sense_baseline.py)
+motmetrics==1.4.0        # identity over time: IDF1 and ID switches (utils/identity_replay.py)
+pandas==2.2.3            # motmetrics' own; pandas 3 pulls numpy 2, which the library cannot take
+optuna==4.8.0
+tqdm==4.70.0
+pytorch-lightning==2.6.5
+certifi
+rosbags==0.11.9          # reads JRDB's ROS1 bags without ROS (utils/extract_jrdb.py)
+
+pytest==9.1.1
+onnx==1.22.0
+ruff==0.16.10

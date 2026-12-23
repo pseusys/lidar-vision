@@ -1,4 +1,4 @@
-﻿"""Three-horizon streaming person detector (TAKHeLiPeD): per-beam input features, the single-frame calibration network, and the
+"""Three-horizon streaming person detector (TAKHeLiPeD): per-beam input features, the single-frame calibration network, and the
 object memory.
 
 The design is `docs/ARCHITECTURE.md` (section 2 input, section 3.1 stage 2). Stage 2 read one

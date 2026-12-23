@@ -5,7 +5,7 @@
 How code is written here, per language.
 Workflow rules — what to edit, when to abstract, what to re-run — are in [`dos-and-donts.md`](dos-and-donts.md); this file is about the code itself.
 
-**None of the linters below are wired into CI yet** (`TODO.md` §A) — the rules are written as the intended standard, enforced today only by review.
+**None of the linters below are wired into CI yet** (`TODO.md`, housekeeping) — the rules are written as the intended standard, enforced today only by review.
 
 **The project's own Python has its own config, and it selects far less than this document asks for.** [`../ruff.toml`](../ruff.toml) selects the rules that find **bugs** — pyflakes, pylint's error category, bugbear — because pointed at `library/` and `utils/` the full rule set reports about **2,800 findings**, nearly all missing annotations and whitespace. A config that fails on every run teaches people to ignore the linter, so the bug-shaped subset is what is enforced and the rest is listed in that file with the work each would cost. When it was first run it found two latent crashes: a call to `_win2global` that was never imported, and a `numpy` import inside a function whose return annotation had to be quoted to compensate.
 

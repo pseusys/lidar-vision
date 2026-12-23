@@ -5,6 +5,31 @@ The detector as built is [`ARCHITECTURE.md`](ARCHITECTURE.md); every detector on
 Every number here is measured in this repository and traceable to [`../CHANGELOG.md`](../CHANGELOG.md) and [`../memory/performance-log.md`](../memory/performance-log.md); published numbers are cited, never re-derived.
 The detector was called *the three-horizon detector* until it was named TAKHeLiPeD on 2026-09-23, and older entries of the record use that name.
 
+## Summary
+
+**The problem.** A knee-height 2D LiDAR sees a person as two short arcs, and a chair's or a table's legs look much the same, so a detector that reads one scan at a time reports people who are not there.
+The field's benchmark cannot see these phantoms: it scores only frames that contain people.
+On FROG's person-free frames the two published FROG detectors put at least one phantom into 51% and 64% of the frames (section 2).
+
+**The idea.** What separates a person from furniture is time: over seconds a person stays the same person through missed scans, and over tens of seconds people move while furniture never does (section 4).
+TAKHeLiPeD reads one scan at a time and carries what it has seen as state, at a constant cost per frame however long the robot runs.
+Stage 1 turns each beam into 10 features with no parameters; stage 2, a single-scan network of 0.96 M parameters, proposes candidate detections; stage 3, an object memory of 64 slots fixed in room coordinates and 44 k parameters, rescores them from what it remembers of each place ([`ARCHITECTURE.md`](ARCHITECTURE.md)).
+
+**The results**, person AP at a 0.5 m match radius, mean ± sd over seeds, with the median CPU time per frame on four threads:
+
+| dataset | TAKHeLiPeD | CPU ms/frame (scan period) | the memory's gain over stage 2 alone | the strongest other figure |
+| --- | --- | --- | --- | --- |
+| FROG | **87.56 ± 0.11%** (3 seeds) | 10.55 (25) | +4.8 pp | DR-SPAAM `T=5`, 75.6% *(published)* |
+| DROW | **76.67 ± 1.06%** (5) | 8.58 (78.7) | +13.5 pp | Li2Former, 76.4% *(published)* |
+| JRDB | 76.03 ± 1.01% (3) | 14.48 (66.7) | +4.8 pp | DROW3 and DR-SPAAM retrained here, 83.29% and 83.04%; DR-SPAAM 84.9% *(published)* |
+| Sixth-Sense | 74.50 ± 4.11% (3) | 10.81 (100) | +5.1 pp | DR-SPAAM, DROW3 and LFE-Peaks retrained here, 78-80% |
+
+**What they show.**
+TAKHeLiPeD leads clearly on FROG and is level with the best published figure on DROW (section 6).
+It trails on JRDB, by about 7 points, against cutout detectors decoded as their authors decode (section 6.4), and on Sixth-Sense, where the gap lies outside the camera's window that every training label comes from (section 6.5).
+On every dataset the temporal gain is the memory's, and on FROG it bought +3.49 pp where a tuned ByteTrack + CBMOT on the same candidates bought +1.33, measured on the architecture frozen 2026-10-30 (section 6.1).
+Every row fits its sensor's scan period on four CPU threads, the worst at 52% of FROG's 25 ms at the 99th percentile; on the same CPU the per-beam cutout detectors DROW3 and DR-SPAAM take 67 to 290 ms a frame and miss every sensor's period but Sixth-Sense's ([`COMPARISON.md`](COMPARISON.md)).
+
 ---
 
 ## 1. The problem
@@ -1086,13 +1111,8 @@ Zero-shot transfer from FROG to DROW, which is also the only test left of the se
 
 ## 12. Reproducing the numbers
 
-Setup, once:
-
-```bash
-pip install ./library                     # the library, FROG and DROW, and the bundled LFE ONNX weights
-pip install -r utils/requirements.txt
-```
-
+Setup, once, is the README's ([`../README.md`](../README.md#setup)): Python 3.12 and `utils/requirements.txt` on any platform, or the root `requirements.txt` on the measured host, Windows 11 with an AMD GPU through ROCm.
+The library's first install downloads DROW, FROG, Sixth-Sense and the published weights; JRDB is unpacked by hand ([`../memory/commands.md`](../memory/commands.md)).
 On Windows call the virtualenv's interpreter directly ([`../memory/gotchas.md`](../memory/gotchas.md)).
 Every command runs from `utils/`; the full command reference is [`../memory/commands.md`](../memory/commands.md).
 

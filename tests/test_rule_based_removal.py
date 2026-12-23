@@ -62,8 +62,9 @@ class TestNothingOffersIt:
         assert not offenders, "still reaching the rule-based detector:\n" + "\n".join(
             f"  {path}: {', '.join(tokens)}" for path, tokens in sorted(offenders.items()))
 
-    def test_the_training_notebook_does_not_run_it(self):
-        notebook = json.loads((REPO / "utils" / "training_notebook.ipynb").read_text(encoding="utf-8"))
+    @pytest.mark.parametrize("notebook_path", sorted((REPO / "utils").glob("*.ipynb")), ids=lambda path: path.name)
+    def test_no_notebook_runs_it(self, notebook_path):
+        notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
         code = "".join(line for cell in notebook["cells"] if cell["cell_type"] == "code" for line in cell["source"])
         assert not [token for token in ("AlgorithmicDetector", "eval_algorithmic") if token in code]
 

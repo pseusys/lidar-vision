@@ -1,4 +1,4 @@
-﻿"""The queue runner `utils/run_queue.py`, which replaces the hand-copied PowerShell launchers.
+"""The queue runner `utils/run_queue.py`, which replaces the hand-copied PowerShell launchers.
 
 Every rule pinned here is one the duplicated scripts got wrong at least once, and the reasons are recorded in the changelog:
 a step that trained ahead of a failed gate, a `Wait-Finished` that matched the wrong step's marker, a retry loop that re-ran a

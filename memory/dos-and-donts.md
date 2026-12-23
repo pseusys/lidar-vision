@@ -239,7 +239,13 @@ Treat any DROW-native result as lower-confidence by construction: DROW's seeds s
 Every lever, arm and design is tested once; several seeds are run only for the architecture being frozen, to compute final numbers.
 A screen sets no pass bar and gates nothing: the tests run, the decision is made afterwards, by hand, on the numbers, and a difference only more seeds could settle is ignored rather than chased.
 Third-party models run at one seed on their published recipe, and a far-off result is left as it is unless the authors published documented training scripts, since only then can the gap point at how this repository reads the data.
-`TODO.md` §A section 0 holds the phases this produces.
+**The comparison's third-party cells** (decided 2026-12-16 and 2026-12-21): a cell nothing fills comes before one an authors' figure fills, and an authors' figure goes into the table at once, with a remark, even where a run here was tried and failed.
+A new third-party run is one seed under the resource guard, with no time cap, and an honest skip -- the cell left with its reason in a footnote -- where it does not fit the host or the calendar.
+The project ran in phases the one-seed rule produced (decided 2026-11-17): phases 0-2 screened, phase 3 chose the design on the numbers, phase 4 trained it at several seeds on every dataset, and phase 5 filled the comparison with the third parties; `CHANGELOG.md` holds each phase's entries.
+
+**DON'T trust a cheap ranking screen until it has reproduced a known-good ranking.**
+A screen that orders candidates by a proxy, a short training or a subset, first reproduces the ordering of candidates whose full-run numbers are already known; a proxy that cannot rank known ones cannot rank unknown ones, and is discarded rather than explained.
+It was written for the architecture funnel of 2026-10, when one proxy had already misled -- a `--subsample 0.2` run ranked `dtime=15` below `dtime=1` only because the two converge at different rates -- and another, the informational-capacity grid, had never been checked.
 
 **DO record measured performance moves** with the control arm beside them, and the provenance that makes the row comparable to the row above it.
 `performance-log.md` is where these accumulate; see its own convention for what "comparable" means here.

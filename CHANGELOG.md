@@ -38,6 +38,34 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The repository finalised for a pause: a resting TODO, a summary atop the write-up, a portable install, a scripts index, and the old names gone (2026-12-23)
+
+*keywords: item 203 closed, A7 closed, resting state, Summary, utils/README.md, utils/requirements.txt, portable environment, follow_the_drow, ros-desktop-takheliped, training_notebook.ipynb, report target, test_project_names, licences table, BOM, byte-order mark*
+
+The project pauses with nothing running, so a newcomer, and the people it is shown to, should find it finished from the README down (asked 2026-12-23, the plan approved the same day).
+A read-through first: no stale "in progress" status in `docs/`, the headline figures agreeing across the README, the write-up, the architecture, the comparison and the performance log, every internal link and heading anchor resolving.
+
+**What changed.**
+- **`TODO.md` at rest**: a "where the project stands" header; the not-deployed table; §A empty; one table of parked rows, each with its trigger; housekeeping; one change of direction.
+  The phase rules, the stalled, retrain and blocked sections and the closed history are gone, every one checked against this file and `memory/` first.
+  Three rules lived nowhere else and moved: never mixing FROG's partitions to `memory/data-model.md`, the pre-2026-09-14 `--align-scans` heading caveat beside the heading fix there, and the ranking-screen rule with the third-party cells' rules to `memory/dos-and-donts.md`.
+  Row 80's trigger is rewritten, since the native DROW arm it waited on is now the final recipe.
+- **`docs/RESEARCH.md` opens with a one-screen summary**: the problem, the idea, the four datasets' results with their CPU speeds, the memory's gain and the strongest other figure, where TAKHeLiPeD trails and what it costs; the README's section table links it.
+- **A portable install.** The root `requirements.txt` pins AMD's ROCm wheels for Windows, which install nowhere else; `utils/requirements.txt` named the old library, `-e ../library`, a path pip resolves from where it is run and not from the file, and left out packages the scripts import (torchvision, motmetrics, munkres, rosbags).
+  It is now the same packages at the same versions with PyTorch from PyPI, resolved by `pip install --dry-run` in a fresh Python 3.12 environment; the README gives both installs, RESEARCH section 12 points to it, and `make venv` installs it without jupyter.
+- **The old names**: `library/pyproject.toml`'s homepage pointed at `follow_the_drow`, the Docker container was `ros-desktop-follow-the-drow`, `utils/training_notebook.ipynb` imported a package that no longer exists and is deleted, and `train_takheliped.py`'s help still said "the three-horizon detector"; the Makefile's `report` target, which compiled a directory that does not exist, is removed.
+  `tests/test_project_names.py` holds the install and build surface to the current name, tests first: seven failed before the fix.
+- **`utils/README.md`** indexes every script by what it is for, the queue chains described as the record of how each result was produced; a test fails if a script is added without a line there.
+- **The dataset licences** are in `docs/ARCHITECTURE.md` section 7.3, where `export_weights.py` now points, and not in a TODO row only.
+- **Public pages say what a phase is**: `docs/COMPARISON.md` and section 7.3 no longer use "phase 4" or "phase 5" unexplained, after the stages and the phases were found easy to confuse.
+- **Smaller**: four Python files lost a byte-order mark that broke parsing them as plain UTF-8; item numbers left in `requirements.txt` and Makefile comments became names; A7 is done, `scratch_frog_weights/` (three 2026-09-08 weight files, 79 MB) deleted and its ignore line with it.
+
+**What it invalidated.** No checkpoint, cache or number; `make clean-docker` no longer removes a container still running under the old name, which `docker rm -f ros-desktop-follow-the-drow` does once by hand; `make venv` was not run on this host, where `.venv` is built by hand from the root file.
+
+**The gate**: the full suite, 3,898 passed and 6 skipped (22 min; the sixth skip is the notebook test, which has no notebook left to read); ruff clean on the eight Python files changed; the doc linter 0 errors; every heading anchor resolving.
+
+Row 203 is closed and deleted from `TODO.md`.
+
 ## JRDB's cutout cells read by their authors' decoder, the vote grid grown to the scan's reach, and five cells' speeds taken again (2026-12-23)
 
 *keywords: item 202 closed, item 204, VOTE_REACH_M, votes_to_detections, grid grows, decoder_of, AUTHORS_DECODER, four_classes, one-column head, person_only, drow_t1_drspaam_jrdb_test_grown_grid, upstream_grid, replaced-2026-12-23, first-sitting-2026-12-23, second-sitting-2026-12-23, check before and after, cells_2026-12-22, third-party-2026-12-23*

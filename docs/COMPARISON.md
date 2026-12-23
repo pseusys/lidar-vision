@@ -3,7 +3,7 @@
 *keywords: phase 5, comparison table, accuracy deviation speed, CPU GPU ms/frame, sub-rows, custom splits, published numbers, not directly comparable, PC setup, Ryzen 7 5700X, RX 9060 XT, ROCm*
 
 The final comparison: rows are datasets, sub-rows this project's own splits of them, and columns the detectors this project compares against.
-Designed on 2026-12-10, after phase 4, and filled in by phase 5.
+Designed on 2026-12-10, once TAKHeLiPeD's final design had been trained at several seeds on every dataset, and filled in over the two weeks after.
 **TAKHeLiPeD's column is to be complete on every row and sub-row; every other column on the rows only.**
 Where a cell cannot be measured here it is either left out with a footnote, or carries the authors' own figure, marked as such.
 
@@ -15,7 +15,7 @@ Where a cell cannot be measured here it is either left out with a footnote, or c
   A third-party model is trained or scored at one seed, so it has none.
 - **Speed**: median milliseconds per frame, scan in and detections out, at batch 1, on the host described below.
   **CPU** on 4 threads, **GPU** on the RX 9060 XT; the CPU is the speed that counts (decided 2026-10-19).
-  Every speed comes from **one matched session at the end of phase 5**, by hand on an idle host: two interleaved rounds, every seed, the CPU under PyTorch's stock CPU wheel and the GPU under ROCm (decided 2026-12-14; the full protocol is `memory/interpreting-evaluation.md`, "The comparison table's speeds").
+  Every speed comes from **one matched session once every cell's accuracy was in**, by hand on an idle host: two interleaved rounds, every seed, the CPU under PyTorch's stock CPU wheel and the GPU under ROCm (decided 2026-12-14; the full protocol is `memory/interpreting-evaluation.md`, "The comparison table's speeds").
   Every speed in the table comes from that session, run on 2026-12-21 from 06:51 to 10:33 (`results/speed_session/cells.json`); the speeds before it, their CPU rows under `.venv`'s ROCm build, whose CPU matrix products ignore the thread cap, are replaced.
   The two cells whose networks were replaced after it, FROG's DROW3 and JRDB's DR-SPAAM, were timed again on 2026-12-22 under the same protocol, beside an unchanged cell that read within 0.5% of the session.
   Five were timed again on 2026-12-23, between two checks that read within 1.4% and 0.5% of the session: JRDB's DROW3 and both forms of DR-SPAAM, with the authors' decoder their accuracy is now read by, and FROG's and Sixth-Sense's DROW3, whose decode had timed nothing.
@@ -98,12 +98,12 @@ PeTra and ST-Block have no column, as not directly comparable: PeTra segments le
 [^sssub]: The memory trained on the full circle, three seeds of the final recipe, the stalled front laser's rows unscored.
     `balanced` is read as the row is, on the wrapped circle against OptiTrack.
     `geometry-balanced`'s test is not all OptiTrack recordings, so it is read inside the camera's window against the body tracker's labels, and does not compare with the row's figure.
-    Phase 4's memory, before the full-circle memory was adopted, read 73.02% and 74.56% at one seed.
+    The memory of the multi-seed training, before the full-circle memory was adopted, read 73.02% and 74.56% at one seed.
 
-## What is left to fill
+## Completeness
 
 Every planned cell is filled.
-A cell nothing fills comes before one an authors' figure fills, and each new third-party run is one seed under a resource guard that stops it when the host runs short of memory or disk, with no time cap (decided 2026-12-21).
+A third-party cell is one seed, run here where the host could take it; a cell that carries its authors' figure instead says in its footnote why no run here stands in for it.
 
 ## Where the published figures come from
 

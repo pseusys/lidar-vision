@@ -108,7 +108,7 @@ lidar-vision/
 │   ├── cpp_core/                ← C++ library the ROS nodes link: point and cluster code + prof. O. Aycard's rule-based detector (credit him), robot only
 │   └── setup.py                 ← downloads datasets/weights the first time include/ is missing
 │
-├── utils/                       ← train.py, evaluate.py, render_video.py, one-off research scripts
+├── utils/                       ← train_takheliped.py, evaluate.py, train.py, research scripts, queue_*.py chains; index utils/README.md
 ├── tests/                       ← pytest, CPU-only, no GPU or dataset needed
 │
 └── deploy/takheliped/      ← the ROS Noetic package that actually runs on the robot — memory/deployment.md

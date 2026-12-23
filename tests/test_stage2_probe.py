@@ -1,4 +1,4 @@
-﻿"""The decoders `utils/stage2_probe.py` swaps under one stage-2 network, and the per-person breakdown it reads at a matched
+"""The decoders `utils/stage2_probe.py` swaps under one stage-2 network, and the per-person breakdown it reads at a matched
 false-positive rate.
 
 The decoders are ports, so what is pinned is the behaviour each source defines: the official DR-SPAAM repository's

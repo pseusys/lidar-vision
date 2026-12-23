@@ -48,7 +48,7 @@ from train_takheliped import DATASETS, calibration_network, object_memory  # noq
 
 FORMAT = "takheliped-release-1"
 REPO = _HERE.parent.resolve()
-#: Each dataset's licence as read on 2026-12-04 (`TODO.md`); the weights trained on it inherit it.
+#: Each dataset's licence as read on 2026-12-04 (`docs/ARCHITECTURE.md` section 7.3); the weights trained on it inherit it.
 LICENCES = {"drow": "CC BY-NC-SA 3.0 (the DROW authors' README)",
             "jrdb": "CC BY-NC-SA 3.0 (a secondary source; Monash's own terms still to read)",
             "sixth-sense": "CC BY 4.0 (the Zenodo record's Rights field)",

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """What TAKHeLiPeD's stage-2 FROG score is made of: one network's per-beam outputs through four decoders, and
 where its recall lies against LFE's at a matched false-positive rate.
 
