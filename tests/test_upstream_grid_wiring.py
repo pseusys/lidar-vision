@@ -10,6 +10,7 @@ file exists for, and the rest guard the parts around it.
 Dataset-free, per `tests/`'s standing rule. The tiny in-memory dataset mirrors
 `tests/test_train_eval_consistency.py`'s `_TinyDataset`, which is the shape `evaluate_auc` actually touches.
 """
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,6 +25,7 @@ if str(UTILS) not in sys.path:
 
 from train import _build_model, _default_args, evaluate_auc  # noqa: E402
 
+import evaluate as ev  # noqa: E402
 import upstream_scoring as us  # noqa: E402
 
 N_BEAMS = 64
@@ -116,7 +118,7 @@ class TestCellOneIsTheChainsOwnNumber:
 
 
 class TestTheGridScoresFourCells:
-    def test_it_returns_every_cell_the_owner_approved(self, scored):
+    def test_it_returns_every_cell_of_the_grid(self, scored):
         grid = us.score_grid(scored["raw"], eval_r=0.5)
 
         assert set(grid) == {cell.name for cell in us.GRID}
@@ -133,6 +135,34 @@ class TestTheGridScoresFourCells:
         theirs = us.decode_theirs(scored["raw"])
 
         assert len(ours[0]) != len(theirs[0]) or not np.allclose(ours[0], theirs[0])
+
+
+class TestTheGridReachesTheResultsFile:
+    """`--upstream-grid` printed its four cells and wrote only the four AUCs to `--out`, which left the decoder check
+    on the authors' JRDB networks with its answer in a queue log. The cells go into the results file beside them."""
+
+    def test_the_printer_hands_back_the_grid_it_printed(self, scored):
+        grid = ev._print_upstream_grid(scored, 0.5, None)
+
+        assert grid == us.score_grid(scored["raw"], eval_r=0.5)
+
+    def test_an_entry_keeps_the_four_aucs_and_the_grid_and_drops_the_raw_bundle(self, scored):
+        entry = ev.results_entry({**scored, "upstream_grid": us.score_grid(scored["raw"], eval_r=0.5)})
+
+        assert set(entry) == {"agnostic", "wc", "wa", "wp", "upstream_grid"}
+        assert set(entry["upstream_grid"]) == {cell.name for cell in us.GRID}
+        assert entry["upstream_grid"]["ours/ours"]["wp_auc"] == pytest.approx(scored["wp"], abs=1e-9)
+
+    def test_the_entry_survives_a_round_trip_through_json(self, scored):
+        entry = ev.results_entry({**scored, "upstream_grid": us.score_grid(scored["raw"], eval_r=0.5)})
+
+        assert json.loads(json.dumps(entry))["upstream_grid"] == entry["upstream_grid"]   # the AUCs hold NaN, never equal
+
+    def test_a_pass_without_the_grid_writes_the_four_aucs_alone(self, scored):
+        aucs = {key: float(scored[key]) for key in ("agnostic", "wc", "wa", "wp")}
+
+        assert ev.results_entry({key: value for key, value in scored.items() if key != "raw"}) == aucs
+        assert ev.results_entry({**scored, "upstream_grid": None}) == aucs      # a heatmap head: nothing to re-decode
 
 
 class _Streaming(torch.nn.Module):

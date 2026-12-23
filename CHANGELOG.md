@@ -38,6 +38,51 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Why two third-party cells read low: LFE collapses on the circle's content, and the authors' own JRDB networks read like the retrains (2026-12-23)
+
+*keywords: item 199, sixth-sense-window-blanked, blank_outside, by_window, GlobalMaxPool1D, glob=True, drow3_jrdb_released, drspaam_jrdb_released_streaming, ckpt_jrdb_ann_drow3_e40, ckpt_jrdb_ann_dr_spaam_e20, decoder check, upstream_grid, results_entry, _gridded, nms_predicted_center, nms-mean, vote grid*
+
+The previous entry's two controls ran overnight on the CPU, 05:50-08:48, every job at its first attempt.
+
+**LFE on Sixth-Sense: the window run collapses on what the circle holds outside the window, not on the masked loss.**
+Trained on the window run's files with every ray outside the window blanked to no return, under the same masked loss and scored on the same circle, LFE-Peaks reads 74.23%: 4.1 pp under the crop-trained 78.33%, 38.4 pp over the window-trained 35.88%.
+All figures are person AP at 0.5 m on all 6,934 test frames (16,717 people, 2,278 of them inside the window), cut at the window as the previous entry describes:
+
+| LFE-Peaks trained on | overall | inside the window | outside | confident a frame, inside / outside |
+| --- | ---: | ---: | ---: | ---: |
+| the 66-ray crop, the cell | 78.33% | 68.17% | 78.64% | 0.62 / 3.00 |
+| the full circle, loss in the window | 35.88% | 64.82% | 33.82% | 1.42 / 8.27 |
+| the circle blanked outside the window, loss in the window | **74.23%** | 66.89% | 74.69% | 0.73 / 3.65 |
+
+- Inside the window the three stand within 3.4 pp; the whole collapse is outside it, and blanking removes it.
+- LFE-PPN, trained on the same files, reads the same way: 46.86% blanked, against 42.54% crop-trained and 14.00% window-trained.
+- Read as written down before the run: back near 78% says the circle's content collapses the window run, which clears this project's masked loss (`utils/lfe_window.py`).
+  Which part of that content does it is not isolated.
+  LFE's global branch is a `GlobalMaxPool1D` over the whole scan, broadcast to every ray (`build_seg_model(..., glob=True)`), so every ray's prediction sees the people outside the window, who are labelled nowhere in training; its kernels (9, 7, 5) also reach past the window's edges.
+  Pool and kernels are both position-free, so the collapse outside the window is a response to what is there, not to where it is: trained on the circle's real content with no loss on it, the model fires on that content at test (8.27 confident detections a frame against 3.00).
+- Checked on the real files: the blanked training files hold 10.0 on every ray outside rays 144-209 and the window run's values inside, labels unchanged; the blanked test file is byte for byte the window run's.
+- No cell changes: LFE's Sixth-Sense cells stay crop-trained, as decided 2026-12-20.
+  The ground given then, a collapse of unknown cause that might be this project's adaptation, is answered, so that choice is put back to a decision.
+
+**DROW3 and DR-SPAAM on JRDB: the authors' own networks read like the retrains, so the gap is not the training.**
+Each released network was scored by its retrain's own command on JRDB's 6,915 test frames (person AP at 0.5 m):
+
+| network | the authors' released weights | retrained here by their recipe | their published figure |
+| --- | ---: | ---: | ---: |
+| DROW3, one scan | 70.80% | 71.71% | 82.9% |
+| DR-SPAAM, streaming | 71.00% | 70.91% | 84.9% |
+
+- The 11-14 pp is therefore in how this project reads, decodes or scores JRDB, not in 17 recordings against 14 nor in how `train.py` trains.
+  The released checkpoints are their recipes' last epochs, 40 and 20, so nothing supports the write-up's "checkpoint chosen on test"; that phrase is withdrawn when this item's results are written in.
+- TAKHeLiPeD's JRDB row reads JRDB through the same `JRDB_Dataset` and decodes differently: by `nms-mean`, DR-SPAAM's own suppression with each detection at its votes' mean (`train_takheliped.py`'s `decode_frame`), where `evaluate.py` collects every beam's vote in a blurred 0.1 m grid.
+- **The decoder check** is the likeliest single cause, measured.
+  The vote grid merges people standing side by side, which JRDB's crowds are full of; `decode_frame`'s docstring records `nms-mean` beating it by 2.6-3.2 pp on six checkpoints of TAKHeLiPeD's stage 2.
+  All four networks are scored again by their own commands with `--upstream-grid`; its "theirs/ours" cell is the authors' suppression under the metric both repositories share, since Li2Former's `nms`, which the grid borrows, is DR-SPAAM's `nms_predicted_center` line for line.
+  `evaluate.py --out` now writes the grid's four cells beside the four AUCs (`results_entry`), so the answer lands in `results/*_grid.json` rather than only in a queue log.
+  Tests first, failing before the code existed: four in `tests/test_upstream_grid_wiring.py`, one in `tests/test_third_party_gaps_queue.py`.
+  Relaunched at 08:52 behind the full suite; the relaunch skips every job whose file exists. The results are the next entry.
+- Also: two item numbers that a hyphen had hidden from the earlier pass are now named (`evaluate.py`'s grid docstring, `tests/test_drow_seeds_queue.py`), and a test name that still said "owner" now says what it checks.
+
 ## Why two third-party cells read low: one control each, written, tested and launched (2026-12-23)
 
 *keywords: item 199, item 200 parked, item 201 parked, queue_third_party_gaps.py, released_jrdb_weights.py, ckpt_jrdb_ann_drow3_e40, ckpt_jrdb_ann_dr_spaam_e20, 2D_lidar_person_detection, self_supervised_person_detection, drspaam_jrdb_released, sixth-sense-window-blanked, blank_outside, by_window, scored, CONFIDENT, window split reproduced, glob=True*

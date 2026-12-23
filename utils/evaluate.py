@@ -334,17 +334,18 @@ def eval_nn_model(det_name: str, weights_path: Path,
     print(f"  Person    (wp) : {aucs['wp']:.1%}")
     print()
     if upstream_grid:
-        _print_upstream_grid(aucs, eval_r, v2d_conf)
+        aucs["upstream_grid"] = _print_upstream_grid(aucs, eval_r, v2d_conf)
     return aucs
 
 
-def _print_upstream_grid(aucs: dict, eval_r: float, v2d_conf: Optional[dict]) -> None:
-    """The item-64 2x2 over the pass `eval_nn_model` just ran. Person class only, at one matching radius."""
+def _print_upstream_grid(aucs: dict, eval_r: float, v2d_conf: Optional[dict]) -> Optional[dict]:
+    """The decoder-by-metric 2x2 over the pass `eval_nn_model` just ran, printed and handed back for `--out`.
+    Person class only, at one matching radius; `None` for a heatmap head, which has no votes to re-decode."""
     import upstream_scoring as us
 
     if aucs.get("raw") is None:
         print("  [WARN] no raw outputs to re-decode -- a heatmap head has no votes to hand over.\n")
-        return
+        return None
 
     grid = us.score_grid(aucs["raw"], eval_r=eval_r, v2d_conf=v2d_conf)
     print(f"=== Li2Former's decoder and metric, d={eval_r} ===")
@@ -358,6 +359,16 @@ def _print_upstream_grid(aucs: dict, eval_r: float, v2d_conf: Optional[dict]) ->
         eer = f"{row['EER']:.1%}" if "EER" in row else "--"
         print(f"  {cell.name:<16}{ours:>12}{theirs:>10}{peak:>10}{eer:>8}{row['n_det']:>10}")
     print("  Their published figures for reference: 76.4% AP@0.5, 72.5% AP@0.3.\n")
+    return grid
+
+
+def results_entry(result: dict) -> dict:
+    """One detector's entry in `--out`: its four AUCs, and the upstream grid's cells when the pass scored them."""
+    entry = {key: float(result[key]) for key in ("agnostic", "wc", "wa", "wp") if key in result}
+    if result.get("upstream_grid") is not None:
+        entry["upstream_grid"] = {cell: {key: int(value) if key == "n_det" else float(value) for key, value in row.items()}
+                                  for cell, row in result["upstream_grid"].items()}
+    return entry
 
 
 def _temporal_consensus_filter(detections, seq_id, cache_by_seq,
@@ -1342,8 +1353,8 @@ def main():
         if args.out is not None:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(dumps({"dataset": args.dataset, "split": args.split,
-                                       "detectors": {name: {k: float(v) for k, v in r.items() if k in ("agnostic", "wc", "wa", "wp")}
-                                                     for name, r in nn_results.items()}}, indent=1), encoding="utf-8")
+                                       "detectors": {name: results_entry(r) for name, r in nn_results.items()}},
+                                      indent=1), encoding="utf-8")
             print(f"wrote {args.out}")
 
     # ── Benchmark ─────────────────────────────────────────────────────────────

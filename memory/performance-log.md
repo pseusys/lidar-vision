@@ -629,8 +629,10 @@ To take the crop's advantage away (decided 2026-12-19), each was trained again o
 - **The cutout detectors gain from the circle**, 1.0-1.7 pp each, so the window's training was no handicap to them; TAKHeLiPeD's gap to them widens to ~5 pp, one seed against three.
 - **LFE collapses outside the window and not inside it**: Peaks reads 64.81% inside the camera's +-32 deg (68.03% crop-trained) and 33.83% outside (78.65%), where 14,409 of the test's 16,717 people stand.
   Its detections sit where the crop-trained head's do (median bearing offset -1 deg for both; turning them back 3 or 6 deg changes nothing), and it matches more people within 1 m (16,288 against 15,395); what it adds is confident false positives, 1.42 inside and 8.27 outside a frame at a score of 0.5, against 0.62 and 3.00.
-  Its input is each ray's range alone, so it cannot know where the window is, and the masked loss matches theirs inside the window; the cause is open.
-- **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (decided 2026-12-20), since a collapse of unknown cause that may be this project's adaptation would understate it.
+  Its input is each ray's range alone, so it cannot know where the window is, and the masked loss matches theirs inside the window.
+- **The cause is the circle's content, not the masked loss** (2026-12-23): trained on the same files with every ray outside the window blanked to no return, Peaks reads 74.23% (66.89% inside, 74.69% outside, 0.73 and 3.65 confident a frame) and PPN 46.86%, on the same test circle (`results/lfe_sixth-sense-window-blanked_*_test.json`).
+  Every ray sees the whole circle through LFE's global max-pool, and the people outside the window are labelled nowhere in training.
+- **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (decided 2026-12-20), since a collapse of unknown cause that may be this project's adaptation would understate it; that cause is now known not to be the adaptation's loss, so the choice is up for decision again.
 
 #### Where TAKHeLiPeD's Sixth-Sense gap lives (2026-12-20)
 

@@ -4,7 +4,9 @@ camera's window, and DROW3 and DR-SPAAM retrained on JRDB, 11-14 pp under their 
 What must hold: LFE's control is the window run's chain with only its training rays outside the window blanked, written
 beside the window run's files, not over them; the two cells it is read against are re-scored by window into files of
 their own, so no cell's file changes; the authors' own JRDB networks are scored by the exact commands the retrains
-were, only the weights and the output swapped; the queue runs behind the full suite and the memory guard, no time cap.
+were, only the weights and the output swapped; all four JRDB networks are scored once more with the authors' own
+suppression beside this project's decoder, into files of their own; the queue runs behind the full suite and the memory
+guard, no time cap.
 """
 import subprocess
 import sys
@@ -67,6 +69,21 @@ def test_the_authors_networks_are_converted_then_scored_by_the_retrains_own_comm
     expected = _swapped(_swapped(retrain.cli, "--drspaam", rjw.OUT["dr-spaam"]), "--out", drspaam.outputs[0])
     assert list(drspaam.cli) == expected and drspaam.needs == (q.CONVERTED,)
     assert drow3.outputs[0] != retrain.outputs[0] and drspaam.outputs[0].name.startswith("drspaam_jrdb_released")
+
+
+def test_the_decoder_check_rescores_all_four_networks_with_the_grid_into_files_of_their_own():
+    """The two released networks and the two retrains, each by its own scoring command with `--upstream-grid` added: the
+    authors' suppression beside this project's decoder over one pass. The output moves to a `_grid` file, so no file an
+    earlier job wrote changes; the released two still wait for their conversion, the retrains' weights already exist."""
+    retrains = (queue_jrdb_cutout.score("test"),
+                next(job for job in queue_drspaam_jrdb.JOBS if job.name == queue_drspaam_jrdb.SCORED))
+    for scored in (JOBS[q.DROW3], JOBS[q.DRSPAAM], *retrains):
+        grid = JOBS[f"{scored.name}_grid"]
+        out = scored.outputs[0].with_name(scored.outputs[0].stem + "_grid.json")
+        assert grid.outputs == (out,) and grid.estimate_h is None, grid.name
+        assert list(grid.cli) == [*_swapped(scored.cli, "--out", out), "--upstream-grid"], grid.name
+    assert JOBS[f"{q.DROW3}_grid"].needs == JOBS[f"{q.DRSPAAM}_grid"].needs == (q.CONVERTED,)
+    assert all(JOBS[f"{retrain.name}_grid"].needs == () for retrain in retrains)
 
 
 @pytest.mark.parametrize("name", sorted(JOBS))

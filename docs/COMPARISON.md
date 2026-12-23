@@ -81,7 +81,8 @@ PeTra and ST-Block have no column, as not directly comparable: PeTra segments le
     LFE on the crop widened to 66 rays, one more ray of the same scan each side, since its network's pools take a multiple of 6 (decided 2026-12-18); its network reads the 360-ray circle at any width.
     Trained the way DROW3 and DR-SPAAM are on this row, on the full circle with its loss inside the window, LFE reads 35.88% (Peaks) and 14.00% (PPN).
     It finds people as well as before -- the same -1 deg offset, more people matched within 1 m -- but fires 2-5 times as many confident false positives, most of them outside the window, where it reads 33.83% against the crop-trained head's 78.65% (64.81% against 68.03% inside).
-    Its input is each ray's range alone, so it cannot know where the window is, and the cause is not established; so its crop-trained figures stay the cells (decided 2026-12-20).
+    Trained instead on the same circle with every ray outside the window blanked to no return, the crop's view at the circle's width, it reads 74.23% (Peaks) and 46.86% (PPN): the collapse comes from what the circle holds outside the window in training, not from the masked loss (2026-12-23).
+    Its crop-trained figures stay the cells (decided 2026-12-20).
 
 [^li2jrdb]: Li2Former has no figure on JRDB's two 2D lasers, this row's input. An honest skip (decided 2026-12-20): its authors' recipe, batch 16 for 40 epochs, fits this GPU only with its activations recomputed, and its DROW probe then took ~27 minutes a step and ran the host out of committed memory at its second step, twice, the second time on a host freed of every other job (2026-12-21, `CHANGELOG.md`); even where it could run, its training would take up to ~150 h on this host.
     Its published 81.4% is on another input, the sub-row below.

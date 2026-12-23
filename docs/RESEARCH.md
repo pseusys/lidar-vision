@@ -800,7 +800,9 @@ An early evaluation bug computed LFE's recall against its own detections rather 
 The paper's prose does not give LFE-Peaks' network, and its ONNX graph does: 29 convolutions and 53,258 parameters, a 1x1 lift of the scan to 32 channels beside a kernel-9 convolution, then five residual blocks of depthwise and pointwise convolutions, the later ones concatenating the beams' **maximum**, broadcast back, to their features before widening to 64 and then 128 channels, and a sigmoid head.
 A port built to that order reproduced the convolution inventory exactly, and stopped at blocks 4 and 5, whose dataflow reaches 128 channels through an `Expand` whose semantics did not fall out of the node list; guessing it would have produced a network that could not be called LFE's, so the port was dropped.
 
-**Retrained by its authors' own code**, as released, one seed each: 22.70% (PPN) and 17.91% (Peaks) on DROW, 5.45% and 43.70% on JRDB, and 42.54% and 78.33% on Sixth-Sense, where trained on the full circle with its loss in the window instead its Peaks head collapses to 35.88%, for a cause not found.
+**Retrained by its authors' own code**, as released, one seed each: 22.70% (PPN) and 17.91% (Peaks) on DROW, 5.45% and 43.70% on JRDB, and 42.54% and 78.33% on Sixth-Sense, where trained on the full circle with its loss in the window instead its Peaks head collapses to 35.88%.
+The collapse comes from what the circle holds outside the window, not from the masked loss: with every training ray outside the window blanked to no return, the same loss and the same test circle, Peaks reads 74.23% and PPN 46.86%.
+Every ray's prediction sees the whole circle through the beams' broadcast maximum, and the people outside the window are labelled nowhere in training; the model fires on that content at test, 8.27 confident detections a frame outside the window against the crop-trained head's 3.00.
 Off FROG, LFE-PPN falls far below LFE-Peaks every time.
 Whether LFE's 65% on FROG is its architecture or its training is open: its published recipe never shuffles its training frames and early-stops on a validation loss over frames drawn from the recordings it trains on.
 
@@ -1054,7 +1056,7 @@ For following, the online re-identification and the on-robot retraining of secti
 **Measurements the baselines leave open.**
 
 - **LFE's network ported from its own graph**, the shape-inference pass over two blocks that stopped the port (section 7.4), so that it can be retrained from scratch under one recipe beside stage 2; the port would also settle LFE-PPN's target encoding and its 0.3 m mislocalisation.
-- **Why LFE collapses on Sixth-Sense** when trained on the full circle with its loss in the window (35.88% against the crop-trained 78.33%): one retrain with the circle outside the window blanked separates the full circle's context from the masked loss.
+- **Which part of the circle collapses LFE on Sixth-Sense**: blanked outside the window it trains back from 35.88% to 74.23% (section 7.4), and its broadcast maximum and its kernels' reach past the window's edges are not separated.
 - **Li2Former** trained by its own recipe on a host with the memory for it.
 - **A stage 2 trained the window way on Sixth-Sense**, as its memory and the third parties were, to say whether TAKHeLiPeD's gap outside the camera's window is the training regime or the model (section 6.5).
 - **The tracking comparison replayed on the final memory**, with its strata and bootstrap intervals (section 6.1).

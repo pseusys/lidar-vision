@@ -1,4 +1,4 @@
-"""What the DROW seed-and-sigmoid queue runs: the item-88 re-run, two replicates, and one capped stage 3.
+"""What the DROW seed-and-sigmoid queue runs: the sigmoid arm's re-run, two replicates, and one capped stage 3.
 
 Three findings from 2026-11-07 set this queue's shape, and each one is asserted here rather than trusted:
 

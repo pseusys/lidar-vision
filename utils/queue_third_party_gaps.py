@@ -13,11 +13,19 @@ Jia et al.'s 82.9% and 84.9%. The control is the authors' own networks behind th
 scored by the exact commands the retrains were: near their figures says the gap is the training, near the retrains'
 says it is how this project reads or scores JRDB.
 
+**The decoder check, added once both released networks read like the retrains (70.80% and 71.00%).** The likeliest
+single cause is the decoder: `evaluate.py` collects the votes in a blurred 0.1 m grid, which merges people standing side
+by side, where the authors keep each beam's vote in order of confidence and suppress within 0.5 m
+(`nms_predicted_center`, which Li2Former's `nms` repeats line for line). All four networks are scored once more by
+their own commands with `--upstream-grid`, so one pass decodes both ways; its "theirs/ours" cell is the authors'
+decoder under the metric both repositories share, and goes into a `_grid` file beside the earlier one.
+
     python queue_third_party_gaps.py --list
     python queue_third_party_gaps.py
 
 No time cap: only the memory and disk guard can stop a job. About 3 hours after the suite: the LFE chain ~1 h, DROW3's
-pass ~26 min, DR-SPAAM's streaming pass ~70 min. Launch detached through the Task Scheduler, behind
+pass ~26 min, DR-SPAAM's streaming pass ~70 min; the decoder check then repeats those two passes for both pairs of
+networks, about 3 hours more. A relaunch skips every job whose file exists. Launch detached through the Task Scheduler, behind
 `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """
 from lfe_upstream import SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, SIXTH_SENSE_WINDOW, UPSTREAM
@@ -60,12 +68,20 @@ _drow3_out = RESULTS / "drow3_jrdb_released_test.json"
 _drspaam_out = RESULTS / "drspaam_jrdb_released_test_streaming.json"
 _drspaam_retrain = next(job for job in DRSPAAM_JOBS if job.name == DRSPAAM_SCORED)
 
+def _gridded(scored: Job, needs: tuple = ()) -> Job:
+    """`scored` again with `--upstream-grid`, into a `_grid` file of its own: the decoder check's pass over one network."""
+    out = scored.outputs[0].with_name(scored.outputs[0].stem + "_grid.json")
+    return Job(name=f"{scored.name}_grid", outputs=(out,), needs=needs, cli=(*_swapped(scored.cli, out=out), "--upstream-grid"))
+
+
+SCORED = [Job(name=DROW3, outputs=(_drow3_out,), needs=(CONVERTED,),
+              cli=_swapped(drow3_score("test").cli, drow=RELEASED["drow3"], out=_drow3_out)),
+          Job(name=DRSPAAM, outputs=(_drspaam_out,), needs=(CONVERTED,),
+              cli=_swapped(_drspaam_retrain.cli, drspaam=RELEASED["dr-spaam"], out=_drspaam_out))]
 JOBS = [*LFE, *(_rescored(model, stem) for model, stem in RESCORED.items()),
         Job(name=CONVERTED, outputs=tuple(RELEASED.values()), cli=("released_jrdb_weights.py",)),
-        Job(name=DROW3, outputs=(_drow3_out,), needs=(CONVERTED,),
-            cli=_swapped(drow3_score("test").cli, drow=RELEASED["drow3"], out=_drow3_out)),
-        Job(name=DRSPAAM, outputs=(_drspaam_out,), needs=(CONVERTED,),
-            cli=_swapped(_drspaam_retrain.cli, drspaam=RELEASED["dr-spaam"], out=_drspaam_out))]
+        *SCORED, *(_gridded(job, needs=(CONVERTED,)) for job in SCORED),
+        *(_gridded(job) for job in (drow3_score("test"), _drspaam_retrain))]
 
 
 if __name__ == "__main__":
