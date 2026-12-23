@@ -28,6 +28,33 @@ pip install ./library                                       # library + download
 make build-lib                                               # cmake + make in library/cpp_core/build; installs system-wide only if run as root
 ```
 
+## From a fresh clone
+
+Git holds the code and the record; the data and the weights come back from elsewhere:
+
+| not in git | comes back from |
+| --- | --- |
+| `library/takheliped/include/`: datasets, published weights, pinned third-party code | `pip install ./library`, then JRDB by hand (above), and LFE's own code by its `git clone` and `.venv-lfe` (the LFE blocks under "Another dataset") |
+| TAKHeLiPeD's final weights, every reported seed | the release `phase4-2026-12-20.zip`: safetensors and a JSON per pair, loaded by `export_weights.load_pair` ([`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) section 7.3) |
+| the third parties trained here, every network a comparison cell was read from | `third-party-2026-12-23.zip`: byte-for-byte `.pth` and `.h5` copies under their repository paths, with `SHA256SUMS` |
+| fold networks, epoch checkpoints, training states | the recipe retrains them (`queue_phase4.py`); no reported figure is read from them |
+| `results/` | the queue or script that wrote each file; every figure the docs quote is written in the docs |
+| `utils/.*_cache/` | rebuilt on demand, keyed on each checkpoint's path and modification time |
+| `references/` | the cited papers, named in full in `docs/RESEARCH.md` |
+
+```bash
+git clone https://github.com/pseusys/lidar-vision && cd lidar-vision     # then the Prelude's install and the datasets above
+unzip phase4-2026-12-20.zip -d weights_archive/          # weights_archive/phase4-2026-12-20/, its MANIFEST.md first
+unzip third-party-2026-12-23.zip -d weights_archive/     # weights_archive/third-party-2026-12-23/, its MANIFEST.md first
+(cd weights_archive/third-party-2026-12-23 && sha256sum -c SHA256SUMS)
+cp -r weights_archive/third-party-2026-12-23/checkpoints* .                                   # each file back at its own path
+cp -r weights_archive/third-party-2026-12-23/lfe_upstream/* library/takheliped/include/lfe_upstream/   # after LFE's checkout
+```
+
+**TAKHeLiPeD's pairs come back as networks, not as `.pth` checkpoints.**
+`load_pair` rebuilds both for inference, which is all a ROS node or a new reading needs.
+The scripts that score, time or retrain from a checkpoint (`train_takheliped.py score`, `tracking_baselines.py latency`, `step3a`) read the `.pth` files under `checkpoints_three_horizon/`, and nothing writes a pair back as one yet; until something does, those runs start from the recipe.
+
 ## Training (`utils/train.py`, run from `utils/`)
 
 ```bash

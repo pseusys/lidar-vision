@@ -39,6 +39,7 @@ Every speed, ours and the third parties', comes from one matched session on an i
 
 - **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned ByteTrack + CBMOT on those candidates bought +1.33 pp where the memory bought +3.49 ([§6.1 of the research write-up](docs/RESEARCH.md#61-frog-the-three-results-and-the-bound), measured on the architecture frozen 2026-10-30).
 - **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB DROW3 and DR-SPAAM, retrained here and decoded as their authors decode, read 83.29% and 83.04%, level with their published figures; this project's own vote grid, which until 2026-12-23 could not see 13% of JRDB's people, had read them at 71.71% and 70.91%.
+  The JRDB gap lies between 3 and 10 m, where stage 2 fits the training recordings as well as the cutout and loses twice as much on new ones ([§6.4](docs/RESEARCH.md#64-jrdb)).
 - **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 143 ms at one scan (360 ms at its released five) and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
 - **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
 
@@ -97,6 +98,7 @@ py -3.12 -m venv .venv                                                       # 3
 
 Both install the same packages at the same versions, PyTorch's build aside, and the library with them.
 The library's first install downloads DROW and FROG with the published weights, about 2 GB, and Sixth-Sense's 3.5 GB of recordings into `library/takheliped/include/`; JRDB needs its authors' registration and is unpacked by hand ([`memory/commands.md`](memory/commands.md), "Install and build").
+The trained weights are not in git; what a fresh clone needs besides the code, and where each piece comes back from, is in [`memory/commands.md`](memory/commands.md), "From a fresh clone".
 No secrets to configure — this project has none (`AGENTS.md`).
 GPU is auto-selected CUDA/ROCm -> DirectML -> CPU; read [`memory/gotchas.md`](memory/gotchas.md) before assuming DirectML training will just work.
 

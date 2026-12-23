@@ -38,6 +38,20 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Ready to resume from a fresh clone: what git does not hold, and where each piece comes back from (2026-12-24)
+
+*keywords: fresh clone, resume, restore weights, From a fresh clone, phase4-2026-12-20.zip, third-party-2026-12-23.zip, SHA256SUMS, load_pair, weights_archive/MANIFEST.md, phase5-fill removed, ignored link*
+
+Asked 2026-12-24, before the pause: the work should resume cleanly from the GitHub code and the two weight archives alone.
+- **`memory/commands.md`, "From a fresh clone"** (new): a table of everything git does not hold and where each piece comes back from, the commands that unpack both archives into place and check the third parties' hashes, and the one gap.
+  TAKHeLiPeD's pairs come back as networks through `load_pair`, not as the `.pth` checkpoints that `score`, `latency` and `step3a` read, and nothing writes them back yet.
+  The README's setup, the TODO's status header and `memory/keywords.md` point to it.
+- **One link only this clone could follow**: `memory/keywords.md` routed "archived weights" to `weights_archive/MANIFEST.md`, which is gitignored and still named the 2026-10-30 freeze as current; it now routes to `docs/ARCHITECTURE.md` section 7.3 and the release's own manifest.
+  A check of every tracked markdown link against `git check-ignore` finds no other.
+  The local manifest's head names the two current releases.
+- **The worktree `.worktrees/phase5-fill` and its branch are removed**: both its commits are in `main` as `6a985a8` and `e20cbe2` (`git cherry` marks them applied), and it held no other file.
+- **The README** says where on the range the JRDB gap lies.
+
 ## Why the cutout family leads on JRDB: the same fit on train, half the loss on test, and the lead between 3 and 10 m (2026-12-24)
 
 *keywords: item 205 closed, queue_cutout_family.py, cutout_range_split --decoder authors, authors_detections, families_jrdb, train against test, train/test ratio, 93.73, 94.42, 10.44, 22.61, range bands re-read, 3-10 m, near band, 65.14, 66.68, locality*

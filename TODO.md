@@ -4,10 +4,11 @@
 Settled decisions live in [`CHANGELOG.md`](CHANGELOG.md) for what was done, and in [`memory/rejected-ideas.md`](memory/rejected-ideas.md) for what was deliberately not done, both with the evidence.
 Every item states **What / How / Why** so a future agent can act on it cold, without reconstructing the reasoning.
 
-## Where the project stands (2026-12-23)
+## Where the project stands (2026-12-24)
 
 **Paused, with nothing running and nothing half-done.**
 TAKHeLiPeD is final: trained at several seeds on all four datasets, its weights exported, and every planned cell of [`docs/COMPARISON.md`](docs/COMPARISON.md) filled and timed.
+To resume on a fresh clone, [`memory/commands.md`](memory/commands.md), "From a fresh clone", says what git does not hold and where each piece comes back from.
 What is left is below: one change the robot does not run yet, work parked until something triggers it, housekeeping, and one change of direction waiting on a result.
 
 **Numbering.** `A<n>` numbers the items opened before 2026-10-10, a bare number the list of 2026-10-10 and everything added since; `A37` and `37` are different items, both cited in `CHANGELOG.md`.
