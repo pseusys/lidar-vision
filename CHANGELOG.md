@@ -38,6 +38,16 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Two JRDB range-band claims withdrawn: they were read through the vote grid that could not see behind the robot (2026-12-23)
+
+*keywords: range bands, jrdb_visibility --range-edges, 69.70, 76.04, 80.26, proposing nothing, 0.89 of 1.78, vote grid as it was, stale section pointers*
+
+Found while comparing the detector families: the JRDB range split of 2026-11-27 (`jrdb_visibility.py --near-m`) read the cutout at 71.71% overall, the old vote grid's figure.
+So its "1.5 m and beyond" band, TAKHeLiPeD 76.04% against the cutout's 69.70%, held all of the 13% of the test's people the grid could not see, and its "beyond 3 m the cutout misses mostly by proposing nothing" is the shape a person outside the grid takes.
+Both are withdrawn in `docs/RESEARCH.md` section 6.4 and `memory/dataset-properties.md`; the near band, where the grid saw everyone, stands, its 4.8 pp gap if anything short since the grid's blur still cost the cutout there.
+Three pointers to `docs/ARCHITECTURE.md` sections that moved to the write-up long ago now name `docs/RESEARCH.md` sections 5.4, 6.4 and 6.5; a check of every 78 such pointers finds no other.
+The bands are not read again: that needs the cutout's per-band split through the authors' suppression, and is proposed, not queued.
+
 ## The repository finalised for a pause: a resting TODO, a summary atop the write-up, a portable install, a scripts index, and the old names gone (2026-12-23)
 
 *keywords: item 203 closed, A7 closed, resting state, Summary, utils/README.md, utils/requirements.txt, portable environment, follow_the_drow, ros-desktop-takheliped, training_notebook.ipynb, report target, test_project_names, licences table, BOM, byte-order mark*

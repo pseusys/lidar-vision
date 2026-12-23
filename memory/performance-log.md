@@ -1099,7 +1099,7 @@ and this comparison counts its **person-free** ones. Six tests in `tests/test_fr
 off the partition table, so a future edit cannot reintroduce it quietly. The two arms also record **identical**
 hyperparameters except the partition and `chunk_s`, where the `balanced` run used a `1 -> 10 s` curriculum against
 the adopted flat 10 s -- a choice adopted on a tie, so it does not re-base these figures
-(`docs/ARCHITECTURE.md` section 6.1).
+(`docs/RESEARCH.md` section 5.4).
 
 **Both arms were read with `--no-calibration`, and skipping that would have reversed the sign.** The `official` runs
 carry a fitted `(temperature, bias)` and the `balanced` run does not, and every row here is a fixed-threshold row. As

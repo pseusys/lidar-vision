@@ -678,11 +678,12 @@ Read against the rosbags' stitched panorama and Velodyne clouds, those on no one
 One mode is TAKHeLiPeD's own: static structure within 1.5 m of a parked robot, which the cutout does not fire on.
 
 **The near range is the weak band on JRDB**, and it fails by over-reporting rather than by missing.
-Under 1.5 m, 7.4% of the seen people, the whole detector trails the cutout by 4.8 pp (75.44% against 80.26%) and stage 2 by 15.9; beyond it the whole detector leads by 6.3 pp.
+Under 1.5 m, 7.4% of the seen people, the whole detector trails the cutout by 4.8 pp (75.44% against 80.26%) and stage 2 by 15.9.
+Those bands set it against the cutout read through the vote grid as it was, so beyond 1.5 m, where the 13% of the test's people the grid could not see stand, its lead there (76.04% against 69.70%) is not a result; under 1.5 m, where the grid saw everyone, its blur still cost the cutout, so 4.8 pp is if anything short of the gap.
 At 0-1 m the whole detector misses fewer people than the cutout (0.050 against 0.085 a frame) and reports 0.216 false positives against 0.019, 0.095 of them beside a person.
 Wider median windows and drawing near scans more often were screened at stage 2 and do not move the near band; a merge radius widening near the robot ties (JRDB 77.65% retrained against 77.32%, DROW 75.58% against 75.48%) and stays an off plug-in; circular padding, adopted for full circles, gains +2.8 / +11.8 pp under 1.5 m at stage 2.
 Read on every dataset in finer bands, the 0-1 m band trails the best band by 10-17 pp on FROG, DROW, JRDB and Sixth-Sense alike, and DROW's cutout trails there too, so **the near range is hard for every detector, not a limit of the full-scan architecture**; on DROW the whole detector beats the cutout in every band, by +21.4 pp under 1 m, where a person no longer fits one cutout.
-Beyond 3 m on JRDB the cutout misses mostly by proposing nothing (0.89 of its 1.78 misses a frame), where TAKHeLiPeD has a candidate and ranks it low (1.50 of 1.68).
+Beyond 3 m on JRDB TAKHeLiPeD misses mostly by having a candidate and ranking it low (1.50 of its 1.68 misses a frame); the cutout's misses there, 0.89 of 1.78 with nothing proposed, were read through the grid as it was, where a person behind the robot could only be missed that way, so they say nothing about the cutout.
 
 **Identity.**
 JRDB is the one dataset that labels identities.

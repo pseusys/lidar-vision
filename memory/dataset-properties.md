@@ -677,9 +677,10 @@ The cutout's column was read through `evaluate.py`'s vote grid as it stood befor
   They score low (median 0.59 against the 0.49 threshold), so they cost the high-recall end of the curve.
 - **The near band, priced** (`jrdb_visibility.py --range-edges 1.5`, labels and detections both cut).
   Under 1.5 m, 3,838 seen people (7.4%), TAKHeLiPeD's whole detector reads 75.44% against the cutout's 80.26%, and its stage 2 64.41%.
-  Beyond 1.5 m it reads 76.04% against 69.70%.
+  Beyond 1.5 m it reads 76.04% against 69.70%, **which is not a result**: the cutout was read through the vote grid as it was, which could not see the 13% of the test's people who stand behind the robot, all of them in this band (corrected 2026-12-23; `interpreting-evaluation.md`).
+  Under 1.5 m the grid saw everyone, but its blur still cost the cutout, so the near gap is if anything wider.
   At peak F1 it reports 0.89 detections a frame under 1.5 m, where 0.56 people stand, against the cutout's 0.41.
-  The pooled 77.32% is above both bands, so the near band is a weakness of its own, not a drag on the rest (`docs/ARCHITECTURE.md` section 6.3).
+  The pooled 77.32% is above both bands, so the near band is a weakness of its own, not a drag on the rest (`docs/RESEARCH.md` section 6.4).
 - **The height cue undercounts tall things near the robot.** The Velodyne's vertical field cuts off their top, so the wall corner and the door edge sort as "low objects".
   "A tall structure" is therefore a floor and "a low object" a ceiling, most of all within 1.5 m.
   A person with no 2D box would sort as a tall structure: all six whole-detector samples drawn in that category are structures.
@@ -709,7 +710,7 @@ both read on the same frames by this project's AP at 0.5 m (`sixth_sense_window.
   17:35. By the plug-ins' condition (`docs/ARCHITECTURE.md` section 4.1) Sixth-Sense is FROG's kind, a place seen in
   training.
   Its *input* is not, though: training sees the camera's 64 rays, and the full-circle reading adds 296 deg the network never had as input.
-  Read end to end on one seed, the plug-ins lose 2.9 pp on the crop, tie inside the window and win 3.2 pp outside it, 6.0 pp on the whole circle (`docs/ARCHITECTURE.md` section 6.5).
+  Read end to end on one seed, the plug-ins lose 2.9 pp on the crop, tie inside the window and win 3.2 pp outside it, 6.0 pp on the whole circle (`docs/RESEARCH.md` section 6.5).
 - The fused scan's odometry (`tf_base_link_wrt_odom`) errs by a median 9 mm and 0.25 deg over a second against
   OptiTrack's robot pose (`data-model.md`).
 
