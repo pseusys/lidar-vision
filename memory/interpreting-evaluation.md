@@ -1,6 +1,6 @@
 # Interpreting evaluation numbers
 
-*keywords:* wp-AUC, AP, zero-shot transfer, DROW-native, fine-tuned, native-only, regimes parked, adaptivity is not transfer, restricted range column, 10 m column, eval-max-range-m, two readings, precision, recall, false positive, eval-stride, headline metric, eval-r 0.3, dead vote head, matching radius hides, plateau, converged, epoch-to-epoch noise, training loss as the instrument, score calibration, temperature and bias, fixed threshold not comparable, --no-calibration, confounded comparison, four-cell design, hold training data constant, static control
+*keywords:* wp-AUC, AP, vote grid extent, votes_to_detections, upstream-grid, zero-shot transfer, DROW-native, fine-tuned, native-only, regimes parked, adaptivity is not transfer, restricted range column, 10 m column, eval-max-range-m, two readings, precision, recall, false positive, eval-stride, headline metric, eval-r 0.3, dead vote head, matching radius hides, plateau, converged, epoch-to-epoch noise, training loss as the instrument, score calibration, temperature and bias, fixed threshold not comparable, --no-calibration, confounded comparison, four-cell design, hold training data constant, static control
 
 By how much should a given accuracy or speed number be discounted, and why.
 The standing comparison against published SOTA is in [`performance-log.md`](performance-log.md), and individual runs and sweeps in [`../CHANGELOG.md`](../CHANGELOG.md); this file is about how to read either correctly.
@@ -363,6 +363,14 @@ DR-SPAAM's protocol, which every JRDB number here follows, keeps a label only wi
 Scored against every label within 25 m, the frozen detector's 59.3% becomes 28.1%, so **a JRDB AP says how well the people a 2D laser can see are found, not how many of the people around the robot are**.
 The rule is not why its precision is low, though (`utils/jrdb_visibility.py`): ignoring the unseen labels instead of charging the detections on them lifts AP by 0.93 pp, and 1.8 of its 22.1 false positives per frame at threshold 0.3 sit on an unseen person against 15.7 on no label within 1 m.
 Read a JRDB false-positive count as the detector's own, then, and an every-label AP as a property of the sensor height rather than of a detector.
+
+## A cutout cell read through `evaluate.py`'s vote grid cannot see past the grid it votes into (2026-12-23)
+
+`votes_to_detections` casts every beam's vote into a fixed grid, x in [-15, 15) and y in [-5, 15) m, sized for DROW's forward-facing scan, and drops the votes outside it; `evaluate.py` and `train.evaluate_auc` pass no extent of their own.
+On a forward-facing scan within 15 m that costs nothing: no test person on DROW, FROG or Sixth-Sense's circle stands outside it.
+On JRDB's full circle 13.0% of the test's people do, nearly all more than 5 m behind the robot, and DROW3 and DR-SPAAM read 71.71% and 70.91% through it against 83.29% and 83.04% by their authors' suppression on the same passes.
+TAKHeLiPeD decodes by `nms-mean` and has no grid, so a cutout cell read through the grid beside it understates the third party, never TAKHeLiPeD.
+Before trusting such a cell on a wide or long-range scan, run its command again with `--upstream-grid`: its "theirs/ours" cell is DR-SPAAM's own decoder under this project's metric, and `--out` keeps it.
 
 ## AP does not compare across datasets, and every number states its range limit
 

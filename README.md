@@ -30,7 +30,7 @@ For how this differs from the cutout-based baselines, see [`memory/detector-arch
 | --- | --- | --- | --- |
 | FROG `official` | **87.56 ± 0.11%** (3 seeds) | 10.55 (25) | DR-SPAAM `T=5`, 75.6% *(published)* |
 | DROW `official` | **76.67 ± 1.06%** (5) | 8.58 (78.7) | Li2Former, 76.4% *(published)*; DR-SPAAM's released weights read 69.08% here |
-| JRDB, its two 2D lasers | 76.03 ± 1.01% (3) | 14.48 (66.7) | DR-SPAAM, 84.9% *(published, trained on 17 recordings to our 14)*; retrained here, DROW3 71.71% and DR-SPAAM 70.91% |
+| JRDB, its two 2D lasers | 76.03 ± 1.01% (3) | 14.48 (66.7) | DR-SPAAM, 84.9% *(published, trained on 17 recordings to our 14)*; retrained here and decoded as their authors decode, DROW3 83.29% and DR-SPAAM 83.04% |
 | Sixth-Sense, the full circle | 74.50 ± 4.11% (3) | 10.81 (100) | DR-SPAAM retrained here, 79.69% |
 
 The full table, every detector on every dataset and split with each published figure's source, is [`docs/COMPARISON.md`](docs/COMPARISON.md).
@@ -38,7 +38,7 @@ A *published* figure is its authors' own, through their pipeline, and is not dir
 Every speed, ours and the third parties', comes from one matched session on an idle host (2026-12-21), the two networks retrained after it timed the same way on 2026-12-22.
 
 - **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned ByteTrack + CBMOT on those candidates bought +1.33 pp where the memory bought +3.49 ([§6.1 of the research write-up](docs/RESEARCH.md#61-frog-the-three-results-and-the-bound), measured on the architecture frozen 2026-10-30).
-- **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB the authors' published figures stand 7-9 pp above it.
+- **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB DROW3 and DR-SPAAM, retrained here and decoded as their authors decode, read 83.29% and 83.04%, level with their published figures; this project's own vote grid, which cannot see 13% of JRDB's people, had read them at 71.71% and 70.91%.
 - **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 145 ms at one scan (360 ms at its released five) and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
 - **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
 

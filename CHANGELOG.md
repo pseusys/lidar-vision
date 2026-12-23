@@ -38,6 +38,36 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Why DROW3 and DR-SPAAM read low on JRDB: this project's vote grid, sized for DROW's scan, cannot see 13% of JRDB's people (2026-12-23)
+
+*keywords: item 199 closed, item 202, decoder check, upstream_grid, theirs/ours, votes_to_detections, x_min, x_max, y_min, y_max, grid extent, vote grid, nms_predicted_center, nms-mean, drow_t1_drspaam_jrdb_test_grid, drspaam_jrdb_recipe_test_streaming_grid, drow3_jrdb_released_test_grid, drspaam_jrdb_released_test_streaming_grid*
+
+The previous entry's decoder check ran 09:13-13:19 on the CPU, every pass at its first attempt, behind the suite at 3,859 passed.
+Each pass scores one network once and decodes it both ways under the same metric.
+Li2Former's metric on the same detections agrees with this project's to 1e-6 in every pass, so the metric is not the gap.
+
+| JRDB test, 6,915 frames, person AP at 0.5 m | `evaluate.py`'s vote grid | the authors' suppression | published, Jia et al. 2021 |
+| --- | ---: | ---: | ---: |
+| DROW3, retrained here | 71.71% | **83.29%** | 82.9% |
+| DROW3, the authors' released weights | 70.80% | 80.63% | 82.9% |
+| DR-SPAAM, retrained here, streaming | 70.91% | **83.04%** | 84.9% |
+| DR-SPAAM, the authors' released weights, streaming | 71.00% | 80.87% | 84.9% |
+
+- **The 11-14 pp was this project's decoder.**
+  Decoded by the authors' own suppression, both retrains reach their published figures: DROW3 0.4 pp above, DR-SPAAM 1.9 under.
+- **Most of it is the grid's extent.**
+  `votes_to_detections` casts votes into a fixed grid, x in [-15, 15) and y in [-5, 15) m, sized for DROW's forward-facing scan, and discards every vote outside it; `evaluate.py` passes no extent of its own.
+  On JRDB's full circle 6,769 of the test's 52,049 people (13.0%) stand outside it, 6,657 of them more than 5 m behind the robot, so no detection of them can exist.
+  Losing 13% of the people evenly would take AP to about 0.87 of itself, 83.29% to about 72.5% against the measured 71.71%; by that estimate the extent is about 10.8 of DROW3's 11.6 pp, and merging close neighbours the rest.
+- **No other row is touched by the extent**: on the test splits of Sixth-Sense's circle (16,717 people, the farthest at 5.07 m), FROG (153,655, at most 10.0 m, none behind) and DROW (1,976, at most 14.41 m), nobody stands outside it.
+  What the grid's merging costs there is not measured for DROW3 or DR-SPAAM; for Li2Former's DROW weights the whole decode-and-score path was worth 0.1 pp at 0.5 m (2026-11-03).
+- **TAKHeLiPeD is not affected**: it decodes by `nms-mean`, the authors' suppression with each detection at its votes' mean, on every dataset.
+  So the JRDB row set TAKHeLiPeD, decoded round the whole circle, against two third parties whose decoder could not see behind the robot.
+  Read by their authors' decoder, both lead it there: 83.29% and 83.04% against 76.03 +- 1.01%.
+- **The released networks read 2.2-2.7 pp under the retrains** under the authors' decoder, so 2.3 and 4.0 pp under their published figures; not traced, being the authors' weights scored as released.
+- The cells stand as they were until decided; every page quoting the JRDB comparison now says it was read through the grid and gives the authors'-decoder figures beside it.
+- Row 199 is closed and deleted from `TODO.md`; the follow-up is row 202, proposed.
+
 ## Why two third-party cells read low: LFE collapses on the circle's content, and the authors' own JRDB networks read like the retrains (2026-12-23)
 
 *keywords: item 199, sixth-sense-window-blanked, blank_outside, by_window, GlobalMaxPool1D, glob=True, drow3_jrdb_released, drspaam_jrdb_released_streaming, ckpt_jrdb_ann_drow3_e40, ckpt_jrdb_ann_dr_spaam_e20, decoder check, upstream_grid, results_entry, _gridded, nms_predicted_center, nms-mean, vote grid*

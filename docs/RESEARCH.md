@@ -611,13 +611,26 @@ Whether a lever makes a distant walker carry to an unseen recording is not tried
 
 **Against the published figures.**
 On DR-SPAAM's test, with val held out of training, the whole detector reads 76.03 +- 1.01%.
-The published figures on the same 10 recordings are DR-SPAAM's 84.9% and DROW3's 82.9% (Jia et al., *ICRA* 2021, Table II), 7-9 pp above, trained on 17 recordings where this project trains on 14, with the checkpoint chosen on test.
+The published figures on the same 10 recordings are DR-SPAAM's 84.9% and DROW3's 82.9% (Jia et al., *ICRA* 2021, Table II), 7-9 pp above, trained on 17 recordings where this project trains on 14.
 Li2Former's 81.4% is not comparable at all: its paper (Section IV-A1) synthesises JRDB's 2D input from a 10 cm knee-height slice of the 3D point cloud and ignores labels under four points; on a slice of its own, one seed of this project's recipe reads 78.01%.
 
 **Against the same detectors trained here.**
-DROW3's cutout retrained on these files under DR-SPAAM's JRDB recipe reads **71.71%** at one seed: level with stage 2 alone and 4.3 pp under the whole detector.
-DR-SPAAM itself, trained here on its authors' own JRDB recipe (ten scans, its 17-beam attention window wrapped round the circle, 20 epochs, last weights), reads **70.91%** in its streaming form at one seed: 0.8 pp under DROW3's one-scan retrain and 5.1 pp under the whole detector, where on DROW its ten scans added 4.2 pp.
-The authors' 84.9% stands 14.0 pp above that retrain, and their DROW3 figure 11.2 pp above DROW3's: the same gap for both, which reads as their training data and checkpoint choice rather than as one detector's.
+DROW3's cutout retrained on these files under DR-SPAAM's JRDB recipe, and DR-SPAAM itself on its authors' own JRDB recipe (ten scans, its 17-beam attention window wrapped round the circle, 20 epochs, last weights), at one seed each:
+
+| JRDB test, person AP at 0.5 m | this project's vote grid | the authors' suppression | published |
+| --- | ---: | ---: | ---: |
+| DROW3, retrained here | 71.71% | **83.29%** | 82.9% |
+| DROW3, the authors' released weights | 70.80% | 80.63% | 82.9% |
+| DR-SPAAM, retrained here, streaming | 70.91% | **83.04%** | 84.9% |
+| DR-SPAAM, the authors' released weights, streaming | 71.00% | 80.87% | 84.9% |
+| TAKHeLiPeD, three seeds, `nms-mean` | 76.03% +- 1.01 | | |
+
+**The retrains reach the published figures once decoded as their authors decode.**
+`evaluate.py`'s vote grid, which every third-party cutout cell is read through, casts votes into a fixed grid sized for DROW's forward-facing scan, x in [-15, 15) and y in [-5, 15) m, and drops the rest.
+On JRDB's full circle 13.0% of the test's people stand outside it, nearly all more than 5 m behind the robot, so the grid can never detect them; on that count alone AP falls to about 0.87 of itself, most of the 11.6 pp DROW3 lost.
+Decoded by their authors' suppression, each beam's vote kept in order of confidence and every vote within 0.5 m of a kept one dropped, the same passes read 83.29% and 83.04%; the authors' own released weights read 80.63% and 80.87% that way.
+TAKHeLiPeD decodes the whole circle by `nms-mean`, that same suppression with each detection at its votes' mean, so the row set it against two third parties that could not see behind the robot: read as published, both lead it on JRDB by about 7 pp.
+On the other datasets' test splits nobody stands outside the grid; what its merging of close neighbours costs there is not measured for these two detectors.
 
 **How the recipe got there**, seed 0, before circular padding was retrained in:
 
@@ -719,7 +732,7 @@ Its weaknesses are the ones this project's whole-scan design started from: no cr
 One preprocessing deviation stands: the official cutout downsamples with box-filter averaging and upsamples linearly, where this project's cutout resamples linearly in both directions, which changes the input slightly at close range, where windows downsample.
 Scored here on DROW's test, the released weights read 66.48% against the authors' 71.7%.
 
-**Retrained**, at `T = 1`, one seed each: 63.20% on DROW by DR-SPAAM's DROW recipe; 71.75% on FROG by the FROG authors' protocol (their section 5.2.3), 2.2 pp under their 73.9% and the closest of the retrains to its published figure; 71.71% on JRDB by DR-SPAAM's JRDB recipe, 11.2 pp under Jia et al.'s 82.9%; and 79.25% on Sixth-Sense, trained the way TAKHeLiPeD's memory is.
+**Retrained**, at `T = 1`, one seed each: 63.20% on DROW by DR-SPAAM's DROW recipe; 71.75% on FROG by the FROG authors' protocol (their section 5.2.3), 2.2 pp under their 73.9% and the closest of the retrains to its published figure; 71.71% on JRDB by DR-SPAAM's JRDB recipe, through this project's vote grid, and 83.29% decoded by its authors' suppression, against Jia et al.'s 82.9% (section 6.4); and 79.25% on Sixth-Sense, trained the way TAKHeLiPeD's memory is.
 
 **DROW's annotations are sparse, and it costs coverage, not label noise.**
 About 5% of DROW's recorded scans are annotated (17,665 of 341,147 training scans, matching the paper's 24k of 464k), at a regular one-in-five cadence in bursts.
@@ -742,7 +755,7 @@ With the division and DR-SPAAM's own cutout, the released weights read **69.08%*
 **One training-only deviation**: this project's training pass detaches the template on every step but the last, where the official training code back-propagates through the whole chain.
 It does not affect inference with the released weights, and every DR-SPAAM retrain here carries it.
 
-**Retrained**, one seed each, by its own recipes: 67.40% on DROW (40 epochs, last weights, 1.7 pp under its released weights through the same pipeline; ten scans and the attention add 4.2 pp over DROW3's one-scan retrain); 70.91% on JRDB (ten scans, the wrapped 17-beam window, 20 epochs, last weights; 14.0 pp under Jia et al.'s 84.9%, section 6.4); and 79.69% on Sixth-Sense.
+**Retrained**, one seed each, by its own recipes: 67.40% on DROW (40 epochs, last weights, 1.7 pp under its released weights through the same pipeline; ten scans and the attention add 4.2 pp over DROW3's one-scan retrain); 70.91% on JRDB through the vote grid and 83.04% by its authors' suppression (ten scans, the wrapped 17-beam window, 20 epochs, last weights; Jia et al. 84.9%, section 6.4); and 79.69% on Sixth-Sense.
 On FROG its cell is the FROG authors' published 75.6% (`T = 5`), with the released network timed on FROG's scans.
 
 ### 7.3 Li2Former (Yang et al., *IEEE TIM* 2024)
@@ -1027,7 +1040,7 @@ Published speeds are their authors' hardware and are quoted, never ranked agains
   The matched comparison needs a static control trained on `balanced` too, which is what a retrainable LFE is for (section 11).
 - A residual mislocalisation in this project's LFE-PPN decoding, visible only at 0.3 m (-9.4 pp there against -0.6 at 0.5 m), remains open.
 - **Li2Former has no number here** (section 7.3): its released code carries no weights or recipe, its paper's recipe does not fit this host, and a port that misses its own DROW figure by 28 points would not be Li2Former's.
-- **On JRDB the published DR-SPAAM and DROW3 figures stand 9-7 pp above this detector**, trained on more recordings and chosen on test; this project's own retrains of both sit 14.0 and 11.2 pp under those figures, a gap it does not explain (section 6.4).
+- **On JRDB DR-SPAAM and DROW3 lead this detector by about 7 pp**, retrained here and decoded as their authors decode (83.04% and 83.29%), level with their published figures; read through this project's vote grid, which cannot see 13% of JRDB's people, they had sat 4-5 pp under it (section 6.4).
 
 ---
 

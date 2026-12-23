@@ -105,7 +105,8 @@ Trained on 14 of DR-SPAAM's 17 training recordings, with 3 held out as val; stag
 AP at 0.3 m: 54.7% stages 1-2, 54.3% with the memory, which **adds nothing on JRDB** (-0.37 pp at 0.5 m; val never beat the candidates). **That null was the stopping rule** (2026-11-21): seed 0 stopped on its epoch-1 weights, and seeds 1 and 2, trained past JRDB's val, read 64.86 and 69.88% whole (+8.12 / +11.78 pp over their candidates) -- one-seed numbers until phase 4.
 The protocol is not what keeps it low: ignoring the labels the laser cannot see, instead of charging the detections on them, gives 60.3%, and against every label within 25 m it is 28.1% (`interpreting-evaluation.md`).
 The in-house cutout reference, DROW3 `T=1` on DR-SPAAM's JRDB recipe and these frames, **reported 2026-11-26: 71.71%** at 0.5 m on the same 52,049 labels, against the current recipe's 77.32% whole detector and 71.11% stage 2 at seed 0 (`CHANGELOG.md`); the published DROW3 cell beside it is 11.2 pp above that retrain, as on DROW the published 71.7% is 8.5 pp above the retrain's 63.20%.
-DR-SPAAM retrained on the same files by its own JRDB recipe, **reported 2026-12-22: 70.91%** streaming, 14.0 pp under its published 84.9% (section "DR-SPAAM retrained on JRDB by its authors' recipe" below).
+**On JRDB that gap was this project's decoder** (2026-12-23): `evaluate.py`'s vote grid cannot see 13.0% of the test's people, and the same pass decoded by the authors' suppression reads **83.29%** (section "DR-SPAAM retrained on JRDB by its authors' recipe" below).
+DR-SPAAM retrained on the same files by its own JRDB recipe, **reported 2026-12-22: 70.91%** streaming through the vote grid, **83.04%** by its authors' suppression, against its published 84.9% (section "DR-SPAAM retrained on JRDB by its authors' recipe" below).
 **Since set against the published JRDB cells**: they are Jia et al.'s Table II, not README figures (checked 2026-12-20), and both cutout detectors have been retrained here on these files, the comparison that counted on DROW.
 CPU, matched and interleaved with the frozen FROG detector, 4 threads, three rounds: **20.2 ms per frame** median (p99 23.0) over 900 consecutive scans -- JRDB's longest test recording holds 901 -- against FROG's 15.8 ms (p99 18.5) over 2,000; the difference is decoding (4.2 against 1.4 ms) and stage 2's 1,091 beams (10.1 against 8.4 ms), inside JRDB's 66.7 ms period.
 
@@ -470,7 +471,7 @@ Scored on all 50,088 annotated test frames.
 | *published:* DROW3 `T=1`, the FROG paper's Table 4 | *73.9%* |
 | TAKHeLiPeD, three seeds | 87.56% +- 0.11 |
 
-- **2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one**: 3.4 pp under on DROW (63.20% against 66.6%) and 11.2 pp on JRDB (71.71% against 82.9%), where the published run also trained on more recordings.
+- **2.2 pp under the authors' figure, the closest of DROW3's three retrains here to its published one**: 3.4 pp under on DROW (63.20% against 66.6%) and 11.2 pp on JRDB (71.71% against 82.9%) through this project's vote grid, which on JRDB cannot see 13% of the people; decoded by the authors' suppression the JRDB retrain reads 83.29%, 0.4 pp above.
 - **TAKHeLiPeD stands 15.8 pp above it** like for like, against 13.7 pp above the published figure.
 - 66,500 minibatches: the loader yields 106,400 annotated training frames of 120,396, where the section on reading our FROG row counts the paper's 108,356 `split == 0` frames and ~67,700 minibatches; the 1,956-frame difference is not traced.
 - Validation loss was flat from the first epoch, 0.1613 to 0.1605 at the fifth, while training loss fell from 0.1529 to 0.1302; the 20,000-frame validation subset read 67.1%.
@@ -483,17 +484,23 @@ The JRDB cell's temporal reference: DR-SPAAM's own network and ten scans, traine
 The path DROW3's JRDB retrain took, with what that config changes: a 17-beam attention window wrapped round the circle (`--drspaam-window 17 --panoramic`), batch 4 for 20 epochs, the rate held to epoch 5, person class, last weights, one seed.
 Scored in its streaming form on all 6,915 annotated test frames, the 52,049 labels the laser sees.
 
-| person AP at 0.5 m, JRDB test | |
-| --- | ---: |
-| DR-SPAAM, retrained here, streaming | **70.91%** |
-| DROW3 `T=1`, retrained here on DR-SPAAM's JRDB recipe | 71.71% |
-| TAKHeLiPeD, three seeds | 76.03% +- 1.01 |
-| *published:* DR-SPAAM / DROW3, Jia et al. 2021, Table II | *84.9% / 82.9%* |
+| person AP at 0.5 m, JRDB test | `evaluate.py`'s vote grid | the authors' suppression |
+| --- | ---: | ---: |
+| DR-SPAAM, retrained here, streaming | **70.91%** | **83.04%** |
+| DR-SPAAM, the authors' released weights, streaming | 71.00% | 80.87% |
+| DROW3 `T=1`, retrained here on DR-SPAAM's JRDB recipe | 71.71% | 83.29% |
+| DROW3, the authors' released weights | 70.80% | 80.63% |
+| TAKHeLiPeD, three seeds, `nms-mean` | 76.03% +- 1.01 | |
+| *published:* DR-SPAAM / DROW3, Jia et al. 2021, Table II | *84.9% / 82.9%* | |
 
 - **Ten scans and the attention add nothing on JRDB here**: 0.8 pp under DROW3's one-scan retrain, where on DROW they added 4.2 pp (the next section).
   One seed each, so a gap this size is inside what a second seed could move.
-- **The gap to the published figure is about the same for both detectors**, 14.0 pp for DR-SPAAM and 11.2 for DROW3, which reads as the published runs' training (17 recordings to our 14, the checkpoint chosen on test) rather than as either detector's.
-- **TAKHeLiPeD stands 5.1 pp above it.**
+- **The gap to the published figure was this project's decoder, not the training** (2026-12-23, `results/*jrdb*_grid.json`).
+  The authors' released weights read like the retrains through the same command, so the training was not it; decoded by the authors' suppression on the same passes, the retrains reach their figures (DROW3 0.4 pp above, DR-SPAAM 1.9 under).
+  `votes_to_detections` keeps only x in [-15, 15) and y in [-5, 15) m, sized for DROW's scan, and 6,769 of JRDB's 52,049 test people (13.0%) stand outside that, 6,657 of them more than 5 m behind the robot; by AP times 0.87 that is about 10.8 of DROW3's 11.6 pp, merging the rest.
+  No other test split has anyone outside the grid (Sixth-Sense's circle reaches 5.07 m, FROG 10.0 m with no one behind, DROW 14.41 m).
+  The released weights sit 2.2-2.7 pp under the retrains by the authors' decoder; not traced.
+- **TAKHeLiPeD stands 5.1 pp above it through the vote grid, and 7.0 pp under it by the authors' decoder**; TAKHeLiPeD itself decodes by `nms-mean` on every dataset, so only the third parties were read through the grid.
 - Validation loss sat at 0.42-0.49 from epoch 2, with two one-epoch spikes in the classification term: epoch 13 (0.62) and epoch 20 (0.51), the last, whose weights are kept as the recipe keeps them (decided 2026-12-22).
   Training loss was flat at 0.175 from epoch 13; the 3,401 validation frames read 68.3%.
 - 24 h 21 min of training on the RX 9060 XT, ~1.09 minibatches a second over 4,390 an epoch; the streaming test score took 70 min on the CPU.
@@ -562,8 +569,8 @@ Scored as every JRDB cell is, DR-SPAAM's way, against the labels the laser sees 
 | --- | ---: | ---: | ---: |
 | LFE-Peaks | **43.70%** | 29.5% / 79.6% | 14.3 |
 | LFE-PPN | **5.45%** | 9.4% / 27.7% | 20.1 |
-| DROW3 `T=1`, trained here on DR-SPAAM's JRDB recipe | 71.71% | | |
-| DR-SPAAM, trained here on its own JRDB recipe, streaming (2026-12-22) | 70.91% | | |
+| DROW3 `T=1`, trained here on DR-SPAAM's JRDB recipe | 71.71%, 83.29% by its authors' decoder | | |
+| DR-SPAAM, trained here on its own JRDB recipe, streaming (2026-12-22) | 70.91%, 83.04% by its authors' decoder | | |
 | TAKHeLiPeD, three seeds | 76.03% +- 1.01 | | |
 
 - **The two heads swap places from DROW**, where PPN led (22.70 against 17.91%).
