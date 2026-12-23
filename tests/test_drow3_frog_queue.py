@@ -1,4 +1,4 @@
-"""DROW3 retrained on FROG the way the FROG authors trained it (owner, 2026-12-16: "Ideally, we should replicate the FROG
+"""DROW3 retrained on FROG the way the FROG authors trained it (decided 2026-12-16): "Ideally, we should replicate the FROG
 authors experiment"): DR-SPAAM's DROW recipe, which DROW3 at `T=1` was validated on here, with FROG for its data and
 the FROG paper's 5 epochs at batch 8 (section 5.2.3), the learning rate decaying from 1e-3 to 1e-6 over them; the last
 weights scored on FROG's test, every job under the memory guard and no time cap."""
@@ -23,7 +23,7 @@ def _value(cli, flag):
 
 
 def test_the_queue_runs_behind_the_full_suite_and_a_memory_guard_with_no_time_cap():
-    """No hard stop and no time limit (owner, 2026-12-21: "Please don't put up any automatic stop caps"); the guard only
+    """No hard stop and no time limit (decided 2026-12-21); the guard only
     stops a job that would run the host out of memory or disk."""
     validate(q.JOBS)
     assert q.GATE == GATE

@@ -5,7 +5,7 @@ from the run's historical mean loss -- an exponential moving average of each bat
 deviation as the width: `w = alpha * exp(ln(delta) * (l - L*)^2 / sigma^2)`, alpha 1.5 and delta 0.33 as their
 Table V reads. Samples near the history weigh most, trivial and hopeless ones least. The paper publishes no rate for
 the moving average, so this project's 0.9 is a stated departure; and the released code's fixed-centre form is a
-different mechanism, not read here (owner, 2026-11-26). The weight reweights each beam's gradient and carries none of
+different mechanism, not read here (decided 2026-11-26). The weight reweights each beam's gradient and carries none of
 its own. What these tests pin: the weight's shape, the moving average, the loss it makes, the off switch bit for bit,
 and the state a resumed run restores.
 """

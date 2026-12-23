@@ -1,4 +1,4 @@
-"""Two choices made on val, then read end to end (owner, 2026-11-29: "go ahead and run them").
+"""Two choices made on val, then read end to end (decided 2026-11-29).
 
 - **Stage 2's decoder per dataset** (`DecodeSettings.decoder`): on Sixth-Sense's full circle DROW's vote grid read 66.82%
   at stage 2 against `nms-mean`'s 60.91%, on test; `nms-mean` was chosen on FROG alone. The vote grid travels with a

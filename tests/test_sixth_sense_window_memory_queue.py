@@ -1,4 +1,4 @@
-"""Sixth-Sense's memory trained on the full circle, its loss inside the camera's window, screened at one seed (owner,
+"""Sixth-Sense's memory trained on the full circle, its loss inside the camera's window, screened at one seed (decided
 2026-12-04).
 
 The memory is phase 4's in everything but what it reads: the `sixth-sense-window` dataset, the full circle with the

@@ -1,8 +1,8 @@
-"""Sixth-Sense's `geometry-balanced` partition (owner, 2026-12-04: "try making this split geometry-balanced as well").
+"""Sixth-Sense's `geometry-balanced` partition (decided 2026-12-04).
 
 Measured on the files, Sixth-Sense is 7.8% enclosed overall -- a scan whose median return within 10 m is under official
 train's 10th percentile, DROW's rule -- but its official test, the OptiTrack `lab` recording, is 0%, so no split that
-keeps that test can be geometry-balanced; the owner let test change and asked for the tightest feasible sizes. What these
+keeps that test can be geometry-balanced; test was allowed to change, at the tightest feasible sizes. What these
 pin: sessions stay whole, every split's enclosed share sits within 2 pp of the overall share, the size tolerance is
 the first that admits a partition, test falls back to the tracker's labels wherever it is not all OptiTrack-equipped
 `lab` recordings, and the queue is one seed scored on the tracker crop.

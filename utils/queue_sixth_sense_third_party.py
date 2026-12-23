@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW3 (`T=1`), DR-SPAAM and LFE on Sixth-Sense, one seed each (owner, 2026-12-16): the row's third-party cells, which
+"""DROW3 (`T=1`), DR-SPAAM and LFE on Sixth-Sense, one seed each (decided 2026-12-16): the row's third-party cells, which
 until now only its authors' own model filled.
 
 Each network trains on the recipe DR-SPAAM's repository gives it for DROW, the only one either publishes, flag for flag
@@ -10,7 +10,7 @@ row's other cells are read. DR-SPAAM is read both windowed and streaming, as on 
 padded, not wrapped round it, as their code reads JRDB's full circle.
 
 LFE's two heads are trained by their own scripts as on DROW and JRDB (`queue_lfe_drow.lfe_jobs`), on the crop widened to
-66 rays -- their network's pools take a multiple of 6, and the camera's 65 deg round up to it (owner, 2026-12-18) -- and
+66 rays -- their network's pools take a multiple of 6, and the camera's 65 deg round up to it (decided 2026-12-18) -- and
 their test scripts read the same full circle, which their network takes at any width (`lfe_on_drow.py`). Their PPN
 trainer keeps the scans holding three people or more: 2,149 of the 66-ray crop's 42,701 training rows, and 37 of
 val's 6,180 (their `DataLoader` on the written files, 2026-12-18).

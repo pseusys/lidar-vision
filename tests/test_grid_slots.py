@@ -1,4 +1,4 @@
-"""grid slots -- a slot whose position snaps to a room cell and never tracks the object (the owner's design).
+"""grid slots -- a slot whose position snaps to a room cell and never tracks the object.
 
 **The question, and why this is the sharp form of it.** The global-state ablation showed that *addressability* is load-bearing: one
 global state reaches 82.44% against the slots' 85.88-86.08%. It did **not** show that *object-centric* addressability

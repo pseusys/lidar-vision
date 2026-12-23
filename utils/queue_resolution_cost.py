@@ -26,7 +26,7 @@ If none moved, three recorded numbers are confirmed for two minutes of work each
 the 0.5 deg one moved, the -0.88 pp above is loose by whatever the better window is worth, and re-averaging plus
 a 5.9 h stage 3 becomes a decision rather than a guess.
 
-**Then the one long arm, chosen by the owner on 2026-11-06: `--chunk-s 35` alone, not 35 and 65.** DROW annotates
+**Then the one long arm, chosen on 2026-11-06: `--chunk-s 35` alone, not 35 and 65.** DROW annotates
 in bursts of 20 at every 5th scan, 7.5 s long, with 24 s of nothing between them -- a burst period of 400 scans,
 31.5 s. The adopted 10 s is 0.32 of a period, so every rollout sits inside **one** burst and sees about 6
 annotated frames where FROG's 10 s sees 400. **35 s is the first length that spans a second burst** (1.11

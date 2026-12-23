@@ -1,9 +1,9 @@
-"""Sixth-Sense's test read in train's and val's own setup (owner, 2026-12-03: "how does memory behave if we crop test
+"""Sixth-Sense's test read in train's and val's own setup (decided 2026-12-03): "how does memory behave if we crop test
 set just like we crop train and val set? This will decide if it's a transferring issue or something else").
 
 Train and val are the camera's crop on the head camera's tracker labels; the test's crop is cut the same way but scored
 against OptiTrack, which marks three people, and only 66% of the tracker's people are OptiTrack's. The matched test is
-the crop on the tracker's labels (the owner's pick). What these pin:
+the crop on the tracker's labels (the one chosen). What these pin:
 
 - the tracker crop is Sixth-Sense's crop in everything but its loader, which reads the tracker's labels on every split;
 - the queue scores every seed's calibrated memory and its stage 2 on it, and waits on nothing it does not train.

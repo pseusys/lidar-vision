@@ -87,7 +87,7 @@ JOBS = [
     stage3("dim64", "--dim", "64"),
     # `heads` second and last. Same parameter count at any head split, so nothing is expected -- but it could still be
     # adopted on a win, and anything adoptable has to precede the freeze or be formally dropped. Running it once is
-    # cheaper than arguing about it, and it is the owner's standing rule (2026-10-23): every idea at least once.
+    # cheaper than arguing about it, and it is the standing rule (2026-10-23): every idea at least once.
     stage3("heads8", "--heads", "8"),
 ]
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's whole proposed configuration, once, before phase 3 (owner, 2026-11-25), seed 0.
+"""DROW's whole proposed configuration, once, before phase 3 (decided 2026-11-25), seed 0.
 
 The combined stage 2 (the transplant, beam roll and the densified bursts) under the featureless out-of-fold memory read
 75.09%; since then 64 slots were found to cost no accuracy on any dataset, and DROW's stage 3s were seen stopping on

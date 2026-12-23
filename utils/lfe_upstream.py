@@ -18,7 +18,7 @@ and the configured script imports that copy; their own files stay as released. I
 project makes, beside `--window`.
 
 `--window FIRST COUNT` trains on a scan of which only rays `FIRST` to `FIRST + COUNT` are labelled -- Sixth-Sense's camera
-window on its whole circle (owner, 2026-12-19). It puts `lfe_window.py` beside their modules and, after the configured
+window on its whole circle (decided 2026-12-19). It puts `lfe_window.py` beside their modules and, after the configured
 script's own imports, rebinds the names it trains with to that file's forms, whose loss keeps to the window.
 
 Nothing here imports TensorFlow or this project, so it runs from any interpreter. The repository is cloned by hand into
@@ -46,7 +46,7 @@ PYTHON = REPO / ".venv-lfe" / "Scripts" / "python.exe"
 JRDB_SCAN = (1092, 0.2, 25.0, 1092 * 360.0 / 1090, 0.4)
 SIXTH_SENSE_DATA = UPSTREAM / "sixth-sense"
 #: Sixth-Sense as their `DataLoader` is given it: trained on the camera's crop widened to 66 rays of 1 deg -- the
-#: camera's 65 deg rounded up to the multiple of 6 their network's pools take (owner, 2026-12-18) -- and tested on the
+#: camera's 65 deg rounded up to the multiple of 6 their network's pools take (decided 2026-12-18) -- and tested on the
 #: fused scan's full 360. Both at the fused scan's 10 m and this project's 0.4 m Sixth-Sense label radius, so the model
 #: trained on one reads the other with the same anchors a sector.
 SIXTH_SENSE_CROP_SCAN = (66, 0.2, 10.0, 66.0, 0.4)

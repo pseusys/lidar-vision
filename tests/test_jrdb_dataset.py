@@ -1,7 +1,7 @@
 """`JRDB_Dataset`: JRDB's merged 2D laser as `utils/extract_jrdb.py` writes it, read the way DR-SPAAM reads it.
 
 Three things are DR-SPAAM's and pinned here because the published numbers depend on them: the beam grid
-(`linspace(-pi, pi, 1091)`), the split (its 10 test recordings, and 3 of its 17 training ones as val -- the owner's
+(`linspace(-pi, pi, 1091)`), the split (its 10 test recordings, and 3 of its 17 training ones as val -- the
 2026-11-14 call), and the ground truth (a label counts only with more than five returns within 0.4 m).
 """
 

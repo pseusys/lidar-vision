@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Phase 4: the frozen architecture at its final seeds, then every reading the owner asked for (designed 2026-11-25).
+"""Phase 4: the frozen architecture at its final seeds, then every reading asked for (designed 2026-11-25).
 
-**Seeds**: FROG 3, DROW 5, JRDB 3 (owner, 2026-11-26), Sixth-Sense 3 (owner, 2026-11-27). Seed 0 of FROG, DROW and
+**Seeds**: FROG 3, DROW 5, JRDB 3 (decided 2026-11-26), Sixth-Sense 3 (decided 2026-11-27). Seed 0 of FROG, DROW and
 Sixth-Sense is the run already on file, so this trains FROG seeds 1-2, DROW 1-4 and Sixth-Sense 1-2, each its dataset's
-seed-0 run in everything but the seed. JRDB's recipe gained circular padding (owner, 2026-11-26), so all three of its
+seed-0 run in everything but the seed. JRDB's recipe gained circular padding (decided 2026-11-26), so all three of its
 seeds are trained, seed 0's stage 2 being the circular screen's own run:
 
 - **FROG**: the frozen stage 2 (its three seeds exist), two fold networks by recording, the featureless out-of-fold
   memory at 64 slots.
 - **DROW**: the combined stage 2 (transplant, beam roll, densified bursts), two fold networks by day, val choosing each
   one's weights, the featureless out-of-fold memory at 64 slots, **without** the 45-epoch floor, which changed nothing on
-  DROW (owner, 2026-11-25). With `DROW_INCLUSIVE` every seed is stamped with seed 0's per-class radii and trained inclusive.
+  DROW (decided 2026-11-25). With `DROW_INCLUSIVE` every seed is stamped with seed 0's per-class radii and trained inclusive.
 - **JRDB**: the per-beam stage 2 with the synthetic room and circular padding, two fold networks by index, the featureless
   out-of-fold memory at 64 slots with the 45-epoch floor. With `JRDB_DECODE` every seed is stamped with seed 0's merge radius.
 - **Sixth-Sense**: JRDB's recipe on the camera's 64-ray crop, at the fused scan's 10 m, without the wrap, which an open
@@ -19,7 +19,7 @@ seeds are trained, seed 0's stage 2 being the circular screen's own run:
   scored inside the camera's window as well (`sixth_sense_window.py`), the view their released model is read in.
 
 **Second partitions, one seed each**: FROG `balanced` and DROW `geometry-balanced` under the same recipes, densified
-bursts included (`geometry-balanced-densified`), and with the same readings as `official` (owner, 2026-11-25).
+bursts included (`geometry-balanced-densified`), and with the same readings as `official` (decided 2026-11-25).
 
 **Readings, on every final memory, both partitions alike**: the score calibration fitted on val (`calibrate_rescore.py
 --write`), FROG's phantoms per person-free frame (`empty_scene.py`; `official` on `transferred`'s person-free frames,
@@ -55,7 +55,7 @@ DROW_INCLUSIVE = False
 DROW_DECODE = ("0.5", "1.0", "1.2")         # DROW's per-class radii, chosen on seed 0's val; the inclusive memory reads them
 
 SEEDS: Dict[str, Tuple[int, ...]] = {"frog": (1, 2), "drow": (1, 2, 3, 4), "jrdb": (0, 1, 2), "sixth-sense": (1, 2)}
-#: Full-circle scans read as a circle: adopted for JRDB, the one full circle trained on (owner, 2026-11-26).
+#: Full-circle scans read as a circle: adopted for JRDB, the one full circle trained on (decided 2026-11-26).
 JRDB_CIRCULAR = ("--circular",)
 JRDB_NAME = "jrdb_field_k5_enclose_circular"
 ROUNDS = 3
@@ -155,7 +155,7 @@ def jrdb(seed: int, name: str = JRDB_NAME, flags: Tuple[str, ...] = JRDB) -> Tup
     return jobs, memory
 
 
-# ---- Sixth-Sense: JRDB's recipe on the camera's crop, read on the crop and round the wrapped circle (owner, 2026-11-27)
+# ---- Sixth-Sense: JRDB's recipe on the camera's crop, read on the crop and round the wrapped circle (decided 2026-11-27)
 SIXTH_SENSE_NAME = "sixth_sense_field_k5_enclose"
 SIXTH_SENSE = ("--dataset", "sixth-sense")
 SIXTH_SENSE_CIRCLE = ("--dataset", "sixth-sense-circle")
@@ -268,7 +268,7 @@ TRAINING += [*_balanced_frog_jobs, _balanced_frog, *_gb_jobs, _gb]
 FINALS = finals(MEMORIES)
 SECOND = [(_balanced_frog.name, CHECKPOINTS / "balanced_stage2_s0" / AVERAGED, ("--frog-mode", "balanced")),
           (_gb.name, CHECKPOINTS / f"{DROW_NAME}_gb_s0" / VAL_CHOSEN, ("--dataset", "drow", *GB))]
-#: Every memory the readings cover, both partitions alike (owner, 2026-11-25).
+#: Every memory the readings cover, both partitions alike (decided 2026-11-25).
 READ = [*FINALS, *SECOND]
 #: Where each FROG memory's phantoms are counted: `official`'s on `transferred`'s person-free frames, as the frozen
 #: release was; `balanced`'s on its own test's.
@@ -284,7 +284,7 @@ def needs_of(name: str) -> tuple:
 
 
 #: The identity gallery, adopted 2026-11-27, on every JRDB memory: IDF1, ID switches and time on target for the memory
-#: and for SORT, each with the gallery its own val chose (`identity_replay.py`), so IDF1 has a seed spread (owner, 2026-11-27).
+#: and for SORT, each with the gallery its own val chose (`identity_replay.py`), so IDF1 has a seed spread (decided 2026-11-27).
 IDENTITY = [Job(name=f"{name}_identity", outputs=(RESULTS / f"phase4_identity_{name}.json",), needs=(f"{name}_calibrated",),
                 cli=("identity_replay.py", *JRDB, "--stage2", str(stage2), "--memory", str(memory_of(name)),
                      "--out", str(RESULTS / f"phase4_identity_{name}.json")))
@@ -339,7 +339,7 @@ LATENCY = [job for device in ("cpu", "auto") for r in range(1, ROUNDS + 1)
            for job in [*(latency(name, stage2, flags, device, r) for name, stage2, flags in TIMED),
                        *((released_latency(r),) if device == "cpu" else ())]]
 
-#: DROW's per-class and "any object" readings of every stage 2, DROW3's way (owner, 2026-11-26), at the radii seed 0's
+#: DROW's per-class and "any object" readings of every stage 2, DROW3's way (decided 2026-11-26), at the radii seed 0's
 #: val chose. Stage 2 alone: the frozen memory is person-only, so these are the numbers a per-class table can hold.
 DROW_STAGE2S = [(f"{DROW_NAME}_s{s}", "official") for s in (0, *SEEDS["drow"])] + [(f"{DROW_NAME}_gb_s0", "geometry-balanced")]
 CLASSES = [Job(name=f"{run}_classes", outputs=(RESULTS / f"phase4_classes_{run}.json",), needs=needs_of(f"{run}_val_chosen"),

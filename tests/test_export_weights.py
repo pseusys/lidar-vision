@@ -1,6 +1,6 @@
 """`utils/export_weights.py`: a trained pair as `safetensors` and a JSON config, loaded back with no pickle and no dataset.
 
-The release format the owner approved (2026-11-25). What must hold: the loaded networks are the trained ones tensor for
+The release format approved 2026-11-25. What must hold: the loaded networks are the trained ones tensor for
 tensor; everything a `.pth` checkpoint's `args` carry -- the shape keys, the stamped decode, the memory's calibration,
 whether it reads features -- survives in the config; and the files the config names are the files written, by hash.
 """
@@ -164,7 +164,7 @@ def test_each_memory_ships_with_the_stage_2_it_was_scored_on():
 
 
 def test_drows_official_seeds_are_the_range_paste_pairs_their_scores_read():
-    """The range paste is DROW's drop-in (owner, 2026-12-10), so DROW's group ships its five pasted seeds in place of
+    """The range paste is DROW's drop-in (decided 2026-12-10), so DROW's group ships its five pasted seeds in place of
     phase 4's, each memory with the stage 2 its score was read on."""
     import queue_drow_paste_whole as whole
     import queue_paste_drow_jrdb as seed0

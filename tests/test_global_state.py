@@ -11,7 +11,7 @@ The arm is a fair like-for-like because the frozen memory only **rescores** cand
 away -- so neither arm places a detection and both differ only in whether the memory is addressable. `manage_slots` is the
 slot mechanism, so this arm does not run it at all: there is no association, no spawn, no eviction and no per-slot decay.
 
-**Attention pooling, not a masked mean** (the owner's call, 2026-10-22): run the strongest variant first to estimate the
+**Attention pooling, not a masked mean** (the decided 2026-10-22): run the strongest variant first to estimate the
 ceiling of a swap, because if the strongest global state cannot reach the frozen model's 86% then the weaker variants are
 moot and the slots have earned their place.
 """

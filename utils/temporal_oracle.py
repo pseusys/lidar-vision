@@ -3,7 +3,7 @@
 What could a *perfect* temporal model buy over a static detector? An oracle
 bound on both error types, computed from trajectories.
 
-The framing (owner's, 2026-09-10) is an upper-bound analysis in the shape of
+The framing (decided 2026-09-10) is an upper-bound analysis in the shape of
 standard MOT evaluation:
 
 **Recall.** Every annotated person is a trajectory. A perfect temporal model

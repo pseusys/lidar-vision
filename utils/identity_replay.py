@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Identity over time: does the memory keep one person in one slot? (the owner's question, 2026-11-26)
+"""Identity over time: does the memory keep one person in one slot? (the question of 2026-11-26)
 
 Detection AP never asks it -- a found person counts whatever slot holds them -- and following a person needs nothing
 else. This replays a trained detector over a test split whose labels carry identities and scores who is who:

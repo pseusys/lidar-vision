@@ -57,7 +57,7 @@ what caught (`memory/gotchas.md`):
     GroupNorm, on DROW by range and train against test, and FROG's cost against a control trained the same way.
 16. **The receptive field** (`field`, item 107 (g)): the per-beam norm at 180, 104 and 58 beams of field against its
     256, read the same way.
-17. **DROW test part by part** (`parts`, the owner's method): people per scan, scan geometry, look-alikes, range, every
+17. **DROW test part by part** (`parts`, the part-by-part method): people per scan, scan geometry, look-alikes, range, every
     run's AP per part as a share of the cutout's.
 18. **FROG's cost of a smaller field** (`frog-field`, item 107 (i)): FROG's own test pass for both norms and the per-beam
     norm at kernel 5 and kernel 3.
@@ -545,7 +545,7 @@ def norm_reading(device) -> Dict[str, object]:
 
 
 def parts_reading(device, mode: str = "official", runs: Mapping[str, Sequence[Path]] = None, cutout: Path = None) -> Dict[str, object]:
-    """Reading 17 (item 107, the owner's method): DROW test split along every property measured so far -- people per scan,
+    """Reading 17 (the part-by-part method): DROW test split along every property measured so far -- people per scan,
     scan geometry, look-alikes near people, the person's range -- each of our runs and the cutout scored per part, and
     every run's AP over the cutout's per part, so what still fails after the per-beam norm and the field is read off.
     `mode`, `runs` and `cutout` (the cutout trained on that partition) let rows 109 and 110 read the same way."""

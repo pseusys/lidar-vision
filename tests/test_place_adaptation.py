@@ -1,6 +1,6 @@
 """Online adaptation to an unseen place from the detector's own labels (`utils/place_adaptation.py`).
 
-Designed with the owner on 2026-11-26. A test recording is played in time order through the whole detector (stage 2
+Designed 2026-11-26. A test recording is played in time order through the whole detector (stage 2
 live, the memory behind it), starting from the frozen weights every time. Each frame teaches the adapting part one
 small step:
 - static structure as background: a return that has held one place in the room for ten seconds while the robot
@@ -104,7 +104,7 @@ class TestTheLabels:
 
 
 class TestTheCheckArms:
-    """Two label arms that read the annotation, to check the machinery rather than to adapt (owner, 2026-11-27: "have we
+    """Two label arms that read the annotation, to check the machinery rather than to adapt (decided 2026-11-27): "have we
     implemented it correctly?"). The oracle is the annotation itself -- annotated people are people, every other beam is
     background -- so adapting on it must not hurt, or the loop is wrong. The cleaned static arm is the self-labels with
     every beam an annotated person covers taken out of the background, which separates the labels' noise from their

@@ -2,15 +2,15 @@
 """DROW's person radius, 0.35 m against the adopted 0.6 m, at five seeds each: the measurement row 100 waits on.
 
 Two seeds each put 0.35 m at +2.38 pp (30.24% against 27.86%), but the two seeds disagree by 7 pp between themselves
-(-1.19 and +5.95 against their headline seeds), so the difference is inside its own noise and the owner asked for a
-measurement before DROW's default moves (2026-11-09). Seeds 2-4 of both arms, interleaved so every finished pair is
+(-1.19 and +5.95 against their headline seeds), so the difference is inside its own noise and a
+measurement was asked for before DROW's default moves (2026-11-09). Seeds 2-4 of both arms, interleaved so every finished pair is
 paired, on the headline's exact recipe; with the existing seeds 0-1 each radius then has five.
 
 **Read, as written in `TODO.md` before the run:** 0.35 m becomes DROW's default if its five-seed mean clears 0.6 m's
-by more than twice the standard error of the difference; otherwise the tie stands and the owner decides with the
+by more than twice the standard error of the difference; otherwise the tie stands and is decided by hand with the
 numbers in hand. Seeds 0-1 are `drow_stage2_s0` / `drow_headline_s1` and `drow_person_radius_s0` / `_s1`.
 
-**Then the new default itself** (owner, 2026-11-09: the tie went to 0.35 m, with DROW's own radius for each class).
+**Then the new default itself** (decided 2026-11-09: the tie went to 0.35 m, with DROW's own radius for each class).
 `drow_default_radii`, five seeds of DROW's 0.35 / 0.6 / 0.4 m, read against `drow_person_radius` seed for seed. On the
 binary head the other classes' radii turned out to be unread -- they draw an ignore region only under
 --ignore-other-classes, which is off -- so the pair is one objective trained twice, and measured this machine's

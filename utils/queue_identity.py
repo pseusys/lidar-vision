@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Identity over time at seed 0, before phase 4 (owner, 2026-11-26): does the memory keep one person in one slot?
+"""Identity over time at seed 0, before phase 4 (decided 2026-11-26): does the memory keep one person in one slot?
 
 `identity_replay.py` on JRDB's frozen whole detector (77.32% at seed 0), whose labels carry identities: IDF1, ID
 switches and time on target for the memory and for SORT on its stage 2. It loads the split's candidates and scans,
 so it runs alone on the host, between two training chains.
 
-Then the appearance embedding the owner asked to try at seed 0 (2026-11-27): `appearance_embedding.py` trains a head
+Then the appearance embedding, tried at seed 0 on request (2026-11-27): `appearance_embedding.py` trains a head
 on JRDB's training identities through the same stage 2 and reads its verification AUC on val and test; then the replay
 again with the whole detector's gallery choosing its heir by look as well as place, chosen on val and read on test
 beside the place-only gallery. The replay runs whatever the AUC says, since its few minutes give the answer in the

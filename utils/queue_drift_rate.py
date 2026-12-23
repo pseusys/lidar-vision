@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every odometry-drift reading re-made under the rate-true perturbation, one seed (owner, 2026-11-28).
+"""Every odometry-drift reading re-made under the rate-true perturbation, one seed (decided 2026-11-28).
 
 `perturb_poses` used to scale a fast wander by the elapsed time, so its frame-to-frame rate grew with the clock and a
 sweep's severity followed the recordings' length; it now drifts at exactly the labelled rate at every elapsed time
@@ -8,7 +8,7 @@ kept as the record of the defect:
 
 1. the jittered-odometry screen's sweep -- DROW's and JRDB's adopted memories and their drift-trained twins at 0, 0.005,
    0.02, 0.05 and 0.1 m/s with 0.5 deg/s of heading (`queue_drift.py`'s); the twins were trained under the old model,
-   which their results name, and are read rather than retrained, drift training being off (owner, 2026-11-28);
+   which their results name, and are read rather than retrained, drift training being off (decided 2026-11-28);
 2. FROG's adopted memory on the same sweep, the room frame's price on the dataset its claim was first made on;
 3. October's room-frame memory and its jittered-odometry twin (`slot_experiments.py odometry`), whose curves put the
    room frame's crossover against the sensor frame's flat 82.57%, quoted in `docs/RESEARCH.md` -- if their checkpoints

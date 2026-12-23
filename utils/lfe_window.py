@@ -1,5 +1,5 @@
 """LFE's training with its loss inside a window of rays alone: Sixth-Sense's camera window, the only rays labelled, on
-the whole 360-ray circle as input -- the way TAKHeLiPeD's memory and Sixth-Sense's own network train (owner, 2026-12-19).
+the whole 360-ray circle as input -- the way TAKHeLiPeD's memory and Sixth-Sense's own network train (decided 2026-12-19).
 
 `lfe_upstream.py --window FIRST COUNT` copies this file into their `utils/` beside their own modules and rebinds, after
 their script's own imports, the five names their two training scripts use to the forms `windowed` returns:

@@ -3,15 +3,15 @@
 
 Our stage 2 ranks people inside a DROW test scan nearly as well as on familiar data, but its score level moves between
 scans of recordings unlike the training ones (`CHANGELOG.md`, 2026-11-09). Two architectural answers, each behind a
-flag that leaves the network bit-identical when off (`TODO.md` row 104, confirmed by the owner the same day):
+flag that leaves the network bit-identical when off (confirmed the same day):
 
 - **`drow_scan_norm`**, `--input-features scan-norm`: the range channel read as a ratio to the scan's median return
-  range, the other nine metric -- the owner's beam normalisation, in its cheapest form;
+  range, the other nine metric -- the proposed beam normalisation, in its cheapest form;
 - **`drow_local_level`**, `--local-level`: a cutout-like branch over a 1 m metric window sets each beam's logit, and the
   U-Net's is added with its mean over the scan removed, so whole-scan context cannot move a scan's level.
 
 The headline at the same seeds is `drow_default_radii_s0` / `_s1`, already trained; reading 11 scores all three the same
-way. No bar: the owner reads the results, and nothing is adopted automatically.
+way. No bar: the results are read by hand, and nothing is adopted automatically.
 
     python queue_drow_locality_arms.py --list
     python queue_drow_locality_arms.py

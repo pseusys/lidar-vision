@@ -221,7 +221,7 @@ _ANGLES: Dict[Tuple[str, int, str], torch.Tensor] = {}
 class DatasetSpec:
     """One recording source, and every parameter that is a property of the data rather than of the model.
 
-    This is the per-dataset table the owner asked for: printed at the head of a run and stored in the checkpoint,
+    This is the per-dataset table asked for: printed at the head of a run and stored in the checkpoint,
     so a result states which sensor, rate and range limit produced it instead of leaving that to whoever
     remembers the command. The values are the measured ones in `memory/dataset-properties.md`, not nominal ones.
 
@@ -325,7 +325,7 @@ def _frog_loader(split: str, missing_return_m: Optional[float], mode: str):
 #: DROW's partition built in the loader rather than read from disk: `official` with the training bursts densified.
 DENSIFIED = "official-densified"
 #: Each densified partition and the partition whose files it is: the training split's bursts densified, val and test
-#: the source's own. `geometry-balanced` carries the same recipe as `official` (owner, 2026-11-25).
+#: the source's own. `geometry-balanced` carries the same recipe as `official` (decided 2026-11-25).
 DENSIFIED_FROM = {DENSIFIED: "official", "geometry-balanced-densified": "geometry-balanced", "balanced-densified": "balanced"}
 
 
@@ -346,7 +346,7 @@ def _drow_loader(split: str, missing_return_m: Optional[float], mode: str):
     `official-densified` is `official` with the training split's bursts densified by interpolating its own labels onto
     the unannotated scans between them (`utils/densify_bursts.py`); val and test are left as they are.
     `geometry-balanced-densified` is the same for `geometry-balanced`, and `balanced-densified` for `balanced`, the
-    partition balanced in its classes as well as its geometry (owner, 2026-12-04).
+    partition balanced in its classes as well as its geometry (decided 2026-12-04).
     """
     ds = DROW_Dataset(split=split, verbose=False, mode=source_partition(mode))
     if mode in DENSIFIED_FROM and split == "train":
@@ -371,7 +371,7 @@ def _jrdb_loader(split: str, missing_return_m: Optional[float], mode: str):
 
 
 def _sixth_sense_loader(split: str, missing_return_m: Optional[float], mode: str):
-    """Sixth-Sense's camera crop, every split (owner, 2026-11-26): the 64 rays around the head camera's view, where its
+    """Sixth-Sense's camera crop, every split (decided 2026-11-26): the 64 rays around the head camera's view, where its
     labels are, in the camera's frame. `missing_return_m` is not consulted: an empty ray reads the fused scan's 10 m,
     which is the model's range, so `sanitize_ranges` reads it as nothing within range."""
     return SixthSense_Dataset(split=split, partition=mode, view="crop", verbose=False)
@@ -379,7 +379,7 @@ def _sixth_sense_loader(split: str, missing_return_m: Optional[float], mode: str
 
 def _sixth_sense_tracker_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The camera crop on the head camera's tracker labels on every split, test included: train's and val's own setup,
-    where the test is otherwise scored against OptiTrack (owner, 2026-12-03)."""
+    where the test is otherwise scored against OptiTrack (decided 2026-12-03)."""
     return SixthSense_Dataset(split=split, partition=mode, view="crop", verbose=False, labels="sensor")
 
 
@@ -391,7 +391,7 @@ def _sixth_sense_circle_loader(split: str, missing_return_m: Optional[float], mo
 def _sixth_sense_window_loader(split: str, missing_return_m: Optional[float], mode: str):
     """The full circle as input on every split, the crop's labels -- the head camera's tracker on train and val, OptiTrack
     on the test recording -- in the sensor's frame, and each frame's camera window, which stage 3 is trained and scored
-    inside (owner, 2026-12-04). Stage 2 stays the crop-trained one, wrapped round the circle (`stamp_circular.py`)."""
+    inside (decided 2026-12-04). Stage 2 stays the crop-trained one, wrapped round the circle (`stamp_circular.py`)."""
     return SixthSense_Dataset(split=split, partition=mode, view="window", verbose=False)
 
 
@@ -421,14 +421,14 @@ FROG = DatasetSpec(name="frog", source_beams=720, fov_deg=180.0, source_spacing_
                    max_range_m=MAX_RANGE_M, rated_range_m=61.0, annotated_share=1.0, people_per_annotated_frame=3.06,
                    classes=("pedestrian",), other_detections=(), class_ids=(3,), label_radii_m=(LABEL_RADIUS_M,), dt_average_frames=32,
                    grid=frog_laser_angles, loader=_frog_loader, partitions=("official", "transferred", "balanced"))
-#: DROW at its own sensor limit, the owner's call: a 10 m model cannot represent the 7.3% of its labels past 10 m.
+#: DROW at its own sensor limit: a 10 m model cannot represent the 7.3% of its labels past 10 m.
 DROW = DatasetSpec(name="drow", source_beams=450, fov_deg=224.5, source_spacing_deg=0.5, rate_hz=12.70,
                    max_range_m=29.99, rated_range_m=30.0, annotated_share=0.05, people_per_annotated_frame=0.81,
                    classes=("pedestrian", "wheelchair", "walker"), other_detections=("det_wc", "det_wa"),
                    class_ids=(3, 1, 2), label_radii_m=(0.35, 0.6, 0.4), dt_average_frames=32, grid=drow_laser_angles,
                    loader=_drow_loader, partitions=("official", "geometry-balanced", "geometry-shifted", "balanced", "official-places-50",
                                "official-places-25", *DENSIFIED_FROM))
-#: JRDB's merged laser, read as DR-SPAAM reads it (owner, 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
+#: JRDB's merged laser, read as DR-SPAAM reads it (decided 2026-11-14): `scan_multi` on DR-SPAAM's full-circle grid, at the
 #: driver's own 25 m. Measured on the extracted files: 14.99 Hz, 96% of scans labelled, and 7.53 labels the laser sees per
 #: labelled test frame -- of 20.8 labelled within 25 m. The label radius is the visibility radius, 0.4 m: in a crowd
 #: FROG's 0.6 m disk reaches the next person. `knee-slice` is the same split from the Velodynes' knee-height band, on the
@@ -440,8 +440,8 @@ JRDB = DatasetSpec(name="jrdb", source_beams=1091, fov_deg=360.0, source_spacing
 #: Sixth-Sense (Arreghini et al., ARSO 2026): the fused 360-ray scan of a 95 mm and a 329 mm laser, read as the camera's
 #: 64-ray crop -- training, val and the headline test -- and, as a second dataset for scoring only, as the full circle
 #: of its OptiTrack test recording. People per frame are the test's: 0.35 inside the camera's view, 2.38 round the circle.
-#: The label radius is JRDB's 0.4 m, its recipe being JRDB's (owner, 2026-11-26). Its partitions are `official`, the
-#: released model's, `balanced`, where no session -- a room on a day -- crosses a split (owner, 2026-12-04), and
+#: The label radius is JRDB's 0.4 m, its recipe being JRDB's (decided 2026-11-26). Its partitions are `official`, the
+#: released model's, `balanced`, where no session -- a room on a day -- crosses a split (decided 2026-12-04), and
 #: `geometry-balanced`; each also `-sanitized` and `-stall-unscored`, for the stalled laser of its test (2026-12-05).
 SIXTH_SENSE = DatasetSpec(name="sixth-sense", source_beams=64, fov_deg=64.0, source_spacing_deg=1.0, rate_hz=10.0,
                           max_range_m=10.0, rated_range_m=10.0, annotated_share=1.0, people_per_annotated_frame=0.35,
@@ -1074,7 +1074,7 @@ def nms_decode(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np
 
 
 def decode_frame(scan: np.ndarray, angles: np.ndarray, prob: np.ndarray, votes: np.ndarray) -> np.ndarray:
-    """Stage 2's decoder (owner's call 2026-10-06): `nms-mean`, detections `(score, x, y)` `[K, 3]`. It beat DROW's vote
+    """Stage 2's decoder (decided 2026-10-06): `nms-mean`, detections `(score, x, y)` `[K, 3]`. It beat DROW's vote
     grid on all six checkpoints, +2.6 to +3.2 pp test AP, chosen on val; the vote grid merged people standing side by side."""
     return nms_decode(scan, angles, prob, votes, NMS_DIST_M, average=True)
 
@@ -2174,7 +2174,7 @@ def restrict_to_range(frames: List[Tuple[np.ndarray, np.ndarray, np.ndarray]], r
     ones before the replay would change what competes for a slot, which is a different detector rather than a
     restricted score of this one. So this takes the frames the replay already produced and scores them again.
 
-    `detections` chooses between the two readings of the owner's decision, and both are reported because the
+    `detections` chooses between the two readings of the decision, and both are reported because the
     decision does not pick one. Left off, only the **labels** are truncated, which is what "ground truth
     truncated at 10 m" says and charges this detector for every vote it places further out. Turned on, the
     detections go too, which is what a 10 m-trained baseline does by construction, since it cannot represent a
@@ -3571,7 +3571,7 @@ def fold_groups(times: Sequence[np.ndarray], by: str, days: Optional[Sequence[st
 def assign_folds(groups: np.ndarray, folds: int, by: str, weights: Optional[np.ndarray] = None) -> np.ndarray:
     """Each recording's fold: alternating recordings by index; otherwise whole groups balanced by `weights`, each
     recording's annotated frames -- the heaviest group first, each into the lightest fold. Balanced in files instead,
-    DROW's short staged day would have been a fold of its own with 11% of the labelled people (owner, 2026-11-18)."""
+    DROW's short staged day would have been a fold of its own with 11% of the labelled people (decided 2026-11-18)."""
     groups = np.asarray(groups)
     if by == "index":
         return groups % folds
@@ -4009,7 +4009,7 @@ def build_parser() -> argparse.ArgumentParser:
                                             "voters. Off by default since 2026-11-25: the featureless memory, adopted on all "
                                             "three datasets, reads each candidate's score and place alone, so any stage 2 can "
                                             "serve at test; --no-candidate-features names that default")
-    # The adopted memory's slot count (owner, 2026-11-25): 64 tied 256 on all three datasets at a third of the memory
+    # The adopted memory's slot count (decided 2026-11-25): 64 tied 256 on all three datasets at a third of the memory
     # phase's CPU. `step1` and `step3b` are research modes and keep the 256 their numbers were measured at.
     sub.choices["step3a"].set_defaults(slots=64)
     step3b = sub.choices["step3b"]

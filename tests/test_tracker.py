@@ -1,6 +1,6 @@
 """
 Correctness audit for `SimpleTracker`, before any paper cites a number it
-produced (owner's request, 2026-09-10).
+produced (requested 2026-09-10).
 
 Two separate questions, and they need separating:
 

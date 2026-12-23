@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 2's merge radius, chosen on val per dataset and per class, before freezing (owner, 2026-11-25).
+"""Stage 2's merge radius, chosen on val per dataset and per class, before freezing (decided 2026-11-25).
 
 `nms-mean` suppresses every vote within 0.5 m of a kept one. That radius was swept on FROG alone, where 0.4 and 0.6 m only
 traded close pairs against far range; its reopen condition, a crowded dataset, fires for JRDB, and DROW's wheelchairs

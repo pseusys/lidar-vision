@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Item 107 (h) and (i): DROW test part by part, then FROG's cost of a smaller receptive field under the per-beam norm.
 
-(h) is reading 17 of `drow_locality_property.py`, the owner's method: DROW test split by people per scan, scan geometry,
+(h) is reading 17 of `drow_locality_property.py`, the part-by-part method: DROW test split by people per scan, scan geometry,
 look-alikes and range, every run's AP per part over the cutout's. (i): on DROW a smaller field under `--norm position`
 added 3.5 pp, but the kernels count beams, so on FROG's 0.25-deg grid the same kernels span half the angle. Kernel 5
 and kernel 3 under the per-beam norm, two FROG seeds each, read against the per-beam norm's 79.90% and the scan norm's

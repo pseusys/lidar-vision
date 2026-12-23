@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's head camera as a source of labels, and its fused scan through the scan checker (owner, 2026-11-28:
-"let's run the experiments first and then make a decision based on data").
+"""Sixth-Sense's head camera as a source of labels, and its fused scan through the scan checker (decided 2026-11-28).
 
 Online adaptation was rejected because the robot's own labels were all negatives; its reopen condition, a second sensor
 that sees people, holds on Sixth-Sense, whose test recording carries the head camera's body tracker beside OptiTrack.

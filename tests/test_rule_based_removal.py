@@ -1,7 +1,7 @@
-"""The rule-based detector is gone from the research code, and the robot keeps it (owner, 2026-12-14).
+"""The rule-based detector is gone from the research code, and the robot keeps it (decided 2026-12-14).
 
 Prof. O. Aycard's leg-and-chest clustering detector was never published, so it cannot be cited, and the comparison has
-published baselines enough. The owner's scope was the research only, "for now": `deploy/` still launches it and its
+published baselines enough. The scope was the research only, for now: `deploy/` still launches it and its
 tracker still follows its topic, so the C++ library its nodes link stays where it is.
 
 What this file holds down is the shape of that removal:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """JRDB read from a knee-height slice of its two Velodynes -- Li2Former's JRDB input -- as a second JRDB partition, one
-seed (owner, 2026-11-26; started 2026-12-11).
+seed (decided 2026-11-26; started 2026-12-11).
 
 Li2Former's 81.4% and its baseline rows on JRDB (DROW3 76.5%, DR-SPAAM 76.8%) were measured on this kind of slice, not
 on the robot's 2D lasers this project trains JRDB on, so no number here could be set beside theirs. `knee-slice`

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jittered-odometry training, screened on the adopted memory before phase 4 (owner, 2026-11-27), one seed.
+"""Jittered-odometry training, screened on the adopted memory before phase 4 (decided 2026-11-27), one seed.
 
 On the superseded architecture, training stage 3 on odometry that drifts -- a rate drawn per stream and redrawn each
 chunk, up to 0.05 m/s and 2 deg/s -- bought +4.34 pp at 0.1 m/s of test drift for -0.38 pp on clean odometry
@@ -8,7 +8,7 @@ JRDB's adopted seed-0 memories that way, each one its control's exact command wi
 same stage 2s and candidate caches; then scores both memories of each dataset at 0, 0.005, 0.02, 0.05 and 0.1 m/s of
 test drift with 0.5 deg/s of heading, `slot_experiments.py odometry`'s sweep, through `train_takheliped.py score`.
 
-DROW then JRDB, by the owner's screening pipeline. The reading is made together, not by a bar: a clean-odometry
+DROW then JRDB, by the screening pipeline. The reading is made together, not by a bar: a clean-odometry
 loss inside the seed spread beside a clear gain under drift argues for a default in every phase-4 run.
 
     python queue_drift.py --list

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does Sixth-Sense's one-sided gain follow the scan's flicker? One job, no training (owner, 2026-11-29: experiment b).
+"""Does Sixth-Sense's one-sided gain follow the scan's flicker? One job, no training (decided 2026-11-29: experiment b).
 
 `sixth_sense_flicker.py` on the adopted detector as its 67.94% headline reads it: the wrapped stage 2 and the memory,
 round the full circle -- raw, one-sided and flicker-gated, whole and sector by sector of bearing.

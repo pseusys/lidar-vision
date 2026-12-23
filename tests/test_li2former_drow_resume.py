@@ -1,6 +1,6 @@
 """The resume leg: continue the paused DROW run without destroying what it already earned.
 
-The run was paused by the owner on 2026-11-01 one epoch in, at 31.3% val wp-AUC, and
+The run was paused by hand on 2026-11-01 one epoch in, at 31.3% val wp-AUC, and
 `checkpoints_drow/li2former_official_parallel.best.pth` is a full resume point -- weights, Adam's two moments
 (`step 17665`), `epoch 1` and the `val_wp_auc` that `train.py` seeds `best_val_auc` from.
 

@@ -1,5 +1,5 @@
 """What `utils/queue_phase4.py` runs: the frozen recipe at its final seeds, each new seed its dataset's seed-0 run in
-everything but the seed (and the paths that follow from it), then the readings the owner asked for.
+everything but the seed (and the paths that follow from it), then the readings asked for.
 
 The point of the tests is the comparison a mean over seeds rests on: a seed that differs from seed 0 in anything but
 its seed would put a second change inside the spread the seeds are meant to measure.
@@ -56,7 +56,7 @@ class TestTheSeeds:
         for seed in q.SEEDS["drow"]:
             arm = job(q.drow_stage3_name(seed))
             assert differences(arm, drow_reference.JOBS[0]) <= SEED_PATHS | {"min_epochs", "inclusive"}
-            assert parsed(arm.cli)["min_epochs"] == 5.0                     # the floor is dropped on DROW (owner)
+            assert parsed(arm.cli)["min_epochs"] == 5.0                     # the floor is dropped on DROW
             assert parsed(arm.cli)["inclusive"] is q.DROW_INCLUSIVE
 
     def test_every_jrdb_seed_is_seed_0s_memory_with_the_floor(self):
@@ -78,7 +78,7 @@ class TestTheSeeds:
         assert compared == 4 * 3 + 2 * 2                       # DROW: full + two folds; FROG: two folds
 
     def test_every_jrdb_stage2_and_fold_network_is_phase_2_s_seed_0_wrapped_round_the_circle(self):
-        """Circular padding is adopted for full-circle scans (owner, 2026-11-26), so every JRDB network carries it,
+        """Circular padding is adopted for full-circle scans (decided 2026-11-26), so every JRDB network carries it,
         seed 0 included, and differs from the runs on file in that flag and its seed alone."""
         references = {j.name: j for j in phase2.JOBS if j.name.startswith("jrdb_field_k5_enclose") and j.cli[1] == "step2"}
         compared = 0
@@ -172,9 +172,9 @@ def sixth_sense(j):
 
 
 class TestSixthSense:
-    """Sixth-Sense joins phase 4 at three seeds (owner, 2026-11-27): seed 0 is the run on file, so seeds 1-2 train,
+    """Sixth-Sense joins phase 4 at three seeds (decided 2026-11-27): seed 0 is the run on file, so seeds 1-2 train,
     each seed 0's recipe in everything but the seed, and every seed is read the way seed 0 was, with the full circle
-    wrapped at inference (owner, 2026-11-27) and scored inside the camera's window as well."""
+    wrapped at inference (decided 2026-11-27) and scored inside the camera's window as well."""
 
     def test_every_network_and_memory_of_a_seed_is_seed_0s_but_for_its_seed(self):
         import queue_sixth_sense as zero
@@ -211,7 +211,7 @@ class TestSixthSense:
 
 
 class TestTheIdentityReadings:
-    """The identity gallery, adopted 2026-11-27, replayed on JRDB's three seeds so its IDF1 has a seed spread (owner,
+    """The identity gallery, adopted 2026-11-27, replayed on JRDB's three seeds so its IDF1 has a seed spread (decided
     2026-11-27). Place only: the appearance embedding was dropped."""
 
     def replays(self):

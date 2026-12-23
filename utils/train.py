@@ -314,7 +314,7 @@ def _setup_datasets(args):
                               laser_inc=float(np.radians(1.0)))
     elif args.dataset == "sixth-sense-window":
         from takheliped.datasets.sixth_sense_dataset import CROP_RAYS, N_RAYS, SixthSense_Dataset, crop_angles
-        # The way TAKHeLiPeD's memory trains (owner, 2026-12-19): the whole circle in the camera's frame as input, the
+        # The way TAKHeLiPeD's memory trains (decided 2026-12-19): the whole circle in the camera's frame as input, the
         # crop its middle rays and each history scan whole, with the crop's labels; the loss keeps to `cfg.window`,
         # the crop's rays, and `window_beams` adds what the network's attention reads either side of it.
         _mode = getattr(args, "frog_mode", "official")
@@ -688,11 +688,11 @@ class AdaptiveFocus:
     Beams near the run's history weigh most; trivial and hopeless ones least.
 
     `alpha` 1.5 and `delta` 0.33 are their Table V. The paper gives no rate for the moving average, so `beta` 0.9 is
-    this project's, a stated departure. The released code's fixed-centre form is a different mechanism (owner's
-    choice of the paper's, 2026-11-26). The weight is a pure reweighting: computed from detached losses, it scales each
+    this project's, a stated departure. The released code's fixed-centre form is a different mechanism (the
+    paper's, chosen 2026-11-26). The weight is a pure reweighting: computed from detached losses, it scales each
     beam's gradient and adds none of its own. The state is the history, which a resumed run restores.
 
-    An adaptation, not a reproduction (owner, 2026-11-26): the paper's text, read literally, centres the Gaussian near
+    An adaptation, not a reproduction (decided 2026-11-26): the paper's text, read literally, centres the Gaussian near
     twice the batch mean, where this centres it on the moving average itself, as its Fig. 3 draws it."""
 
     def __init__(self, alpha: float = 1.5, delta: float = 0.33, beta: float = 0.9):

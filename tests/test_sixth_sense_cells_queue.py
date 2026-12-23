@@ -1,4 +1,4 @@
-"""Sixth-Sense's cells in one queue (owner, 2026-12-18): its authors' network on DROW, JRDB and FROG, and DROW3, DR-SPAAM
+"""Sixth-Sense's cells in one queue (decided 2026-12-18): its authors' network on DROW, JRDB and FROG, and DROW3, DR-SPAAM
 and LFE on Sixth-Sense -- both queues' jobs as each declares them, under one resource guard and its hard stop."""
 import sys
 from datetime import datetime

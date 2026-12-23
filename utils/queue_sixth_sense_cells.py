@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's cells in one queue (owner, 2026-12-18): its authors' network trained on DROW, JRDB and FROG
+"""Sixth-Sense's cells in one queue (decided 2026-12-18): its authors' network trained on DROW, JRDB and FROG
 (`queue_sixth_sense_model.py`), and DROW3, DR-SPAAM and LFE trained on Sixth-Sense (`queue_sixth_sense_third_party.py`),
 each job as its own queue declares it, under the one resource guard both share.
 

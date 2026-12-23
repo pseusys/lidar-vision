@@ -158,7 +158,7 @@ class TestNetworkCandidates:
         assert got == pytest.approx(want)
 
     def test_beams_at_the_range_limit_cast_no_vote(self):
-        """The default decoding rule (owner's call, 2026-09-17): a beam with nothing within range has no surface for
+        """The default decoding rule (decided 2026-09-17): a beam with nothing within range has no surface for
         a person to stand on, so it casts no vote. It raised test AP by +0.28 to +0.39 pp on all six seed-matched checkpoints."""
         angles = np.linspace(-np.pi / 2, np.pi / 2, 48, endpoint=False).astype(np.float32)
         prob, votes = np.full(48, 0.95, np.float32), np.zeros((48, 2), np.float32)
@@ -501,7 +501,7 @@ class TestCandidateCachePath:
 
 
 class TestStage2Recipe:
-    """Stage 2's recipe, decided by the owner 2026-10-06: nearest-person labels, mirror augmentation and dropout 0.1 by default,
+    """Stage 2's recipe, decided 2026-10-06: nearest-person labels, mirror augmentation and dropout 0.1 by default,
     each still switchable off for an ablation, and candidates decoded by `nms-mean` -- a detection scored by its best beam and placed
     at the probability-weighted mean of the votes it suppresses."""
 
@@ -1602,7 +1602,7 @@ class TestUnionDecode:
 
 
 class TestTheCoastingHeadIsGone:
-    """The owner's call, 2026-10-16: the ablation measured the coasting head costing nothing, so the architecture drops it.
+    """The decided 2026-10-16: the ablation measured the coasting head costing nothing, so the architecture drops it.
 
     Ablated it scored **AP 86.08%** against the matched seed's 86.35% and the three-seed control range 85.49-86.35, with
     every other metric inside the control's own spread. It is 137 parameters of 173,579, so the reason to remove it is
@@ -1610,7 +1610,7 @@ class TestTheCoastingHeadIsGone:
     a write-up should not describe a mechanism that never acts.
 
     **The flag survives the default.** Every published number to date was produced *with* the head, so reproducing those
-    runs has to stay possible -- the same reason the owner kept `SpaceTimeCNNDetector` rather than deleting
+    runs has to stay possible -- the same reason `SpaceTimeCNNDetector` was kept rather than deleting
     the architecture its decisions were made on.
     """
 

@@ -281,7 +281,7 @@ class TestRangeSplitDecode:
 
 
 class TestComplementarity:
-    """Do two decoders miss the *same* people, or different ones? (the owner's question, 2026-10-15)
+    """Do two decoders miss the *same* people, or different ones? (the question of 2026-10-15)
 
     Running decoders in parallel and fusing them can only pay if their misses are disjoint. This bounds every fusion
     scheme at once -- union, agreement-weighting, or handing both sets to stage 3's learned rescoring head -- because no

@@ -7,7 +7,7 @@ and val** -- `official` and `transferred` have them only in a test split -- so i
 hypothesis can be tested, that stage 2 emits 2.62 phantoms per empty frame because it has never seen a room
 with nobody in it.
 
-**One seed, deliberately** (owner, 2026-11-03). If `balanced` lands meaningfully away from `official`'s
+**One seed, deliberately** (decided 2026-11-03). If `balanced` lands meaningfully away from `official`'s
 86.29%, the other two seeds are worth their GPU; if it lands on top of it, one seed already said what there
 was to say. The three-seed spread on `official` is 0.22 pp, so "meaningfully" means more than about half a
 point either way.

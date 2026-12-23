@@ -1,4 +1,4 @@
-"""The range paste screened on FROG's stage 2 at seed 0 (owner, 2026-12-10).
+"""The range paste screened on FROG's stage 2 at seed 0 (decided 2026-12-10).
 
 The pasted stage 2 must be the adopted FROG seed-0 stage 2 in everything but the paste and its directory, and its
 control the same command in everything but its directory: FROG's stage-2 seeds lie within +-0.10 pp, so six weeks of

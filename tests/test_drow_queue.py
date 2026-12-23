@@ -5,7 +5,7 @@ where the adopted recipe is a flat 10 s with none -- a departure nobody noticed 
 read back, by which time the figures had been written up as the recipe's. The flags a result was produced
 under are part of the result, so they are asserted here rather than remembered.
 
-Two of them are the owner's decisions of 2026-11-04 and would silently invert what the number means: the
+Two of them are the decisions of 2026-11-04 and would silently invert what the number means: the
 range limit, because at FROG's default 10 m the run cannot represent 8% of DROW's labels at all, and the
 dataset itself, because the flag defaults to `frog`.
 """

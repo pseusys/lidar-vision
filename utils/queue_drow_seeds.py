@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The sigmoid arm without its confound, the DROW seed spread nobody has measured, and one capped stage 3.
 
-**Three things 2026-11-07 left behind**, and this queue is sized to the owner's five-to-six hour box rather
+**Three things 2026-11-07 left behind**, and this queue is sized to a five-to-six hour box rather
 than to how much there is to ask.
 
 1. **The sigmoid arm has to be run again, because it measured two things.** `compute_loss` promises that
@@ -55,7 +55,7 @@ AVERAGED = "step2_calibration.averaged.pth"
 
 #: The dataset, which every subcommand takes.
 DROW = ("--dataset", "drow")
-#: DROW's own sensor limit (owner, 2026-11-04). `step2`'s flag alone -- it shapes the network, so stage 3 reads
+#: DROW's own sensor limit (decided 2026-11-04). `step2`'s flag alone -- it shapes the network, so stage 3 reads
 #: it back out of the checkpoint and refuses the flag, which stopped a chain nine seconds in on 2026-11-05.
 LIMIT = ("--max-range-m", "29.99")
 #: Item 82's column at stage 2, both readings. Free on a pass that is already being scored, and it gives item

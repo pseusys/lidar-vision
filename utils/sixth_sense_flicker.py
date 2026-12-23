@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does the one-sided scan's gain follow the scan's flicker? (owner, 2026-11-29: "let's run the experiment b").
+"""Does the one-sided scan's gain follow the scan's flicker? (decided 2026-11-29).
 
 On Sixth-Sense's test full circle the one-sided scan gained 3.19 pp; on its val, the camera's crop, it lost 1.0. If the
 gain sits where the scan flickers -- the hypothesis: the crop lies under the front laser, the flicker under the rear --

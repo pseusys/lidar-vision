@@ -28,7 +28,7 @@ SCHEDULE_S1 = CHECKPOINTS / "drow_schedule_s1"
 
 #: The dataset, which every subcommand takes.
 DROW = ("--dataset", "drow")
-#: DROW's own sensor limit (owner, 2026-11-04); `step2`'s flag alone.
+#: DROW's own sensor limit (decided 2026-11-04); `step2`'s flag alone.
 LIMIT = ("--max-range-m", "29.99")
 #: Item 82's column at stage 2, kept because the headline carries it.
 RESTRICTED = ("--eval-max-range-m", "10")

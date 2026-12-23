@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The range paste screened at one seed on Sixth-Sense's stage 2 (owner, 2026-12-10), on official and on
+"""The range paste screened at one seed on Sixth-Sense's stage 2 (decided 2026-12-10), on official and on
 `geometry-balanced`.
 
 Sixth-Sense is the one dataset where the paste's two counts disagree. It has 26,649 training labels at 2-7 m, twice
@@ -14,7 +14,7 @@ circle, and the crop against the head camera's tracker labels. Each view is also
 back unchanged.
 
 Official tied in every view, but its test holds almost nobody at range: 162 of the tracker crop's 3,715 people are at
-4-7 m. So the owner asked for the split that changes the test (2026-12-10). `geometry-balanced` keeps sessions whole,
+4-7 m. So a split that changes the test was asked for (2026-12-10). `geometry-balanced` keeps sessions whole,
 and its test has 1,359 of 9,057 people at 4-7 m, with 16,889 training labels at 2-7 m
 (`results/label_ranges_sixth-sense-tracker_geometry-balanced.json`). Its seed-0 stage 2 (`queue_sixth_sense_geometry.py`)
 is trained again with the paste and scored as it was, on the crop against the tracker's labels, band by band, beside

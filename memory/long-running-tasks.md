@@ -4,7 +4,7 @@
 
 A training run here takes 4-20 hours, and this machine interrupts them: the GPU driver bugchecks under load, a finished process can
 hang instead of exiting, and a careless second job exhausts the host's memory.
-This is how a long task is launched, watched and reported, so the owner never has to ask "what's the progress?".
+This is how a long task is launched, watched and reported, so that progress never has to be asked for.
 
 Every incident behind a rule below is in [`gotchas.md`](gotchas.md); the cost is in the "because" clause.
 
@@ -55,7 +55,7 @@ from the eight hand-copied copies, so write a queue module and do not copy a lau
 **A queue may hand `main` a `Guard`** (2026-12-18, for phase 5's queue).
 The runner then kills a job when free RAM stays under 2 GB or free commit under 1 GB, each for 2 minutes, when C: falls under 60 GB free or more than 40 GB goes from it since the job started, or when the job runs past 1.5x its `estimate_h`.
 A job whose estimate would end past `hard_stop` is never started, and is noted `NOT STARTED`.
-**Do not set the time half without the owner asking** (owner, 2026-12-21: "Please don't put up any automatic stop caps, I'll let you know ... when to stop"): a new queue's `Guard()` keeps its defaults, with no `hard_stop`, no job `estimate_h` and no `train.py --time-budget-h`, so only the memory and disk limits can stop a job, and the owner stops a run by hand.
+**Do not set the time half unless asked** (decided 2026-12-21): a new queue's `Guard()` keeps its defaults, with no `hard_stop`, no job `estimate_h` and no `train.py --time-budget-h`, so only the memory and disk limits can stop a job, and a run is stopped by hand.
 A killed job's log gains `stopped by the resource guard: <reason>`, a `TRAINING_GUARDS` phrase, so it is not retried and only its dependents are blocked.
 Free commit counts the page file's room to regrow (`host_free_commit_gb`), since Windows trims an idle page file and regrows it on demand.
 
@@ -135,8 +135,8 @@ screening arm and wrong for a reproduction; say which one it is when reporting t
    killed the launcher's whole process tree, and an interactive session's end kills anything it owns.
 4. **Say the time.** Print the current time with the launch line, in the report and in `checkpoints_three_horizon/progress.txt`, so
    a stale report is obvious at a glance.
-5. **Free the memory other programs hold before any resource-demanding job** (owner, 2026-12-17): close Steam
-   (`steam.exe -shutdown`) and Edge when they hold memory, at the launch and again at any check that finds free commit under
+5. **Free the memory other programs hold before any resource-demanding job** (decided 2026-12-17): close the
+   desktop programs that hold memory, at the launch and again at any check that finds free commit under
    ~2 GB -- counting the page file's room to regrow, as `run_queue.host_free_commit_gb` reads it, not the raw headroom.
    The page file is not grown instead: it fills S:, and a job that fills RAM and page file both is a reason to abandon the run,
    which the resource guard's commit bar does, not to give it more (`gotchas.md`).
@@ -147,7 +147,7 @@ screening arm and wrong for a reproduction; say which one it is when reporting t
 line in `progress.txt`) catches a finish, a crash or a guard within a minute. A fixed hourly poll adds nothing on a run that
 advances every 2-13 minutes, and each wake-up costs a turn.
 
-**Arm two watchers, not one, and re-arm both after every wake-up** (owner's design, 2026-09-28):
+**Arm two watchers, not one, and re-arm both after every wake-up** (designed 2026-09-28):
 
 | watcher | what it is | what it wakes you for |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ silently turns N hangs into N dead ends.
   would now cost.
 - **The `Running` line of every answer** already carries the same duty (`../AGENTS.md`): one line, every job in flight, with its
   progress.
-- **Every observer report on a long task carries two clocks: `now` and `next`** (owner, 2026-10-27, scoped 2026-10-30).
+- **Every observer report on a long task carries two clocks: `now` and `next`** (decided 2026-10-27, scoped 2026-10-30).
   `now` is the wall-clock time the check was taken. **`next` is when the cron job fires again** -- not a guess at when
   the work will finish. Give both as times, not as durations.
 
@@ -213,7 +213,7 @@ silently turns N hangs into N dead ends.
   next awakening to name, and predicting one is the mistake this rule replaces. **For a task of unknown length, arm a
   cron** -- that is the case the fallback exists for, and the case where a guessed finish time is worth least.
 
-  *Why the next awakening and not the expected finish* (owner, 2026-10-30). A predicted finish is a guess, and a wrong
+  *Why the next awakening and not the expected finish* (decided 2026-10-30). A predicted finish is a guess, and a wrong
   guess in that slot reads as a hang when the job is healthy and as health when the job has hung. A cron firing is a
   fact about the watcher: it says *someone will look at this, at this time*. A reader scrolling the session history
   then sees a column of `now` stamps against a column of promised awakenings, and a real hang shows up as an awakening

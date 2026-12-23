@@ -1,4 +1,4 @@
-"""The walker per range band on every DROW stage 2 phase 4 trained (owner, 2026-12-07): its five `official` seeds and
+"""The walker per range band on every DROW stage 2 phase 4 trained (decided 2026-12-07): its five `official` seeds and
 the two repartitions' seed 0, each read by `class_confusion.py` on its own partition with the per-class AP's decode,
 the training split read too, so the readings say whether stage 2 fits walkers past 2 m at all."""
 import sys

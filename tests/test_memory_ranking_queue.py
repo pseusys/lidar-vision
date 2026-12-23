@@ -1,4 +1,4 @@
-"""The memory's ranking read on DROW, FROG and JRDB, no training (owner, 2026-12-04; scheduled first 2026-12-06).
+"""The memory's ranking read on DROW, FROG and JRDB, no training (decided 2026-12-04; scheduled first 2026-12-06).
 
 Each replay reads exactly what phase 4 scored at seed 0 on the dataset's released partition -- its stage 2, its memory,
 its partition -- on the test split, so its AP checks against phase 4's `score` before anything is read from it."""

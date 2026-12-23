@@ -164,7 +164,7 @@ def test_their_own_loader_reads_jrdb_as_written(tmp_path):
 
 
 # Sixth-Sense: trained on the camera's crop widened to 66 rays -- their network's pools take a multiple of 6, and the
-# camera's 65 deg round up to it (owner, 2026-12-18) -- and read on the test recording's full 360-ray circle, the stalled
+# camera's 65 deg round up to it (decided 2026-12-18) -- and read on the test recording's full 360-ray circle, the stalled
 # laser's rows unscored, as every other cell of the row is read.
 
 def _bearings(layout):

@@ -1,4 +1,4 @@
-"""The third parties retrained on Sixth-Sense the way TAKHeLiPeD's memory is trained (owner, 2026-12-19): DROW3 and
+"""The third parties retrained on Sixth-Sense the way TAKHeLiPeD's memory is trained (decided 2026-12-19): DROW3 and
 DR-SPAAM on `train.py --dataset sixth-sense-window`, LFE on the circle with its loss in the window, each read on the test
 recording's full circle exactly as the crop-trained ones were, and every job under the resource guard."""
 import sys

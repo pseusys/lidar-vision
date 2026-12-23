@@ -20,11 +20,11 @@ Its people are scored as every JRDB cell is, DR-SPAAM's way: the labels the lase
 
 Sixth-Sense is two scans: training and val read the camera's crop widened to 66 rays -- one more ray of the same fused
 scan each side of the 64 every other model reads, the camera's 65 deg rounded up to the multiple of 6 their network's
-pools take (owner, 2026-12-18) -- and test reads the test recording's full 360-ray circle against OptiTrack, the stalled
+pools take (decided 2026-12-18) -- and test reads the test recording's full 360-ray circle against OptiTrack, the stalled
 laser's rows unscored, as every cell of that row is read. Their network takes any width, so the model trained on the
 one reads the other; each split is written on its own grid and scored on it (`Layout.of`).
 
-`sixth-sense-window` trains on the whole circle the way TAKHeLiPeD's memory does (owner, 2026-12-19): training and val
+`sixth-sense-window` trains on the whole circle the way TAKHeLiPeD's memory does (decided 2026-12-19): training and val
 are the 360 rays in the camera's frame with the 66-ray crop's labels, turned three rays further so that crop -- rays
 144-209 as written -- lies on whole sectors of their 6-ray grid, 24 to 34, and their loss keeps to it
 (`lfe_upstream.py --window`, `lfe_window.py`); test is the same circle the crop-trained model is read on.

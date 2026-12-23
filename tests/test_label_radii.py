@@ -126,7 +126,7 @@ class TestTheFlag:
         return build_parser().parse_args(["step2", *argv])
 
     def test_the_default_is_each_dataset_s_recommended_radii(self):
-        """DROW's published per-class radii since 2026-11-09 (the owner's call on row 100); FROG keeps its tuned 0.6 m,
+        """DROW's published per-class radii since 2026-11-09 (decided on a tie); FROG keeps its tuned 0.6 m,
         so no FROG number moves."""
         args = self.parse()
         assert args.label_radius is None

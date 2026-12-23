@@ -1,4 +1,4 @@
-"""The memory reading stage 2's decoder features on Sixth-Sense, screened at one seed (owner, 2026-12-04).
+"""The memory reading stage 2's decoder features on Sixth-Sense, screened at one seed (decided 2026-12-04).
 
 A memory that reads the features learns only the networks that produced them, so it is trained out of fold as phase
 4's is and served by fold network 0. Everything it is compared with is read on that same network: fold 0 alone, and

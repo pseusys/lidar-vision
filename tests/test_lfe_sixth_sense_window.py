@@ -1,5 +1,5 @@
 """LFE trained on Sixth-Sense the way TAKHeLiPeD's memory is trained: the whole 360-ray circle as input and the loss
-inside the camera's window alone (owner, 2026-12-19, for the fairness of the comparison).
+inside the camera's window alone (decided 2026-12-19, for the fairness of the comparison).
 
 What must hold: the circle is written in the camera's frame turned three rays further, so the 66-ray window LFE's crop
 read lies on whole sectors of its 6-ray grid, rays 144-209 or sectors 24-34; the labels are the crop's; their training

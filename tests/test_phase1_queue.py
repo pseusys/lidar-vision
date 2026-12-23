@@ -2,7 +2,7 @@
 
 Every arm is an existing run plus exactly one change, so that the pair prices that change alone: the scan-wide DROW
 stage 2 plus the softmax head, and two scan-wide FROG runs (DROW's annotation pattern, 0.5 deg) plus the per-beam norm
-at kernel 5. One seed, 0, as the owner's one-seed rule sets it.
+at kernel 5. One seed, 0, as the one-seed rule sets it.
 """
 import sys
 from pathlib import Path

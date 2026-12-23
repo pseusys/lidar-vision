@@ -11,7 +11,7 @@ Three findings from 2026-11-07 set this queue's shape, and each one is asserted 
 * **A val memory lift does not predict a test one** -- the two moved in opposite directions on the softmax
   chain -- so the one expensive job here exists to produce a *test* whole-detector number and nothing else.
 
-The time box is the owner's: the chain must land in about five to six hours. Everything cheap is therefore
+The time box: the chain must land in about five to six hours. Everything cheap is therefore
 pinned to one arm of one flag, and stage 3 carries `--max-epochs`, which the two runs it is compared against
 did not. The cap has to sit above both of their best epochs or the comparison is about the cap instead.
 """
@@ -118,7 +118,7 @@ class TestTheOneExpensiveJobIsBoundedAndStillComparable:
         """A cap below either reference run's best epoch would measure the time box, not the head."""
         cap = parse("sigmoid_stage3").max_epochs
         assert cap > max(REFERENCE_BEST_EPOCHS.values())
-        assert cap < 100, "an uncapped run is what the owner's five-to-six hours rules out"
+        assert cap < 100, "an uncapped run is what the five-to-six-hour box rules out"
 
     def test_it_is_last_and_writes_its_own_directory(self):
         assert [j.name for j in q.JOBS][-1] == "sigmoid_stage3"

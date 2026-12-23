@@ -1,4 +1,4 @@
-"""FROG's loader hands back raw readings; the baselines rewrite missing returns themselves (owner's call, 2026-12-14).
+"""FROG's loader hands back raw readings; the baselines rewrite missing returns themselves (decided 2026-12-14).
 
 The three-horizon detector reads raw scans and sanitises them itself (`sanitize_ranges`). The baselines keep the rewrite every
 one of their numbers was measured with -- each non-finite reading read as 10 m -- applied where their harness loads FROG

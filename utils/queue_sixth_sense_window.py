@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW3, DR-SPAAM and LFE retrained on Sixth-Sense the way TAKHeLiPeD's memory is trained (owner, 2026-12-19: "an
+"""DROW3, DR-SPAAM and LFE retrained on Sixth-Sense the way TAKHeLiPeD's memory is trained (decided 2026-12-19): "an
 important thing for the fairness of our research"): the whole 360-ray circle as input and the loss inside the camera's
 window alone, where the labels are, instead of the crop `queue_sixth_sense_third_party.py` trained them on. Each is read on
 the test recording's full circle exactly as the crop-trained ones were, and the window-trained figures become the cells.

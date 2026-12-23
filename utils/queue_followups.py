@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pre-phase-3 queue's follow-ups (owner's 2026-11-19 mandate), one seed each, after `queue_pre_phase3.py`.
+"""The pre-phase-3 queue's follow-ups (agreed 2026-11-19), one seed each, after `queue_pre_phase3.py`.
 
 - **JRDB's in-fold memory with features, held to 45 epochs.** The adopted in-fold stage 3 stopped on its epoch-1
   weights (a pass-through), so whether JRDB needs out-of-fold candidates at all was never measured; this is the

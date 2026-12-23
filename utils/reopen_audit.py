@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The no-training readings that decide whether a rejected idea's reopen condition holds (owner, 2026-11-28).
+"""The no-training readings that decide whether a rejected idea's reopen condition holds (decided 2026-11-28).
 
 `memory/rejected-ideas.md` was reviewed against FROG, DROW, JRDB and Sixth-Sense, and several conditions turned out to be
 met on paper by a dataset added after the entry was written, without ever being measured. Each reading here answers one,

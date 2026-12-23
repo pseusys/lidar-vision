@@ -3,7 +3,7 @@
 
 On the geometry-balanced partition our stage 2's train / test AP ratio is 1.76, short of the 1.4 the rule asked for,
 but that bar came from FROG (1.16) and from the cutout on official DROW (1.05), neither measured on this partition. The
-cutout on the same partition says how far 1.76 is from what a model that transfers scores here (owner, 2026-11-09:
+cutout on the same partition says how far 1.76 is from what a model that transfers scores here (decided 2026-11-09):
 "schedule phase 2 overnight"). One seed, DR-SPAAM's DROW recipe exactly as `queue_drow_validation.py` validated it
 (63.20% on official test, 66.50% on official train), only the partition changed.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every third-party cell of `docs/COMPARISON.md` timed on its own dataset's scans, on the CPU and on the GPU (owner, 2026-12-13).
+"""Every third-party cell of `docs/COMPARISON.md` timed on its own dataset's scans, on the CPU and on the GPU (decided 2026-12-13).
 
 The speed table so far was FROG's alone, on the CPU. Its DR-SPAAM row was a default-constructed network, five scans and
 untrained weights, where the write-up said ten. Its LFE rows ran on onnxruntime's own thread pool, every core, while the table

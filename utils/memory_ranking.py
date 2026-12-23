@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where the memory's ranking goes wrong: first on Sixth-Sense's camera crop (owner, 2026-12-04), then on any dataset.
+"""Where the memory's ranking goes wrong: first on Sixth-Sense's camera crop (decided 2026-12-04), then on any dataset.
 
 On the crop the memory halves stage 2's false positives at 0.3, keeps peak F1 within 0-5 pp of stage 2's and never
 coasts, yet loses 6-17 pp of AP on every seed, partition and label source, while on the same recording's full circle
@@ -33,14 +33,14 @@ and reads:
    what each person loses, read by category; and the gap left once each category of false positives -- or those in
    the room cells holding the memory's top false positives -- is taken out of both rankings.
 
-5. **Recording by recording** (owner, 2026-12-05): the candidates at 1-3 m on slots of 5 s or more -- where the
+5. **Recording by recording** (decided 2026-12-05): the candidates at 1-3 m on slots of 5 s or more -- where the
    memory's loss sits -- their share on a person, the false positives on no one that stage 2 scores as a person
    (`PERSON_LIKE`) per 1,000 frames, both rankings' scores of them, and the memory's ranked-AP gap. `--split train`
    reads the training recordings as the memory trained on them -- out of fold, from its own fold networks, when it
    trained that way -- so whether training ever shows it a person-like fixed object on an old slot can be read
    against the test recording.
 
-**Any dataset reads the same** (owner, 2026-12-04; widened 2026-12-06): whether DROW's, FROG's and JRDB's memories
+**Any dataset reads the same** (decided 2026-12-04; widened 2026-12-06): whether DROW's, FROG's and JRDB's memories
 also read an old slot as a person, and how much of their gain rests on old slots. Their lasers do not pan, so a
 candidate has no camera window to sit in (the window column is the crop's alone), there is no second label source
 (`--other-labels` is Sixth-Sense's), and their recordings are named by their place in the split.

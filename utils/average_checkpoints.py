@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Weight averaging for stage 2, part of its recipe since the owner's call of 2026-10-06: average a run's periodic
+"""Weight averaging for stage 2, part of its recipe since the decision of 2026-10-06: average a run's periodic
 checkpoints (`step2 --checkpoint-every 0.25`) over the window that scores best on val, and save the average as
 `<run>/step2_calibration.averaged.pth`, which loads wherever `step2_calibration.best.pth` does.
 

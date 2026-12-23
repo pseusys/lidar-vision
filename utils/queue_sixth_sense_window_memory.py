@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's memory trained on the full circle, its loss inside the camera's window, screened at one seed (owner,
+"""Sixth-Sense's memory trained on the full circle, its loss inside the camera's window, screened at one seed (decided
 2026-12-04).
 
 Trained on the camera's crop, the memory loses on Sixth-Sense's test because the head pans: a person who left the
@@ -13,7 +13,7 @@ Seed 1, as the features screen: the seed still losing inside the window and on t
 (OptiTrack and the head camera's tracker) and over the full circle, beside stage 2 alone and phase 4's memory on the
 same wrapped network -- whose window figures `sixth_sense_window.py` already gave, which checks the new scorer -- plus
 the window reading and the circle's ranking split for the new memory. `window_memory(seed)` builds any seed's jobs;
-seeds 0 and 2 run from `queue_sixth_sense_window_seeds.py`, on the test the owner chose.
+seeds 0 and 2 run from `queue_sixth_sense_window_seeds.py`, on the test chosen.
 
     python queue_sixth_sense_window_memory.py --list
     python queue_sixth_sense_window_memory.py

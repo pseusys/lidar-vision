@@ -14,9 +14,9 @@ bracket the answer:
 
 Tracks are formed by gated Hungarian association against each track's last
 position, with no motion model, so detection rows over-count -- the intended
-direction under the owner's rule to overshoot K rather than undershoot it.
+direction under the rule to overshoot K rather than undershoot it.
 
-**Priority memory** (`--memory`). The owner's eviction rule of 2026-09-14:
+**Priority memory** (`--memory`). The eviction rule of 2026-09-14:
 every slot carries one value, its *accumulated* certainty; any candidate above
 a low floor may spawn; when memory is full a candidate replaces the weakest
 slot only if clearly more certain. Replayed on consecutive frames of

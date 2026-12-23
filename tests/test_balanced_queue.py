@@ -65,7 +65,7 @@ class TestItTrainsTheArchitectureTheProjectProposes:
             assert frozen in cli, f"{frozen} is part of the frozen architecture"
 
     def test_one_seed_only(self):
-        """The owner's call: three seeds only if `balanced` lands meaningfully away from `official`."""
+        """The decision: three seeds only if `balanced` lands meaningfully away from `official`."""
         seeds = {flag(job, "--seed") for job in chain.JOBS if "--seed" in job.cli}
 
         assert seeds == {"0"}, seeds

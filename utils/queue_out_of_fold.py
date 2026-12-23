@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Out-of-fold candidates for stage 3: the follow-ups the owner approved on 2026-11-18, one seed each.
+"""Out-of-fold candidates for stage 3: the follow-ups approved on 2026-11-18, one seed each.
 
 On JRDB, stage 3 trained on each training recording's candidates from a stage 2 that never saw it gains +7.95 / +7.75
 pp over its candidates, where trained in-fold it lost 0.35 (`CHANGELOG.md`). Its fold networks see half the
 recordings, though, and the memory reads their decoder features, so it is tested on them (62-65% at stage 2) rather
-than on the full stage 2 (71.11%). In the owner's order:
+than on the full stage 2 (71.11%). In the agreed order:
 
 - **without the features** (`--no-candidate-features`): the out-of-fold memory reading each candidate's score and
   place alone, tested on the full stage 2 -- and the same featureless memory on in-fold candidates as its control;
 - **four folds, each held out** (`--hold-out`): every stage 2 on three quarters of the recordings, so the candidates
   are nearly full quality and still out-of-fold; tested on fold 0's network and again on the other three;
-- **DROW**, folds **by day** (owner): 2015-11-25 against 11-24 and 11-26 together, whole days balanced by annotated
+- **DROW**, folds **by day**: 2015-11-25 against 11-24 and 11-26 together, whole days balanced by annotated
   frames (8,962 against 8,703; in date order the short staged day would have been a fold of 11% of the people), on
   the per-beam softmax half-enclosed stage 2 (`drow_softmax_k5_enclose_s0`, 65.76% end to end), averaged by val's choice;
 - **FROG**, folds **by physical recording**: its two training recordings, on the frozen recipe (`a71_freeze_s0`,
   86.11% end to end), the recipe average, and the adopted stage 3;
-- **the hold-out stage 3 again, held to 45 epochs** (owner, 2026-11-19): the first stopped at its first epoch on JRDB's
+- **the hold-out stage 3 again, held to 45 epochs** (decided 2026-11-19): the first stopped at its first epoch on JRDB's
   three-recording val and passed its candidates through, so it measured the stopping rule, not the folds.
 
     python queue_out_of_fold.py --list
@@ -115,7 +115,7 @@ FROG_JOBS = [
 REFERENCES = {"jrdb": CHECKPOINTS / f"jrdb_field_k5_enclose_stage3_s{SEED}", "drow": CHECKPOINTS / f"drow_softmax_k5_enclose_stage3_s{SEED}",
               "frog": CHECKPOINTS / f"a71_freeze_s{SEED}", "frog_stage2": CHECKPOINTS / STAGE2_DIRS[SEED]}
 
-# ---- the hold-out stage 3 again, held to 45 epochs (owner, 2026-11-19): the first stopped at its first epoch on JRDB's
+# ---- the hold-out stage 3 again, held to 45 epochs (decided 2026-11-19): the first stopped at its first epoch on JRDB's
 # three-recording val, which item 140 showed pointing the wrong way, and so measured the stopping rule, not the folds
 HOLD_OUT_LONG_STAGE3 = f"jrdb_field_k5_enclose_holdout_long_stage3_s{SEED}"
 HOLD_OUT_RERUN = [

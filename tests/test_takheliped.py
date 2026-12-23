@@ -625,7 +625,7 @@ class TestObjectMemory:
             assert torch.allclose(torch.sigmoid(out.candidate_logit)[valid], score[valid], atol=1e-5)
 
     def test_learning_the_value_rule_gives_its_constants_a_gradient(self):
-        """D4 (owner's question 2026-09-20): the bookkeeping is a fixed rule under `no_grad`, so the loss cannot shape it. With
+        """D4 (the question of 2026-09-20): the bookkeeping is a fixed rule under `no_grad`, so the loss cannot shape it. With
         `learn_value` the two constants of the value rule become parameters that the loss can reach."""
         torch.manual_seed(0)
         model = ObjectMemory(SlotRules(capacity=8), dim=32, heads=4, learn_value=True, rescore_gate=False)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LFE trained on DROW by its authors' own code, one seed, its result left as it is (owner, 2026-12-11).
+"""LFE trained on DROW by its authors' own code, one seed, its result left as it is (decided 2026-12-11).
 
 A published whole-scan model on DROW: if LFE's train / test AP sits near this project's stage 2 (2.16) and far from
 the cutout's (1.05), whole-scan models transfer poorly on DROW whoever designed them; near the cutout's, the gap is this

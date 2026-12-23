@@ -95,7 +95,7 @@ Deleting one is the same three in reverse.
 
 **DO give every `memory/` doc a `*keywords:*` line** directly under its title, holding the symbols someone would grep.
 
-**DO use a temporary doc, `docs/<NAME>.temp.md`, for a concept still being refined** (owner, 2026-11-14): a table filling in as runs report, architecture parameters under verification, a proposal not yet agreed.
+**DO use a temporary doc, `docs/<NAME>.temp.md`, for a concept still being refined** (decided 2026-11-14): a table filling in as runs report, architecture parameters under verification, a proposal not yet agreed.
 It is the working view of something too big for a `TODO.md` row and not settled enough for `docs/` or `memory/`.
 Five rules keep it throwaway:
 
@@ -235,9 +235,9 @@ Both looked like properties of the model for months.
 **No minimum-sample threshold is set for this project.**
 Treat any DROW-native result as lower-confidence by construction: DROW's seeds spread 3.19 pp and its val split is essentially one recording (`interpreting-evaluation.md`), not because of an agreed cutoff below which a result doesn't count -- and not because of its ~17.8x fewer person annotations, which at stage 2 cost FROG 0.55 pp when imposed on it.
 
-**DO screen at one seed, and spend seeds only on finalising** (owner, 2026-11-17).
+**DO screen at one seed, and spend seeds only on finalising** (decided 2026-11-17).
 Every lever, arm and design is tested once; several seeds are run only for the architecture being frozen, to compute final numbers.
-A screen sets no pass bar and gates nothing: the tests run, the owner and the agent decide afterwards on the numbers, and a difference only more seeds could settle is ignored rather than chased.
+A screen sets no pass bar and gates nothing: the tests run, the decision is made afterwards, by hand, on the numbers, and a difference only more seeds could settle is ignored rather than chased.
 Third-party models run at one seed on their published recipe, and a far-off result is left as it is unless the authors published documented training scripts, since only then can the gap point at how this repository reads the data.
 `TODO.md` §A section 0 holds the phases this produces.
 

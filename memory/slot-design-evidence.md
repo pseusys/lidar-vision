@@ -49,7 +49,7 @@ history and full numbers in `CHANGELOG.md`; the design as built in `docs/ARCHITE
 | It is not just temporal filtering | **On the adopted recipe (2026-10-09)** SORT ties the candidates (+0.13) and ByteTrack as published loses (-1.02); ByteTrack with CBMOT's track confidence, tuned on val, reaches 83.51% (+1.32); the memory (E13) is **+2.36 above it**, every seed's interval above zero, though at one matched false-positive rate the two find the same people. On the old recipe: SORT lost at every setting (77.40 / 76.67% against 77.66%), the tuned tracker reached 80.96% (+3.30) and E13 was +2.90 above it's 95% block-bootstrap interval above zero (`experiments/2026-09-tracking-claims.md`) |
 | Memory belongs inside the model, not behind it | every place-keyed variant failed first: persistence map 0.57 false positives removed per false negative added, background subtraction 1.90, acausal trail oracles 2.37 and 2.58, against the merge radius's 21.9 (`rejected-ideas.md`) |
 | It costs little | **4.4-4.6 ms per frame**, one stream, beside stage 2's 6.5 ms, inside FROG's 25 ms budget |
-| Its cost does not grow with the horizon | the memory is carried as state, so per-frame work is **constant in elapsed time**; window methods (DR-SPAAM, Li2Former) re-encode `T` scans every frame, so their cost scales with the horizon they want. This is the efficiency claim the design is built on (owner, 2026-09-25): linear-time memory for an embedded platform |
+| Its cost does not grow with the horizon | the memory is carried as state, so per-frame work is **constant in elapsed time**; window methods (DR-SPAAM, Li2Former) re-encode `T` scans every frame, so their cost scales with the horizon they want. This is the efficiency claim the design is built on (decided 2026-09-25): linear-time memory for an embedded platform |
 
 ## The decisions inside it
 
@@ -69,7 +69,7 @@ history and full numbers in `CHANGELOG.md`; the design as built in `docs/ARCHITE
 
 The six design arms plus the gather and coasting ablations, each E13's configuration plus one flag, against the adopted control's three seeds.
 
-**Read these with one sentence attached, and it is not a backbone disclaimer** (settled 2026-11-03, owner's call to report them as they stand). The screening ran on the adopted recipe's own stage 2, so the control is the right
+**Read these with one sentence attached, and it is not a backbone disclaimer** (settled 2026-11-03: report them as they stand). The screening ran on the adopted recipe's own stage 2, so the control is the right
 one -- but stage 3 still carried the **`selective`** recurrence, which was the adopted one until **minGRU replaced it
 on 2026-10-23**. The three recurrences were then measured to tie within **0.52 pp**, inside this control's own 0.86 pp
 spread, so the arm table is one recurrence behind the proposed model and that difference is smaller than the bar every
@@ -261,7 +261,7 @@ it scores **AP 86.08%** against the matched seed's 86.35% and the three-seed con
 inside the control's own 0.849-1.239 and recall 82.63% inside 81.17-87.76. **Nothing measurable is lost.** The head is 137
 parameters of 173,579, so the argument for removing it is not size but description: it fires 0.0012-0.0020 times per
 populated frame and 2 / 0 / 0 times across 72,533 person-free frames, and a write-up should not describe a mechanism that
-never acts. Proposed for removal; the owner's call, since it is a described component.
+never acts. Proposed for removal; a decision to make by hand, since it is a described component.
 
 ## Two findings that change how stage 3 is read
 
@@ -329,7 +329,7 @@ against, so calibration (O1) comes first and the recovery pool is re-measured on
 
 ## How to state the efficiency claim (2026-09-25)
 
-The owner's framing is **linear-time memory, not quadratic-time attention over a window**. Three things have to be said precisely
+The framing is **linear-time memory, not quadratic-time attention over a window**. Three things have to be said precisely
 or a reader will object:
 
 - **A recurrent update is not the quadratic one.** It is O(1) per step and O(T) over a sequence -- sequential, not quadratic. What

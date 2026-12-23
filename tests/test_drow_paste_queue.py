@@ -1,7 +1,7 @@
-"""The range paste screened at one seed (owner, 2026-12-09): DROW's stage 2 on `official` and on `balanced`, each
+"""The range paste screened at one seed (decided 2026-12-09): DROW's stage 2 on `official` and on `balanced`, each
 phase 4's seed-0 command with `--paste 0.5` and nothing else changed, then val's checkpoint choice, then the walker
 reading of the seed-0 stage 2 it is compared with -- the same tool, decode, cuts and training split. And `official`'s
-seeds 1-4 the same way (owner, 2026-12-10), each against the phase-4 seed it repeats."""
+seeds 1-4 the same way (decided 2026-12-10), each against the phase-4 seed it repeats."""
 import sys
 from pathlib import Path
 

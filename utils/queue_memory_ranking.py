@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The memory's ranking read on DROW, FROG and JRDB, no training (owner, 2026-12-04; scheduled first 2026-12-06).
+"""The memory's ranking read on DROW, FROG and JRDB, no training (decided 2026-12-04; scheduled first 2026-12-06).
 
 On Sixth-Sense's crop the memory read an old slot as a person, and there old slots are not people. Whether the other
 datasets' memories lean on old slots the same way -- and how much of their gain (+15.5 / +4.8 / +4.8 pp on DROW, FROG

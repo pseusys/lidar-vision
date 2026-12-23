@@ -132,7 +132,7 @@ Full versions of all of these: [`memory/dos-and-donts.md`](memory/dos-and-donts.
 
 ## Responding rules — how to report back
 
-The owner (`pseusys`, the sole maintainer) reads every answer.
+Every answer is read in full.
 Long ones are expensive to read and bury the decision.
 Rules 1-5 are hard; rule 6 is a preference — follow it by default, break it when there is a reason.
 
@@ -148,15 +148,15 @@ Anything less important goes *below* it, clearly marked as detail.
 | --- | --- |
 | **Done** | What you actually did. |
 | **Results** | The numbers — **as a table or chart** wherever one fits. |
-| **Needs attention** | What is wrong, risky, or awaiting a decision from the owner. Say plainly if there is nothing. |
+| **Needs attention** | What is wrong, risky, or awaiting a decision. Say plainly if there is nothing. |
 | **Next** | What you suggest doing, and why that and not something else. |
-| **Running** | **One line.** Every background job in flight at the moment of writing, with its progress. `none` if there are none. **In an observer/cron report on a long task, give two clocks with it -- `now`, and `next` = the next cron awakening** (owner, 2026-10-27, scoped 2026-10-30), as times rather than durations. **`next` is a fact about the watcher, never a guessed finish time**; omit it for a short task or one with no cron armed, and for a task of unknown length arm a cron rather than predicting. The expected finish belongs in `Next`: [`memory/long-running-tasks.md`](memory/long-running-tasks.md#reporting). |
+| **Running** | **One line.** Every background job in flight at the moment of writing, with its progress. `none` if there are none. **In an observer/cron report on a long task, give two clocks with it -- `now`, and `next` = the next cron awakening** (decided 2026-10-27, scoped 2026-10-30), as times rather than durations. **`next` is a fact about the watcher, never a guessed finish time**; omit it for a short task or one with no cron armed, and for a task of unknown length arm a cron rather than predicting. The expected finish belongs in `Next`: [`memory/long-running-tasks.md`](memory/long-running-tasks.md#reporting). |
 
 **2b. `wp-AUC` (person-class AUC at 0.5 m matching radius) leads any accuracy answer.**
 Never substitute the agnostic/any-class AUC column for it — that exact substitution once inflated native-DROW results by 15-20pp (`train_all.py`'s mislabeled summary column).
 Report `ms/frame` alongside it whenever both exist for the row being discussed; a speed number without its accuracy counterpart, or vice versa, is an incomplete answer here.
 
-**And the `ms/frame` that counts is on the CPU** (owner's call, 2026-10-19).
+**And the `ms/frame` that counts is on the CPU** (decided 2026-10-19).
 DROW and LFE were built for cheap, CPU-only robots, and this project has no reason to assume a different target — so **an architecture that wins on accuracy and loses on CPU has not won**, and a GPU number does not stand in for a CPU one.
 That applies to the project's own ablation arms as much as to the cross-detector table: `step3a_results.json`'s `memory_ms_per_frame` is timed on **whatever device trained the arm**, which is the GPU here, so it does not answer the question.
 The protocol is one matched, interleaved sweep on an idle host — `tracking_baselines.py latency --device cpu --threads 4`, 2,000 consecutive scans, batch 1, against FROG's 25 ms period (`memory/performance-log.md`).
@@ -178,7 +178,7 @@ commit message and in both `TODO.md` and `CHANGELOG.md`, so the gaps deleting a 
 table says so at the top. But the numbering is **operational notation**: it is how a row, an entry and a commit refer
 to each other, and it means nothing to anyone reading the repository. So **code, `docs/` and `memory/` name the thing
 instead** -- "the global-state ablation", not "item 36"; "the adopted recipe", not "A59's C1" -- and a page stays
-readable without the queue open beside it (2026-11-03, owner's call). The one exception is a `*keywords:*` line, where
+readable without the queue open beside it (decided 2026-11-03). The one exception is a `*keywords:*` line, where
 the number is kept deliberately so that a commit saying "item 36 closed" can still be grepped to the page explaining
 it. A file name never carries one.
 

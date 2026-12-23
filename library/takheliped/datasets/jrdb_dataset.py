@@ -59,7 +59,7 @@ KNEE_SLICE_PATH = _DATASET_PATH / "knee-slice"
 KNEE_VISIBLE_MIN_RETURNS = 3
 
 #: DR-SPAAM's split of JRDB's 27 training recordings, the only ones with a laser: its 10 test recordings, and its 17
-#: training ones less three held out as val (owner, 2026-11-14) -- an outdoor, a crowded and a meeting-room one.
+#: training ones less three held out as val (decided 2026-11-14) -- an outdoor, a crowded and a meeting-room one.
 JRDB_SPLITS: Dict[str, Tuple[str, ...]] = {
     "train": ("packard-poster-session-2019-03-20_2", "clark-center-intersection-2019-02-28_0", "huang-lane-2019-02-12_0",
               "cubberly-auditorium-2019-04-22_0", "tressider-2019-04-26_2", "jordan-hall-2019-04-22_0",

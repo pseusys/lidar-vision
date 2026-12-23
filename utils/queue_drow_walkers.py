@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's walker per range band, on every stage 2 phase 4 trained (owner, 2026-12-07).
+"""DROW's walker per range band, on every stage 2 phase 4 trained (decided 2026-12-07).
 
 Stage 2 finds DROW's walkers within 2 m on every split and loses them past it, so a split's walker AP measures how near
 its walkers are. Here every DROW stage 2 of phase 4 -- the five `official` seeds and the two repartitions' seed 0 -- is

@@ -483,7 +483,7 @@ class Host:
 
 
 class TestResourceGuard:
-    """Phase 5's guard (owner, 2026-12-16): a run the host cannot carry ends itself rather than spending the night.
+    """Phase 5's guard (decided 2026-12-16): a run the host cannot carry ends itself rather than spending the night.
 
     A job is stopped when free memory stays under 2 GB or free commit under 1 GB for 2 minutes (the commit bar added
     2026-12-17), the disk falls under 60 GB free or the job has written more than 40 GB, or it runs past 1.5x its

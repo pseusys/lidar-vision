@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TAKHeLiPeD's seeds on every sub-row of the comparison table (owner, 2026-12-10: "our model column should be filled
+"""TAKHeLiPeD's seeds on every sub-row of the comparison table (decided 2026-12-10): "our model column should be filled
 completely on every row and sub-row"; this queue's plan approved 2026-12-14).
 
 Each sub-row so far is one seed, so it has no deviation to set beside its row's. Here each one gets three, every new
@@ -17,7 +17,7 @@ seed the run its sub-row's seed 0 was -- or the recipe its row settled on since 
 - **Sixth-Sense `balanced` and `geometry-balanced`, seeds 0-2.** Phase 4's crop networks on the partition -- seed 0's on
   file -- each wrapped round the circle (`stamp_circular.py`), and the memory trained on the full circle as official's
   seeds were (`queue_sixth_sense_window_memory.py`), calibrated. Every reading is on the partition's `-stall-unscored`
-  test, the one the owner chose for Sixth-Sense (2026-12-06), whole and by stage 2 alone: `balanced`, the main row's
+  test, the one chosen for Sixth-Sense (2026-12-06), whole and by stage 2 alone: `balanced`, the main row's
   view, on the wrapped circle against OptiTrack; `geometry-balanced`, whose test is not all OptiTrack recordings,
   inside the camera's window against the head camera's tracker.
 

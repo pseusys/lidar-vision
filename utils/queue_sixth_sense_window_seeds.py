@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2, read on the test the owner chose
+"""Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2, read on the test chosen
 (2026-12-06: `-stall-unscored` reports Sixth-Sense's test).
 
 Seed 1 screened it (`queue_sixth_sense_window_memory.py`): trained on the full circle, its loss and val's AP inside

@@ -14,7 +14,7 @@ Both mappings are fitted and checked on the labelled people first, and the sort 
 bearing-to-column map against each 3D label's own 2D box (same `label_id`), the cloud's transform against the points
 standing on each seen label. Each share is read beside its chance: the panorama's share covered by boxes.
 
-A stratified sample is rendered for the owner to read by eye: the panorama around the detection with the boxes drawn,
+A stratified sample is rendered to be read by eye: the panorama around the detection with the boxes drawn,
 beside the laser's top-down view.
 
     python jrdb_false_positives.py --stage2 <run>/step2_calibration.best.pth --memory <step3a best> \\

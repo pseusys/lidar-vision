@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's whole detector with the range paste over seeds 1-4 (owner, 2026-12-10): the DROW drop-in's seed spread.
+"""DROW's whole detector with the range paste over seeds 1-4 (decided 2026-12-10): the DROW drop-in's seed spread.
 
 The paste is a DROW drop-in: it gains where a class has few training labels at 2-7 m, and DROW's are 1.3-12.7k. Five
 seeds of stage 2 found it (`queue_drow_paste.py`). Seed 0's whole detector kept about half of that gain, 77.25%

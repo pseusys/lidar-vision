@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2's JRDB screens, one seed each (owner, 2026-11-17: no pass bars, decisions in phase 3).
+"""Phase 2's JRDB screens, one seed each (decided 2026-11-17: no pass bars, decisions in phase 3).
 
 Each arm is `queue_jrdb.py`'s baseline -- the frozen architecture with JRDB's own values, `jrdb_stage2_s0` and
 `jrdb_stage3_s0` -- plus one change:
@@ -8,7 +8,7 @@ Each arm is `queue_jrdb.py`'s baseline -- the frozen architecture with JRDB's ow
   stage 3 at the baseline's recipe on its val-best checkpoint, as the baseline's was;
 - `jrdb_field_k5_enclose_s0`: the same with half the training scans enclosed (`--enclose 0.5`), the change that
   lifted DROW's stage 2 by 7.8 pp;
-- out-of-fold candidates for stage 3 (owner, 2026-11-18): the augmented stage 2 trained on alternate halves of the
+- out-of-fold candidates for stage 3 (decided 2026-11-18): the augmented stage 2 trained on alternate halves of the
   training recordings, `jrdb_field_k5_enclose_fold{0,1}_s0`; stage 3 on each recording's candidates from the fold
   that never saw it, `jrdb_field_k5_enclose_oof_stage3_s0`, tested on fold 0's candidates and again on fold 1's. Its
   reading is the memory's lift over the same network's candidates, -0.35 pp in `jrdb_field_k5_enclose_stage3_s0`.

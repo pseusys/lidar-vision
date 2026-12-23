@@ -1,4 +1,4 @@
-"""DROW's `balanced` partition trained and read as phase 4 trained and read `geometry-balanced` (owner, 2026-12-04).
+"""DROW's `balanced` partition trained and read as phase 4 trained and read `geometry-balanced` (decided 2026-12-04).
 
 The new partition is geometry- and label-balanced; everything else -- the recipe, the fold networks, the val pick, the
 memory and the readings -- has to be `geometry-balanced`'s, so the two differ in the partition alone.

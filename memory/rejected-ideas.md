@@ -35,8 +35,7 @@ carries its own dated status line. In short:
 - Again on 2026-12-21, on a host freed of every other job (free commit 16.2 of 22.3 GB at the start, the page file trimmed to 5 GB): two steps in ~55 minutes once more (the first ~14, ROCm's kernel compilation among it, the second ~41), the GPU 0-17% busy throughout, a card peak of 10.16 of 10.75 GB, the page file regrown to 14.3 of its 15 GB, and the probe stopped itself at 0.54 GB of free commit (`results/li2former_probe_drow_b16_freed.json`).
   Freeing the host changed nothing: the cost is the recipe on this card, not what ran beside it.
 
-**Why not (owner, 2026-12-20).** "I would skip, because either way training would take up to 150 hours even if it could be possible on the current host."
-Confirmed after the re-probe (owner, 2026-12-21): "training Li2Former on the current setup will take weeks; which is a commitment I'm not ready to take."
+**Why not (decided 2026-12-20, confirmed 2026-12-21 after the re-probe).** On this host the recipe would take ~150 h of training at the very best, and the re-probe put it at weeks: a commitment not worth one cell.
 Every Li2Former cell is an honest skip, its reason footnoted; DROW's cell carries the authors' 76.4%, JRDB's knee-height sub-row their 81.4%.
 
 **Reopen if** a host with a GPU whose one process holds batch 16 without spilling into host memory, and a calendar with ~150 h of it, or the authors releasing trained weights to score.
@@ -47,11 +46,11 @@ Every Li2Former cell is an honest skip, its reason footnoted; DROW's cell carrie
 
 **Idea.** Fill PeTra's and ST-Block's columns of the comparison by running both here on every dataset, as DROW3, DR-SPAAM, LFE and Li2Former were.
 
-**Why not (owner, 2026-12-19, recalling the earlier decision).** "We try not to re-implement any 3rd-party code (for ST-Block) and also we measure people AP not leg (for PeTra)."
+**Why not (decided 2026-12-19, recalling the earlier decision).** No third party's code is re-implemented here (ST-Block), and the measure is person AP, not legs (PeTra).
 - ST-Block (Arreghini et al., arXiv 2607.21309) released neither code nor weights, so a run here would be this project's implementation from the paper -- the same reason Li2Former's row is filled by its authors' own network or not at all.
   The paper leaves the temporal part's normalisation, the residual's channels and the suppression window unstated.
 - PeTra (Guerrero-Higueras et al., 2019) is trained to segment the laser returns on legs, gives no score, and sees only 5.12 m ahead; its person AP exists only through the FROG authors' own unreleased adaptation (contour scores, leg pairing, a 512 x 256 grid).
-- Both columns keep their authors' figures; the releases as read on 2026-12-19 are in `CHANGELOG.md`.
+- Both columns were then dropped from `docs/COMPARISON.md` on 2026-12-23 as not directly comparable (`docs/RESEARCH.md` section 7.6); the releases as read on 2026-12-19 are in `CHANGELOG.md`.
 
 **Reopen if** ST-Block's authors release its code, or a PeTra trained and released on people rather than legs appears.
 The proposal was made a second time on 2026-12-19 and withdrawn within the hour, which is why this entry exists.
@@ -75,7 +74,7 @@ labels the detector gives itself in the current place. Negatives are returns hel
   the annotated people cuts the loss to 1.35 pp, which remains because every label is a negative.
 - The track rule finds 2 positives in JRDB's whole test.
 
-**Why rejected (owner, 2026-11-27).** The owner's rule: if the implementation is right and nothing slower holds the
+**Why rejected (decided 2026-11-27).** The rule: if the implementation is right and nothing slower holds the
 frozen figure, drop it. Both held. The 13 unrun screen arms are not run.
 
 **What would reopen it.** A source of positive labels that needs no detector: a second sensor that sees people, or a
@@ -117,7 +116,7 @@ from stage 2's decoder features at each detection, trained on JRDB's training id
   fall from 207 to 155, but the similarity floor refuses some rightful heirs, so churn in view rises from 130 to 152.
   Time on target 29.0% against 28.4%.
 
-**Why rejected (owner, 2026-11-27).** A tie at one seed is not adopted. The gallery stays place-only, and the
+**Why rejected (decided 2026-11-27).** A tie at one seed is not adopted. The gallery stays place-only, and the
 embedding's further seeds are not queued.
 
 **What would reopen it.** A measured IDF1 spread over seeds that turns the tie into a gain, or a dataset where swaps,
@@ -140,7 +139,7 @@ with the tests written first:
   position;
 - with the nearest position, past about 1.4 `W` m every tap reads its own position.
 
-**What was built instead: range-gated kernels** (`--field-m W`, the owner's choice). Each layer keeps its beam kernel
+**What was built instead: range-gated kernels** (`--field-m W`, the chosen form). Each layer keeps its beam kernel
 and, at each position, runs it whole only while the field already spent, in metres at that range, plus its own reach
 stays within `W`; otherwise its centre tap alone. A 1 m field measures 0.98 / 1.06 / 1.47 m at 1 / 3 / 7 m.
 
@@ -170,7 +169,7 @@ left open.
 **Idea.** Make the Gaussian width that matches a candidate to a slot learned and input-dependent, rather than the fixed
 `gate_m` in `SlotRules`. It was the last of the "what could become trainable" list to stay open.
 
-**Why rejected without a run (owner's call, 2026-10-22).** An earlier sweep had already covered the parameter it would learn:
+**Why rejected without a run (decided 2026-10-22).** An earlier sweep had already covered the parameter it would learn:
 **99.1 / 99.2 / 99.2%** of annotated people have a live slot within 0.5 m at gates of 0.3 / 0.6 / 1.0 m. The association
 is not the limit -- it reaches essentially everybody, and the curve is flat across a 3x range -- so a learned width has
 **0.8% of people to recover** and no gradient in the measurement to suggest where it would find them. S4 was closed as
@@ -196,7 +195,7 @@ decides Slot Attention's update and the learned association rule below.
 peak decoder in place of `nms-mean`, and no vote regression at all. The vote head is the one piece this project took
 deliberately unchanged, so "did you try the published alternative?" is a fair reviewer question.
 
-**Why it was dropped without its own arm (owner, 2026-10-27), and why that is a measurement rather than a shrug.**
+**Why it was dropped without its own arm (decided 2026-10-27), and why that is a measurement rather than a shrug.**
 Two independent results bound it:
 
 1. **The decoder half was already measured on fixed weights** (`static-detector-diagnosis.md`): our own network read
@@ -231,7 +230,7 @@ remains a live candidate on its own evidence.
 "why slots rather than an occupancy grid?" -- and the classical robotics answer, never tested here. The global-state ablation had shown
 *addressability* matters but never **which kind**, so the paper's central claim was assumed rather than supported.
 
-**Run as sparse "grid slots" (the owner's design), because a dense grid is not the question.** FROG's venue is
+**Run as sparse "grid slots", because a dense grid is not the question.** FROG's venue is
 120-250 m across, so person-scale cells need ~46,000 of them -- 180x the recall attention's cost -- and 256 room cells
 would be ~11 x 17 m against a 0.5 m match radius. Instead: keep the 256 slots, quantise each one's position to a room
 cell, never instantiate an empty cell. Capacity, frame, recurrence, recall, head and eviction unchanged, so **one
@@ -372,7 +371,7 @@ mutual-nearest rule leaving people unmatched: a global assignment differs from i
 *keywords: item 40, item 41, --no-aggregator, whole-scan max, --chunk-s 10, curriculum, averaged weights, best checkpoint, 1.40 pp*
 
 Both were **flat**, and both are kept in the tree because each would simplify the architecture at no measured cost if
-the owner wants it.
+that is wanted.
 
 **the whole-scan max aggregator.** `--no-aggregator` drops `x.amax(dim=-1).expand_as(x)` from the bottleneck's
 concatenation, halving `aggregate`'s input width and saving 16,384 parameters. On the averaged weights through
@@ -448,7 +447,7 @@ necessary -- which is what a write-up should say about it.
 
 **What was measured.** At stage 2 alone it tied or lost: 77.92% (old controls) or 76.65% (fresh) against the no-temporal 77.23%, and on the adopted recipe 81.09% against 81.93%. **End to end** (2026-10-08, E13's stage 3 on each, three seeds, FROG test): **85.01% against 85.87%** AP, -0.86 at AP@0.3, and on people in their first second in view -- the only place a memory cannot help -- **+0.59 pp** against a +2 pp bar written before the runs (`utils/coarse_e2e.py`, `checkpoints_three_horizon/a60/a60.json`). The memory added less on top of a coarse stage 2 (+2.4 to +3.0) than on top of a no-temporal one (+3.3 to +4.1). It cost +201,216 parameters (+20.6%), ~3.3x the training time per epoch, a ~1.8 MB streaming cache, and odometry inside stage 2.
 
-**Why rejected (owner's call, 2026-10-08): the object memory gets more out of the same sub-second span** -- emptied every 0.5 s it already adds +1.75 pp -- and the convolution earns nothing anywhere it was measured.
+**Why rejected (decided 2026-10-08): the object memory gets more out of the same sub-second span** -- emptied every 0.5 s it already adds +1.75 pp -- and the convolution earns nothing anywhere it was measured.
 
 **Where it lives, to restore it.** Commit **e76aa94**, `library/takheliped/detectors/takheliped.py`: `align_sectors`, `TemporalCache`, `CausalTemporalConv`, `CalibrationState`, `POSE_CHANNELS`, and `CalibrationNetwork`'s `coarse_lags`, `poses` and `step`; `utils/train_takheliped.py`: `clip_length`, `clip_frames`, `clip_batch`, `mirror_clips` (which also mirrored poses), `network_candidates`' poses, `JointState.calibration`, `detach_joint`'s cache copy, and `step2 --coarse-lags/--clip-frames`. One line restores either file: `git show e76aa94:<path> > <path>`. Checkpoints that need it: `default_s*`, `confirm_nofine_s*`, `step2_no_fine`, `step2_control`, `exclude_limit_s*`, `a60_default_c1_s*`.
 
@@ -491,11 +490,11 @@ would count.
 
 **What was measured** (2026-10-05, three seeds on the no-temporal stage 2, FROG test every 5th annotated frame): AP 80.23% through `nms-mean` against the control's 79.75% (+0.48), 77.43 against 77.10 through the vote grid; 1-4 m recall +0.6 pp, against a predicted +1 to +3.
 
-**Why rejected (owner's call, 2026-10-06): the blind spot is real in the input and costs almost nothing in the output.** The 1-4 m deficit it was meant to fix turned out to be the vote-grid decoder's, and once the decoder is right the network finds near people from the neighbour offsets and the 3-tap context alone.
+**Why rejected (decided 2026-10-06): the blind spot is real in the input and costs almost nothing in the output.** The 1-4 m deficit it was meant to fix turned out to be the vote-grid decoder's, and once the decoder is right the network finds near people from the neighbour offsets and the 3-tap context alone.
 
 **Reopen if** a dataset puts most people within 2 m of the sensor (a service robot in a corridor), where the blind spot covers the bulk of the data rather than 14% of it.
 
-**Reopened 2026-11-27 (owner).** DROW meets the condition: 51-53% of its people are under 2 m.
+**Reopened 2026-11-27.** DROW meets the condition: 51-53% of its people are under 2 m.
 On JRDB TAKHeLiPeD trails the cutout by 4.8 pp under 1.5 m.
 Rebuilt as `--extra-median-deg`, with 33 deg and the ladder 33, 66 and 132 deg as one-seed stage-2 arms on DROW and JRDB, read band by band of range.
 
@@ -615,7 +614,7 @@ will be asked for evidence you do not have", not "it is wrong".
 
 *keywords: A50, fine convolution, fine_lags, --fine-lags, align_beams, calibration horizon, denoising, jitter, 3 taps, 5 taps, 7 taps, tested hypothesis, not required*
 
-**Status: a tested hypothesis that turned out not to be needed. Removed from the architecture 2026-09-17, owner's call.**
+**Status: a tested hypothesis that turned out not to be needed. Removed from the architecture 2026-09-17.**
 
 **What was proposed.** In the design proposal (`docs/RESEARCH.md` section 5.3): a causal convolution over the last few frames of each beam, re-aligned by odometry, so that repeated scans of one surface average into a clean local shape before the U-Net sees them.
 
@@ -634,7 +633,7 @@ will be asked for evidence you do not have", not "it is wrong".
 
 **Run 2026-11-29 -- the AP cost is real on Sixth-Sense, and the one-sided rule repairs it.** The adopted detector scored on its fused scan through the one-sided median of the file's newest three (already in the current pose) reads **71.13% against 67.94%** whole (+3.19 pp), stage 2 62.96 against 60.91% (+2.05); by band, 1-3 m +3.9, 3-10 m flat, 0-1 m -1.0 (`results/{raw,one_sided}_sixth_sense_*.json`). No knob was set on test -- the rule has none -- but using it was. Proposed as a drop-in keyed to the measured condition, a fused scan that flickers and ships its own pose-aligned history: read on val, then trained with in phase 4's Sixth-Sense run (`TODO.md`). The temporal convolution itself stays rejected: a parameter-free rule took the gain first.
 
-**Read on val 2026-11-29 -- val disagrees**: on Sixth-Sense's crop the one-sided scan reads 85.95% whole against 86.97% raw (stage 2 81.88 / 82.75). The crop is the camera's view, under the front laser; the circle's gain may sit where the scan flickers, which is unmeasured. Not adopted as it stands; keying it to a reading's own measured flicker is the one form the owner's rule would accept.
+**Read on val 2026-11-29 -- val disagrees**: on Sixth-Sense's crop the one-sided scan reads 85.95% whole against 86.97% raw (stage 2 81.88 / 82.75). The crop is the camera's view, under the front laser; the circle's gain may sit where the scan flickers, which is unmeasured. Not adopted as it stands; keying it to a reading's own measured flicker is the one form the drop-in rule would accept.
 
 **The circumstance tested 2026-11-29 -- not found** (`sixth_sense_flicker.py`, `results/sixth_sense_flicker.json`). Sixth-Sense's flicker is uniform round the circle, 11.5-13.3% of consecutive readings past 0.5 m on every 30-degree sector, so it is not the rear laser's and a gate at 6% passes all 360 rays. The one-sided gain by sector runs from -1.7 to +3.9 pp and does not follow the sector's flicker (rank correlation 0.25, p 0.43). With val against it and no measured property predicting where it helps, there is no "in these circumstances" to key it to; the rule stays in the code, off.
 
@@ -724,7 +723,7 @@ The published case where place-keyed memory does pay is exactly that one: Luber,
 
 *keywords: item 34, union_decode, parallel decoders, complementarity, pool coverage, candidate floor, 98.41%, oracle at the wrong operating point, two score scales*
 
-**Idea** (the owner's, 2026-10-15). `nms-mean` and DROW's vote grid are each better where the other is worse, so decode every
+**Idea** (2026-10-15). `nms-mean` and DROW's vote grid are each better where the other is worse, so decode every
 scan with both, hand the union to the object memory, and let the learned rescoring head decide which to trust. The pool has
 room -- never more than ~17 of its 64 slots are used -- and stage 3 already rescores candidates, so no new machinery.
 
@@ -879,7 +878,7 @@ range is the wrong shape for that, so the screen is a step that widens it *near*
 `DecodeSettings.near_m` / `near_radius_m`, chosen on val by `merge_radius_sweep.py --near-m` on JRDB and DROW, then
 read end to end (`queue_near_merge.py`, `queue_near_merge_e2e.py`). The LFE wrappers' `slope` is untouched. JRDB's val chose near 2 m at 0.6 m (+0.17 pp); end to end its memory read 77.41% unretrained and **77.65% retrained, against 77.32%**, a tie with nothing lost at 0.3 m (72.53 against 72.57%), and the near false positives did not fall -- they are stage 2's own, not one person decoded twice. Under the tie rule it stays a plug-in, off (`DecodeSettings.near_m`).
 
-**The constant 0.45 m is not adopted either (owner, 2026-11-27).** The LFE baselines are reported at their authors' published figures, FROG paper Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%.
+**The constant 0.45 m is not adopted either (decided 2026-11-27).** The LFE baselines are reported at their authors' published figures, FROG paper Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%.
 Their wrappers keep the 0.30 m that reproduces those figures, which the paper describes without a number.
 0.45 m is the AP optimum *on the test recording*, so adopting it would be tuning a baseline on test.
 
@@ -973,7 +972,7 @@ stage 2 would now be argued on measurement alone.
 threads, against FROG's 25 ms period -- so the speed table's `Li2Former` row describes the published architecture instead of
 this project's smaller class. Filed 2026-11-03 as the last unmeasured cell for this detector, and dropped the same day unrun.
 
-**Why rejected (owner's call, 2026-11-03).** Not for the obvious reason, which does not hold on its own: latency is a
+**Why rejected (decided 2026-11-03).** Not for the obvious reason, which does not hold on its own: latency is a
 property of the graph and the input shape, not of the weights, so the 28.3 pp accuracy gap does not by itself make a timing
 meaningless -- the reproduction items put that gap in the training, and measured the decode-and-score path at +0.1 pp. What
 does hold is that **there is no single "their time" to measure.** Their code builds **16.85 M parameters in the `PARALLEL`

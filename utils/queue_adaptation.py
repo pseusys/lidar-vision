@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Online adaptation to an unseen place, seed 0, before phase 4 (owner, 2026-11-26): is there any gain at all?
+"""Online adaptation to an unseen place, seed 0, before phase 4 (decided 2026-11-26): is there any gain at all?
 
-`place_adaptation.py` on each dataset's frozen seed-0 whole detector. **The check comes first** (owner, 2026-11-27: every
+`place_adaptation.py` on each dataset's frozen seed-0 whole detector. **The check comes first** (decided 2026-11-27): every
 adapting arm of the screen collapsed -- "have we implemented it correctly? Maybe decreasing learning rate or slowing
 adaptation could work?"): on JRDB, whose recordings play fastest, the oracle and the cleaned static labels test the
 machinery and the labels' noise, and plain SGD, smaller Adam steps and an anchor to the frozen head test the step size.

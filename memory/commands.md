@@ -45,7 +45,7 @@ python queue_upstream_grid.py --list                                            
 # Their published recipe (batch 16, 40 epochs, 1e-4 decayed per iteration to 1e-6) measured before it may train: 300 of
 # train.py's own steps on the GPU, the peak against 90% of the card, the least free host RAM (2 GB) and commit (1 GB),
 # and the 40 epochs projected with evaluation; writes results/li2former_probe_<dataset>_b16.json and no weights.
-# An idle host only -- it is a training job. A failing batch goes to the owner; nothing smaller is tried by itself.
+# An idle host only -- it is a training job. A failing batch is reported as measured; nothing smaller is tried by itself.
 python li2former_probe.py --dataset drow
 
 # DROW3 at T=1 on DR-SPAAM's own DROW recipe (their cfgs/base_drow_drow_cfg.yaml, flag for flag): the known answer
@@ -608,7 +608,7 @@ python queue_drow_paste.py --list
 # scored as phase 4 read seed 0, and JRDB's seed-0 stage 2 with the paste. About 7 h; launch detached.
 python queue_paste_drow_jrdb.py --list
 # DROW's whole detector with the paste over seeds 1-4: each phase-4 seed's two day folds trained again with --paste 0.5,
-# the memory on them, calibrated and scored as phase 4 read that seed. About 30 h; launch detached, on the owner's go.
+# the memory on them, calibrated and scored as phase 4 read that seed. About 30 h; launch detached, on request.
 python queue_drow_paste_whole.py --list
 # TAKHeLiPeD's seeds on every sub-row of the comparison table: FROG `balanced` seeds 1-2 (each its own full stage 2
 # first), DROW `balanced` with the paste at seeds 0-2, Sixth-Sense `balanced` and `geometry-balanced` at seeds 0-2 with
@@ -734,7 +734,7 @@ python train_takheliped.py step3a --dataset jrdb --stage2 <fold0 best> --fold-st
 #   --fold-by recording|day draws folds over FROG's physical recordings or DROW's file dates, whole groups balanced by
 #   annotated frames; --hold-out trains each network on every fold but its own; step3a --no-candidate-features drops the
 #   decoder features, so the full stage 2 can serve at test. The approved runs: python queue_out_of_fold.py --list
-# Everything before phase 3 that needs no new code (owner, 2026-11-19): python queue_pre_phase3.py --list
+# Everything before phase 3 that needs no new code (decided 2026-11-19): python queue_pre_phase3.py --list
 # The same memory scored as if the robot never moved (every pose zeroed): what its odometry is worth to it.
 python train_takheliped.py score --dataset jrdb --stage2 <best> --memory <step3a best> --test-strides 1 --no-odometry \
     --out ../results/odometry_rescore_<run>_no_odometry.json

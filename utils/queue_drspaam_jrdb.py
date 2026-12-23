@@ -12,7 +12,7 @@ algorithm.
     python queue_drspaam_jrdb.py --list
     python queue_drspaam_jrdb.py
 
-No time cap (owner, 2026-12-21: "Please don't put up any automatic stop caps"): only the memory and disk guard can stop
+No time cap (decided 2026-12-21): only the memory and disk guard can stop
 a job. About 22 hours of training, then the streaming score. Launch detached through the Task Scheduler, behind
 `conhost.exe --headless`, as `memory/long-running-tasks.md` shows.
 """

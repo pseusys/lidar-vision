@@ -8,7 +8,7 @@ The standing comparison against published SOTA is in [`performance-log.md`](perf
 
 
 
-## Explain a gap part by part, against a reference model (the owner's method, 2026-11-10)
+## Explain a gap part by part, against a reference model (the method adopted 2026-11-10)
 
 A pooled AP says how much is lost, not where. Split the evaluation by a property of the data -- the person's range,
 the scan's geometry, people per scan, look-alikes nearby, the kind of recording -- score our model **and a reference**
@@ -137,8 +137,8 @@ A timing from an earlier session, the partial round of 2026-12-13 included, is a
 
 **The host.**
 Idle, and the sweep started at Normal priority, never from a queue.
-By hand from a terminal, or through the Task Scheduler with the task's priority set to 4 (Normal) and its processes read back at Normal (owner, 2026-12-22, after the session of 2026-12-21 ran that way); a task left at the Scheduler's default runs at BelowNormal, which was this rule's reason.
-No training, no queue and no other Python process; Steam and Edge closed; VS Code's C/C++ extension not indexing.
+By hand from a terminal, or through the Task Scheduler with the task's priority set to 4 (Normal) and its processes read back at Normal (decided 2026-12-22, after the session of 2026-12-21 ran that way); a task left at the Scheduler's default runs at BelowNormal, which was this rule's reason.
+No training, no queue, no other Python process and no other heavy program running.
 Each step logs the host's CPU load, averaged over three seconds, just before it starts.
 A step that would start with the host more than 10% busy is not timed then but moved to the end of its round, which keeps the same measurement a re-run would and spends no time on the busy one; a step still busy there is timed and marked `busy` in the session's journal.
 
@@ -172,7 +172,7 @@ Where a row's two rounds disagree by more than 5%, that row gets a third round a
 **The smoke.**
 Before the session, 20 frames of every run in both builds, on real scans; no smoke figure is kept (`speed_session.py --smoke`).
 
-## The architecture search was not exhaustive, and the write-up must say so (owner's call, 2026-10-23)
+## The architecture search was not exhaustive, and the write-up must say so (decided 2026-10-23)
 
 **Every "we tested X and it did not help" in this project means one arm at one seed, judged against a 1.32 pp
 three-sigma bar, and unpromising ideas were dropped early rather than pursued.** That is a deliberate policy and it is
@@ -182,7 +182,7 @@ search -- is one this evidence cannot support, and a reviewer who assumed it wou
 **What the policy actually is.** Run each idea **once**. If the result sits inside variance, drop it and move on. Do not
 spend a second seed on an arm with no signal, and do not take "inside variance" as equivalence -- it is *no evidence of
 a difference*, which is a weaker statement and the one to write down. The policy accepts a known risk: a **hidden gem**,
-an idea that would have paid off at a second seed or a tuned setting, is dropped. The owner takes that risk knowingly
+an idea that would have paid off at a second seed or a tuned setting, is dropped. That risk is taken knowingly
 rather than by omission.
 
 **So the honest form of the claim is:** *of the architectural variations we tried, none beat the adopted choice by more
@@ -243,7 +243,7 @@ the 0.04 ms the control says is noise, and the totals differ by less than the co
 
 ## A GPU millisecond is not a CPU millisecond, and this project is judged on the CPU (2026-10-19)
 
-**The owner's framing, and it changes which number is the headline.** DROW and LFE targeted cheap, CPU-only robots; nothing
+**The framing that changes which number is the headline.** DROW and LFE targeted cheap, CPU-only robots; nothing
 about this project's deployment says otherwise (`memory/deployment.md` -- the robot runs a Docker image on its own
 hardware). So **CPU `ms/frame` is the deployment axis, not a secondary one**, and an architecture that wins on AP while
 costing more on a CPU has not won.
@@ -296,9 +296,9 @@ The counterintuitive, load-bearing finding: **zero-shot transfer wins outright o
 This is a genuine result, not a bug — DROW's much smaller effective training set (next section) means "more DROW-specific training" does not currently mean "better on DROW."
 Quoting a DROW number without saying which of the three regimes produced it is close to meaningless; the spread between them is 2x or more for every architecture tested.
 
-**TAKHeLiPeD's DROW cell is native-only, deliberately (owner, 2026-11-06).** It has exactly one of the three regimes and the other two are parked, so the blank columns are a decision rather than unfinished work:
+**TAKHeLiPeD's DROW cell is native-only, deliberately (decided 2026-11-06).** It has exactly one of the three regimes and the other two are parked, so the blank columns are a decision rather than unfinished work:
 
-- **What exists** is the DROW-native cell -- trained from scratch on DROW, no FROG weights anywhere in it. That is the measurement the owner asked for, on the grounds that DROW differs from FROG enough (12.70 Hz against 40.01 Hz, 0.5 deg against 0.25, 450 beams against 719, and a scene that is 56% not-pedestrian) that what the architecture does when *genuinely* trained on it is the question worth answering.
+- **What exists** is the DROW-native cell -- trained from scratch on DROW, no FROG weights anywhere in it. That is the measurement asked for, on the grounds that DROW differs from FROG enough (12.70 Hz against 40.01 Hz, 0.5 deg against 0.25, 450 beams against 719, and a scene that is 56% not-pedestrian) that what the architecture does when *genuinely* trained on it is the question worth answering.
 - **Why the other two are parked.** Both are read against the native arm, and the native arm is known to be mishandled: more than half of DROW's annotated objects are trained as background, and the annotation bursts are further apart than the memory's fade, so no gradient crosses an annotation gap (`dataset-properties.md`). A regime comparison against a baseline that is about to move measures the baseline's defects, not the regime.
 - **What that costs.** The zero-shot/fine-tuned spread is the project's own load-bearing finding above, and it stays sourced from the three **superseded** architectures rather than from this one. So the finding may be quoted as a property of *DROW's training-set size*, which is how it was always argued, but **not** as a property of TAKHeLiPeD -- that version of the claim has no measurement behind it and must not be written as though it does.
 
@@ -306,7 +306,7 @@ A `wp-AUC` for the adaptivity claim is a separate thing from a transfer number, 
 
 ## A restricted-range column has two readings, and only one of them is comparable to a baseline
 
-Added 2026-11-06, with the 10 m column the owner's first decision of 2026-11-04 asked for.
+Added 2026-11-06, with the 10 m column the first decision of 2026-11-04 asked for.
 
 Scoring a 29.99 m run "inside 10 m" is not one number. Truncate the **labels** alone and the detector is still charged for every vote it places further out, which is the honest cost of having been given 20 m of space past the furthest DROW label to place votes in. Truncate the **detections** too and the comparison becomes like-for-like against a 10 m-trained baseline, which cannot represent a position past its own limit at all. Both are reported, because the gap between them *is* the price of the range choice, and **the second is the one a published 10 m figure may be set beside**.
 
@@ -386,7 +386,7 @@ So a Sixth-Sense val number says little about its test, for either detector.
 
 **A Sixth-Sense test number also names its test** (2026-12-06). As released, the test recording's first 1,401 rows hold a stalled front laser, one scan repeated while the robot drives (`data-model.md`), and the same weights read up to 34 pp apart on it and on the loader's stall variants (`performance-log.md`).
 So a figure says whether it is as released or on a variant; `-sanitized` and `-stall-unscored` read within 1 pp of each other and may stand for one another, the released test and either variant may not.
-**`-stall-unscored` reports Sixth-Sense's test** (the owner's call, 2026-12-06): it keeps the stalled rows as input and leaves them unscored, as DROW's unannotated scans are, so a memory still carries what it saw there into the live rows.
+**`-stall-unscored` reports Sixth-Sense's test** (the decided 2026-12-06): it keeps the stalled rows as input and leaves them unscored, as DROW's unannotated scans are, so a memory still carries what it saw there into the live rows.
 OptiTrack's test labels also leave a person unlabelled whenever their marker is lost -- one of the three on 37.9% of rows -- and the head camera's tracker labels them, so a detection on them is a false positive under OptiTrack (`dataset-properties.md`, 2026-12-04).
 
 ## A tracker must be fed every frame, not the frames you happen to score
@@ -437,7 +437,7 @@ So: a per-beam distance argument prices the matching step only, and underestimat
 
 ## We cite published accuracy numbers; we do not re-derive them
 
-Owner's call, 2026-09-10, now the standing policy (`performance-log.md` holds the notation):
+Decided 2026-09-10, now the standing policy (`performance-log.md` holds the notation):
 **a table cell takes the original authors' published number wherever they published one.**
 This project evaluates a third-party model only to fill a genuine gap — a model/dataset pair nobody published — or to measure `ms/frame`, which is comparable only when every row came off one machine.
 
@@ -537,7 +537,7 @@ Two ways out, and only the first is free: `empty_scene.py --no-calibration` subs
 ## A number in a draft is not evidence that it was measured
 
 **Found 2026-10-10.** The write-up's draft carried LFE-Peaks at **59.8%** and LFE-PPN at **63.5%** on the `balanced` partition, inside a sentence arguing that "the target any temporal architecture of ours must beat is fixed".
-No `CHANGELOG.md` entry held those numbers, no file under `memory/` held them, `TODO.md` listed the measurement as still pending — and the owner confirmed that **nothing has ever been run on `balanced`**.
+No `CHANGELOG.md` entry held those numbers, no file under `memory/` held them, `TODO.md` listed the measurement as still pending — and it was confirmed that **nothing has ever been run on `balanced`**.
 They were deleted rather than re-derived.
 
 **What this changes about reading the documents here.** `verify_memory.py` checks links, indexes and markdown style; **nothing checks that a number in `docs/` corresponds to a measurement**, and the convention that every figure is traceable to a `CHANGELOG.md` entry is enforced by review alone.
@@ -594,7 +594,7 @@ The rule going forward: screen at several seeds from the start, or let single-ru
   What actually breaks reproduction is **`--resume`**. `a51_b0f_s0` was interrupted by a driver bugcheck and resumed; it tracks `a51_b0_short_s0` for **36 of 42** evaluations and diverges at exactly the first epoch after the resume point (10 s stage, epoch 4: 0.7885 against 0.7854), ending 0.41 pp higher in AP and 5.3 pp lower in coasting precision. A resumed run is therefore a **different draw**, not the same run continued -- fine as one sample of the arm, never a reproduction of it.
   **The practical rule does not change: still compare means, not per-seed differences.** An ablation changes the architecture, so it consumes the same seed's random stream differently and its "same seed" shares nothing with the control's beyond the number. Pairing is invalid because the runs are not paired, not because the arithmetic is noisy. What *is* now legitimate is re-running an identical configuration to verify a number, which is worth doing whenever a result looks too good.
 
-**Within a single run, the same caution applies to adjacent epochs -- and the series to read convergence off is the training loss, not the val AUC** (2026-11-01, cost: one wrong reading reported to the owner and withdrawn two hours later). Val wp-AUC swung +-5 pp between neighbouring epochs on the Li2Former DROW leg: 29.2 -> 28.9 -> **24.1** -> 29.7%, where epoch 8's dip sits between two 29s and epochs 4-5 produced an identical two-point dip that was wrongly reported as a ceiling. **Two points cannot establish a plateau on a noisy metric.** The training loss can, because it is monotone and nearly noiseless -- its per-epoch change on the same run went -0.0072 (epoch 2) -> -0.0012 -> -0.0008 -> -0.0006 -> **-0.0002** (epoch 9), which says "optimisation has stopped" without any smoothing or judgement. So: **call a plateau from the loss curve, or from four AUC points, or from the `.best.pth` write times** (the cheap check that was available and skipped), never from two. The same series separates the two failure modes: a *converged* loss with both AUC series flat and a steady gap is a bad optimum, while the data-scarcity overfit this repo has seen is a *still-falling* train loss with train AUC climbing away from val (`spacetime_cnn` on FROG, 83.8% / 63.6%, gap +20.2 widening to +32.5).
+**Within a single run, the same caution applies to adjacent epochs -- and the series to read convergence off is the training loss, not the val AUC** (2026-11-01, cost: one wrong reading reported and withdrawn two hours later). Val wp-AUC swung +-5 pp between neighbouring epochs on the Li2Former DROW leg: 29.2 -> 28.9 -> **24.1** -> 29.7%, where epoch 8's dip sits between two 29s and epochs 4-5 produced an identical two-point dip that was wrongly reported as a ceiling. **Two points cannot establish a plateau on a noisy metric.** The training loss can, because it is monotone and nearly noiseless -- its per-epoch change on the same run went -0.0072 (epoch 2) -> -0.0012 -> -0.0008 -> -0.0006 -> **-0.0002** (epoch 9), which says "optimisation has stopped" without any smoothing or judgement. So: **call a plateau from the loss curve, or from four AUC points, or from the `.best.pth` write times** (the cheap check that was available and skipped), never from two. The same series separates the two failure modes: a *converged* loss with both AUC series flat and a steady gap is a bad optimum, while the data-scarcity overfit this repo has seen is a *still-falling* train loss with train AUC climbing away from val (`spacetime_cnn` on FROG, 83.8% / 63.6%, gap +20.2 widening to +32.5).
 
 
 ## FROG `official`'s validation split does not track its test split — do not read a val difference as a test result

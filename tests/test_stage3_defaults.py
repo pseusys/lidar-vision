@@ -1,4 +1,4 @@
-"""Stage 3's defaults are the adopted memory (owner, 2026-11-25): 64 slots and no decoder features, on all three datasets.
+"""Stage 3's defaults are the adopted memory (decided 2026-11-25): 64 slots and no decoder features, on all three datasets.
 
 The flip must not move anything already measured. A checkpoint trained before it loads exactly as it was trained, and
 every finished queue script still spells out the old defaults, so re-running one reproduces its command rather than a

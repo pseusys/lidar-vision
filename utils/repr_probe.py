@@ -77,7 +77,7 @@ def _windows(scan, beams, hw):
 def _local_cartesian(scan, beams, angles, k=12, win_sz=None, hw_fixed=None):
     """Metric offsets from the window's own centre point, in that beam's frame.
 
-    The owner's proposal: drop polar preprocessing and hand the
+    The proposal: drop polar preprocessing and hand the
     model Cartesian coordinates from the start.  For each sampled beam, take
     its neighbours, convert to (x, y), subtract the centre beam's own endpoint
     and rotate so that endpoint's bearing points along +y.

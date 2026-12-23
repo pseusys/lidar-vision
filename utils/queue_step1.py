@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Step 1's remaining experiments, chained so the machine runs unattended (`TODO.md` §A, the owner's restructure).
+"""Step 1's remaining experiments, chained so the machine runs unattended (`TODO.md` §A, the restructure).
 
 **Why a chain.** Each of these is hours, and watching them one at a time costs more attention than the results are worth
 until they land. The runner takes them in order, waits out the ROCm teardown hang, judges a job by its **outputs** rather

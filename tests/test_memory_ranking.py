@@ -296,7 +296,7 @@ def test_head_handles_the_edges(k):
 
 
 class TestAnyDataset:
-    """The same reading on DROW, FROG and JRDB (owner, 2026-12-04: whether their memories also read an old slot as a
+    """The same reading on DROW, FROG and JRDB (decided 2026-12-04): whether their memories also read an old slot as a
     person): their lasers do not pan, so there is no camera window to place a candidate in, no second label source, and
     their recordings are named by their place in the split."""
 

@@ -7,7 +7,7 @@ the run the row above it settled on, in everything but its seed and its own name
   the full stage 2 being the paste screen's own (`queue_drow_paste.py`).
 - Sixth-Sense `balanced` and `geometry-balanced` at seeds 0-2: phase 4's crop networks, wrapped round the circle, and
   the memory trained on the full circle as official's seeds were (`queue_sixth_sense_window_memory.py`), read on the
-  stall-unscored test the owner chose for Sixth-Sense.
+  stall-unscored test chosen for Sixth-Sense.
 """
 import subprocess
 import sys

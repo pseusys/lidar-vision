@@ -1,6 +1,5 @@
-"""Every Sixth-Sense test figure re-scored without the test recording's stalled front laser, no training (owner,
-2026-12-05: "Do you think we could try to 'sanitize' the dataset instead (remove the faulty records)? Also let's try
-your proposal").
+"""Every Sixth-Sense test figure re-scored without the test recording's stalled front laser, no training (decided
+2026-12-05).
 
 Each figure is re-read twice, on its own partition's two stall variants (`sixth_sense_dataset.STALL_VARIANTS`):
 `-sanitized`, the stalled rows dropped, and `-stall-unscored`, the stalled rows read and left unscored. A re-score is

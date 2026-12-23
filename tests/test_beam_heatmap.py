@@ -6,7 +6,7 @@
 to centre regression is **structurally unavailable** to a head that emits no vote. So the open question is not the output
 parameterisation but the **objective** -- which is exactly what that page's own caveat says: "the network's +6.15 is a
 lower bound, since our probability map was trained for votes, not for peaks". Nobody has trained this network *for*
-peaks. The owner's call (2026-10-25) is to run that objective first and the full published head afterwards as a
+peaks. The decision (2026-10-25) is to run that objective first and the full published head afterwards as a
 confirmation.
 
 **The isolation that makes this an experiment rather than two changes at once.** `beam_heatmap` reuses `make_targets`'

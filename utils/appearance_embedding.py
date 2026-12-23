@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""An appearance embedding for the identity gallery, tried at seed 0 on JRDB (owner, 2026-11-27).
+"""An appearance embedding for the identity gallery, tried at seed 0 on JRDB (decided 2026-11-27).
 
 The gallery (`identity_replay.relink`) hands a lost identity to the nearest newcomer within reach. Place alone cannot
 tell two people who were near each other apart, and after the gallery 43% of JRDB's remaining ID switches are such
 wrong inheritances. An appearance cue would choose the heir by who it looks like. Any such cue here is a **learned
-embedding** (owner, 2026-11-26): a small head on stage 2's decoder features at each detection -- the features the
+embedding** (decided 2026-11-26): a small head on stage 2's decoder features at each detection -- the features the
 candidate decoder averages over the beams that voted for it -- trained on JRDB's training identities.
 
 - **Detections**: every candidate on an annotated frame, matched one to one to a labelled person within the match radius,

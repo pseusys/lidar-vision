@@ -5,7 +5,7 @@
 harness, and two measurements made on 2026-11-05 say part of that gap is ours rather than the architecture's:
 **56.4% of the objects DROW annotates in its test split are not pedestrians**, and every one of them is trained
 as background and scored as a false positive; and the headline figure was produced at DROW's 29.99 m sensor
-limit, with no 10 m-restricted column beside it, which the owner's first decision of 2026-11-04 asked for and
+limit, with no 10 m-restricted column beside it, which the first decision of 2026-11-04 asked for and
 nobody produced. The first two jobs here are those two things, in that order, and both are cheap.
 
 **Why the cheap arms come before anything long.** The ignore region costs about a quarter of an hour, because
@@ -17,7 +17,7 @@ stage 3 is queued here at all; it waits for both arms to report.
 **Why a FROG chain is in a DROW queue.** `--beam-stride 2` reads FROG on DROW's 0.5 deg grid, and it is the only
 thing that prices the resampler the design proposal assumed was needed -- a question that matters before
 JRDB's 1091 beams arrive, and one that nothing in the DROW chain can invalidate, since it trains on FROG and is
-scored on FROG. It was also the source model for the two transfer regimes until the owner parked both on
+scored on FROG. It was also the source model for the two transfer regimes until both were parked on
 2026-11-06, so it now stands on the resolution question alone. It fills a window the DROW work deliberately
 leaves empty rather than being hurried in front of it.
 

@@ -16,7 +16,7 @@ spread. Gated, by hand, on `check_drow_scoring.py` passing, since a scoring defe
 3. **The cutout's depth tunnel on our input**, `--input-features tunnel`: the ten features with every depth delta
    clipped to DROW3's 1 m, so a doorway or a far wall reads like a cutout's edge rather than as metres of room geometry.
 4. **DROW's three radii on the multi-class head** -- person 0.35, wheelchair 0.6, walker 0.4 m -- with the published
-   deepest-inside assignment, under both normalisations; the owner's per-class-radius request (2026-11-08).
+   deepest-inside assignment, under both normalisations; the per-class-radius request (2026-11-08).
 
     python queue_drow_levers.py --list
     python queue_drow_levers.py

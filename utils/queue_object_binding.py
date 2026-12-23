@@ -12,7 +12,7 @@ robot covers 670-1,260 m of path per recording). A dense person-scale grid over 
 with a foregone verdict. Tiling the same extent with 256 cells instead gives **~11 x 17 m** cells against a 0.5 m match
 radius, which is a strawman. Both would answer the wrong question.
 
-**Grid slots (the owner's design, and the headline arm).** Keep the 256 slots; give each one a **quantised room cell**;
+**Grid slots (the headline arm).** Keep the 256 slots; give each one a **quantised room cell**;
 never instantiate an empty cell. Capacity, room frame, recurrence, recall, rescoring head and eviction are all
 unchanged, so **exactly one thing varies**: an adopted slot's position is continuous and follows its object, while a
 grid slot's position is its cell centre and never moves. If object binding does real work, this must cost. Sparsity is
@@ -54,7 +54,7 @@ JOBS = [
     # The headline: 1 m cells, one person per cell in the ordinary case. Full run -- it carries the conclusion.
     arm("grid1m", "--cell-m", "1.0"),
 
-    # The owner's second question (2026-10-27), and it needs no new code. The adopted model and this arm differ in two
+    # The second question (2026-10-27), and it needs no new code. The adopted model and this arm differ in two
     # things rather than one -- binding *and* frame -- which completes a 2x2 whose other cells are already known:
     #
     #                      room frame      sensor frame

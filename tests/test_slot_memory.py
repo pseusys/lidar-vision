@@ -1,6 +1,6 @@
 """Value-ranked slot memory, rule-based stand-in (`docs/ARCHITECTURE.md` section 3.4).
 
-Owner's rule, 2026-09-14: every slot carries one *value* -- its accumulated
+The rule of 2026-09-14: every slot carries one *value* -- its accumulated
 certainty -- and a new candidate may take a slot from the weakest one if it is
 clearly more certain. The value is accumulated, not the latest score, so a
 person hidden for a few frames is not evicted by the first phantom flicker.

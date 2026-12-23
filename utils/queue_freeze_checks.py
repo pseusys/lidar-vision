@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two checks before freezing (owner, 2026-11-25), seed 0, each its reference plus one change.
+"""The two checks before freezing (decided 2026-11-25), seed 0, each its reference plus one change.
 
 1. **JRDB's merge radius end to end.** JRDB's val chose 0.7 m over the default 0.5 m (`merge_radius_sweep.py`), and its
    test tied at stage 2. The agreed method retrains stage 3 once wherever val moves: JRDB's 64-slot memory (77.32%),

@@ -1,5 +1,5 @@
 """The cutout detectors trained on Sixth-Sense the way TAKHeLiPeD's memory is trained: all 360 rays as input and the
-loss inside the camera's window alone, where the labels are (owner, 2026-12-19, for the fairness of the comparison).
+loss inside the camera's window alone, where the labels are (decided 2026-12-19, for the fairness of the comparison).
 
 What must hold: the input is the whole circle turned into the camera's frame, so the crop is its middle 64 rays and
 every cutout -- of the row's own scan and of each scan in its history -- reads the circle rather than a crop's padding;

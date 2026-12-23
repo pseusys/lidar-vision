@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 2's coarse temporal convolution on DROW's combined recipe, end to end (owner, 2026-11-24), seed 0.
+"""Stage 2's coarse temporal convolution on DROW's combined recipe, end to end (decided 2026-11-24), seed 0.
 
 The convolution restored from e76aa94 reads the bottleneck of four past frames spread over 2.5 s -- eight DROW frames
 apart, the spacing that spanned 0.8 s on FROG -- each turned onto the current sectors by odometry. It is screened on the

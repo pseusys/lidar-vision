@@ -1,4 +1,4 @@
-"""Sixth-Sense (Arreghini et al., ARSO 2026), read as the owner designed it on 2026-11-26.
+"""Sixth-Sense (Arreghini et al., ARSO 2026), read as designed on 2026-11-26.
 
 Their fused 360-ray scan (1 deg, 10 m) is the input. Training reads only the 64 rays around the head camera's view in
 each frame -- the one place their labels exist -- turned into the camera's frame, and stage 3's pose turns with it.
@@ -135,7 +135,7 @@ class TestTheCrop:
         np.testing.assert_allclose(RAY_ANGLES[rays[32]] - frame, crop_angles()[32], atol=1e-6)
 
     def test_a_wider_crop_adds_a_ray_each_side_in_the_same_frame(self):
-        """LFE's crop, 66 rays (owner, 2026-12-18): one more ray of the same scan each side, the frame still the camera's."""
+        """LFE's crop, 66 rays (decided 2026-12-18): one more ray of the same scan each side, the frame still the camera's."""
         narrow, frame = crop_window(_bearing(10))
         rays, wide_frame = crop_window(_bearing(10), 66)
         assert len(rays) == 66 and wide_frame == frame
@@ -312,7 +312,7 @@ class TestTheTrainerReadsIt:
 
 class TestTheWindowView:
     """The full circle as input on every split, labelled inside the camera's window exactly as the crop is, in the
-    sensor's own frame, each row carrying its window's axis: what stage 3 trains and scores inside (owner, 2026-12-04)."""
+    sensor's own frame, each row carrying its window's axis: what stage 3 trains and scores inside (decided 2026-12-04)."""
 
     def test_every_split_reads_the_full_circle(self, recordings):
         for split in ("train", "val", "test"):

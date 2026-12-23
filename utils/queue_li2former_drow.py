@@ -72,7 +72,7 @@ batch shape (`memory/gotchas.md`).
 from run_queue import REPO, Job, main
 
 # A new name, so attempt 1's abandoned `.best.pth` is not silently overwritten by a run it cannot be
-# compared with. It is kept on disk, unreferenced, until the owner says to delete it.
+# compared with. It is kept on disk, unreferenced, until it is deleted by hand.
 CKPT = REPO / "checkpoints_drow" / "li2former_official_parallel.pth"
 EPOCHS = "12"
 GATE = Job(name="gate", cli=("-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"), cwd=REPO)

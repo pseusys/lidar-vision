@@ -1,4 +1,4 @@
-"""The last three reopen checks (owner, 2026-11-29: "172-174 only"), each a measurement with no training.
+"""The last three reopen checks (decided 2026-11-29), each a measurement with no training.
 
 - **Sixth-Sense's scan, one-sided** (the fine temporal convolution's and the median denoiser's reopen condition): its
   fused scan flickers frame to frame, 3-4 times FROG's and JRDB's. The file stores each row's newest scans already moved

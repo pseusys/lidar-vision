@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense as a fourth dataset, one seed, before phase 4 (owner, 2026-11-26).
+"""Sixth-Sense as a fourth dataset, one seed, before phase 4 (decided 2026-11-26).
 
 JRDB's recipe, flag for flag, on the camera's 64-ray crop of the fused scan (`--dataset sixth-sense`): the per-beam
 stage 2 with the synthetic room, two fold networks by recording index, the featureless out-of-fold memory at 64 slots
@@ -11,7 +11,7 @@ with the 45-epoch floor. The range is the fused scan's own 10 m. Then phase 4's 
   whole detector and stage 2 alone;
 - the wrapped circle scored inside the camera's window (`sixth_sense_window.py`), added 2026-11-27;
 - the plug-ins' condition, added 2026-11-27: the frozen FROG stage 2 at one seed, since the test room is in training,
-  first by stage 2 alone and then end to end, read as seed 0 is (owner, 2026-11-27);
+  first by stage 2 alone and then end to end, read as seed 0 is (decided 2026-11-27);
 - last, alone on the host, the CPU latency on each view, 2,000 consecutive test scans at batch 1.
 
 The seed is built by `queue_phase4.sixth_sense`, which trains seeds 1-2 the same way; this file is seed 0's record.
@@ -33,16 +33,16 @@ STAGE2, MEMORY = sixth_sense(SEED)
 MEMORY_NAME = sixth_sense_stage3_name(SEED)
 CALIBRATION, STAMP, _SCORES, WINDOW = sixth_sense_readings(SEED)
 #: The crop-trained stage 2 read round the full circle (`stamp_circular`): circular padding is adopted for full-circle
-#: scans (owner, 2026-11-26), and the crop it trained on has no seam, so the wrap is switched on at scoring alone.
+#: scans (decided 2026-11-26), and the crop it trained on has no seam, so the wrap is switched on at scoring alone.
 WRAPPED = FULL / WRAPPED_NAME
-#: Seed 0 was also scored round the circle without the wrap, before the owner adopted it there (2026-11-27).
+#: Seed 0 was also scored round the circle without the wrap, before it was adopted there (2026-11-27).
 SCORES = _SCORES[:2] + [sixth_sense_score(SEED, "circle", CIRCLE, memory, FULL / BEST, (CALIBRATION.name,)) for memory in (True, False)] + _SCORES[2:]
 
 #: The plug-ins' condition on a fourth dataset (2026-11-27): Sixth-Sense's test room is in training (`lab`, the day
 #: before), so by section 4.1 of `docs/ARCHITECTURE.md` its stage 2 should not need the per-beam norm, kernel 5 or the
 #: synthetic room. The frozen FROG stage 2 with Sixth-Sense's range and labels, one seed, read by stage 2 alone.
 CONDITION_NAME = "sixth_sense_frozen_stage2"
-#: Read end to end before the recipe is chosen (owner, 2026-11-27): its fold networks, the same memory and seed 0's
+#: Read end to end before the recipe is chosen (decided 2026-11-27): its fold networks, the same memory and seed 0's
 #: readings, into files tagged `condition_`. Its stage 2 and its stage-2 scores are the ones already written.
 CONDITION_STAGE2, CONDITION_MEMORY = sixth_sense(SEED, CONDITION_NAME, plug_ins=())
 CONDITION = CONDITION_STAGE2[0]

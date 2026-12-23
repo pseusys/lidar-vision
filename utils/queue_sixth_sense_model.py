@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's network trained on DROW, JRDB and FROG by its authors' own `train.py`, one seed each (owner,
+"""Sixth-Sense's network trained on DROW, JRDB and FROG by its authors' own `train.py`, one seed each (decided
 2026-12-14): the row's three cells no figure fills.
 
 Per dataset, as `sixth_sense_retrain.py` describes: its official splits written in their HDF5 layout, their script

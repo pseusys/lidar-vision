@@ -2,7 +2,7 @@
 
 What it must keep: every dataset read through the stage 2 its whole-detector band reading used, so the candidates are
 those numbers' own (and their caches are reused); the memory's coverage at the adopted 64 slots; the error sources at
-the owner's bands -- under 1 m, 1-3 m, beyond 3 m, with 10 m split off; and distinct results, none of them an old one.
+the agreed bands -- under 1 m, 1-3 m, beyond 3 m, with 10 m split off; and distinct results, none of them an old one.
 """
 import sys
 from pathlib import Path

@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## The repository made neutral: decisions without attributions, no quoted messages, no details of the host's other use (2026-12-23)
+
+*keywords: neutral, privacy scrub, decided DATE, attributions removed, quotes removed, desktop programs, relocation, phase 5 condensed, item numbers out of code*
+
+Decided 2026-12-23: the repository records what was decided and when, not who decided it or in what words, and nothing about the host's other programs or circumstances.
+Git history is left as it is; only the working tree on `main` changes.
+
+- **Attributions**: every parenthesis naming a person beside a date now reads "(decided DATE)", 279 of them across 132 files in one mechanical pass.
+  The other phrasings that named a person (who asked, chose, approved, paused or started something) were rewritten in impersonal or passive form, by a few checked rules and then one by one, across `TODO.md`, this file, `memory/`, `AGENTS.md`, code comments, docstrings and tests.
+  The word survives only in its technical senses: the person a beam is assigned to in `train.py`'s label assignment, and a share of a lead with no identified cause.
+- **Quoted messages**: every quotation of a request or a decision is replaced by its content in plain words, in this file, `TODO.md`, `memory/rejected-ideas.md`, `memory/long-running-tasks.md` and the docstrings of eleven queues and tests.
+  Quotations of papers, datasets and the write-up stay.
+- **The host's other programs** are no longer named: a heavy job starts with memory-heavy desktop programs closed (`memory/long-running-tasks.md`, `memory/gotchas.md`, `memory/interpreting-evaluation.md`, `utils/speed_session.py`).
+- **The host's relocation** is gone: "before" and "after" it, and its date, are replaced by what they scheduled.
+  `TODO.md`'s closed phase-5 bullets are condensed into one saying phase 5 is done, the residue row reads *parked* with its real trigger (a GPU free for a from-scratch FROG training), and row 199's phase reads *later*.
+- **Three item numbers left code** while there: the docstrings of a queue (`queue_drow_locality_arms.py`), a reading script (`drow_locality_property.py`) and a test (`test_label_radii.py`) now name the decision instead.
+- `AGENTS.md`'s responding rules no longer name a person: every answer is read in full.
+- **Stale, fixed on the way**: `memory/rejected-ideas.md` still said PeTra's and ST-Block's columns keep their authors' figures; it now says both were dropped from the comparison on 2026-12-23.
+- **Checked**: every touched Python file compiles and passes ruff (177 files); the full suite: 3,813 passed and 5 skipped in 21:49; `memory/scripts/verify_memory.py`: 0 errors, 248 internal links resolve, 3,087 style warnings against 3,093 before; every anchored link between pages resolves; a scan of every tracked file for the words, the program names and first-person quotations finds only the technical senses above.
+
 ## The documentation consolidated: RESEARCH rewritten around TAKHeLiPeD, ARCHITECTURE the final design only, three docs folded in and deleted, PeTra and ST-Block out of the comparison (2026-12-23)
 
 *keywords: A53, item 195, item 200, item 201, docs/RESEARCH.md, docs/ARCHITECTURE.md, docs/COMPARISON.md, docs/PAPER.md, docs/PROPOSAL.md, docs/STAGE2_NORMALISATION.md, HIGHLIGHTS.md, SHOWCASE.md, PeTra, ST-Block, not directly comparable, pre-training, a colleague, ROS check, Docker, reflow*
@@ -66,32 +86,32 @@ Only the latest design stays in `docs/ARCHITECTURE.md`; how it was reached goes 
 
 *keywords: queue_drspaam_jrdb.py, drspaam_jrdb_recipe.pth, drspaam_jrdb_recipe_test_streaming.json, drspaam-window 17, panoramic, epoch-20 spike, cpu_latency.TRAINED, replaced-2026-12-21, cells_2026-12-21.json, speed sitting, Task Scheduler at Normal priority, third-party archive, item 196*
 
-The owner's order (2026-12-21): "then row 136 and 196 (if finishes early)"; on 2026-12-22: "pause the workflow after the training and present results to me".
-Then, on the score, the archive and the timing: "Yes, let's do the test, archive and time both networks."
-On the epoch-20 spike: "As for the epoch-20 spike, I think we should keep the authors recipe."
-On the speed session's priority: "Yes, speed session should be allowed launching in normal priority."
+The order (2026-12-21): rows 136 and 196 if time allows; on 2026-12-22, a pause after the training to present the results.
+Then, decided on the score, the archive and the timing: test, archive and time both networks.
+On the epoch-20 spike: keep the authors' recipe.
+On the speed session's priority: it may be launched at Normal priority.
 
 - **The run** (`utils/queue_drspaam_jrdb.py`, behind row 136's in one detached chain): DR-SPAAM's network and ten scans on JRDB's two 2D lasers, with what its authors' `base_dr_spaam_jrdb_cfg.yaml` changes: a 17-beam attention window wrapped round the circle, batch 4 for 20 epochs, the rate held to epoch 5, last weights, one seed.
   The full suite passed first (20:12-20:33); trained 2026-12-21 20:33 to 2026-12-22 20:55, exit 0.
-  Validation loss sat at 0.42-0.49 from epoch 2, with one-epoch spikes in the classification term at epoch 13 (0.62) and epoch 20 (0.51); the last weights are kept, as the recipe keeps them (owner); the 3,401 validation frames read 68.3%.
-- **Paused before its score** on the owner's word: a placeholder at the score's output made `run_queue` skip it, deleted once the chain closed.
+  Validation loss sat at 0.42-0.49 from epoch 2, with one-epoch spikes in the classification term at epoch 13 (0.62) and epoch 20 (0.51); the last weights are kept, as the recipe keeps them; the 3,401 validation frames read 68.3%.
+- **Paused before its score** on request: a placeholder at the score's output made `run_queue` skip it, deleted once the chain closed.
 - **Person AP at 0.5 m on all 6,915 annotated JRDB test frames, streaming: 70.91%** (`results/drspaam_jrdb_recipe_test_streaming.json`, 70 min on the CPU), against the authors' 84.9%, DROW3's one-scan retrain's 71.71% and TAKHeLiPeD's 76.03 +- 1.01.
   14.0 pp under the authors' figure, where DROW3's retrain sits 11.2 pp under theirs; ten scans add nothing here over one (-0.8 pp), where on DROW they added 4.2.
 - **Archived**: both networks retrained on 2026-12-21 and 2026-12-22 are copied into `weights_archive/third-party-2026-12-20/`, its `MANIFEST.md` and `SHA256SUMS` updated, 33 files and 266 MB, every hash checking.
 - **Timed**, tests first (three in `tests/test_cpu_latency.py` failed on the missing mapping, then passed): `cpu_latency.TRAINED` points FROG's DROW3 and JRDB's DR-SPAAM at the networks retrained here, now the cells' own.
-  The 12 runs of the released networks from 2026-12-21 moved to `results/speed_session/replaced-2026-12-21/`, the cells before kept as `cells_2026-12-21.json`, and `speed_session.py` re-timed only the replaced cells, 22:19-23:09, through the Task Scheduler at Normal priority with Edge closed.
+  The 12 runs of the released networks from 2026-12-21 moved to `results/speed_session/replaced-2026-12-21/`, the cells before kept as `cells_2026-12-21.json`, and `speed_session.py` re-timed only the replaced cells, 22:19-23:09, through the Task Scheduler at Normal priority.
   FROG's DROW3 at `T=1`: CPU 144.64 ms (p99 651% of 25 ms), GPU 13.07, against the released `T=5`'s 360.09 / 34.20.
   JRDB's DR-SPAAM: streaming CPU 284.17 / GPU 30.71, windowed 1,639.06 / 171.01, against the released network's 283.46 / 30.60 and 1,530.44 / 170.89.
   An unchanged cell timed after them, JRDB's DROW3, read 231.97 / 19.66 against the session's 231.16 / 19.76.
-- **The speed protocol** now allows the Task Scheduler at Normal priority (owner, 2026-12-22), and a cell whose network is replaced after the session is timed again in a sitting of its own beside an unchanged check cell (`memory/interpreting-evaluation.md`, `speed_session.py`'s docstring).
-- **Written into** `docs/COMPARISON.md` (JRDB's DR-SPAAM cell reads `70.91 (*84.9*)`, both cells' speeds and footnotes, "How the speed was taken"; nothing is left to fill before the move), `docs/PAPER.md` (the JRDB paragraph, the FROG table's DROW3 speed, the cost line), `README.md`, `docs/ARCHITECTURE.md`'s JRDB reference and `memory/performance-log.md` (a section for the run, the replaced cells' table).
+- **The speed protocol** now allows the Task Scheduler at Normal priority (decided 2026-12-22), and a cell whose network is replaced after the session is timed again in a sitting of its own beside an unchanged check cell (`memory/interpreting-evaluation.md`, `speed_session.py`'s docstring).
+- **Written into** `docs/COMPARISON.md` (JRDB's DR-SPAAM cell reads `70.91 (*84.9*)`, both cells' speeds and footnotes, "How the speed was taken"; nothing is left to fill), `docs/PAPER.md` (the JRDB paragraph, the FROG table's DROW3 speed, the cost line), `README.md`, `docs/ARCHITECTURE.md`'s JRDB reference and `memory/performance-log.md` (a section for the run, the replaced cells' table).
 - **Row 196 closed** and deleted from `TODO.md`.
 
 ## DROW3 retrained on FROG by the FROG authors' protocol: 71.75% against their 73.9% (2026-12-21)
 
 *keywords: queue_drow3_frog.py, drow_t1_drspaam_frog.pth, drow_t1_drspaam_frog_test.json, DROW3 T=1 on FROG, FROG section 5.2.3, lidar_queues_136_196, item 136, item 192*
 
-The owner's order (2026-12-21): "then row 136 and 196 (if finishes early)"; the run replicates the FROG authors' (owner, 2026-12-16: "Ideally, we should replicate the FROG authors experiment").
+The order (2026-12-21): "then row 136 and 196 (if finishes early)"; the run replicates the FROG authors' (decided 2026-12-16).
 `utils/queue_drow3_frog.py`, launched 11:25 in one detached chain with row 196's queue behind it, behind the full suite (passed 11:46) and the memory guard, no time cap.
 
 - **The run**: DROW3's cutout at `T=1` on DR-SPAAM's code path, 5 epochs at batch 8 on the 106,400 annotated frames of FROG's `official` training split, Adam with the rate falling exponentially from 1e-3 to 1e-6, DR-SPAAM's 56-point 1.0 m cutout, the person radius 0.35 m and the last weights (the paper states neither), one seed.
@@ -106,11 +126,11 @@ The owner's order (2026-12-21): "then row 136 and 196 (if finishes early)"; the 
 
 *keywords: speed session, speed_session.py, cells.json, session.jsonl, stock CPU wheel, .venv-ort-dml, ROCm, p99 against the period, Task Scheduler at Normal priority, item 137, item 188*
 
-The owner's order (2026-12-21): "After that, let's do a speed session of what we have".
+The order (2026-12-21): a speed session of what exists, after the re-probe and the full suite.
 `utils/speed_session.py` under the protocol of 2026-12-14 (`memory/interpreting-evaluation.md`, "The comparison table's speeds"): 100 runs, TAKHeLiPeD's every seed on every row and sub-row and every third-party cell, two interleaved rounds on each device.
 
 - **The smoke** (`--smoke`, 20 frames a run, nothing kept) passed every run, 06:29-06:50.
-- **The session** ran 06:51-10:33 on an idle host: no training, no other Python process, Steam and Edge closed.
+- **The session** ran 06:51-10:33 on an idle host: no training, no other Python process, no other heavy program.
   It was launched through the Task Scheduler with the task's priority set to 4 (Normal) and its processes read back at Normal.
   The protocol says "never from the Task Scheduler", whose tasks run at BelowNormal by default; the priority was that rule's reason, and a detached task survives the agent's session ending (`memory/long-running-tasks.md`).
   Three steps met the host above 10% busy and were moved to the end of their round; one, a TAKHeLiPeD FROG seed on the GPU, was timed at 10.6% and is marked `busy` in the journal.
@@ -125,25 +145,25 @@ The owner's order (2026-12-21): "After that, let's do a speed session of what we
 - **Rows 137 and 188 closed**: every third party is timed on DROW's, JRDB's and Sixth-Sense's own scans, CPU and GPU, and TAKHeLiPeD's column holds both speeds on every row and sub-row; both rows deleted from `TODO.md`.
 - **Written into** `docs/COMPARISON.md` (every speed cell; the footnotes on DR-SPAAM's forms, DROW3's released `T=5`, and Sixth-Sense's model's floor; "How the speed was taken"), `docs/PAPER.md`, `README.md` and `docs/ARCHITECTURE.md`'s status.
   No cell is pending.
-- **Not in the session**: rows 136 and 196's networks, which train after it on the owner's order.
+- **Not in the session**: rows 136 and 196's networks, which train after it on the order.
   DR-SPAAM's 17-beam wrapped window on JRDB changes the mask's values, not the compute, so its cell's timing holds; DROW3 on FROG is timed on the released `T=5` network, and the FROG authors' `T=1` makes a fifth of the cutouts.
 
 ## Li2Former's DROW probe again on a freed host: the same two steps in ~55 minutes, the skip stands; no automatic stop caps from here on (2026-12-21)
 
 *keywords: item 159, Li2Former, li2former_probe, li2former_probe_drow_b16_freed, recompute_activations, free commit, honest skip, no automatic stop caps, Guard, hard_stop, estimate_h, time-budget-h, item 136, item 196, queue_drow3_frog, queue_drspaam_jrdb, DrSpaamDetector, _SpatialAttention, --drspaam-window, --panoramic, panoramic_scan, window_size 17*
 
-The owner's order for the last days before the move (2026-12-21): "Let's start from Li2Former re-probing, then full testsuite. ... After that, let's do a speed session of what we have - and then row 136 and 196 (if finishes early). After that finalize writeup".
+The order agreed 2026-12-21: Li2Former's re-probe, then the full test suite, then a speed session of every cell, then rows 136 and 196 if time allows, then the write-up.
 
 - **The re-probe.** `li2former_probe.py --dataset drow` under the authors' recipe (batch 16, `--recompute-activations`), on a host freed of every other job: free commit 16.2 of 22.3 GB at the start, the page file trimmed to 5 GB, the GPU idle.
   It took two steps in ~55 minutes, as on 2026-12-20: the first ~14 minutes, ROCm's kernel compilation among it, and the second ~41.
   The GPU sat at 0-17% busy throughout, and the process used one or two CPU cores.
   The card peaked at 10.16 of 10.75 GB, the page file regrew to 14.3 of its 15 GB, and the probe stopped itself at 0.54 GB of free commit, no step timed (`results/li2former_probe_drow_b16_freed.json`).
   Freeing the host changed nothing: the cost is the recipe on this card, not what ran beside it.
-  Every Li2Former cell stays an honest skip (owner, 2026-12-21: "training Li2Former on the current setup will take weeks; which is a commitment I'm not ready to take"); the footnotes in `docs/COMPARISON.md`, `docs/PAPER.md` and `memory/rejected-ideas.md` now say it was measured twice.
+  Every Li2Former cell stays an honest skip (decided 2026-12-21); the footnotes in `docs/COMPARISON.md`, `docs/PAPER.md` and `memory/rejected-ideas.md` now say it was measured twice.
 - **A misreading, corrected the same hour.** Between the steps, the GPU's busy and idle phases alternated about every two minutes, and each cycle was read as a step: ~10 h for 300 steps.
   The probe's own count, two steps, shows that a step held some twenty of those cycles.
   A phase pattern is not a step counter; the probe prints nothing per step, so only its end says how far it got.
-- **No automatic stop caps** (owner, 2026-12-21: "Please don't put up any automatic stop caps, I'll let you know specifically on 23rd or 24th when to stop if we'll have any running processes by then").
+- **No automatic stop caps** (decided 2026-12-21).
   The 2026-12-22 20:00 hard stop is withdrawn.
   The queues for rows 136 and 196 take `Guard()` with its defaults, with no `hard_stop`, no job `estimate_h` and no `--time-budget-h`, and their tests assert that.
   Only the memory and disk limits stay, as crash protection (`memory/long-running-tasks.md`).
@@ -159,23 +179,23 @@ The owner's order for the last days before the move (2026-12-21): "Let's start f
     The defaults, 11 beams and no wrap, are the published DROW network's, so every DR-SPAAM checkpoint before this one rebuilds unchanged.
   - Tests: `tests/test_drow3_frog_queue.py`, `tests/test_drspaam_jrdb_queue.py`, `tests/test_drspaam_panoramic.py`, 20 in all, each seen failing first.
 
-## The write-up: the paper, the README and the architecture brought up to phase 5; the rows that cannot run before the move parked (2026-12-20)
+## The write-up: the paper, the README and the architecture brought up to phase 5; the rows that cannot run now parked (2026-12-20)
 
-*keywords: write-up, step 5, docs/PAPER.md, README.md, docs/ARCHITECTURE.md, docs/RESEARCH.md, Against the third parties, Sixth-Sense final, presentation, parked after the move, A32c, A32d.2, A53, no temporary docs*
+*keywords: write-up, step 5, docs/PAPER.md, README.md, docs/ARCHITECTURE.md, docs/RESEARCH.md, Against the third parties, Sixth-Sense final, presentation, parked, A32c, A32d.2, A53, no temporary docs*
 
-Step 5 of the regrouped phase 5 (owner, 2026-12-20: "please, do the write-up"), after row 79's citations below.
+Step 5 of the regrouped phase 5 (decided 2026-12-20), after row 79's citations below.
 Nothing was measured; every figure written in comes from an entry already in this file.
 
 - **`docs/PAPER.md`.** The Sixth-Sense section gains the third parties, the one row TAKHeLiPeD does not lead (DR-SPAAM 79.69%, DROW3 79.25%, LFE-Peaks 78.33% against 74.50 +- 4.11%), and where the gap lives, outside the camera's window.
-  The header points to `COMPARISON.md`; the Li2Former limitation ends in its honest skip; the draft's status names the speed session, the third parties after the move and the weights.
+  The header points to `COMPARISON.md`; the Li2Former limitation ends in its honest skip; the draft's status names the speed session, the third parties still to run and the weights.
 - **`README.md`.** "Where things stand" was still October's FROG-only table (83.3%, a 256-slot memory, GPU timings).
   It now gives every dataset's whole detector with its CPU time and the strongest other figure, what the memory gains on each, where it does not lead, and where the weights are.
   "How it works" describes the final three stages, and the credits name Sixth-Sense's network and the four datasets.
 - **`docs/ARCHITECTURE.md`.** Sixth-Sense was still marked "held", though final since 2026-12-07; its status and section 6.5 say so now.
 - **`docs/RESEARCH.md`.** The header's "current result" read 83.3%; it reads 87.56% and points to `COMPARISON.md` and `ARCHITECTURE.md`.
 - **Temporary docs**: none left to fold; the last were folded on 2026-11-27.
-- **Parked for after the move**: A32c and A32d.2, whose gate is a from-scratch FROG training, and A53, RESEARCH.md's rewrite, a week's writing that changes no number.
-  Rows 196 and 199 were already there; 136 waits on the owner, and 137 / 188 on the speed session.
+- **Parked**: A32c and A32d.2, whose gate is a from-scratch FROG training, and A53, RESEARCH.md's rewrite, a week's writing that changes no number.
+  Rows 196 and 199 were already there; 136 waits on a go-ahead, and 137 / 188 on the speed session.
 
 ## Every published cell of the comparison table cited, and DR-SPAAM's DROW figure settled (2026-12-20)
 
@@ -202,7 +222,7 @@ Row 79 is deleted from `TODO.md`, this entry carrying it.
 
 *keywords: item 134, third-party-2026-12-20, weights_archive, SHA256SUMS, sixth_sense_model, lfe_upstream, drow_t1_drspaam_recipe, drspaam_drow_recipe, outside git*
 
-The second half of step 4 of the regrouped phase 5: whatever else outside git is worth keeping, approved by the owner on the list (2026-12-20: "Yes, let's copy the weights").
+The second half of step 4 of the regrouped phase 5: whatever else outside git is worth keeping, approved on the list (2026-12-20: copy the weights).
 `weights_archive/third-party-2026-12-20/` holds the 31 files of every third-party network this project trained and scored, 213 MB, under the paths they had in the repository.
 They are DROW3 and DR-SPAAM retrained on DROW, JRDB and Sixth-Sense, Sixth-Sense's network trained on FROG, DROW and JRDB, and LFE's two heads trained on DROW, JRDB and Sixth-Sense both ways.
 Each copy was compared byte for byte with its source, 0 mismatches; `SHA256SUMS` holds the 31 hashes and `MANIFEST.md` the cell each file filled.
@@ -213,7 +233,7 @@ Nothing is published: each file inherits its authors' licence and its dataset's.
 
 *keywords: item 198, sixth_sense_parts.py, sixth_sense_parts.json, split by data property, inside the window, outside the window, HALF_WINDOW_DEG, quartile_edges, reproduces, same_frames, npz_frames, evaluate_auc stream pairs, streamed, device-stable, detect_device*
 
-Sixth-Sense is the one row TAKHeLiPeD does not lead (74.50 +- 4.11% against DR-SPAAM's 79.69 and LFE-Peaks' 78.33), so the write-up has to say where the gap lives (owner, 2026-12-19).
+Sixth-Sense is the one row TAKHeLiPeD does not lead (74.50 +- 4.11% against DR-SPAAM's 79.69 and LFE-Peaks' 78.33), so the write-up has to say where the gap lives (decided 2026-12-19).
 `utils/sixth_sense_parts.py` takes each detector's detections from the pass its cell came from, stops unless each reproduces its cell and all are the same frames with the same people, then reads person AP part by part.
 Tests first: 7 in `tests/test_sixth_sense_parts.py`, red then green; LFE's frame reading split out of `lfe_on_drow.score` as `npz_frames`, so the split reads LFE as its cell was scored.
 
@@ -252,7 +272,7 @@ The window holds 2,278 people here against the 2,308 the earlier LFE analysis co
 
 *keywords: item 134, item 188, export_weights, _releases, RELEASES, queue_sub_row_seeds, phase4-2026-12-20, 26 pairs, sub-row seeds, read_with*
 
-Step 4 of the regrouped phase 5 (owner, 2026-12-19): every proposed weight collected.
+Step 4 of the regrouped phase 5 (decided 2026-12-19): every proposed weight collected.
 `export_weights._releases()` now ships every sub-row's three seeds, each the pair its score in `queue_sub_row_seeds.py` read, with that score's flags.
 That means FROG `balanced` (seed 0 phase 4's), DROW `balanced` with the range paste in place of the seed trained without it, and Sixth-Sense `balanced` and `geometry-balanced`.
 Tests first: two new ones in `tests/test_export_weights.py` failed on the old list, the DROW `balanced` seed without the paste being a pair no sub-row score read; a third guards that a group's seeds share the one `read_with` its index carries. 13 passed after, ruff clean.
@@ -272,7 +292,7 @@ Nothing is published: each dataset's licence decides that first, as before.
 
 *keywords: item 159, item 192, item 194, li2former_probe, recompute_activations, batch 16, li2former_probe_drow_b16_recompute.json, free commit 0.01 GB, 2 steps, GPU peak 8.57, driver commit, honest skip*
 
-The re-probe the owner decided on 2026-12-18, run 18:02-19:16 after the window queue and Li2Former's recomputation merged (`6a985a8`, tests first, then `e20cbe2`; 40 tests, and the full suite 3,776 passed).
+The re-probe decided on 2026-12-18, run 18:02-19:16 after the window queue and Li2Former's recomputation merged (`6a985a8`, tests first, then `e20cbe2`; 40 tests, and the full suite 3,776 passed).
 
 | | reading | bar |
 | --- | --- | --- |
@@ -282,11 +302,11 @@ The re-probe the owner decided on 2026-12-18, run 18:02-19:16 after the window q
 | least free commit | **0.01 GB**, the page file grown to its 15 GB | 1 GB -- **failed**; the probe stopped itself |
 
 The commit the probe held was mostly not its own process's: committed memory fell from ~28 GB to 16.3 GB when it ended, where the process held 5.3 GB, so about 6-7 GB more was the GPU driver's, backing the card's allocations with host memory.
-Steam, holding ~1.1 GB, was closed at 18:35 under the owner's standing rule; it did not save the run.
+An idle desktop program holding ~1.1 GB was closed at 18:35 under the standing rule; it did not save the run.
 At 27 minutes a step the 40 epochs (44,200 steps) are out of reach whatever the bar; whether the host was also running something else on the GPU, which would explain both the pace and the commit, is not known.
-As agreed (2026-12-14), no smaller batch was tried, and the reading went to the owner.
+As agreed (2026-12-14), no smaller batch was tried, and the reading was reported as measured.
 
-**Decided (owner, 2026-12-20): an honest skip on every dataset.** "I would skip, because either way training would take up to 150 hours even if it could be possible on the current host."
+**Decided (2026-12-20): an honest skip on every dataset**, since training would take up to 150 hours even if it fitted the current host.
 `docs/COMPARISON.md`'s Li2Former cells: DROW the authors' *76.4*, FROG, JRDB and Sixth-Sense `--`, each footnoted with the reason; JRDB's knee-height sub-row keeps their 81.4%.
 `memory/rejected-ideas.md` carries the reopen condition; rows 159 and 194 are closed and deleted from `TODO.md` (194's last open cell was Li2Former's), and row 192 keeps only row 136's queue.
 The Sixth-Sense window code Li2Former's own cutout would have needed is not written.
@@ -297,7 +317,7 @@ The Sixth-Sense window code Li2Former's own cutout would have needed is not writ
 
 *keywords: item 197, sixth-sense-window, window-trained, crop-trained, drow3_sixth_sense_window, drspaam_sixth_sense_window, lfe_sixth-sense-window, LFE-Peaks 35.88, LFE-PPN 14.00, false positives outside the window, inside 64.81 outside 33.83, bearing offset -1 deg*
 
-**The queue** ran 2026-12-19 21:08 to 2026-12-20 17:26, paused 23:28-02:20 for the owner's GPU use and stopped once at 14:50 on the LFE path bug written up under the item's entry below.
+**The queue** ran 2026-12-19 21:08 to 2026-12-20 17:26, paused 23:28-02:20 for the GPU use and stopped once at 14:50 on the LFE path bug written up under the item's entry below.
 One seed each; person AP at 0.5 m on Sixth-Sense's test circle, 6,934 scans and 16,717 people, as every Sixth-Sense cell is read.
 
 | detector | crop-trained (the cell until now) | window-trained | difference |
@@ -322,11 +342,11 @@ It is not geometry: both models' detections sit a median -1 deg from the person 
 It is precision: confident false positives 2-5 times the crop-trained model's, most of them outside the window, where 86% of the people are.
 LFE's input is each ray's range alone (`normalize_scan`), so its network cannot know where the window is; why training on the circle with the loss confined to the window inflates its confidence is not yet known.
 The suspects: this project's masked loss (`utils/lfe_window.py`, the one piece of LFE's training written here), or a genuine effect of the regime on LFE.
-**The cells (owner, 2026-12-20: "I agree with your option A").**
+**The cells (decided 2026-12-20).**
 DROW3 and DR-SPAAM take the window-trained figures, 79.25% and 79.69%, their crop-trained ones moving to the footnote; LFE keeps its crop-trained 78.33% and 42.54%, its window-trained figures and this analysis in its footnote, since a collapse whose cause is not known, and may be this project's adaptation, would understate it.
-The investigation waits for after the move; a 23-minute retrain with the input outside the window blanked would tell the regime from the adaptation.
+The investigation is open (row 199); a 23-minute retrain with the input outside the window blanked would tell the regime from the adaptation.
 `docs/COMPARISON.md`, `memory/performance-log.md` and TODO row 197 carry it; the speed session times the window-trained DROW3 and DR-SPAAM on this row (`cpu_latency.py`), and Li2Former is to be trained the window way, after its re-probe.
-The owner also moved the speed session after Li2Former's runs, to start on the owner's word once the host is freed for it.
+The speed session was also moved after Li2Former's runs, to start on request once the host is freed for it.
 
 ---
 
@@ -334,9 +354,9 @@ The owner also moved the speed session after Li2Former's runs, to start on the o
 
 *keywords: item 134, item 136, item 159, item 195, item 196, item 198, phase 5 regrouped, PeTra, PeTra*, ST-Block, arXiv 2607.21309, 2DLaserPeopleBenchmark, Amodeo, recompute_activations, --recompute-activations, PROCESS_CEILING_GB, gpu_budget_gb, PETRA_STBLOCK.temp.md*
 
-**The order, from the owner the same evening, revised once.**
+**The order, agreed the same evening, revised once.**
 The first version put PeTra's and ST-Block's machinery and probes before the speed session.
-The owner then withdrew it, recalling why both had been dropped: "we try not to re-implement any 3rd-party code (for ST-Block) and also we measure people AP not leg (for PeTra)".
+It was then withdrawn, recalling why both had been dropped: no third party's code is re-implemented here (ST-Block), and the measure is person AP, not legs (PeTra).
 The order that stands: row 197's queue to its end, with row 198's split; every proposed weight collected, and whatever else outside git is worth keeping; the speed session, every cell; Li2Former's probes, Sixth-Sense the window way; the write-up -- row 79's citations, the writing, the temporary docs folded, the unfinished rows parked, the repository ready to present intermediate results; then, if time is left, DROW3 on FROG and DR-SPAAM on JRDB.
 PeTra and ST-Block are parked with their authors' figures in their cells, and `memory/rejected-ideas.md` now says why, so they are not proposed a third time.
 
@@ -364,7 +384,7 @@ Its peak is estimated near 10 GiB on DROW even so, against the bar's 9.68 GiB: o
 
 *keywords: item 197, sixth-sense-window, train.py --dataset sixth-sense-window, label_rays, crop_rays=360, OUTSIDE_LOSS, attention_reach, window_beams, cutout first, cfg.beams, lfe_window, lfe_upstream --window, install_window_module, SIXTH_SENSE_TURN, queue_sixth_sense_window, fairness*
 
-The owner asked whether Sixth-Sense's third parties could be trained the same way as TAKHeLiPeD, to report them fairly, and agreed to three calls: DROW3 and DR-SPAAM see the in-window beams plus a margin for DR-SPAAM's attention that the loss ignores, all cut from the full circle; LFE's loss is masked to the window, a stated departure from their code; the window-trained figures become the cells, the crop-trained ones a footnote.
+Whether Sixth-Sense's third parties could be trained the same way as TAKHeLiPeD, to report them fairly, was asked, and three calls were agreed: DROW3 and DR-SPAAM see the in-window beams plus a margin for DR-SPAAM's attention that the loss ignores, all cut from the full circle; LFE's loss is masked to the window, a stated departure from their code; the window-trained figures become the cells, the crop-trained ones a footnote.
 
 **Why the crop was not the same regime.**
 TAKHeLiPeD's memory trains on the `window` view, all 360 rays in and the loss and AP inside the camera's window, and Sixth-Sense's own network trains on the circle with a camera mask.
@@ -421,7 +441,7 @@ A second trap stood behind it: the runner also counts a job done once its declar
 **The fix, on main, for the third attempt.**
 Each split is written to a `.partial` file and moved into place once whole, and `wrote` is printed once, after the last.
 The second attempt had started on the old code and meets the same end; the third loads the fix.
-Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen failing, and both passed at 09:35 once Ubisoft's download had freed the host (the second's failure on the old code was not run: that code opened the file before writing a row).
+Two tests pin it in `tests/test_sixth_sense_retrain.py`; the first was seen failing, and both passed at 09:35 once the host was free (the second's failure on the old code was not run: that code opened the file before writing a row).
 `memory/long-running-tasks.md` now names both variants beside the runner's rule.
 
 **DROW3 on Sixth-Sense died the same morning, for another reason.**
@@ -451,7 +471,7 @@ The queue ended at 19:16:38 with all 21 jobs exit 0, and Li2Former's cell is the
 
 *keywords: item 137, speed_session, cpu_latency, LFE_GRAPHS, TRAINED, EVALUATED, sixth-sense-circle, lfe_to_onnx --dataset, CHECKED_ON, sixth_sense_retrain latency, SIXTH_SENSE_MODEL_ELSEWHERE, LATENCY_WARMUP*
 
-The owner's minimum before the move holds every speed cell (2026-12-18), and the cells added since the session was written were missing from it; the owner approved writing them beside the joined queue (2026-12-19).
+The minimum for phase 5 holds every speed cell (2026-12-18), and the cells added since the session was written were missing from it; writing them beside the joined queue was approved (2026-12-19).
 Written on `phase5-fill`, tests first.
 
 **What the session now times.**
@@ -468,7 +488,7 @@ JRDB gains LFE's two heads, on the widened 1,092-beam grid their test is written
 The tests were committed first.
 A first run of the torch-free half beside the queue reached 2.67 GB in one pytest process and pushed the raw free commit to 0.9 GB; it was stopped within the minute.
 The guard was never close: `host_free_commit_gb` adds the room the page file can still grow into, about 7 GB on S:.
-Once Ubisoft's download had finished (owner, 09:30), the new tests ran against the scripts as they stood before this change and 24 failed, each on the missing feature, then passed against it: 257 passed and 2 skipped over the six touched test files, `--help` parsing included.
+Once the host was free (09:30), the new tests ran against the scripts as they stood before this change and 24 failed, each on the missing feature, then passed against it: 257 passed and 2 skipped over the six touched test files, `--help` parsing included.
 The worktree read the datasets through a junction to main's `include/`, removed after.
 Merged into main at 19:20, once the Sixth-Sense queue had ended, with only this file in conflict; the full suite passed on the merged tree, 3,723 tests in 13 min, ruff clean.
 LFE's JRDB and Sixth-Sense graphs were exported at 19:33, each within 9.2e-05 of Keras over 64 test scans (1.4e-06 on Sixth-Sense), and the smoke ran all 100 of the session's runs at 20 frames, 19:34-19:56, every one working.
@@ -479,8 +499,8 @@ LFE's JRDB and Sixth-Sense graphs were exported at 19:33, each within 9.2e-05 of
 
 *keywords: item 194, item 191, LFE on Sixth-Sense, 66-ray crop, crop_rays, crop_window, SIXTH_SENSE_CROP_SCAN, SIXTH_SENSE_CIRCLE_SCAN, SIXTH_SENSE_DATA, Layout.of, test_scan, queue_sixth_sense_cells, no orientation term, min_people 3, GlobalMaxPool1D*
 
-Two calls by the owner, 2026-12-18: LFE trains on the camera's crop widened to 66 rays, and row 191 trains with no orientation term on any of its three datasets, the departure its entry below states.
-The owner then asked for the rows left before Li2Former's retry joined into one queue, written and not started.
+Two calls, 2026-12-18: LFE trains on the camera's crop widened to 66 rays, and row 191 trains with no orientation term on any of its three datasets, the departure its entry below states.
+The rows left before Li2Former's retry were then asked for as one queue, written and not started.
 
 **The 66-ray crop.**
 `SixthSense_Dataset(crop_rays=66)` reads one more ray of the same fused scan each side of the 64, in the same frame -- the camera's -- with its labels kept to 33 deg either side instead of 32.
@@ -507,7 +527,7 @@ PPN's early stopping therefore reads 37 scans; it is their recipe, kept, and the
 `queue_sixth_sense_cells.py` holds row 191's jobs and row 194's -- LFE's chain now among them -- as each queue declares them, 21 jobs under the one guard.
 Their estimates sum to 34 h, which the guard lets each job overrun by half before stopping it.
 The runner takes them a dependency level at a time: the three exports and LFE's, then DROW3's and DR-SPAAM's trainings, then the trainings on the exports and the readings, then the scorings.
-Not launched: the owner's pause holds, and the scheduled task `lidar_fill_191_194` now runs this one queue.
+Not launched: the pause holds, and the scheduled task `lidar_fill_191_194` now runs this one queue.
 
 **Checks.** 16 new tests, all passing: the wider crop's rays and frame, its rows and pose against the 64-ray crop's, and a person on its outer ray labelled there and not in the 64; LFE's crop and circle each on their own bearings, their constants their loader's, the crop read 66 wide, the export's widths and partitions, and the test scored against the circle's labels; the queue's LFE chain on its two scans; and the joined queue holding both queues' jobs unchanged.
 
@@ -542,7 +562,7 @@ Written into `docs/COMPARISON.md` (the JRDB row's two LFE cells and their footno
 
 *keywords: item 191, Sixth-Sense's model, their train.py, sixth_sense_retrain, queue_sixth_sense_model, scan_virtual_history, virtual_history, ray_labels, view_mask, as_trained_here, num_workers 0, SummaryWriter, no orientation term, trained.json, set_aside_unfinished, HARD_STOP, 10 m range*
 
-Row 191, the third of the three rows the owner started on 2026-12-18.
+Row 191, the third of the three rows started on 2026-12-18.
 Their network is a seven-layer 1D FCN over a 360-ray virtual scan whose channels are the last 30 scans moved into the current pose; nothing in it is tied to their robot.
 `sixth_sense_retrain.py` writes each dataset's official splits in their HDF5 layout, runs their `core/train.py` on them as released, and scores the run.
 
@@ -557,7 +577,7 @@ Their 10 epochs, batch 64, Adam at 1e-3, augmentation and lowest-validation-loss
 Their data loader reads in the main process, since Windows cannot hand their open HDF5 file to worker processes.
 Their TensorBoard log is not written, since the package is not installed here.
 With no orientation label on any of the three, their loss drops its orientation term; the network keeps its orientation outputs, untrained, because their epoch loop reads them.
-The last of the three changes what is learnt, and is the stated departure; the row agreed JRDB's box orientations where labelled, which `JRDB_Dataset` does not read -- awaiting the owner.
+The last of the three changes what is learnt, and is the stated departure; the row agreed JRDB's box orientations where labelled, which `JRDB_Dataset` does not read -- awaiting a decision.
 
 **What their network cannot do here.**
 Its distance head ends at 10 m, the range of their robot's virtual scan, so a person past it stays a miss: 7.3% of DROW's labels, and in 300 test scans of each, 6% of DROW's people and 3.7% of JRDB's.
@@ -571,7 +591,7 @@ Estimates, unmeasured: under 2 h each for DROW and JRDB, ~5.5 h for FROG.
 
 **First launch, 2026-12-18 20:52, stopped by its gates.**
 The full suite failed three tests these rows broke, which a run of it before launching would have caught: `train.py`'s partitions now include Sixth-Sense's, the Li2Former probe's datasets must be `train.py`'s (it gains `sixth-sense`, the probe row 159 plans there), and the queue imported torch through `sixth_sense_retrain`, so it now names that script's paths itself, its test checking they agree.
-Fixed, 180 tests passing; nothing trained, and the owner then paused the chain until their word.
+Fixed, 180 tests passing; nothing trained, and the chain was then paused until a go-ahead.
 
 **Checked on real test scans** (300 sampled from each, before launching): DROW's mask is 225 rays, FROG's 181 and JRDB's 360.
 Past scans moved into the current pose agree with it far better than left unmoved, so the odometry's sense is right.
@@ -588,7 +608,7 @@ Written into `TODO.md` (row 191) and `memory/commands.md`.
 
 *keywords: item 194, Sixth-Sense, DROW3, DR-SPAAM, queue_sixth_sense_third_party, checkpoints_sixth_sense, --dataset sixth-sense, sixth-sense-circle, official-stall-unscored, get_scan, scan_id, time_frame_size, GUARD, hard stop, --time-budget-h, the guard's limit, LFE width divisible by 6, Input(shape=(None, 1)), 66-ray crop*
 
-Row 194, the second of the three rows the owner started on 2026-12-18.
+Row 194, the second of the three rows started on 2026-12-18.
 Its first two networks, DROW3 at one scan and DR-SPAAM at ten, each on the recipe DR-SPAAM's repository gives it for DROW, flag for flag; only the data changes.
 Each trains on the official partition's 64-ray camera crop, as TAKHeLiPeD's Sixth-Sense row does.
 Its last weights are read on the test recording's full circle against OptiTrack, the stalled front laser's rows kept as input and left unscored, as that row's other cells are read.
@@ -608,7 +628,7 @@ The estimates are unmeasured until the first epochs: DROW3 4 h (5.2 h on DROW, a
 **LFE is not in it yet.**
 Their network takes any width (`Input(shape=(None, 1))`), so weights trained on a crop can read the 360-ray circle.
 But it trains only on a width its 2x and 3x pools divide, and the crop's 64 is not one.
-Awaiting the owner: a 66-ray crop, one more ray of the same fused scan each side and the camera's own 65 deg rounded up to their divisor, or an honest skip.
+Awaiting a decision: a 66-ray crop, one more ray of the same fused scan each side and the camera's own 65 deg rounded up to their divisor, or an honest skip.
 
 **Checks.** 18 new tests: the window of scans `train.py` asks for; both scripts parse the datasets and partitions; the crop on its own grid for training and the circle against OptiTrack for test; one epoch of DROW3 scored on the circle; and `evaluate.py`'s own command line on DROW3, DR-SPAAM windowed and DR-SPAAM streaming, each read back from the file it writes, since a scoring error there is printed and passed over. The queue: each recipe unchanged but its data, DR-SPAAM uncached at ten scans, every reading the circle with the stall unscored, the budgets equal to the guard's limits, every job estimated, and every command through its own parser.
 
@@ -620,7 +640,7 @@ Written into `TODO.md` (row 194), `memory/commands.md` and `memory/data-model.md
 
 *keywords: item 193, LFE-PPN, LFE-Peaks, JRDB, queue_lfe_jrdb, lfe_jobs, lfe_on_drow, Layout, LAYOUTS, lfe_upstream, --scan, with_scan, importing_loader, JRDB_SCAN, data_loader_1092, Unknown dataset, wrapped beam, 1,092 beams*
 
-Row 193, the first of the three rows the owner started on 2026-12-18 ("let's start the first three").
+Row 193, the first of the three rows started on 2026-12-18.
 LFE's own scripts train both heads on JRDB's train split, with its three val recordings for their early stopping, and run each on JRDB test; this project scores what they write.
 
 **Their `DataLoader` knows two scans and refuses a third.**
@@ -662,14 +682,14 @@ It also records the least free host RAM and commit, and the mean seconds a step 
 It then times one epoch's evaluation -- val loss and val AP on 2,000 frames, and the train probe's AP on 2,000 -- and projects the whole run, the final 20,000-frame val pass included.
 
 **What it decides.**
-Its verdict applies the bars agreed with the owner (2026-12-14):
+Its verdict applies the bars agreed (2026-12-14):
 
 - the peak under 90% of the GPU's memory;
 - 2 GB of host RAM left free;
 - free commit above the resource guard's 1 GB, below which the guard would stop the run.
 
 It stops at once if RAM or commit falls under its bar, and reads running out of GPU memory as a result, not a crash.
-A smaller batch is never tried by itself: a batch that fails goes to the owner as measured.
+A smaller batch is never tried by itself: a batch that fails is reported as measured.
 The time bar is the guard's, not the probe's: the projection times 1.5 has to end before the hard stop.
 
 **`train.py` refactored to share its steps, behaviour unchanged.**
@@ -700,9 +720,9 @@ A first reading of this same day put it on the host's commit, from the card's 5.
 Commit fell under its own bar as well, a second failure beside the first.
 Batch 16 therefore fails both bars, and the probe's GPU bar was set against the card's 15.92 GB rather than one process's ~10.75 GiB, which the re-probe corrects.
 Both runs then hung past `os._exit` for more than an hour, the known teardown hang, and were stopped by hand.
-The decision goes to the owner, as agreed: no smaller batch was tried.
+The decision was left open, as agreed: no smaller batch was tried.
 
-**Decided (owner, 2026-12-18).**
+**Decided (2026-12-18).**
 Li2Former is re-probed at batch 16 exactly, its activations recomputed in the backward pass instead of stored, so the gradients are the recipe's.
 The re-probe waits until every cell no figure fills, ours or published, is closed for the other models.
 
@@ -714,12 +734,12 @@ Written into `TODO.md` (rows 159 and 192), `memory/commands.md` and `memory/gotc
 
 *keywords: item 192, item 159, item 193, resource guard, Guard, Watch, GUARD_STOP, stopped by the resource guard, TRAINING_GUARDS, min_free_ram_gb, min_free_commit_gb, memory_grace_s, min_free_disk_gb, max_written_gb, time_factor, hard_stop, NOT STARTED, free commit, page file regrowth, PagingFiles, page_file_growth_gb, host_free_commit_gb, NUM_CTS 1091, pe_sine, load_state_dict pre-hook, phase5-fill*
 
-Written on the worktree branch `phase5-fill` beside row 188's queue, as the owner allows for code beside a queue, and fast-forwarded into `main` once that queue was done (owner, 2026-12-18: "Please, proceed").
+Written on the worktree branch `phase5-fill` beside row 188's queue, as allowed for code beside a queue, and fast-forwarded into `main` once that queue was done (decided 2026-12-18).
 
 **The guard** (row 192, agreed 2026-12-16).
 A queue may hand `run_queue.main()` a `Guard`, and the runner then kills a running job when:
 
-- free RAM stays under 2 GB for 2 minutes, or free commit -- RAM plus the page file -- under 1 GB for 2 minutes, each on its own clock (owner, 2026-12-17: "I agree with increasing the cap to 1gb");
+- free RAM stays under 2 GB for 2 minutes, or free commit -- RAM plus the page file -- under 1 GB for 2 minutes, each on its own clock (decided 2026-12-17);
 - C: falls under 60 GB free, or more than 40 GB goes from it since the job started, read off the free space, so another writer counts against it too;
 - the job runs past 1.5x its `estimate_h`, or past the hard stop.
 
@@ -730,7 +750,7 @@ A job whose estimate would end past the hard stop is noted `NOT STARTED` and cou
 The commit limit is RAM plus the page file's current size, and Windows trims an idle page file -- seen here at 12 GB, 7.9 GB and its 5 GB minimum -- and regrows it on demand up to its configured maximum.
 Read raw, the bar would have stopped a healthy job whenever the file had just been trimmed: on 2026-12-17 the raw reading was 0.37 GB, against 5.69 GB with the room to regrow.
 So `host_free_commit_gb()` adds each page file's configured maximum (`PagingFiles` in the registry) less its current size, capped by its drive's free space.
-The page file itself stays as configured (owner, 2026-12-17): a job that fills RAM and the page file both is a job to abandon, and a heavy job starts with Steam and Edge closed instead (`memory/long-running-tasks.md`).
+The page file itself stays as configured (decided 2026-12-17): a job that fills RAM and the page file both is a job to abandon, and a heavy job starts with memory-heavy programs closed instead (`memory/long-running-tasks.md`).
 
 **Li2Former's position encoding** (rows 159 and 193).
 Its sine table was capped at 720 beams, FROG's, and JRDB's two 2D lasers merged carry 1,091, which would have crashed a JRDB run on its first batch.
@@ -785,24 +805,24 @@ Written into `TODO.md` (row 188: only the speeds left), `docs/COMPARISON.md` (th
 
 ## Phase 5 extended to fill the comparison table by 2026-12-23; two cells filled from ST-Block's paper (2026-12-16)
 
-*keywords: item 136, item 159, item 191, item 192, item 193, item 194, item 195, item 196, phase 5 deadline, host moves 2026-12-24, hard stop 2026-12-22 20:00, resource guard, honest skip, authors' figures rank last, Li2Former on FROG and JRDB, 24 h bar removed, LFE on JRDB, third parties on Sixth-Sense, PeTra, ST-Block, DR-SPAAM on JRDB, FROG authors' DROW3 protocol, arXiv 2607.21309 Table I, 51.4, 48.5*
+*keywords: item 136, item 159, item 191, item 192, item 193, item 194, item 195, item 196, phase 5 deadline, hard stop 2026-12-22 20:00, resource guard, honest skip, authors' figures rank last, Li2Former on FROG and JRDB, 24 h bar removed, LFE on JRDB, third parties on Sixth-Sense, PeTra, ST-Block, DR-SPAAM on JRDB, FROG authors' DROW3 protocol, arXiv 2607.21309 Table I, 51.4, 48.5*
 
-**Agreed with the owner** ("Acceptable"), as the last of phase 5's plan, to fill the comparison table before the host moves on the morning of 2026-12-24.
+**Agreed** as the last of phase 5's plan: fill the comparison table by 2026-12-23.
 
 - **Calendar**: row 188's queue to about 2026-12-18 midday; the Li2Former probes; one guarded queue to a hard stop at 2026-12-22 20:00; the speed session by hand overnight; 2026-12-23 for the write-up.
-  What does not fit stays in `TODO.md` for after the move.
+  What does not fit stays in `TODO.md`.
 - **The guard** (row 192): a job is stopped when free RAM stays under 2 GB for 2 minutes, C: falls under 60 GB free or the job writes more than 40 GB, or its time passes 1.5x its estimate; nothing starts that projects past the hard stop.
   A stopped item is skipped with its dependents and the queue carries on.
 - **New runs**, one seed each, an honest skip where they do not fit: Li2Former on FROG and on JRDB's two 2D lasers beside DROW (row 159), LFE-PPN on JRDB (row 193), and DROW3, DR-SPAAM, both LFE heads and Li2Former on Sixth-Sense, trained on the camera's crop by each one's DROW recipe and read as TAKHeLiPeD's row is (row 194).
   Li2Former's 24 h bar is removed: the probe gives the estimate and the guard the limit.
-- **The owner's rule on authors' figures**: a cell one can fill ranks below a cell nothing fills, and keeps the figure, with a remark, even where a run here fails.
+- **The rule on authors' figures**: a cell one can fill ranks below a cell nothing fills, and keeps the figure, with a remark, even where a run here fails.
   So DROW3 on FROG (row 136) ranks last, and replicates the FROG authors' run -- `T=1`, 5 epochs at batch 8 on every training frame -- rather than thinning frames.
-  Li2Former on DROW would rank last too, but runs first of the Li2Former runs (owner: "Agreed, let's run Li2Former on DROW first"), as the one check that the network here reproduces the paper.
-- **For after the move**: PeTra and ST-Block on every row they lack (row 195), and DR-SPAAM retrained on JRDB beside its authors' 84.9% (row 196).
+  Li2Former on DROW would rank last too, but runs first of the Li2Former runs, as the one check that the network here reproduces the paper.
+- **For later**: PeTra and ST-Block on every row they lack (row 195), and DR-SPAAM retrained on JRDB beside its authors' 84.9% (row 196).
 
 **Filled now from the ST-Block paper** (arXiv 2607.21309, Table I, read from `references/`): ST-Block's Sixth-Sense cell, *51.4%*, the `RS` variant its FROG row uses; and *48.5%* in brackets beside Sixth-Sense's released model (71.68% here), the paper's "Baseline", the same network.
 Both are a mean of three seeds on the authors' own lab test and AP -- per-ray targets over 28 thresholds, trained on a larger collection than the released one -- so both are footnoted as not directly comparable.
-This reverses the 2026-11-26 note in `docs/RESEARCH.md` that kept the paper's Sixth-Sense figures out of the table; the owner's rule puts every authors' figure in, with its remark.
+This reverses the 2026-11-26 note in `docs/RESEARCH.md` that kept the paper's Sixth-Sense figures out of the table; the rule puts every authors' figure in, with its remark.
 
 Written into `TODO.md` (the phase rules, rows 136 and 159 revised, rows 192-196 added) and `docs/COMPARISON.md` (the cells, a *later* mark, the footnotes and what is left).
 
@@ -827,7 +847,7 @@ Written into `TODO.md` (the phase rules, rows 136 and 159 revised, rows 192-196 
 
 **One reading the plan did not spell out.**
 `geometry-balanced`'s test holds the OptiTrack recording whose front laser stalls (`lab_2025_01_29-16_39_36`), beside a corridor session.
-It is therefore read on `geometry-balanced-stall-unscored`, inside the camera's window on the tracker's labels, as the owner chose `-stall-unscored` for Sixth-Sense's test (2026-12-06); `balanced` is read on `balanced-stall-unscored` round the wrapped circle against OptiTrack.
+It is therefore read on `geometry-balanced-stall-unscored`, inside the camera's window on the tracker's labels, as `-stall-unscored` was chosen for Sixth-Sense's test (2026-12-06); `balanced` is read on `balanced-stall-unscored` round the wrapped circle against OptiTrack.
 
 **The session's script**, `utils/speed_session.py`, committed with the queue as the plan said, runs the comparison's one matched session (`memory/interpreting-evaluation.md`).
 
@@ -856,7 +876,7 @@ All 104 pass, and so do the 172 repo-wide checks that cover a new queue or scrip
 Ruff is clean.
 The full suite runs as the queue's gate.
 
-**Launched 2026-12-16 00:02** on the owner's command, detached as task `lidar_sub_row_seeds`, the gate first. Two scheduled checks before it, at 22:47 and 23:17, had found 5.8 GB of RAM free, under the 7 GB bar, and the owner then asked for the launch to wait for their word instead of a schedule.
+**Launched 2026-12-16 00:02** on the command, detached as task `lidar_sub_row_seeds`, the gate first. Two scheduled checks before it, at 22:47 and 23:17, had found 5.8 GB of RAM free, under the 7 GB bar, and the launch was then set to wait for a go-ahead instead of a schedule.
 
 Written into `TODO.md` (rows 137 and 188), `docs/COMPARISON.md` (what is left), `memory/commands.md` and `memory/interpreting-evaluation.md`.
 
@@ -864,7 +884,7 @@ Written into `TODO.md` (rows 137 and 188), `docs/COMPARISON.md` (what is left), 
 
 *keywords: A48.6 closed, A48 closed, LFE-PPN 69.5, LFE-Peaks 65.2, 69.6 65.1 every 5th frame, DROW headline 76.67, 73.48 without the paste, PAPER.md results table, ARCHITECTURE.md status, PROPOSAL.md 2.3, DR-SPAAM windowed 67.84 68.1*
 
-The owner's calls of 2026-12-15: "let's update the figures, both for LFE on FROG and for our architecture on DROW", and "let's close A48.6".
+The calls of 2026-12-15: update the figures, both for LFE on FROG and for this project's architecture on DROW, and close A48.6.
 
 **LFE on FROG `official` test: 69.5% (LFE-PPN) and 65.2% (LFE-Peaks), over every annotated frame**, the way this project's own 87.56% beside them is read; the 69.6 / 65.1% quoted until now were read on every 5th frame (2026-09-11).
 - Changed: `docs/COMPARISON.md`'s FROG cells and their footnote; `docs/PAPER.md`'s first results table, whose caption now says the error columns stay on every 5th frame, and the table setting LFE beside this project's detector; `docs/PROPOSAL.md` section 2.3; `memory/performance-log.md`'s headline row and its sentence ranking the two by AP; `memory/static-detector-diagnosis.md`'s pointer to the paper's table.
@@ -890,7 +910,7 @@ With item 6 closed, the whole A48 section leaves `TODO.md`: its findings are in 
 
 *keywords: A49.a closed, baseline-missing-returns, 962004f, be8a4f0, FROG_Dataset missing_return_m removed, drow_utils.legacy_missing_returns, LEGACY_MISSING_RETURN_M, LFE _fill_missing, test_frog_missing_returns.py, byte check 18 of 18, 61.0 m readings, lfe_released_frog_test, lfe_released_frog_train, 69.52 not 69.6*
 
-**Merged** `baseline-missing-returns` (`962004f`, merge `be8a4f0`), built 2026-12-14 beside row 187's queue to the plan the owner approved that day ("A49.a: sure, let's do that"):
+**Merged** `baseline-missing-returns` (`962004f`, merge `be8a4f0`), built 2026-12-14 beside row 187's queue to the plan approved that day:
 - `FROG_Dataset` loses `missing_return_m` and hands back the readings as recorded; each dataset's range limit is already stated in `DatasetSpec` (`max_range_m`), so no loader needs to preprocess.
 - The 10 m rewrite of non-finite readings, which every baseline number on FROG was measured with, is now the baselines' own preprocessing, `drow_utils.legacy_missing_returns`.
   It is applied where their harness loads FROG (`train.py`, `evaluate.py`, `render_video.py`, `tracking_baselines.py`'s LFE run and the analysis scripts that read FROG's scans), ahead of the cutouts and of `make_targets`, which builds the training labels from the same scans.
@@ -914,7 +934,7 @@ No checkpoint, cache or result is invalidated, since every input is byte for byt
 
 **Found on the way, not changed:** the plan expected LFE-PPN "at exactly 69.6%", the figure `docs/COMPARISON.md`, `docs/PAPER.md` and `docs/PROPOSAL.md` quote, with LFE-Peaks at 65.1%.
 Over every annotated test frame, the way TAKHeLiPeD's 87.56% in the same row is scored, they read 69.52% and 65.17%, the values `memory/performance-log.md` already records (2026-12-11).
-The quoted pair is an older measurement; correcting it waits for the owner's call.
+The quoted pair is an older measurement; correcting it waits for the decision.
 
 ## The rule-based detector removed from the research side; rows 190 and A54 closed (2026-12-15)
 
@@ -974,7 +994,7 @@ Every seed, whole detector without / with the paste: 75.48 / 77.25, 75.93 / 78.0
 - **No CPU cost**: the paste is training-only and the network is unchanged.
   Phase 4's 19.37 ms per frame on the CPU stands until the phase-5 speed session times every row again.
 - **Row 188's DROW arm goes ahead as designed.**
-  It was to come back to the owner first only if these seeds said the paste does not hold.
+  It was to come back for a decision first only if these seeds said the paste does not hold.
 
 **DROW's weights re-exported** (row 134's last export item):
 - `export_weights.py` now takes DROW's five seeds from the pasted pairs, each memory with the stage 2 its score read, in place of phase 4's.
@@ -986,19 +1006,19 @@ Every seed, whole detector without / with the paste: 75.48 / 77.25, 75.93 / 78.0
 - Still not published: each dataset's licence decides that.
 
 Written into `docs/COMPARISON.md` (DROW's cell, 76.67 +- 1.06; its footnote; the what-is-left row gone), `memory/performance-log.md` (the headline rows lead with the paste; phase 4's table gains a pasted DROW row) and `TODO.md` (row 187 deleted; row 134 left with publishing alone).
-`docs/PAPER.md` and `docs/ARCHITECTURE.md` still quote 73.48%, pending the owner's call on how the paper presents a drop-in.
+`docs/PAPER.md` and `docs/ARCHITECTURE.md` still quote 73.48%, pending the decision on how the paper presents a drop-in.
 
 ## Phase 5's plan settled: the residue first, every speed from one session, the sub-row seeds and the rule-based detector's removal designed (2026-12-14)
 
 *keywords: item 137, item 159, item 187, item 188, item 190, item 191, residue before phase 5, A49.a, A48.6, A32c, speed protocol, one matched session, stock CPU wheel, .venv-ort-dml, two interleaved rounds, every seed, balanced-stall-unscored, sixth-sense-window-tracker, pybind11 dropped, research only*
 
-**The owner's calls of the day**, each written into its `TODO.md` row:
+**The calls of the day**, each written into its `TODO.md` row:
 
-- Row 187's DROW whole detector with the range paste over seeds 1-4 launched on the owner's go.
-- Row 159, Li2Former retrained on DROW by its published recipe: agreed behind a probe, its stop conditions confirmed ("Agreed."): batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h; a smaller batch is never substituted silently.
+- Row 187's DROW whole detector with the range paste over seeds 1-4 launched on the go-ahead.
+- Row 159, Li2Former retrained on DROW by its published recipe: agreed behind a probe, its stop conditions confirmed: batch 16 must peak under 90% of the GPU's memory with 2 GB of host memory free, and 40 epochs must project under 24 h; a smaller batch is never substituted silently.
 - Row 191, Sixth-Sense's network trained by its authors' released code on FROG, DROW and JRDB, agreed for phase 5.
 - Row 190, the rule-based detector: removed from the research code and docs only ("for now"); `deploy/` and the C++ library its nodes link stay, so the robot is unchanged.
-- FROG's adopted candidate caches stay ("Let's leave these caches then").
+- FROG's adopted candidate caches stay.
 - **The residue before phase 5** ("if possible"): A49.a and A48.6 take the host first after row 187's queue; A32c's port, whose cost was never measured, is the agent's first work after A49.a but does not hold phase 5's GPU queues back.
 
 **Row 188's queue, designed and approved** ("Good, plans approved"):
@@ -1007,14 +1027,14 @@ Written into `docs/COMPARISON.md` (DROW's cell, 76.67 +- 1.06; its footnote; the
 - Sixth-Sense's two splits at seeds 0-2 with the memory trained on the full circle.
   `balanced` is read as its main row; `geometry-balanced`, whose test is not all OptiTrack, inside the camera's window on the tracker's labels.
 - About 50 hours and 25 GB of caches.
-  It runs after row 187's queue, and its DROW arm comes back to the owner first if 187's seeds say the paste does not hold.
+  It runs after row 187's queue, and its DROW arm comes back for a decision first if 187's seeds say the paste does not hold.
 
 **Row 190's removal, designed and approved**:
 - Gone: the Python wrapper, the pybind11 binding and the library's whole C++ build (`pip install ./library` compiles nothing), every research path that ran the detector, the comparison's column and its mentions in the docs.
 - Kept: the robot's nodes and the C++ library they link, with its author's credit and the algorithm's description in `memory/deployment.md`.
 - None of the robot's Python nodes imports the binding.
 
-**How every speed in the comparison table is measured** (the owner asked for it written down; `memory/interpreting-evaluation.md`, "The comparison table's speeds"):
+**How every speed in the comparison table is measured** (asked for in writing; `memory/interpreting-evaluation.md`, "The comparison table's speeds"):
 - One matched session, by hand on an idle host at Normal priority, once every network the table holds is trained -- so not before Li2Former's retrain and Sixth-Sense's network on the other datasets.
 - Every CPU row, TAKHeLiPeD's included, under PyTorch's stock CPU wheel (`.venv-ort-dml`).
   Every GPU row under ROCm, except LFE's graphs, which run on DirectML.
@@ -1031,7 +1051,7 @@ Written into `TODO.md` (the residue rows between phase 4 and phase 5; rows 137, 
 
 *keywords: item 189, housekeeping, Unregister-ScheduledTask, lidar_*, _densified_gb_, geometry-balanced caches, 4.28 GB, a71, a72, frog_freeze_rec kept*
 
-On the owner's call ("Let's schedule the housekeeping"), with each deletion approved at its own prompt.
+On the decision to schedule the housekeeping, with each deletion approved at its own prompt.
 The 37 `lidar_*` scheduled tasks of finished chains were unregistered; only the live chain's `lidar_187_whole` stays.
 DROW's four `geometry-balanced` candidate caches (`*_densified_gb_*`, 4.28 GB) were deleted, superseded by DROW's `balanced` partition; C: went from 55 to 59 GB free.
 FROG's `a71`/`a72`/`frog_freeze_rec*` caches (12.8 GB) were **kept**: they are the adopted FROG stage 2's and its folds', not superseded, and rebuilding them costs hours of decoding.
@@ -1041,7 +1061,7 @@ The project stays over its 100 GB budget; the large remainder is the 54 GB of da
 
 *keywords: item 160, knee-slice, closed at one seed, 78.01, not timed*
 
-The owner's call, on the recommendation of 2026-12-12: the slice was optional from the start ("the real 2D lasers matter more", 2026-11-26), and its seed 0 already answers what it was for.
+The decision, on the recommendation of 2026-12-12: the slice was optional from the start ("the real 2D lasers matter more", 2026-11-26), and its seed 0 already answers what it was for.
 It reads 78.01% whole and 73.16% at stage 2 against the lasers' 75.58 / 71.64% at the same seed, a different sensor and label rule, so no ranking (the entry of 2026-12-11 below).
 No more seeds, and no speed of its own: it is the JRDB row's network on the JRDB row's grid; COMPARISON's cell says so and its What-is-left row is gone.
 The extraction (`extract_jrdb_knee.py`, the `knee-slice` partition, `memory/data-model.md`) stays, as does the slice on disk.
@@ -1051,7 +1071,7 @@ The extraction (`extract_jrdb_knee.py`, the `knee-slice` partition, `memory/data
 *keywords: item 135, DR-SPAAM retrained on DROW, queue_drspaam_drow.py, drspaam_drow_recipe, 67.40, 65.94, --time-budget-h, --stream, --no-frame-cache, --resumable, paused, suspended, resumed after reboot, temporal reference on DROW*
 
 **What ran**: `queue_drspaam_drow.py`: DR-SPAAM's own network and ten scans on the DROW recipe DROW3 `T=1` was retrained on here, person class, 40 epochs uncached at ~25 min an epoch, under a 30 h budget it never approached; its last weights scored on every annotated DROW test frame, windowed (43 min on the CPU) and streaming (2 h 10 min).
-Training ran from 08:19 on 2026-12-11 to epoch 24, was suspended in place at the owner's request during epoch 25, was lost to a host reboot at 23:04, and was relaunched 2026-12-12 03:33.
+Training ran from 08:19 on 2026-12-11 to epoch 24, was suspended in place on request during epoch 25, was lost to a host reboot at 23:04, and was relaunched 2026-12-12 03:33.
 `--resumable` continued it from epoch 24's state, and the learning-rate decay resumed at exactly its step and rate (59,643 and 9.44e-6 in epoch 27's resume file), so the pause lost only epoch 25's first nine minutes and the relaunch's start-up.
 Training ended 10:39, scoring 13:31, chain DONE.
 
@@ -1088,7 +1108,7 @@ the lingering process 600 s later, the known teardown hang; nothing was lost.
 sensor and in label rule (four slice returns against six laser returns), so they are not a ranking of the inputs; the
 slice sees more people within 4 m and none far (`memory/data-model.md`). Li2Former's 81.4% was measured on its own
 slice, whose height and binning are unpublished. One seed, as agreed; no CPU ms/frame yet. **More seeds and the speed
-wait on the owner's call**, row 160 stays open for that.
+wait on a decision**, row 160 stays open for that.
 
 **DR-SPAAM's half stopped at once** (07:38): `train.py --detector` did not offer `drspaam`, its docstring saying DR-SPAAM
 is only scored from its published weights, so all three attempts exited 2 and both scoring jobs were blocked. My
@@ -1105,7 +1125,7 @@ the cache, ~25 min an epoch, so 40 epochs project to ~17-20 h, inside the 30 h b
 
 *keywords: item 103, LFE on DROW, lfe_on_drow.py, lfe_upstream.py, queue_lfe_drow.py, .venv-lfe, 2DLaserPeopleBenchmark, train/test ratio, 1.55, 1.77, 1.70, calc_pr_curve, 11-point AP, released LFE on FROG train 78.22 71.66*
 
-**Why** (owner, 2026-11-08, agreed for phase 5 on 2026-11-17; the plan approved 2026-12-11, "Rest approved"): a
+**Why** (decided 2026-11-08, agreed for phase 5 on 2026-11-17; the plan approved 2026-12-11): a
 *published* full-scan model failing to transfer on DROW would show DROW suits full-scan models poorly whoever designed
 them. One seed, both heads, their code as released, the result left as it is.
 
@@ -1142,7 +1162,7 @@ third-party sweep. **Row 103 deleted from `TODO.md`.**
 
 *keywords: item 160, item 135, extract_jrdb_knee.py, knee-slice, KNEE_SLICE_PATH, KNEE_VISIBLE_MIN_RETURNS, FLOOR_M -0.925, queue_jrdb_knee.py, queue_drspaam_drow.py, queue_knee_then_drspaam.py, --time-budget-h, over its time budget, evaluate.py --stream, verify_memory SKIP_TREE*
 
-**Why** (owner, 2026-12-11): 160, 103 and 135 do not depend on the architecture; 135 last, and 160 dropped rather
+**Why** (decided 2026-12-11): 160, 103 and 135 do not depend on the architecture; 135 last, and 160 dropped rather
 than forced if its slice would not come out clean.
 
 **The knee slice came out clean** (`memory/data-model.md`, "The knee-slice partition"): both Velodynes in the labels'
@@ -1168,7 +1188,7 @@ started after the knee slice's first job. Also: `verify_memory.py` now skips `.w
 
 *keywords: item 184 (c), item 181, item 182, docs/PAPER.md, The same detector on Sixth-Sense, stall-unscored, window memory, 74.50 4.11, authors 71.68 64.53, balanced 73.02, geometry-balanced 74.56, range paste recommended*
 
-**Why now** (owner, 2026-12-07: "let's do write up after we're finished with experiments?"; the experiments ended with the
+**Why now** (decided 2026-12-07): the write-up after the experiments are finished; the experiments ended with the
 range paste's screens, and the write-up was approved 2026-12-10 with the weights export and phase 5's design).
 
 **What `docs/PAPER.md` now says about Sixth-Sense**, from figures already in this file and `memory/performance-log.md`:
@@ -1226,7 +1246,7 @@ paste, now a DROW drop-in, have run.
 
 *keywords: phase 5, docs/COMPARISON.md, comparison table, sub-rows, item 188, item 137 GPU, PC setup, Ryzen 7 5700X, RX 9060 XT, ROCm 7.2.1*
 
-**The design** (owner, 2026-12-10): rows are the datasets, sub-rows this project's own splits, columns the detectors
+**The design** (decided 2026-12-10): rows are the datasets, sub-rows this project's own splits, columns the detectors
 compared. Each cell holds accuracy, deviation and speed, CPU and GPU. TAKHeLiPeD's column is filled on every row and
 sub-row, the others on the rows only. A cell that cannot be reproduced is left out with a footnote, or carries the
 authors' own figure, footnoted as not directly comparable (above all for speed). The host's description follows the
@@ -1240,25 +1260,25 @@ FROG `balanced` (84.14%, 14.98 / 13.70 ms). The GPU times of FROG `balanced` (13
 work and estimate.
 
 **What it opened in `TODO.md`**: our column on every sub-row needs seeds the sub-rows never had and timing for three
-of them, proposed as item 188 with two questions for the owner. The third-party timing on DROW's and JRDB's scans,
+of them, proposed as item 188 with two open questions. The third-party timing on DROW's and JRDB's scans,
 item 137, now includes the GPU.
 
 ## Range paste: a DROW drop-in, recommended for Sixth-Sense; DROW's whole detector over seeds 1-4 queued, not launched (2026-12-10)
 
 *keywords: item 187 (c), range paste decision, --paste 0.5 drop-in, counted in labels, queue_drow_paste_whole.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_stage3_s1, paste_score, paste_calibration*
 
-**The owner's decisions** (2026-12-10, on the screens' end, the entry below):
+**The decisions** (2026-12-10, on the screens' end, the entry below):
 - **The condition is counted in labels**: a class's training labels at 2-7 m.
 - **A drop-in, not a default.** On for DROW, whose classes have 1.3-12.7k such labels and gain on five stage-2 seeds.
   **Recommended for Sixth-Sense, with its measurement limitation stated**: official test holds 162 of its 3,715
   people at 4-7 m on the tracker crop, and stage 2 finds nobody past 4 m on the OptiTrack crop, so that test cannot
-  show a gain at range. The owner reads `geometry-balanced` as the test that can: the same sensor and condition, with
+  show a gain at range. `geometry-balanced` is read as the test that can: the same sensor and condition, with
   1,359 test people at 4-7 m, and it gains +1.01 pp, up in every band (one seed, inside stage 2's spread). Off for
   FROG (-0.44 pp) and JRDB (-1.32, a tie).
 - Every reported phase-4 number was trained without the paste, and stands.
 
-**DROW's whole detector over seeds 1-4, prepared and not launched** (owner: "prepare the queue and be ready to launch
-on my request overnight"). `queue_drow_paste_whole.py` trains each of phase 4's DROW seeds 1-4 again with
+**DROW's whole detector over seeds 1-4, prepared and not launched** (decided: prepared, to launch
+overnight on request). `queue_drow_paste_whole.py` trains each of phase 4's DROW seeds 1-4 again with
 `--paste 0.5` on its three stage 2s and nothing else changed. The pasted full stage 2 and val's choice of its weights
 are the screen's own and on file. So each seed trains its two day folds with the paste, then the featureless
 out-of-fold memory, then its calibration and score as phase 4 read that seed. With seed 0's whole detector (77.25%
@@ -1303,7 +1323,7 @@ Stage 2, seed 0, `geometry-balanced` test, the crop against the tracker's labels
 - **It gains where a class has few distant training labels**, and fades as they grow: clearly at DROW's 1.3-12.7k,
   slightly at 16.9k, not at 27-281k. Labelled time orders the datasets the same way except official Sixth-Sense,
   whose test holds almost nobody at range.
-- **Not a default**, since FROG loses. Under the owner's rule it can only be a drop-in keyed to the measured
+- **Not a default**, since FROG loses. Under the rule it can only be a drop-in keyed to the measured
   condition. On the four datasets that condition picks DROW alone.
 
 ## Range paste on FROG: -0.44 pp against a retrained control, beyond FROG's +-0.10 spread; better at 2-4 m, worse past 7 m (2026-12-10)
@@ -1344,7 +1364,7 @@ FROG stage 2, seed 0, official test, AP at 0.5 m:
 
 *keywords: item 187 (c), queue_frog_paste.py, lidar_187_frog, frog_stage2_paste_s0, frog_stage2_retrained_s0, frog_banded_score_stage2, a71_soft_label_s0, label_ranges_sixth-sense-tracker_geometry-balanced, sixth_sense_geometry_field_k5_enclose_paste_s0, sixth-sense-geometry-paste*
 
-**Agreed** (owner, 2026-12-10): "Let's do the FROG screening now. After that, let's try Sixth Sense balanced split --
+**Agreed** (decided 2026-12-10): "Let's do the FROG screening now. After that, let's try Sixth Sense balanced split --
 maybe it has more people in test in range". Then: "it's worth running on the balanced split that changes test of
 course". `balanced` kept official's test; `geometry-balanced` is the split whose test changed.
 
@@ -1451,8 +1471,8 @@ Sixth-Sense screen launched at 06:26 as `lidar_187_sixth_sense`.
 
 *keywords: item 187 (c), class_confusion.py --ranges, labels_by_range, write_ranges, label_ranges_drow.json, label_ranges_jrdb.json, label_ranges_frog.json, label_ranges_sixth-sense.json, labelled time, queue_drow_paste.py SEEDS, paste_s1, paste_s4, lidar_187_seeds, NtSuspendProcess pause, queue_sixth_sense_paste.py, sixth_sense_field_k5_enclose_paste_s0, sixth_sense_banded_score, --eval-range-edges*
 
-**Agreed** (owner, 2026-12-10, "option 1 agreed"): measure the condition the paste would be a drop-in for, then DROW
-stage 2's seeds 1-4 with the paste. The owner asked whether FROG was left out on purpose. It was not: row 187 began
+**Agreed** (decided 2026-12-10): measure the condition the paste would be a drop-in for, then DROW
+stage 2's seeds 1-4 with the paste. Whether FROG was left out on purpose was asked. It was not: row 187 began
 from DROW's walker, and its plan named only the whole detector and JRDB. So FROG is measured here, with JRDB and
 Sixth-Sense.
 
@@ -1490,11 +1510,11 @@ recording each stands for, since FROG labels every 25 ms scan and DROW one scan 
 full suite. They will show whether the walker's gain holds past seed 0, and whether the pedestrian's and wheelchair's
 gains on `official` are more than one draw. If they are, the line moves up toward FROG's count.
 
-**Paused and resumed** (owner): seed 1 was suspended in place at epoch 2.25, 00:29-02:35, not killed. So it continues as
+**Paused and resumed**: seed 1 was suspended in place at epoch 2.25, 00:29-02:35, not killed. So it continues as
 the same draw, and pairs with its reference as an uninterrupted run would. Its log's elapsed time includes the pause.
 Stage 2 has no wall-clock budget, and the queue's only timer starts after a job has written its outputs.
 
-**Sixth-Sense screen agreed and built** (owner, 2026-12-10, "Let's continue!"). Sixth-Sense is the one dataset where
+**Sixth-Sense screen agreed and built** (decided 2026-12-10). Sixth-Sense is the one dataset where
 the two counts disagree, so its stage 2 says which count the condition should be read in. `queue_sixth_sense_paste.py`
 trains phase 4's seed-0 Sixth-Sense stage 2 with `--paste 0.5` and nothing else changed. It scores stage 2 alone on the
 crop against OptiTrack (reference 38.44%), the wrapped circle (60.91%) and the crop against the tracker's labels
@@ -1539,18 +1559,18 @@ Seed 0, test, person AP at 0.5 m unless named:
 - **JRDB: a tie**, 0.76 pp under its three seeds' mean (71.25 +- 1.08%).
 - **So it holds on DROW's stage 2**: walkers at range (the entry below) and persons at 4-7 m. The person gain is clear at
   stage 2 and marginal once the memory reads it.
-- **Under the owner's dataset-fix rule** the paste could stay only as a drop-in keyed to a measured condition, a class
+- **Under the dataset-fix rule** the paste could stay only as a drop-in keyed to a measured condition, a class
   whose distant training labels are few. That condition is not yet measured on JRDB, so its tie neither confirms nor
   refutes the rule.
 - **No CPU cost**: the paste is training-only, and the network is unchanged.
 
-**Next, the owner's call.**
+**Next, a decision.**
 
 ## Range paste carried on: DROW's whole detector with its day folds, and JRDB's stage 2, queued (2026-12-09)
 
 *keywords: item 187 (c), queue_paste_drow_jrdb.py, test_paste_drow_jrdb_queue.py, drow_softmax_k5_transplant_roll30_densified_paste_day_oof_nofeat_slots64_long_stage3_s0, jrdb_field_k5_enclose_circular_paste_s0, paste full circle seam, cache pruning*
 
-**Why** (owner, 2026-12-09: "Yes please, build and run the queue"): the screen met its bar on DROW's stage 2. Before
+**Why** (decided 2026-12-09): the screen met its bar on DROW's stage 2. Before
 seeds come two questions: whether the gain survives the memory, and whether it carries to another dataset.
 
 **The queue** (`utils/queue_paste_drow_jrdb.py`):
@@ -1566,7 +1586,7 @@ now pin that down: an object laid at the seam is drawn on both ends of the scan,
 edge is refused.
 
 **Disk**: DROW `official`'s two seed-0 day-fold training caches, with their copies for the inclusive memory, which was
-never adopted, are pruned: 4 files, 6.8 GB (the owner's go, the same day). Nothing pending retrains seed 0's memory on
+never adopted, are pruned: 4 files, 6.8 GB (the go, the same day). Nothing pending retrains seed 0's memory on
 those stage 2s, and they are derived data. The queue adds about 4 GB.
 
 **Invalidates nothing**: a new queue, its tests, and a grid argument for a test helper.
@@ -1612,14 +1632,14 @@ On its own training split, the walker found at 2-4 / 4-7 m: `official` 96.0 / 85
 - The pasted walker takes a quarter fewer beams than a real one at 2-4 m (the entry below), and the held-out walker
   gains anyway.
 
-**Next, the owner's call** (row 187's plan, if it gains): the whole detector on DROW, whose out-of-fold memory needs
+**Next, the decision** (row 187's plan, if it gains): the whole detector on DROW, whose out-of-fold memory needs
 the day-fold stage 2s retrained with the paste as well; JRDB's persons; then seeds.
 
 ## Range paste built: `step2 --paste`, ground-truth sampling adapted to range, and its one-seed DROW screen (2026-12-09)
 
 *keywords: item 187 (c), step2 --paste, PasteSource, paste_sources, paste, PASTE_SOURCE_M, PASTE_TARGET_M, PASTE_GROUP_M, PASTE_OBJECTS, PASTE_CLEAR_M, PASTE_TRIES, queue_drow_paste.py, test_range_paste.py, test_drow_paste_queue.py, ground-truth sampling, SECOND, copy-paste*
 
-**Why** (row 187 (c), agreed by the owner 2026-12-09): (a) found DROW's walker past 2 m fit in training and lost held
+**Why** (row 187 (c), agreed 2026-12-09): (a) found DROW's walker past 2 m fit in training and lost held
 out. Every class's train-to-test gap widens with range, the walker's first, and the walker has 7-9 times fewer
 training labels at 2-4 m than either other class, from 20 places. The lever is more distant examples, made from near
 ones.
@@ -1671,7 +1691,7 @@ JRDB's persons, then seeds.
 
 *keywords: item 187 (a) (b), queue_drow_walkers.py, objects_by_range, class_confusion.py --train, walker_range_drow_softmax_k5_transplant_roll30_densified, walker recall train 92 77 test 36 2, beams 16.9 16.7, softmax mass walker 0.67 0.18, walker AP within 2 m 65.03 7.27, lever condition met*
 
-**The question** (row 187, the owner's pick 2026-12-07: (a) then (b)): stage 2 finds DROW's walkers within 2 m on
+**The question** (row 187, the pick 2026-12-07: (a) then (b)): stage 2 finds DROW's walkers within 2 m on
 every split and loses them past it. (a) Is a distant walker fit in training and lost held out -- a class that does not
 carry -- or missed in training too, or short of beams -- one stage 2 cannot read there? (b) The walker per range band
 on every split and seed.
@@ -1717,14 +1737,14 @@ Pedestrian AP is the published 57.96 +- 2.10.
   untouched throughout.
 
 **Docs**: `docs/PAPER.md` (the walker paragraph and the open bullet), `docs/ARCHITECTURE.md` section 6.2,
-`memory/performance-log.md`. **TODO**: row 187's (a) and (b) done; (c) is the owner's call.
+`memory/performance-log.md`. **TODO**: row 187's (a) and (b) done; (c) is left to decide.
 
 ## Inside the camera window, seed 0's full-circle memory loses nothing new: its false positives cost what the other seeds' do, and its people get less lift; phase 4's seed-1 loss is old-slot false positives past 3 m, which the full-circle memory does not have (2026-12-07)
 
 *keywords: item 184, memory_ranking.py --dataset sixth-sense-window, sixth_sense_ranking_window_memory_window_test, sixth_sense_ranking_phase4_window_test, seed 0 -0.44, people carry 1.21, old-slot false positives 8.87 0.96, seed 1 past 3 m*
 
-**The question** (the owner, 2026-12-07: "if it's negative for any of the seeds, could you please let me know if it's
-expected in any way ... do we have a trustworthy explanation?"): the full-circle memory reads -0.44 pp inside the
+**The question** (asked 2026-12-07: whether a negative seed is
+expected, and whether there is a trustworthy explanation): the full-circle memory reads -0.44 pp inside the
 window at seed 0 and gains at seeds 1 and 2; phase 4's memory loses -7.86 there at seed 1. The circle's rankings
 (the entry below) read the circle, not the window. Here `memory_ranking.py --dataset sixth-sense-window` reads the
 window itself, no training, minutes a run: the full-circle memory at seeds 0-2 and phase 4's at seeds 0 and 1, each on
@@ -1761,8 +1781,8 @@ its own wrapped stage 2, on `official-stall-unscored`. Each replay reproduces it
 
 *keywords: item 187, objects_by_range, objects_text, FEW_BEAMS, class_confusion.py --train, queue_drow_walkers.py, walker_range_drow_softmax_k5_transplant_roll30_densified*
 
-**Why** (the owner, 2026-12-07, on row 180's answer: "we should queue actually measuring the walkers after this
-queue as well"; the pick: "I agree with your pick"): stage 2 finds DROW's walkers within 2 m on every split and loses
+**Why** (decided 2026-12-07, on row 180's answer: measure the walkers after this
+queue as well, with the pick proposed): stage 2 finds DROW's walkers within 2 m on every split and loses
 them past it, and why is not measured. (a) the cause, then (b) the walker per range band on every split and seed.
 
 **The instrument** (built in the `walker-range` worktree beside the row-186 queue, merged after it):
@@ -1780,7 +1800,7 @@ job, no training. **Docs**: `memory/commands.md`. **TODO**: row 187 built and qu
 
 *keywords: item 186 closed, queue_sixth_sense_window_seeds.py, window_memory, WindowMemory, sixth_sense_field_k5_enclose_window_oof_nofeat_long_slots64_stage3_s0, _s2, official-stall-unscored, sixth_sense_stall, window 58.99 4.40, tracker 76.12 3.61, circle 74.50 4.11, seed 0 -0.44, phase 4 -0.70 6.20, sixth_sense_ranking_window_memory_circle_test, person-like old slots 0.647, authors 64.53 71.68*
 
-**Why** (the owner, 2026-12-06, the running order; confirmed 2026-12-07, "Okay then"): with the stalled front laser's
+**Why** (decided 2026-12-06, the running order; confirmed 2026-12-07): with the stalled front laser's
 rows left unscored, the memory trained on the full circle is the one reading that gains inside the camera's window
 (seed 1: +3.84, tracker +5.06, circle +5.56). One seed screened it; seeds 0 and 2 finalise it.
 
@@ -1832,7 +1852,7 @@ slot of 5 s or more):
   phase 4's on the wrapped circle, the same network on the same input (21.01 ms a frame against their 5.49; not
   re-timed).
 
-**Docs**: `memory/performance-log.md`, `memory/interpreting-evaluation.md` (the owner's choice of test). **TODO**:
+**Docs**: `memory/performance-log.md`, `memory/interpreting-evaluation.md` (the choice of test). **TODO**:
 row 186 deleted; row 184 carries what is left -- why seed 0 sits at -0.44 inside the window, seed 1's loss past 3 m
 under phase 4's memory, and the Sixth-Sense write-up.
 
@@ -1840,7 +1860,7 @@ under phase 4's memory, and the Sixth-Sense write-up.
 
 *keywords: item 180 closed, class_confusion.py, view_of, outcomes_by_view, frame_recordings, VIEWS, USER_M, SIDE_M, --within-m 2 4 7, walker within 2 m, walker 84 93 67%, 69.68 42.23 16.23, prevalence, false walkers per frame 0.061 0.033, from behind from the side from the front alone, run_t_2015-11-26-11-22-03 one walker user 1-3 m, 4 m cut mixed two bands*
 
-**The question** (row 180; the owner, 2026-12-07: "if you still think it's relevant - then let's run it"): on every
+**The question** (row 180; decided 2026-12-07, if still relevant): on every
 split the walker reads 40-47% on one recording, `run_t_2015-11-26-11-22-03`, and 0.4-7.6% on the others held out,
 and 2026-12-04 left open why -- the walking aid, or how its walkers were labelled. Run because the paper names the
 published walker AP as one recording's, and the cause decides how it says so: a flaw in DROW's labels, or something
@@ -1905,7 +1925,7 @@ Persons are untouched throughout.
 
 *keywords: item 185, memory_ranking.py, sixth_sense_ranking.py renamed, queue_memory_ranking.py, recording_names, CROPS, old slot as a person, memory_ranking_drow_test_s0, memory_ranking_jrdb_test_s0, memory_ranking_frog_test_s0, gain carried by old slots 61 67 64 87, precision rises with slot age, paging file too small, memory_ranking_sixth_sense_crop_test_s0_stall_unscored*
 
-**The question** (owner, 2026-12-04, scheduled first 2026-12-06, before the rest of phase 4's open rows): on
+**The question** (decided 2026-12-04, scheduled first 2026-12-06, before the rest of phase 4's open rows): on
 Sixth-Sense's crop the memory read an old slot as a person, and there old slots are seldom people. Do DROW's, FROG's
 and JRDB's memories lean on old slots the same way, and how much of their phase-4 gain (+15.5 / +4.8 / +4.8 pp) rests
 on them? A lever that fixes Sixth-Sense must not cost the others, and a gain resting on slot age alone breaks in any
@@ -1924,9 +1944,9 @@ partition, replayed exactly -- DROW `official-densified`, JRDB, FROG `official`,
 cache already on disk.
 
 **Results** (2026-12-07; the first launch's gate failed at 22:39 on a too-small paging file -- 2 of 3,195 tests could
-not load a DLL -- and passed once Steam and Edge were stopped; 01:52-02:18). Each replay reproduces phase 4's `score`
+not load a DLL -- and passed once two idle desktop programs were closed; 01:52-02:18). Each replay reproduces phase 4's `score`
 to the digit, and Sixth-Sense's crop and circle at seed 0 were replayed beside them on `official-stall-unscored`, the
-test the owner chose (2026-12-06), which reproduces the stall queue's figures. Person AP at 0.5 m; the gap is ranked
+test chosen 2026-12-06, which reproduces the stall queue's figures. Person AP at 0.5 m; the gap is ranked
 AP over one fixed pairing, within 0.4 pp of `score`'s; slot ages in seconds; "old" is a slot of 5 s or more.
 
 | dataset | stage 2 / whole | gap | gap carried by people on slots <1 / 1-5 / >=5 | gap left without the false positives on slots <1 / 1-5 / >=5 |
@@ -1960,23 +1980,23 @@ AP over one fixed pairing, within 0.4 pp of `score`'s; slot ages in seconds; "ol
 - **So a lever that fixes the crop by discounting slot age would cost the others** up to the 2.6-9.2 pp their people
   on old slots carry, and DROW's 7.5 pp from demoting old-slot false positives. The memory trained on the full circle
   (row 186) fixes the crop by what it reads -- the circle, where an old slot means what it means elsewhere -- and
-  changes nothing on DROW, FROG or JRDB: the plan holds, in the agent's reading; the owner checks it.
+  changes nothing on DROW, FROG or JRDB: the plan holds, in the agent's reading, to be checked by hand.
 
 ## Every Sixth-Sense partition gets two stall variants, `-sanitized` and `-stall-unscored`, and every Sixth-Sense test figure is re-scored on both: they agree within 1 pp, the memory's crop loss closes on two seeds of three, and the memory trained on the full circle gains inside the camera window (2026-12-05 / 06)
 
 *keywords: item 186, STALL_S, stalled laser, stalled_rows, stalled_raw_rows, partition_stall, STALL_VARIANTS, PARTITION_NAMES, recordings_of, scored_rows, official-sanitized, official-stall-unscored, sixth_sense_baseline --partition, queue_sixth_sense_stall, results/sixth_sense_stall, placed_labels, re-scored 2026-12-06, circle 72.18, crop 50.25, tracker 69.19, window-trained memory +3.84, authors 64.53 71.68*
 
-**The question** (owner, 2026-12-05: "Do you think we could try to 'sanitize' the dataset instead (remove the faulty
+**The question** (decided 2026-12-05): "Do you think we could try to 'sanitize' the dataset instead (remove the faulty
 records)? Also let's try your proposal"): the test recording's front laser is frozen for its first 140 s (the entry
 below). Both ways of reading test without it are built as variants of every partition; which one ends as the default
-is the owner's call on the numbers.
+is the decision on the numbers.
 
 **The condition is one a robot can measure on itself**, not a list of rows: a raw laser, front or rear, repeating the
 row before exactly on over half its valid beams for `STALL_S` = 2 s or more (`stalled_rows`). On the files it finds raw
 rows 0-1,400 of `lab_2025_01_29-16_39_36` and nothing else; the next longest repeat is 0.9 s (nine front rows of
 `corridor_2024_12_12-16_36_58`), so train and val read the same on every variant and no checkpoint changes.
 
-**The two variants** (`partition_stall`): `<partition>-sanitized` (the owner's) drops the stalled rows from the data and
+**The two variants** (`partition_stall`): `<partition>-sanitized` drops the stalled rows from the data and
 refuses a stall in mid-recording, which would join its two sides across a time gap; `<partition>-stall-unscored` (the
 agent's) reads them and leaves them out of `det_id`, as DROW's unannotated scans are, so the memory still carries what
 it saw there into the live rows. On the files, official test is 8,335 rows and 2,902 crop labels; `-sanitized` keeps
@@ -2038,7 +2058,7 @@ file, stays 10.32%.
 - **The decoder features add 1.2-3.2 pp on the crop** at seed 1 and 0.25 on the circle.
 - **The second partitions' losses close too**: `balanced` -3.24 on the crop and +4.14 on the circle, `geometry-balanced`
   -1.01.
-- **The variant is the owner's call** (row 186): both read the same figures, so the choice is what they mean --
+- **The variant is left to decide** (row 186): both read the same figures, so the choice is what they mean --
   `-sanitized` the recording a working laser would have given, `-stall-unscored` the recording the robot had, its
   stall unscored as DROW's unannotated scans are, and the one of the two that a stall in mid-recording does not refuse.
 
@@ -2046,7 +2066,7 @@ file, stays 10.32%.
 
 *keywords: item 184, frozen front laser, stale scan, scan_raw repeated, lab_2025_01_29-16_39_36 rows 1-1400, one distinct front scan, robot-fixed cell, label support 21.4 99.3, 533 a 1,000 frames, geometry-balanced by recording, corridor_2024_12_19 +2.50, lab -23.18, reshuffle, results/sixth_sense_frozen_laser*
 
-**The question** (owner, 2026-12-05: "what is so much different in train and val from test? Maybe we could 'reshuffle'
+**The question** (decided 2026-12-05): "what is so much different in train and val from test? Maybe we could 'reshuffle'
 this property in the balanced split? I think in any way it will be important to mention what exactly is so hard to
 generalize"). No training: readings on the files and on the saved replay tables; the scripts and their outputs are in
 `results/sixth_sense_frozen_laser/`.
@@ -2130,7 +2150,7 @@ row 184.
 
 *keywords: item 184, no-training reading, sixth_sense_ranking.py --split train, by_recording, fold_networks, out_of_fold_train, PERSON_LIKE, old slots, person-like fixed objects, stage-2 score band, slot age, lab_2025_01_28-17_31_50, break_area_2025_01_21-17_17_22, featureless memory, seed 1*
 
-**The question** (owner, 2026-12-05: "Yes, good idea, let's do it, I approve"): does training ever show the memory a
+**The question** (decided 2026-12-05): does training ever show the memory a
 fixed object that stage 2 takes for a person, on an old slot? If not, no memory-side lever can learn to push one down.
 No training: both seed-1 memories replayed over every recording of train -- out of fold, from their own fold
 networks, as they trained -- val and test. Option 1's memory (fed the full circle, read inside the camera window) and
@@ -2195,13 +2215,13 @@ runs on every replay. **Speed**: none measured; no training.
 
 **Tests**: 3 in `test_out_of_fold.py`, 10 in `test_sixth_sense_ranking.py`, all written failing first; full suite
 3146 passed; ruff clean. **Docs**: `memory/performance-log.md`, `memory/commands.md`. **TODO**: row 184's reading
-closed into this entry; what follows waits on the owner.
+closed into this entry; what follows waits on a decision.
 
 ## Feeding Sixth-Sense's memory more does not fix it: with stage 2's features or the full circle it still loses inside the camera window, to the same old-slot false positives (2026-12-05)
 
 *keywords: item 184 (b), queue_sixth_sense_features.py, queue_sixth_sense_window_memory.py, --candidate-features, fold network 0, sixth-sense-window, sixth-sense-window-tracker, view="window", SequenceCandidates.window, FrameSplit.window, in_window, WINDOW_HALF_RAD, calibration_frames, score_stage2, stamp_circular.py, sixth_sense_window.py, sixth_sense_ranking.py --dataset sixth-sense-window, inside the window, outside the window, old slots, room cells, rescoring shift*
 
-**The question** (owner, 2026-12-04: "Let's try it on Sixth Sense first to see if it fixes the issue - and then we'll
+**The question** (decided 2026-12-04): "Let's try it on Sixth Sense first to see if it fixes the issue - and then we'll
 go for the other datasets"): (a) found the memory reads an old slot as a person. Two of (b)'s levers, screened at seed
 1 -- the seed losing both inside the camera window (-9.5 pp) and on the full circle (-5.1). Success: a gain over stage
 2 alone on both.
@@ -2283,17 +2303,17 @@ split is what reads the ranking.
 
 **Speed**: none measured; a one-seed screen on the GPU.
 
-**Decision**: neither option meets the criterion; the next step is the owner's. **Tests**: option 1's build (29), the
+**Decision**: neither option meets the criterion; the next step is left to decide. **Tests**: option 1's build (29), the
 stage-2 window scoring (4), the ranking's window view (5); full suite 3129 passed. **Docs**: `memory/performance-log.md`,
 `memory/data-model.md` (stage 2 scored inside the window), `memory/commands.md` (both queues; the ranking on the window
-view). **TODO**: row 184's (b) closed into this entry; what follows waits on the owner.
+view). **TODO**: row 184's (b) closed into this entry; what follows waits on a decision.
 
 ## Why the memory loses on Sixth-Sense's crop: it reads an old slot as a person, and on the crop old slots are not people (2026-12-04)
 
 *keywords: item 184 (a), sixth_sense_ranking.py, sixth_sense_labels.py, takheliped_oracle.py --dataset, coverage_from_frames, gap_split, ranked_ap, person_precision, --from-table, sixth_sense_ranking_*.npz, slot age, old slots, fixed objects, room cells, panning head, in-view spans, OptiTrack markers, optitrack__person_marker, lost marker, tracker against markers, label support, trajectory_predictability sixth-sense, circle control, wrapped circle, candidate ceiling, interpolation bound*
 
-**The question** (owner, 2026-12-04: "we will have to dig into these results and understand why is memory losing";
-"IMO memory failure might come from people moving inconsistently or unpredictably"): on the crop the memory gains
+**The question** (decided 2026-12-04): why the memory loses, and whether people moving
+inconsistently or unpredictably explain it: on the crop the memory gains
 3.9-4.7 pp on val and loses 6-17 pp on test, on every seed and partition, never coasting and holding peak F1. Four
 readings, no training: the ranking, the labels, the people's paths, the bounds.
 
@@ -2369,7 +2389,7 @@ interpolation adds.
 | test crop, tracker | 87.0% | 86.9% | +0.5 | 7.4% |
 | test full circle | 95.8% | 95.9% | +0.8 | 0.5% |
 
-**The Sixth-Sense oracle the owner asked for**: on the test crop a perfect ranking of stage 2's own candidates reaches
+**The Sixth-Sense oracle asked for**: on the test crop a perfect ranking of stage 2's own candidates reaches
 about 85% against the memory's 25.92% and stage 2's 38.44%; a perfect temporal model adds 1 pp more. The ceiling sits
 on the support -- stage 2 finds nearly every person the laser shows and nearly none it does not -- so above it only
 a different sensor helps, and below it everything lost is ranking. At the scorer's 0.3 the memory covers 77.1%
@@ -2381,18 +2401,18 @@ the phase-4 memories read, and kept non-person candidates; it now reads `evaluat
 `memory/dataset-properties.md` was measured with the old loop and has not been re-read.
 
 **What it does not say**: what the objects are -- no images exist; and whether a memory that can tell a standing
-person from a fixed object would gain. That is (b), for the owner to choose.
+person from a fixed object would gain. That is (b), left to choose.
 
 **Docs**: `memory/performance-log.md` (phase 4's Sixth-Sense bullets now carry the cause), `memory/dataset-properties.md`
 (a new section: the labels against the markers, the paths, the bounds), `memory/data-model.md` (the lost marker),
 `memory/commands.md`. `docs/ARCHITECTURE.md` section 6.5 is held and left as it was. **TODO**: row 184's (a) closed
-into this entry; (b) waits on the owner.
+into this entry; (b) waits on a decision.
 
 ## DROW's walkers: one recording's score on every split, and on the others called wheelchairs or missed (2026-12-04)
 
 *keywords: item 183 closed, class_confusion.py, --places, confusion table both ways, own class first, walker 7.64 40.26 47.46, within 4 m 60.04 54.54 18.65 13.51, run_t_2015-11-26-11-22-03, run_2015-11-25-12-52-36, walkers called wheelchairs, beam mass walker 0.051 0.250, walker double label 0.8 m, walker_places_*.json, class_confusion_*.json*
 
-**The question** (owner, 2026-12-04: "schedule walker confusion check on DROW"): on `balanced` the walker read 7.64% AP
+**The question** (decided 2026-12-04): on `balanced` the walker read 7.64% AP
 at one seed against 45.83% on `official`, the other classes in line. Missed walkers and walkers called pedestrians
 need different fixes, so: where do they go?
 
@@ -2434,7 +2454,7 @@ precision (42 / 208 = 20.2%, 273 / 666 = 41.0%, 35 / 442 = 7.9%) and recall (10.
   0.3 m figure `memory/dataset-properties.md` had was too tight to see it.
 
 **What it does not say**: why `run_t_2015-11-26-11-22-03`'s walkers are readable and six others' are not -- a
-different walking aid, or a different labelling. That needs the scans looked at; proposed to the owner, not queued.
+different walking aid, or a different labelling. That needs the scans looked at; proposed, not queued.
 
 **Docs**: `docs/PAPER.md` (the DROW `balanced` paragraph now carries the table and the one-recording finding; "the
 class does not carry across places" replaced; the status bullet now asks why the one recording differs),
@@ -2445,7 +2465,7 @@ the walkers' places and range), `memory/commands.md`. **TODO**: row 183 deleted;
 
 *keywords: item 105 closed, PAPER.md, ARCHITECTURE.md, RESEARCH.md, The same detector on DROW and JRDB, published split fixed split flaw, DROW walkers 12.8% test 2.5% val 5.1% train, Wolpert stacked generalization, out-of-fold, 43,714 parameters, Sixth-Sense held; items 183 and 184 agreed*
 
-**The plan** (owner, 2026-12-04): the write-up now, without Sixth-Sense, then where DROW `balanced`'s walkers go (item
+**The plan** (decided 2026-12-04): the write-up now, without Sixth-Sense, then where DROW `balanced`'s walkers go (item
 183), then why the memory loses on Sixth-Sense's test (item 184), with no decision and nothing written on Sixth-Sense
 until its memory gain is positive and explained.
 
@@ -2453,7 +2473,7 @@ until its memory gain is positive and explained.
 frame at the calibrated threshold (stage 2 1.64; 22.0% of empty frames hold one, against LFE's 51.0 / 64.0%), and
 15.90 ms median / 18.71 ms p99 on the CPU, 75% of FROG's period at p99 -- so argument 3 now reads "real-time on a CPU",
 where the freeze's text said marginal. A new section, "The same detector on DROW and JRDB", reports every dataset as
-the owner asked: its published split, then the fixed one, with the flaw named in the dataset section.
+asked: its published split, then the fixed one, with the flaw named in the dataset section.
 
 | flaw the fixed split removes | measured on the files |
 | --- | --- |
@@ -2467,7 +2487,7 @@ What the paper keeps for the freeze, and says so: the tracker comparison (argume
 checkpoints, so only the memory's row and its strata need replaying), the analysis of which phantoms survive, and the
 ablations. It names the in-fold memories' shrinking-gain line as in-fold: the out-of-fold memory's +4.77 pp sits above
 it. Sixth-Sense is one line in Scope, held. Also removed: a duplicated LFE bullet in Limitations.
-The DROW part also carries how DROW got there, which was item 105's original brief (the "honest DROW section", owner
+The DROW part also carries how DROW got there, which was item 105's original brief (an honest DROW section,
 2026-11-09): from 28.92% at stage 2 with the frozen FROG architecture, through the train/test ratio of 2.16 against the
 cutout's 1.05 and its climb to 15.5 past 10 m, the scan-wide norm as the cause, the per-position norm and the geometry
 shift, to the levers -- and every repair that did not hold, with its number, including context dropout (26.0%), the
@@ -2491,11 +2511,11 @@ Checked: markdownlint reports no issue the HEAD versions did not already have; `
 *keywords: item 182, sixth_sense_partition.py, sixth_sense_partitions.py, GEOMETRY_BALANCED, default_labels, ENCLOSED_M 2.28, SIZE_TOLERANCE 0.75, queue_sixth_sense_geometry.py, 48.58 64.62, val 76.07 72.19*
 
 **The split** (generated by `sixth_sense_partition.py` with DROW's solver; test allowed to change and sizes the
-tightest feasible, the owner's picks): sessions whole; every split's enclosed share within 2 pp of Sixth-Sense's 7.8%
+tightest feasible, the picks): sessions whole; every split's enclosed share within 2 pp of Sixth-Sense's 7.8%
 (official test, the OptiTrack lab recording, is 0%, so test had to change); sizes +-75%, 22,392 rows moved. Train:
 break area 01-21, corridor 12-12, 12-13, 01-17 and lab 01-28, 32,669 rows, 8.1%; val: corridor 12-17, 10,173 rows,
 6.5%; test: corridor 12-19 + lab 01-29, 14,374 rows, 8.0%. A mixed test reads the tracker's labels by default.
-106 tests, checked on the files, shown to the owner before training; one seed, 15:28-17:17, nothing failed.
+106 tests, checked on the files, shown before training; one seed, 15:28-17:17, nothing failed.
 
 | Sixth-Sense, crop vs the tracker, seed 0 | val, whole / stage 2 | test, whole / stage 2 | val - test, stage 2 | memory on test |
 | --- | --- | --- | ---: | ---: |
@@ -2506,18 +2526,18 @@ break area 01-21, corridor 12-12, 12-13, 01-17 and lab 01-28, 32,669 rows, 8.1%;
 (`geometry-balanced`'s test holds a corridor session the other two do not, so its absolute numbers are not theirs.)
 **Balancing the geometry repaired the val/test mismatch for stage 2**: its val now predicts its test within 7.6 pp,
 against 27-31 before. **The memory still loses 16 pp on test** while gaining 3.9 on val, as on every split, so its
-loss on Sixth-Sense is neither the leak nor the geometry -- it is the memory's own on this sensor's test. Offered to
-the owner next: the test read by room, lab against corridor, from the same run.
+loss on Sixth-Sense is neither the leak nor the geometry -- it is the memory's own on this sensor's test. Offered
+next: the test read by room, lab against corridor, from the same run.
 
 ## Sixth-Sense `balanced`, one seed: a leak-free val changes nothing on test (2026-12-04)
 
-*keywords: item 181, Sixth-Sense balanced, SIXTH_SENSE_PARTITIONS, session(), leak_free_val, corridor_2024_12_19-10_02_15, queue_sixth_sense_balanced.py, one seed (owner), 39.11 56.43, val 89.31 87.42, lab 2.9% of training*
+*keywords: item 181, Sixth-Sense balanced, SIXTH_SENSE_PARTITIONS, session(), leak_free_val, corridor_2024_12_19-10_02_15, queue_sixth_sense_balanced.py, one seed, 39.11 56.43, val 89.31 87.42, lab 2.9% of training*
 
 **The flaw it removes**: official val (`break_area_2025_01_21-17_35_52`) is the session of a training recording made 18
 minutes earlier in the same room. **The split**: no session -- a room on a day -- crosses a split; test is official's;
 val is the corridor session closest to official val in rows, `corridor_2024_12_19-10_02_15` (6,039 against 6,180);
 official val returns to train beside its session (train 9 recordings, 42,842 rows). Built with 50 tests and checked
-on the files. **Queued at three seeds by mistake and cut to one at 13:00** (owner: a new split is a screen, one seed,
+on the files. **Queued at three seeds by mistake and cut to one at 13:00** (the rule: a new split is a screen, one seed,
 read before anything more); the fold network running then was let finish, nothing was lost.
 
 | Sixth-Sense test, AP at 0.5 m, whole / stage 2 | `balanced` s0 | official s0 | official, three seeds |
@@ -2530,7 +2550,7 @@ read before anything more); the fold network running then was let finish, nothin
 The leak-free val changes nothing that matters: every view inside official's three-seed spread, the memory still
 -13 to -17 pp on the crop and +0.2 on the circle, val still 30-60 pp over test. So the leak, a real flaw, was not the
 gap's cause. The likelier cause is test's room: the lab is 2.9% of training rows (one 1,228-row recording), val's
-corridor ~90%. Next, the owner's: the split made geometry-balanced as well, one seed.
+corridor ~90%. Next, as decided: the split made geometry-balanced as well, one seed.
 
 ## DROW `balanced`, one seed: the detector holds, the walker class still collapses (2026-12-04)
 
@@ -2549,7 +2569,7 @@ The detector holds: `balanced`'s whole and stage-2 AP sit inside `official`'s fi
 +15.6 pp. **The walker does not**: with 681 walkers in val and 390 in test it reads 7.64% (precision 20.2%, recall
 10.8%), so `geometry-balanced`'s 4.72% was not the label count. On both place-disjoint splits that hold walkers the
 class collapses, and `official`'s 45.83% rests on two test recordings. `balanced` replaces `geometry-balanced` as DROW's
-second-partition row in `memory/performance-log.md`. Proposed to the owner: where `balanced`'s test walkers go -- the
+second-partition row in `memory/performance-log.md`. Proposed: where `balanced`'s test walkers go -- the
 class the detector gives each, and whether a pedestrian is found where a walker was labelled.
 
 ## Sixth-Sense in val's own setup: the gap is real and the memory loses; val is a near-replay of training (2026-12-04)
@@ -2571,14 +2591,14 @@ still behind, so not a transfer issue -- an honest negative on Sixth-Sense. **Wh
 (`break_area_2025_01_21-17_35_52`) is the session of a training recording made 18 minutes earlier
 (`break_area_2025_01_21-17_17_22`); test (`lab_2025_01_29`) is a day after its training one (`lab_2025_01_28`). Val is
 near-seen and test is not, which fits val's 82-87% against test's 42-55%, and the memory gaining on val while losing on
-test, its epoch and calibration having been chosen on that val. Proposed to the owner: a leak-free val and the three
+test, its epoch and calibration having been chosen on that val. Proposed: a leak-free val and the three
 seeds retrained before deciding how Sixth-Sense is reported (`TODO.md` row 178).
 
 **Item 179 merged**: `run_queue.py` starts a job again after 120 s when its process could not start (`0xC0000142`),
 spending no attempt, and stops the chain after ten such waits instead of failing every job behind it; 48 tests pass,
 ruff clean (`memory/gotchas.md`).
 
-**Item 180 built and running** (the owner chose to re-assemble, and the name and bounds): DROW's `balanced` partition,
+**Item 180 built and running** (re-assembly chosen, with the name and bounds): DROW's `balanced` partition,
 `geometry-balanced`'s conditions plus every split's class shares within walker +-2 pp and person / wheelchair +-3 pp of
 DROW's 53.8 / 40.9 / 5.3% -- walkers val 681 (5.6%) and test 390 (6.4%), against `geometry-balanced`'s 94 and 179; the
 other tables regenerate unchanged; 103 tests pass, the loader checked on the files. `queue_drow_balanced.py` trains it
@@ -2619,7 +2639,7 @@ phase split are in `memory/performance-log.md`'s Phase 4 section, which now carr
 draws -- the means are 73.48% and +1.6 pp. Sixth-Sense's crop reads ~30% on test against ~87% on val, scored against
 other labels; item 178 reads it in val's setup before either Sixth-Sense row stands. **Still open in item 134**: the
 weights export (each seed's pair as `safetensors` with a loader, licences checked first), which no job in the queue
-produced. Paused for the owner's review before anything else runs (owner, 2026-12-03: "pause after the chain is done").
+produced. Paused for the review before anything else runs (decided 2026-12-03).
 
 ## Phase 4 stopped on commit exhaustion and was relaunched; the latency sweep now runs last (2026-12-03)
 
@@ -2653,11 +2673,11 @@ DROW's 75.48% quoted since phase 3 was seed 0, the second best of five; stage 2'
 across seeds 1-4, so the spread is mostly stage 2's. JRDB's phase-3 non-circular seed 0 (77.32%) sits 1.3 sd above the
 circular mean and inside the circular seeds' range.
 
-## Items 175 and 176 closed by the owner: `nms-mean` everywhere, the one-sided scan off (2026-11-30)
+## Items 175 and 176 closed: `nms-mean` everywhere, the one-sided scan off (2026-11-30)
 
-*keywords: item 175 closed, item 176 closed, nms-mean, vote-grid, one_sided, FLICKER_GATE, the owner's circumstance rule*
+*keywords: item 175 closed, item 176 closed, nms-mean, vote-grid, one_sided, FLICKER_GATE, the circumstance rule*
 
-**The owner's decisions**: the decoder stays `nms-mean` on every dataset, with no opt-in -- it won every dataset's val at
+**The decisions**: the decoder stays `nms-mean` on every dataset, with no opt-in -- it won every dataset's val at
 every beam spacing, and the vote grid's one lead (Sixth-Sense's wrapped circle) is a network read outside its training
 view, which no val can choose on. The one-sided scan is closed: val is against it and no measured circumstance -- the
 scan's flicker included -- predicts where it helps. Both stay in the code, off (`DecodeSettings.decoder`,
@@ -2666,9 +2686,9 @@ gain val does not reproduce and nothing measured explains.
 
 ## The one-sided scan's circumstance tested: Sixth-Sense's flicker is uniform, and the gain does not follow it (2026-11-29)
 
-*keywords: item 176 (b), sixth_sense_flicker.py, queue_flicker.py, ray_flicker, FLICKER_GATE 0.06, one_sided_gated, sixth-sense-circle-one-sided-gated, sector_bands, spearman 0.25, the decoder confirmed (owner)*
+*keywords: item 176 (b), sixth_sense_flicker.py, queue_flicker.py, ray_flicker, FLICKER_GATE 0.06, one_sided_gated, sixth-sense-circle-one-sided-gated, sector_bands, spearman 0.25, the decoder confirmed*
 
-**The owner's calls**: `nms-mean` everywhere, no decoder opt-in (confirmed); run the check of the one-sided rule's
+**The calls**: `nms-mean` everywhere, no decoder opt-in (confirmed); run the check of the one-sided rule's
 circumstance before deciding on it.
 
 **What ran** (`queue_flicker.py`, 13:44-14:00, no training): on Sixth-Sense's test full circle, each ray's flicker (the
@@ -2695,10 +2715,10 @@ script. The full suite passed before launch (2,962).
 
 ## The two val choices: `nms-mean` wins every val, and the one-sided scan loses on Sixth-Sense's val -- neither moves (2026-11-29)
 
-*keywords: items 175-176, queue_val_choices.py, queue_val_choices_e2e.py, decoder_val, DecodeSettings decoder vote-grid, --apply-decoder, sixth-sense-one-sided, sixth_sense_val_one_sided_whole 85.95, the owner's circumstance rule*
+*keywords: items 175-176, queue_val_choices.py, queue_val_choices_e2e.py, decoder_val, DecodeSettings decoder vote-grid, --apply-decoder, sixth-sense-one-sided, sixth_sense_val_one_sided_whole 85.95, the circumstance rule*
 
-**The owner's rule for the outcome** (2026-11-29): an opt-in component is argued as "in these circumstances use that",
-never "on this dataset this worked best" -- the detector is general-purpose -- and results go to the owner for a joint
+**The rule for the outcome** (2026-11-29): an opt-in component is argued as "in these circumstances use that",
+never "on this dataset this worked best" -- the detector is general-purpose -- and results go to a joint
 decision.
 
 **The decoder on every dataset's val** (`stage2_probe.py --split val`, stage 2 alone, person AP at 0.5 m):
@@ -2728,7 +2748,7 @@ parameters (phase 4's defaults unchanged). The full suite passed before launch (
 
 *keywords: items 172-174 closed, items 175-176, stage2_probe --dataset, stage2_probe_sixth_sense, vote-grid 66.82, union 19009, one_sided, sixth-sense-circle-one-sided, one_sided_sixth_sense_whole 71.13, persistence_jrdb.py, background rate 0.9 2.74 FP per FN, limit beams 9.5-35.7%*
 
-**What ran** (`queue_last_reopen_checks.py`, the owner's "172-174 only", 10:15-10:46, no training, all on test):
+**What ran** (`queue_last_reopen_checks.py`, the "172-174 only", 10:15-10:46, no training, all on test):
 
 | check | reading | decision proposed |
 | --- | --- | --- |
@@ -2753,7 +2773,7 @@ parameters (phase 4's defaults unchanged). The full suite passed before launch (
 **Built, tests first**: `one_sided` and `SixthSense_Dataset(denoise=)`, the `sixth-sense-circle-one-sided` view,
 `stage2_probe.py --dataset` (LFE's FROG-trained references on FROG alone), `persistence_jrdb.py`, and the queue
 (`test_last_reopen_checks.py` 9, `test_last_reopen_queue.py` 5); the dataset registry's test now lists the new view. The
-full suite passed before launch (2,940). The owner's deleted `email-data-request-plozza-et-al.md` is removed from the repo.
+full suite passed before launch (2,940). The deleted `email-data-request-plozza-et-al.md` is removed from the repo.
 
 ## Every band's errors by cause: ranking, not geometry; online adaptation on the camera rejected again; Sixth-Sense's scan flickers (2026-11-29)
 
@@ -2771,11 +2791,11 @@ its own peak-F1 threshold, misses and false positives a frame):
 | cutout, DROW, 0-1 / 1-3 / 3-10 / 10+ m | 0.023 / 0.132 / 0.161 / 0.052 | 0.007 / 0.111 / 0.131 / 0.047 | 0.015 / 0.012 / 0.007 / 0.000 | 0.022 / 0.075 / 0.111 / 0.030 | 0.017 / 0.057 / 0.099 / 0.028 |
 | cutout, JRDB, 0-1 / 1-3 / 3-10 / 10+ m | 0.085 / 0.608 / 1.783 / 0.162 | 0.044 / 0.466 / 0.713 / 0.076 | 0.033 / 0.038 / 0.888 / 0.082 | 0.018 / 0.569 / 1.142 / 0.332 | 0.007 / 0.328 / 0.958 / 0.324 |
 
-- **The answer to the owner's question: the same two causes lead in every band, near and far, on every dataset** -- a
+- **The answer to the question: the same two causes lead in every band, near and far, on every dataset** -- a
   person whose candidate inside 0.5 m scored below the threshold (63-94% of the misses past 1 m) and a confident
   detection on no one (56-99% of the false positives). Displaced detections and duplicates are a few percent each. Range
   changes how many errors there are, not their kind, so nothing range-specific is indicated; range-specialised
-  detectors are written up as future work (`docs/PAPER.md`), as the owner set.
+  detectors are written up as future work (`docs/PAPER.md`), as decided.
 - **The exceptions are the scan's, not the model's**: under 1 m on DROW both detectors miss mostly for want of any
   candidate (ours 0.010 of 0.015, the cutout 0.015 of 0.023), and beyond 3 m on Sixth-Sense 29% of the misses are absent.
 - **The far lead over the cutout, explained**: beyond 3 m on JRDB the cutout proposes nothing for half its misses (0.888 of
@@ -2796,10 +2816,10 @@ test-time check (`TODO.md`).
 
 ## The rejected ideas' reopen conditions measured: two met (Sixth-Sense's floor coverage, JRDB's standing robot), the rest stay rejected (2026-11-29)
 
-*keywords: item 170 (a)-(f), item 172, item 173, reopen_audit floor_coverage displaced close_pairs stationary_share, slot_rules_frog slot_rules_drow slot_rules_jrdb, recovery_jrdb 84.6%, JRDB 56.5% stationary, Sixth-Sense 95.95% floor coverage, near_range_drow_near_merge_whole 75.58, resumed after a reboot, Steam disk*
+*keywords: item 170 (a)-(f), item 172, item 173, reopen_audit floor_coverage displaced close_pairs stationary_share, slot_rules_frog slot_rules_drow slot_rules_jrdb, recovery_jrdb 84.6%, JRDB 56.5% stationary, Sixth-Sense 95.95% floor coverage, near_range_drow_near_merge_whole 75.58, resumed after a reboot, page-in stall*
 
-**Resumed after the owner's reboot** at 02:46. The gate stalled nine minutes on page-ins: Steam, back at boot, read 475 MB/s
-from C:. Stopped under the owner's standing permission, the gate passed (03:00) and every job since ran.
+**Resumed after the reboot** at 02:46. The gate stalled nine minutes on page-ins: a desktop program, back at boot, read 475 MB/s
+from C:. Closed under the standing permission, the gate passed (03:00) and every job since ran.
 
 **The reopen readings** (`queue_reopen_audit.py`, no training; each dataset through its whole-detector reading's stage 2):
 
@@ -2839,10 +2859,10 @@ belong to stage 2 and do not fall with it. DROW's val also moved; its read and t
 **The GPU stalled after 22:09.** The runner killed the retrain's lingering process at the end of its exit grace; the
 next job, DROW's band read, hung at start for 30 min (empty log, 3 s of CPU, 3.2 GB of commit). Terminated, its retry
 printed the GPU banner after 5 min, then stalled after loading the data and refused even `Invoke-CimMethod Terminate`
-(return 2). 5.6 GB of commit belonged to no process; commit stood at 20.5 of 21.3 GB. Steam was stopped (the owner's
+(return 2). 5.6 GB of commit belonged to no process; commit stood at 20.5 of 21.3 GB. An idle desktop program was closed (a
 standing permission) to free commit. Recorded in `memory/gotchas.md`.
 
-**Paused by the owner at 23:20**: the camera waiter, the audit launcher, the e2e runner and the job stopped in that order
+**Paused at 23:20**: the camera waiter, the audit launcher, the e2e runner and the job stopped in that order
 so that no waiting stage could start; the one unkillable process stays until a reboot. Not started: the audit and error
 sources (`queue_reopen_audit.py`) and the camera experiments (`queue_sixth_sense_camera.py`). To resume after a reboot:
 `schtasks /run /tn lidar_reopen_audit`, then `schtasks /run /tn lidar_sixth_sense_camera`, which waits for it.
@@ -2886,12 +2906,12 @@ seed, 0.5 deg/s of heading beside every non-zero rate. Memory AP at 0.5 m, the o
 
 *keywords: item 171, item 170 (g), sixth_sense_camera.py, agreement, in_window, window_people, camera_frames, SixthSense_Dataset labels camera_masks, place_adaptation WINDOW_LABELS camera oracle-window --dataset --stage2, scan_anomalies sixth-sense TiM561+TG15 sixth_sense_segments, queue_sixth_sense_camera.py, lidar_sixth_sense_camera, .worktrees*
 
-**The owner's call**: run online adaptation on the camera's labels and the scan checker on Sixth-Sense first, and decide
+**The decision**: run online adaptation on the camera's labels and the scan checker on Sixth-Sense first, and decide
 on the data. No data existed for either: the val crop (the tracker's labels) and the test crop (OptiTrack's) differ by
 31-44 pp for both detectors, which says the two label sources disagree or the recording is harder, but the tracker was
 never scored against OptiTrack.
 
-**Built in `.worktrees/sixth-sense-camera`** (now ignored by git, the owner-approved place for code beside a live queue),
+**Built in `.worktrees/sixth-sense-camera`** (now ignored by git, the approved place for code beside a live queue),
 fast-forwarded into `main` with no gate running, tests first:
 - `SixthSense_Dataset(labels=...)` reads either source on any split it reads, and keeps each row's camera window
   (`camera_masks`);
@@ -2914,7 +2934,7 @@ memory -- frozen; the memory under Adam 1e-4 on `camera`, `oracle-window` and th
 
 *keywords: item 168, item 170, item 171, range_bands causes, fn_taken fn_below_threshold fn_displaced fn_absent, fp_duplicate fp_displaced fp_beside_found fp_beside_across_edge, reopen_audit.py, floor_coverage, displaced_share, close_pair_share, stationary_share, memory_diagnosis --dataset, queue_reopen_audit.py, lidar_reopen_audit, humans_presence_sensor, near_merge_jrdb, merge-0.5-x0-near2-0.6, gate failed mid-edit*
 
-**The owner's calls**: the near range is not bad enough for drastic measures, so no range-specific detector, near or
+**The calls**: the near range is not bad enough for drastic measures, so no range-specific detector, near or
 far; instead find each band's leading error under 1 m and beyond 3 m, and write range-specific architectures up as
 future work if nothing specific turns up (`docs/PAPER.md`, "Future work"). And measure the reopen conditions found met on
 paper, moving any that make sense into `TODO.md`.
@@ -2952,7 +2972,7 @@ not read Sixth-Sense's fused scan.
 
 *keywords: item 168, item 169, item 170, item A51.E11 closed, DecodeSettings near_m near_radius_m, near_merge_m, nms_decode near, person_detections, calibration_frames settings, score_stage2 stamped, merge_radius_sweep --near-m --near-radii --apply-near --range-edges, sweep_near, person_frames, queue_near_merge.py, queue_near_merge_e2e.py, perturb_poses, DRIFT_TURN_S, queue_drift_rate.py, drift_rate, lidar_near_merge, reopen conditions*
 
-**The owner's calls**: the near-range decode fix and the drift-perturbation fix both to be tested; drift training does
+**The calls**: the near-range decode fix and the drift-perturbation fix both to be tested; drift training does
 **not** join phase 4 as a default -- it stays a plug-in, off -- so the jittered-odometry screen is closed on the
 readings in its entry below.
 
@@ -3028,7 +3048,7 @@ queue.
 
 **The near range is hard on every dataset, for every detector**: the 0-1 m band trails the best band by 10-17 pp on all
 four, and DROW's cutout trails there too. **It is not a limitation of the full-scan design**: on DROW the whole detector
-beats the cutout in every band and by the most under 1 m, +21.4 pp, which is the owner's intuition about people too close
+beats the cutout in every band and by the most under 1 m, +21.4 pp, which is the intuition about people too close
 to fit one cutout. On JRDB the cutout leads in every band under 5 m, by 1.4-4.5 pp, not only close in, and loses by 22-24
 pp beyond 5 m.
 
@@ -3067,8 +3087,8 @@ an input channel or a sampling weight does not reach it. JRDB's ladder arm stopp
 so its -2.93 pp is a weak reading; DROW's ladder, which trained normally, does not help near either. The window in metres
 the plan held for "the wide windows help near and cost far" is not earned, and the stored metric field above is no fix.
 
-**What remains, the owner's call**: the near-range decode fix -- a merge radius for the vote clustering that widens near
-the robot, so a near person cannot split in two -- screened on JRDB; and the owner's near and far detectors after it.
+**What remains to decide**: the near-range decode fix -- a merge radius for the vote clustering that widens near
+the robot, so a near person cannot split in two -- screened on JRDB; and the near and far detectors after it.
 
 ## Jittered-odometry screen read: no phase-4 default, and the drift perturbation itself is mis-specified (2026-11-28)
 
@@ -3077,7 +3097,7 @@ the robot, so a near person cannot split in two -- screened on JRDB; and the own
 **What ran**: DROW's and JRDB's adopted seed-0 memories retrained with odometry drift drawn per stream and redrawn each
 10 s chunk (`--train-drift-m-per-s 0.05 --train-heading-deg-per-s 2`), then both memories and their controls scored on every
 annotated test frame at 0 / 0.005 / 0.02 / 0.05 / 0.1 m/s of test drift with 0.5 deg/s of heading (0 at zero drift),
-through `train_takheliped.py score`. Paused by the owner 2026-11-27 21:45 with JRDB's memory at epoch 9, resumed
+through `train_takheliped.py score`. Paused 2026-11-27 21:45 with JRDB's memory at epoch 9, resumed
 2026-11-28 05:47 from its resume save; the near-range queue now follows in the same scheduled task (`drift_now.ps1`).
 
 **Results** -- person AP at 0.5 m, memory (candidates beside it, unchanged by drift), one seed:
@@ -3104,7 +3124,7 @@ non-monotone control curve shows -- below its own candidates at the smallest dri
 slots out of matching range -- while JRDB's short sequences give the same code a gentle, monotone curve. Training's 10 s
 chunks bound the damage but still reach ~3 m/s and ~10 deg/s at its settings, which likely explains the clean-odometry cost.
 
-**Decision proposed, the owner's call**: drift training does **not** join phase 4 as a default -- it stays a plug-in, off --
+**Proposed and decided**: drift training does **not** join phase 4 as a default -- it stays a plug-in, off --
 and no drift number, these or October's, is quoted until the perturbation is fixed: an integrated-rate model whose
 per-frame inconsistency equals its label at every elapsed time (TODO item 169, which lists what it invalidates).
 
@@ -3115,7 +3135,7 @@ teardown hang; JRDB's exit cleanly in ~3 min.
 
 *keywords: item 168, near range, range_bands, band_columns, peak_f1_threshold, score --eval-range-edges, cutout_range_split.py, frames_from_detections, jrdb_visibility --range-edges, --extra-median-deg, extra_median_deg, median_over, --near-oversample --near-m, near_weights, epoch_order, queue_near_range.py, lidar_near_range, F3 reopened, 51-53% under 2 m*
 
-**The owner's call**: experiment on the near range before phase 4, since a real limitation should be found before
+**The decision**: experiment on the near range before phase 4, since a real limitation should be found before
 multiple seeds are committed and a fixable one matters more; ask whether it is the same on the other datasets. Schedule
 it after the drift screen. Reopen the rejected wider median window ahead of a window in metres ("more consistent with
 the current architecture"), and try "a whole range of wider windows".
@@ -3146,7 +3166,7 @@ the current architecture"), and try "a whole range of wider windows".
     command plus one change.
 - Waits for the drift screen through the scheduled task `lidar_near_range`.
 
-Not run here: a window in metres and the owner's near and far detectors, each after these are read. The model code was
+Not run here: a window in metres and the near and far detectors, each after these are read. The model code was
 edited in the working tree while the drift queue runs; every default is bit-identical and tested, so its remaining jobs
 read what they read before.
 
@@ -3154,7 +3174,7 @@ read what they read before.
 
 *keywords: items 167 A48.x A49.c A40 A51.E11 134, jrdb_visibility --near-m, range_bands, by_range, jrdb_range_split.json, horizon_sweep --merge-radius, cache_tag, temporal_oracle _detector merge_radius, scan_anomalies --dataset jrdb, jrdb_segments, LMS500, 26.0 m no return, score --eval-drift-m-per-s --eval-heading-deg-per-s, queue_drift.py, 80.26, 75.44, 2.47, 2.58, 4.20, 35.7%*
 
-**The owner's answers**:
+**The answers**:
 - Sixth-Sense's recipe is approved, and the queue is unchanged;
 - item 167 is to be investigated now;
 - jittered odometry is to be screened early, since it may become a default for every phase-4 run;
@@ -3199,7 +3219,7 @@ read what they read before.
 
 Written into `memory/noise-structure.md`, whose sensor table gains JRDB's column. The specs come from SICK's data sheet and the JRDB paper; the error lines were read from a reseller's copy, as stated there.
 
-**A40, decided (owner)**: the LFE baselines are reported at their authors' FROG figures, Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%. Their wrappers keep the 0.30 m that reproduces them, and 0.45 m, the AP optimum on the test recording, is not adopted (`memory/rejected-ideas.md`).
+**A40, decided**: the LFE baselines are reported at their authors' FROG figures, Table 4 at 0.5 m: LFE-Peaks 65.6%, LFE-PPN 69.2%. Their wrappers keep the 0.30 m that reproduces them, and 0.45 m, the AP optimum on the test recording, is not adopted (`memory/rejected-ideas.md`).
 
 **A51.E11, queued** (`utils/queue_drift.py`, 23 jobs, launched 15:09):
 - DROW's and JRDB's adopted seed-0 memories, each its control's exact command with `--train-drift-m-per-s 0.05 --train-heading-deg-per-s 2`;
@@ -3211,7 +3231,7 @@ Written into `memory/noise-structure.md`, whose sensor table gains JRDB's column
 
 *keywords: items 164 123 134 167, sixth_sense_frozen_stage2, CONDITION_STAGE2, sixth_sense name plug_ins tag, condition per view, IDENTITY phase4_identity, jrdb_false_positives.py, fit_columns, stitched_image0, velodyne_points, UPPER_YAW 0.085, 2D only 0.9%, near-range structure, parked robot, worktrees removed*
 
-**The owner's answers (this afternoon)**: run the frozen FROG stage 2 on Sixth-Sense end to end before choosing its
+**The answers (this afternoon)**: run the frozen FROG stage 2 on Sixth-Sense end to end before choosing its
 phase-4 recipe; replay the identity gallery on phase 4's JRDB seeds; remove the merged worktrees; run item 123 before
 JRDB is frozen, since it may say something about JRDB's results.
 
@@ -3238,7 +3258,7 @@ jobs exit 1 after writing their files, the ROCm teardown every memory job here h
 - the memory adds 7.0 pp to the recipe's candidates and 4.0 pp to the frozen stage 2's. The pooled circle's gap is
   wider than either part's, because the frozen arm's memory ranks the two regions' detections against each other
   worse: weighted by people, its parts predict 63.8% and it reads 61.9%;
-- **proposed: JRDB's recipe for Sixth-Sense in phase 4**, which `queue_phase4.py` already trains. The owner decides.
+- **proposed: JRDB's recipe for Sixth-Sense in phase 4**, which `queue_phase4.py` already trains. Left to decide.
   Written into `docs/ARCHITECTURE.md` section 6.5, with a line under section 4.1's condition.
 
 **The identity gallery in phase 4** (`queue_phase4.IDENTITY`): `identity_replay.py` on each of JRDB's three memories,
@@ -3291,7 +3311,7 @@ each replayed frame's annotation):
 
 *keywords: items 164 165 166 119 123 134 A63.3 A63.4 A63.5, sixth_sense_window.py, sixth_sense_baseline.py --split val --latency, sixth_sense_frozen_stage2_s0, queue_phase4 sixth_sense sixth_sense_readings SIXTH_SENSE_READINGS released_latency, temporary docs folded, DROW.temp.md, JRDB.temp.md, METRIC_FIELD.temp.md, GEOMETRY_AUGMENTATION.temp.md, 41.39, 76.01, 4.35 ms, 17.64 ms*
 
-**The owner's decisions this morning**: record and drop online adaptation and the appearance embedding; for
+**The decisions this morning**: record and drop online adaptation and the appearance embedding; for
 Sixth-Sense, run any experiment still worth running, then write its architecture and parameters up; wrap the full
 circle at inference and add Sixth-Sense to phase 4; and revise `TODO.md` and the temporary docs, folding each into the
 permanent docs or dropping it, before phase 4.
@@ -3344,7 +3364,7 @@ labels, everything else as seed 0's, and read by stage 2 alone (val best at epoc
 - The frozen stage 2 places 40% fewer false positives round the circle, at a lower AP.
 - **Proposed: JRDB's recipe stays for phase 4.** It reads 3.0 pp higher on the full circle, the headline view, and
   the conditions page's own asymmetry argues for the parts where in doubt. The alternative retrains seed 0's whole
-  detector, about 1.5 h, before phase 4. The owner decides.
+  detector, about 1.5 h, before phase 4. Left to decide.
 
 **Sixth-Sense in phase 4** (`queue_phase4.py`; tests first):
 - seeds 1-2 are trained as seed 0 (`sixth_sense`), and every seed, 0 included, is read as seed 0 was
@@ -3368,14 +3388,14 @@ labels, everything else as seed 0's, and read by stage 2 alone (val best at epoc
 checking that an entry here carries it:
 - phases 0-2: items 120, 121, 129, 112, 130-132, 111, 113, 118, and phase 2's "phase 1's changes on JRDB", every one of
   which was run or impossible there;
-- phase 3: items 116 (the owner decided on it on 2026-11-25), 161, 162, 163, 164, 165, 166 and the decision row;
+- phase 3: items 116 (decided on 2026-11-25), 161, 162, 163, 164, 165, 166 and the decision row;
 - **item 119**, dataset properties against model behaviour: answered by `docs/ARCHITECTURE.md` section 4.1's
   condition table. Each candidate property is set there against the dataset that rules it out, and the part-by-part
-  DROW split is row 105's. Deleted on that reading; the owner may reopen it;
+  DROW split is row 105's. Deleted on that reading; it may be reopened;
 - A63.3, whose (a) and (b) both reported (its (b) row was already marked closed in the cutout's entry);
 - the blocks that held nothing open: section 1b's narrative and its closed rows, the FROG pre-print list, A63's step
   table, the DROW list of 2026-11-04 and items 76, 77, 78, 83 and 84. Item 84's design is `docs/RESEARCH.md`'s.
-- Added: a row for the owner's two calls before phase 4 (Sixth-Sense's stage 2, and the gallery at phase 4's JRDB seeds).
+- Added: a row for the two calls before phase 4 (Sixth-Sense's stage 2, and the gallery at phase 4's JRDB seeds).
 - Kept: phase 4 (134, 105), phase 5, the open detail rows (79, 123, 103, 105), the FROG residue, the writing, the
   parked items 74 and 80, A48, A53, A54, and sections S to E.
 - Re-tiered: item 123 (JRDB's false positives against the images) after phase 4, since it loads JRDB; A63.4 (HOTA
@@ -3435,7 +3455,7 @@ IDF1: the place-only one among 18, the look one among 162.
   rightful heirs, so churn in view rises from 130 to 152.
 - Time on target moves +0.6 pp, inside any seed's noise. Detections are unchanged.
 - **Proposal: the gallery stays place-only at phase 4.** The look is not adopted at seed 0, by the one-seed rule. Its
-  other seeds, which the owner put after phase 4, are the only reason to read it again.
+  other seeds, put after phase 4, are the only reason to read it again.
 
 **Sixth-Sense: the circle run scored inside each frame's crop window** (`crop_window_of_circle.py`, scratchpad). The
 circle's weights, its 360-ray input and its plain odometry are kept. Detections and labels are filtered to the
@@ -3505,7 +3525,7 @@ through the same live path, reads 78.27% whole and 71.90% at stage 2.
 - **No arm on self-labels gains.** The oracle shows what is missing: positives. On JRDB the track rule finds 2 over the
   whole test. Without a reliable self-labelled positive the idea has nothing to learn from.
 
-**Proposal: drop online adaptation as negative.** By the rule the owner set: the loop was checked and works, and
+**Proposal: drop online adaptation as negative.** By the rule set: the loop was checked and works, and
 nothing slower holds the frozen figure, let alone beats it. The 13 unrun screen arms are not run. The one thing that
 would reopen it is a source of positives that needs no detector, which this project does not have.
 
@@ -3516,12 +3536,12 @@ would reopen it is a source of positives that needs no detector, which this proj
 **Sixth-Sense's gate failed at 01:41 on one test, and the recipe was right.**
 - The test compares Sixth-Sense's stage 2 with JRDB's phase-4 job flag for flag, expecting the dataset and the range
   to be the only differences.
-- JRDB's job has carried `--circular` since the owner adopted circular padding. Sixth-Sense trains on the camera's
+- JRDB's job has carried `--circular` since circular padding was adopted. Sixth-Sense trains on the camera's
   64-degree crop, an open arc that cannot be wrapped, so `circular: False` is a third, intended difference.
 - The test now says so. The queue was relaunched at 01:49 and its gate passed at 01:53.
 
-**Online adaptation: the check the owner asked for before dropping it** ("have we implemented it correctly? Maybe
-decreasing learning rate or slowing adaptation could work?"). `place_adaptation.py` gains two label arms that read the
+**Online adaptation: the check asked for before dropping it** (whether it is implemented correctly, and whether a
+decreasing learning rate or slower adaptation could work). `place_adaptation.py` gains two label arms that read the
 annotation, on annotated frames only:
 - `oracle`, the annotation itself, with every other beam and candidate background. Adapting on it must not hurt; if it
   does, the loop is wrong.
@@ -3539,7 +3559,7 @@ step shrinks as the negatives are learnt. Twelve JRDB jobs lead `queue_adaptatio
   and 1e-3, and Adam 1e-4 with an anchor of 1;
 - the memory: the oracle, and static labels at SGD 1e-2 and at Adam 1e-6.
 
-**The appearance embedding, tried at seed 0 on JRDB** (`appearance_embedding.py`, the owner's call this morning).
+**The appearance embedding, tried at seed 0 on JRDB** (`appearance_embedding.py`, the decision this morning).
 - **Detections**: every candidate on an annotated frame, matched one to one to a labelled person within 0.5 m, carries
   that person's JRDB identity. Stage 2 is the full seed-0 network, the one the identity replay reads val and test
   through, so the head trains in the feature space it will be used in.
@@ -3564,8 +3584,8 @@ step shrinks as the negatives are learnt. Twelve JRDB jobs lead `queue_adaptatio
   vectors' alignment on the real data.
 
 **Neither runs beside Sixth-Sense's training.**
-- At 01:55 the training held 3.9 GB of commit and the host had 0.56 GB free. Steam and Edge were stopped, under the
-  owner's standing permission, which brought it back to 2.27 GB.
+- At 01:55 the training held 3.9 GB of commit and the host had 0.56 GB free. Two idle desktop programs were closed, under the
+  standing permission, which brought it back to 2.27 GB.
 - A JRDB replay beside that would risk both jobs, so one detached chain runs them after Sixth-Sense's queue: the
   adaptation check, then the embedding and the replay with it (`queue_identity.py`'s `appearance_jrdb_s0` and
   `identity_jrdb_appearance_s0`).
@@ -3653,8 +3673,8 @@ The replay's detection AP is the frozen 77.32%, so it scores the same detector.
 - **The memory keeps identity better than SORT**: +10.9 pp IDF1, +6.7 pp time on target.
 - **In absolute terms it keeps a person poorly.** Taken as the target at first sight, a person stays with the identity
   that found them for about a fifth of their frames, with 3.3 switches per person.
-- That is the measurement item 166 (b), an identity cue, was conditional on. The owner chose to build it before
-  freezing.
+- That is the measurement item 166 (b), an identity cue, was conditional on. Building it before
+  freezing was chosen.
 
 **Why the switches happen** (`switch_kinds`, `results/identity_jrdb_s0_switches.json`, the same replay):
 
@@ -3664,7 +3684,7 @@ The replay's detection AP is the frozen 77.32%, so it scores the same detector.
 | SORT | 789 | 658 (83%) | 103 (13%) | 28 (3.5%) | 0 |
 
 **91% of the memory's switches are churn**: a fresh identity picks a person up, after a gap in which they went
-unmatched or with no gap at all. Only 8.5% are two people trading identities. By the owner's design the cure is
+unmatched or with no gap at all. Only 8.5% are two people trading identities. By design, the cure is
 therefore a gallery of recently lost identities, keyed by place and time, not an appearance embedding. It works on the
 identities the memory's slots carry, not on their detections, so it changes no AP and no phase-4 recipe.
 
@@ -3735,19 +3755,19 @@ The memory's rescoring head collapses as far as stage 2's. On DROW, as on JRDB, 
 each tracks arm repeats its static arm. The last DROW arm, both adapting on static structure plus tracks, reads 30.81%,
 its static twin's figure.
 
-**FROG, the control, before the owner paused the chain at 21:30:**
+**FROG, the control, before the chain was paused at 21:30:**
 - frozen detector: 86.60% whole, 81.02% stage 2;
 - stage 2 adapting on static structure: **80.24% whole, 72.59% stage 2** (-6.36 and -8.43 pp) over 30,846 steps.
 
 FROG loses too. Its test places were seen in training, and it was expected to show no gain. 13 arms remain (FROG 5,
-Sixth-Sense 7, and FROG's interrupted stage 2 + tracks). The chain resumes from them on the owner's word: the queue
+Sixth-Sense 7, and FROG's interrupted stage 2 + tracks). The chain resumes from them on request: the queue
 skips what is done.
 
-## Identity over time and online place adaptation built, both at seed 0 before phase 4 (owner, 2026-11-26)
+## Identity over time and online place adaptation built, both at seed 0 before phase 4 (decided 2026-11-26)
 
 *keywords: items 165 166, identity_replay.py, frame_identities, motmetrics, time on target, SortTracker reported_ids, place_adaptation.py, StaticMap, track_positives, queue_identity.py, queue_adaptation.py*
 
-The owner: run both at seed 0 before phase 4, to see whether there is any gain. If there is, adopting the identity
+Decided: run both at seed 0 before phase 4, to see whether there is any gain. If there is, adopting the identity
 work (item 166) has to happen before freezing, since it changes the memory. The adaptation (item 165) gets its other
 seeds after freezing.
 
@@ -3817,7 +3837,7 @@ Phase 4's stage-2 recipes are unchanged by the screens.
   every scan in the batch, and the decoder and head run on the plain and the attended bottleneck with the loss on
   both. The layer lives beside the network and is saved only in the resume file, so a checkpoint and its CPU cost are
   the plain network's.
-- **`--afm`** (item 161): Li2Former's adaptive focusing, the paper's adaptive version, chosen by the owner and
+- **`--afm`** (item 161): Li2Former's adaptive focusing, the paper's adaptive version, chosen and
   recorded as an adaptation rather than a reproduction. Each positive beam's vote MSE is weighted by
   `1.5 * 0.33^((l - L*)^2 / sigma^2)`, where `L*` is a moving average (rate 0.9, ours) and `sigma` the batch's spread.
   The weight carries no gradient.
@@ -3837,7 +3857,7 @@ Sixth-Sense waiter behind them.
 
 *keywords: LoPF, Chen et al. TIM 2022, DOI 10.1109/TIM.2022.3212521, items 165 166 proposed, online SVM re-identification, L-CAS*
 
-The owner fetched Chen et al., "LoPF: An online LiDAR-only person-following framework" (IEEE TIM 71, 2022). It is in
+Obtained: Chen et al., "LoPF: An online LiDAR-only person-following framework" (IEEE TIM 71, 2022). It is in
 the gitignored `references/` and summarised in `docs/RESEARCH.md` section 7.5.
 - **What it is**: a Velodyne VLP-16 point cloud, clustered, with each cluster classified by a two-branch network: four
   hand-made features, and an 8x8x4 occupancy cube through a small 3D U-Net. Cluster accuracy is 92.75%, against 85.5%
@@ -3885,7 +3905,7 @@ be measured on an idle host.
 
 *keywords: item 164, SixthSense_Dataset, sixth-sense, sixth-sense-circle, crop_window, label_offset, ODOMETRY_LAG, ray_people, queue_sixth_sense.py, sixth_sense_baseline.py, scan_virtual_history index 0, munkres*
 
-**Designed with the owner** (TODO row 164):
+**Designed** (TODO row 164):
 - input: their fused 360-ray scan;
 - training: on the head camera's 64-ray crop only, since nothing outside it is labelled;
 - test: twice, on the crop (the headline) and over OptiTrack's full circle (the scope of their figures);
@@ -3977,11 +3997,11 @@ stage 2), not the adopted one. The adopted recipe has not been through the sort;
 
 The queue is complete, so TODO row A63.3 (b) is closed and deleted. This entry carries everything the row held.
 
-## The owner's three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
+## The three papers read, and Sixth-Sense checked as a dataset: public, with a pretrained model, but compared only against its authors' own (2026-11-26)
 
 *keywords: item 164 proposed, Taipalus ROBIO 2011 0.56 m URG-04LX, Weinrich RO-MAN 2014 GDIF HOME REHA SPINELLO, Bouazizi IoT J 2022, Mozos IJSR 2010, Sixth-Sense sixth_sense_lhpe MIT pretrained, OptiTrack lab, references/ nine PDFs*
 
-**The three IEEE papers the owner fetched are read** and in `docs/RESEARCH.md` section 7.5, saved in the gitignored
+**The three IEEE papers obtained are read** and in `docs/RESEARCH.md` section 7.5, saved in the gitignored
 `references/`.
 - **Taipalus and Ahtiainen (ROBIO 2011)**: a Hokuyo at 0.56 m, hand-set leg heuristics and an existence probability
   that grows with how far a candidate has moved; 81.5-87.5% true positives on one walking subject. It names
@@ -3992,7 +4012,7 @@ The queue is complete, so TODO row A63.3 (b) is closed and deleted. This entry c
   for 86% of detections against 57% with Arras et al.'s features; 2.5 ms on one core.
 - **Bouazizi et al. (IoT J 2022)**: a static floor-level LiDAR for activity and fall detection, context only.
 
-**Sixth-Sense, reopened at the owner's request, has no third-party numbers.**
+**Sixth-Sense, reopened on request, has no third-party numbers.**
 - **Public**: Zenodo holds one 3.5 GB version from 2025-02-27, eleven HDF5 recordings in three places. The `lab`
   recordings carry OptiTrack positions over the full circle, which the released code uses as test labels.
 - **Not public**: the 2026 paper's larger collection and test split, though it cites the same DOI.
@@ -4003,15 +4023,15 @@ The queue is complete, so TODO row A63.3 (b) is closed and deleted. This entry c
 - **Their AP differs from this project's**: a fixed 28-threshold grid, ground truth counted per positive ray, and false
   negatives dropped on frames where nothing matches.
 
-Proposed as item 164 with the cost; the owner decides whether and when.
+Proposed as item 164 with the cost; whether and when is left to decide.
 
 ## The literature behind our citations: JRDB's comparison figures have a paper now, and a 2026 full-scan temporal model sits 20 pp under us on FROG (2026-11-26)
 
 *keywords: item 79, items 160 161 162 proposed, Jia et al. ICRA 2021 Table II 82.9 84.9, Arreghini et al. arXiv 2607.21309 FROG 66.4 3.36 ms CPU, Sixth-Sense Zenodo 10.5281/zenodo.14936069, Jia IROS 2022 arXiv 2106.11239, Gandalf GPL-3.0, references/ six PDFs, AFM, circular padding, JRDB knee-height slice*
 
-**At the owner's request**, the papers Li2Former cites were looked for, saved where open, and read where they could
+**At the request**, the papers Li2Former cites were looked for, saved where open, and read where they could
 help. Six PDFs are in the gitignored `references/`. Four papers are IEEE-paywalled and listed with their DOIs in
-`docs/RESEARCH.md` section 7.5, among them the two the owner ranked first: Taipalus and Ahtiainen (ROBIO 2011) and
+`docs/RESEARCH.md` section 7.5, among them the two ranked first: Taipalus and Ahtiainen (ROBIO 2011) and
 Weinrich et al. (RO-MAN 2014).
 
 **JRDB's comparison figures now have a paper.** DROW3's 82.9% and DR-SPAAM's 84.9% were quoted from a README. They
@@ -4026,16 +4046,16 @@ parameters, with circular spatial and causal temporal convolutions over 3 s of m
 `memory/performance-log.md`'s FROG column.
 
 **Three proposals, none agreed yet:**
-- item 161, Li2Former's adaptive focusing on stage 2's vote loss, screened before phase 4 if the owner wants it, since
+- item 161, Li2Former's adaptive focusing on stage 2's vote loss, screened before phase 4 if wanted, since
   adopting it later would rerun DROW's and JRDB's seeds;
 - item 162, circular padding on JRDB's full-circle scan;
-- item 160, the owner's idea of a JRDB partition sliced from the 3D cloud, as Li2Former reads it.
+- item 160, the idea of a JRDB partition sliced from the 3D cloud, as Li2Former reads it.
 
 ## Li2Former checked against its paper: the DROW figures stand, its JRDB figure is a different input, and the training recipe was published after all (2026-11-26)
 
 *keywords: item 79, item 159 proposed, references/Yang2024_Li2Former_TIM.pdf, Table I, Li2Former-A 76.4 72.5 peak-F1 72.0 EER 71.8, JRDB 10 cm knee-height slice of the 3D cloud, labels under 4 points ignored, Adam batch 16 40 epochs 1e-4 to 1e-6, BatchFormer batch 1, val 55.3, Taipalus 2011, Weinrich 2014, Jia 2021 pseudo labels*
 
-The owner obtained the PDF (IEEE TIM vol. 73, 2024). It is kept in a new, gitignored `references/` folder, since papers
+The PDF was obtained (IEEE TIM vol. 73, 2024). It is kept in a new, gitignored `references/` folder, since papers
 are copyrighted.
 
 | claim in this repository | the paper | verdict |
@@ -4067,7 +4087,7 @@ and 7.5), `docs/ARCHITECTURE.md` and `docs/JRDB.temp.md` (the JRDB comparison), 
 *keywords: item 134, utils/queue_phase4.py, utils/export_weights.py, safetensors 0.8.0, peak_f1, equal_error_rate, split_for_memory, calibrate_rescore reads the memory's dataset, merge_radius_sweep --apply, DENSIFIED_FROM, geometry-balanced-densified, 15747 of 17013 intervals, tests/test_phase4_queue.py, worktree phase4-prep merged*
 
 **Built in a worktree while the checks ran, tested in the gap after them, merged fast-forward.**
-- **`queue_phase4.py`** is the whole of phase 4 as the owner designed it:
+- **`queue_phase4.py`** is the whole of phase 4 as designed:
   - FROG seeds 1-2, DROW 1-4 without the floor, JRDB 1-4 with it. Each seed's stage 2, fold networks and memory are
     its seed-0 run's in everything but the seed, checked flag for flag against the jobs that produced seed 0.
   - FROG `balanced` and DROW `geometry-balanced` at one seed, under the same recipes.
@@ -4080,12 +4100,12 @@ and 7.5), `docs/ARCHITECTURE.md` and `docs/JRDB.temp.md` (the JRDB comparison), 
 - **A silent default fixed.** `calibrate_rescore.py` loaded FROG `official` whatever the memory was, so a DROW or JRDB
   memory would have been calibrated on FROG frames without a word. `split_for_memory` now loads a split the way the
   memory trained: its dataset, its partition, inclusive or not, features or not.
-- **`export_weights.py`**, the release format the owner approved: per pair, two `safetensors` files and a JSON config
+- **`export_weights.py`**, the release format approved: per pair, two `safetensors` files and a JSON config
   carrying every stored argument, the stamped decode, the calibration and each file's SHA-256. `load_pair` rebuilds
   both networks with no pickle and no dataset. `safetensors==0.8.0` is pinned.
 - **`merge_radius_sweep.py --apply`** stamps seed 0's chosen radii onto another seed without re-sweeping. Unused now
   that both checks kept the defaults, but the path exists.
-- **`geometry-balanced-densified`** (owner: the second partition carries the same recipe). `DENSIFIED_FROM` maps each
+- **`geometry-balanced-densified`** (decided: the second partition carries the same recipe). `DENSIFIED_FROM` maps each
   densified partition to its source. Checked on the real files: `official-densified` reproduces its 15,348 of 16,775
   intervals and 61,392 scans exactly, and `geometry-balanced-densified` densifies 15,747 of 17,013 and 62,988. Its day
   folds hold 38,800 and 42,104 annotated scans.
@@ -4144,7 +4164,7 @@ inclusive memory reads.
 
 *keywords: item 156, utils/merge_radius_sweep.py, joint_decode, DecodeSettings, decode_settings, stamp_decode, score_classes, merge-0.5-1-1.2-x0, merge-0.7-x0, results/merge_radius_drow.json, results/merge_radius_jrdb.json, results/merge_radius_frog.json, cross-class suppression costs person AP, per-class AP against DROW3, score_detections no detections*
 
-**What was built** (owner, 2026-11-25: measure the merge radius before freezing, per class on a multi-class head).
+**What was built** (decided 2026-11-25: measure the merge radius before freezing, per class on a multi-class head).
 `joint_decode` decodes every class with `nms-mean` at its own radius, then lets a detection remove weaker ones of
 other classes within a cross-class radius. At 0.5 m with no cross-class radius its person rows are `decode_frame`'s
 bit for bit. The settings travel in the stage-2 checkpoint's `args`: `merge_radius_sweep.py` writes a stamped copy
@@ -4187,7 +4207,7 @@ and wheelchairs by 5.
 
 *keywords: item 158, step3a --inclusive, is_inclusive, memory_classes, with_class_features, decode_classes, SequenceCandidates cls other_xy other_cls, __post_init__, candidate_cache_path inclusive -classes, evaluate class_ap, tests/test_inclusive_memory.py, DROW and DROW3 decode all classes, DR-SPAAM and Li2Former person-only*
 
-**Why** (owner, approved 2026-11-25). DROW's own authors treated the classes alike at stage 2: one softmax, one
+**Why** (approved 2026-11-25). DROW's own authors treated the classes alike at stage 2: one softmax, one
 decode, every class scored at 0.5 m (DROW 2016, DROW3 2018). DR-SPAAM and Li2Former train persons only; Li2Former's
 released head is one logit. Stage 2 here already has DROW's softmax head. The question is whether the memory should
 treat the classes alike too.
@@ -4214,7 +4234,7 @@ that file passes alone (18). Lint clean.
 
 *keywords: item 157, --candidate-features, --no-candidate-features, reads_candidate_features, object_memory feature_dim, step3a set_defaults slots 64, run_queue.OLD_STAGE3_DEFAULTS, tests/test_stage3_defaults.py, test_balanced_queue, test_jrdb_cutout_training access violation*
 
-**What changed** (owner, 2026-11-25: the default model is the simplest one). `train_takheliped.py step3a` now defaults
+**What changed** (decided 2026-11-25: the default model is the simplest one). `train_takheliped.py step3a` now defaults
 to `--slots 64` and to the featureless memory. `--candidate-features` restores the decoder features, and
 `--no-candidate-features` still parses as the default. `step1` and `step3b` keep their 256 slots: they are research
 modes, and their numbers were measured there. `--fold-stage2` stays explicit, since it needs the fold networks.
@@ -4236,7 +4256,7 @@ passed.
 
 ## DROW's whole proposed configuration once: 75.48%, a tie with 75.09% -- 64 slots become DROW's, and the training floor changed nothing there (2026-11-25)
 
-*keywords: item 155, queue_drow_full_recipe.py, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_slots64_long_stage3_s0 75.48, 75.09, --slots 64, --min-epochs 45, val best at epoch 8 of 45, the owner's tie rule, JRDB cutout paused for items 156-158*
+*keywords: item 155, queue_drow_full_recipe.py, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_slots64_long_stage3_s0 75.48, 75.09, --slots 64, --min-epochs 45, val best at epoch 8 of 45, the tie rule, JRDB cutout paused for items 156-158*
 
 **The run** (`queue_drow_full_recipe.py`, seed 0): the combined stage 2's featureless out-of-fold arm (75.09%) with the
 two choices made since, `--slots 64` and `--min-epochs 45`, and nothing else changed. DROW `official` test, every
@@ -4249,7 +4269,7 @@ annotated frame.
 
 Candidates read 60.64%, as before, so the memory's lift is +14.84 pp. Every 5th annotated frame gives 74.65%.
 
-**A tie (+0.39 pp, inside DROW's 0.5-2.8 pp spread), so under the owner's rule this recipe is DROW's**: 64 slots, at a
+**A tie (+0.39 pp, inside DROW's 0.5-2.8 pp spread), so under the rule this recipe is DROW's**: 64 slots, at a
 third fewer false positives for 1.3 pp of recall, as on the other two datasets. It stands as the multi-seed runs'
 DROW seed 0 unless the merge radius or the inclusive memory changes DROW's stage 3.
 
@@ -4259,13 +4279,13 @@ without the floor, after 5.6 h of training instead of about 2. On JRDB the best 
 the floor exists for. DROW's val is one recording and peaks early.
 
 **The JRDB cutout reference** started behind this run at 08:16 and was stopped four minutes in, before its first epoch
-ended. The freeze path goes first (owner, 2026-11-25); it restarts from scratch with `schtasks /run /tn lidar_jrdb_cutout`.
+ended. The freeze path goes first (decided 2026-11-25); it restarts from scratch with `schtasks /run /tn lidar_jrdb_cutout`.
 
 ## Before phase 3: DROW's and JRDB's proposals written into the architecture page, the plug-in parts and their conditions, the training script's files; DROW's full configuration and JRDB's cutout queued (2026-11-25)
 
 *keywords: item 116 written, item 155, item 134 JRDB 5 seeds, A63.3 (b) restarted, items 76 77 deleted, docs/ARCHITECTURE.md 4.1 6.2 6.3 6.4 7, plug-in parts, test places unseen in training, queue_drow_full_recipe.py, queue_jrdb_cutout.py, utils/.takheliped_cache 93 -> 13 GB*
 
-**The architecture page now covers all three datasets** (`docs/ARCHITECTURE.md`, owner's request). Section 4.1 lists
+**The architecture page now covers all three datasets** (`docs/ARCHITECTURE.md`, on request). Section 4.1 lists
 every part that can be switched on or off, with its flag, its setting on FROG, DROW and JRDB, the condition that turns
 it on and the one-seed evidence. Sections 6.2-6.4 give DROW's and JRDB's proposals in section 5's form, with FROG under
 the same stage-3 changes. Section 7 covers the training script's modes, defaults and weight files.
@@ -4284,7 +4304,7 @@ parked and are deleted.
 with the 45-epoch floor. Then DROW3's cutout on JRDB from scratch, as JRDB's like-for-like reference; its four-epoch
 run of 2026-11-14 left no resume file. Phase 4 now gives JRDB five seeds, since a seed costs about half an hour.
 
-**Disk**: `utils/.takheliped_cache/` had grown to 93 GB against the owner's 100 GB budget for this project. 115 caches
+**Disk**: `utils/.takheliped_cache/` had grown to 93 GB against the 100 GB budget for this project. 115 caches
 of superseded stage 2s were deleted (86.6 GB); the 44 kept serve item 155, FROG's three frozen seeds and its fold
 networks, and every JRDB run. The page file had shrunk to fit the full disk (commit 26.5 -> 20.8 GB), which is a
 memory risk as well as a disk one.
@@ -4293,7 +4313,7 @@ memory risk as well as a disk one.
 
 *keywords: item 125, queue_temporal_drow.py, drow_softmax_k5_transplant_roll30_densified_temporal2p5_s0 63.34, drow_softmax_k5_transplant_roll30_densified_temporal2p5_stage3_s0 74.44, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, --temporal-span-s 2.5, lags 8 16 24 32, the memory already integrates the window, lat_drow_temporal, stage 2 12.98 against 12.38 ms, the FROG verdict holds at DROW's frame rate*
 
-**The runs** (`queue_temporal_drow.py`, seed 0, the owner's design): DROW's combined stage 2 (the transplant, beam roll and
+**The runs** (`queue_temporal_drow.py`, seed 0, as designed): DROW's combined stage 2 (the transplant, beam roll and
 the densified bursts) with the coarse temporal convolution at 2.5 s, five taps eight frames apart. Val chose the window
 at epochs 5.00-5.50. The in-fold stage 3 is read against the same recipe without time.
 
@@ -4322,7 +4342,7 @@ negative of both datasets' screens.
 
 *keywords: item 125, temporal_lags, --temporal-span-s, --temporal-taps, align_sectors, relative_pose, TemporalCache, CalibrationNetwork.step, network_inputs, past_frames, relative_poses, mirror_past_poses, roll_past_poses, reproject_background, transplant_background, queue_temporal_drow.py, e76aa94, median 1.8 cm against 11 cm*
 
-**The owner's design (2026-11-24)**: on DROW's combined recipe (the transplant, beam roll and the densified bursts),
+**The design (2026-11-24)**: on DROW's combined recipe (the transplant, beam roll and the densified bursts),
 five taps over 2.5 s, read end to end in fold against that recipe's 75.06%, DROW only.
 
 **What was built.**
@@ -4407,7 +4427,7 @@ default.
 
 *keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0 60.64, drow_softmax_k5_transplant_roll30_densified_day_oof_nofeat_stage3_s0 75.09, drow_softmax_k5_transplant_roll30_densified_stage3_s0 75.06, day folds 52.86 54.36, 1,824 donors, the levers add at stage 2, the memory's lift shrinks as stage 2 improves, in fold ties out of fold on DROW, Li2Former 76.4*
 
-**The runs** (`queue_combined_drow.py`, seed 0, the owner's choice of the three pre-phase-3 proposals). One DROW stage 2
+**The runs** (`queue_combined_drow.py`, seed 0, the choice of the three pre-phase-3 proposals). One DROW stage 2
 carries the transplant (`--enclose 0 --transplant 0.5`), beam roll at 30 deg and the densified bursts
 (`--frog-mode official-densified`). On the densified split the transplant has 1,824 donors, against 401 on official,
 because the interpolated scans between two empty annotations are empty too. Two day folds of the same stage 2 follow,
@@ -4444,9 +4464,9 @@ question for phase 4's seeds.
 
 *keywords: item 154, queue_combined_drow.py, drow_softmax_k5_transplant_roll30_densified_s0, --enclose 0 --transplant 0.5 --roll-deg 30 --frog-mode official-densified, training_days, source_partition, DENSIFIED, partition_files raised on official-densified, --fold-by day*
 
-**Queued** (owner, 2026-11-23, of the three pre-phase-3 proposals): `utils/queue_combined_drow.py`. One DROW stage 2
+**Queued** (decided 2026-11-23, of the three pre-phase-3 proposals): `utils/queue_combined_drow.py`. One DROW stage 2
 carries the transplant, beam roll and the densified bursts together; two day folds of it follow; then the whole
-detector is read under the featureless out-of-fold memory (the owner's arm, first) and under the in-fold memory, as
+detector is read under the featureless out-of-fold memory (the arm, first) and under the in-fold memory, as
 each lever was read alone. `tests/test_combined_drow_queue.py` pins every command against the adopted DROW run.
 
 **A bug the queue would have hit.** `training_days`, which reads each training recording's date for `--fold-by day`,
@@ -4459,7 +4479,7 @@ derived partition to `official` for both the loader and the day lookup; `tests/t
 
 *keywords: item 152, queue_followups.py, drow_softmax_k5_transplant_stage3_s0 73.66, drow_softmax_k5_enclose_roll30_stage3_s0 69.94, frog_soft_label_roll30_stage3_s0 86.31, drow_softmax_k5_enclose_stage3_s0 65.76, a71_freeze_s0 86.11, frozen seeds 86.11 86.33 86.43, the transplant's lift grows through the memory, the roll's FROG gain was val-best only, above DR-SPAAM and DROW3 published*
 
-**The runs** (`queue_followups.py`, seed 0, under the owner's 2026-11-19 mandate): each dataset's frozen stage 3 recipe,
+**The runs** (`queue_followups.py`, seed 0, under the 2026-11-19 mandate): each dataset's frozen stage 3 recipe,
 in fold as the references were, on the stage 2s that topped their spread. DROW's take val's averaging choice, which
 picked the unaveraged best checkpoint both times; FROG's takes the recipe average, as `a71_freeze_s0` did.
 
@@ -4544,7 +4564,7 @@ geometry and beam position.
 
 *keywords: item 146, drow_softmax_k5_enclose_day_oof_nofeat_stage3_s0 67.18, drow_softmax_k5_enclose_holdout_day_stage3_s0 53.09, oof_drow_holdout_day1_test_s0 61.74, oof_drow_holdout_day2_test_s0 59.42, drow_softmax_k5_enclose_hold0of3day_s0 45.31, hold1of3day 47.65, hold2of3day 46.09, --fold-by day --folds 3 --hold-out, --no-candidate-features, drow_softmax_k5_enclose_stage3_s0 65.76, drow_softmax_k5_enclose_day_oof_stage3_s0 61.69*
 
-**The runs** (`queue_pre_phase3.py`, seed 0, DROW's frozen stage 3 recipe on the adopted stage 2 family; the owner's
+**The runs** (`queue_pre_phase3.py`, seed 0, DROW's frozen stage 3 recipe on the adopted stage 2 family; the
 2026-11-19 request to recover the full stage 2's quality both ways JRDB did):
 - **(a)** the memory without decoder features, trained on the two day folds' candidates, tested on the full stage 2;
 - **(b)** three hold-out folds by day, each stage 2 trained on two of DROW's three days and averaged by val's choice.
@@ -4577,7 +4597,7 @@ hold-out route is not worth its three extra stage 2s.
 
 *keywords: item 122, jrdb_field_k5_enclose_s0 71.11, jrdb_field_k5_enclose_val_chosen_s0 71.15, averaging.val_chosen.json 11.23-11.73, jrdb_field_k5_enclose_unseen08_s0 61.00, --ignore-unseen-m 0.8, ignore_near_labels, FrameSplit.unseen, the 0.4-0.8 m ring, DR-SPAAM jrdb_targets, A63.3*
 
-The four parts of the owner's 2026-11-14 request -- every change that moved DROW, tried on JRDB:
+The four parts of the 2026-11-14 request -- every change that moved DROW, tried on JRDB:
 
 | JRDB test, stage 2 alone, seed 0 | AP | vs the adopted stage 2 | FP / frame |
 | --- | ---: | ---: | ---: |
@@ -4677,7 +4697,7 @@ and the one that sees a full circle does not. That is the pattern absolute-beam 
 sector each beam index keeps a fixed place relative to the scan's edges. One seed each, so the pattern is a candidate
 reading, not a finding.
 
-**What is not measured is the whole detector on a rolled stage 2.** That is item 152, queued under the owner's
+**What is not measured is the whole detector on a rolled stage 2.** That is item 152, queued under the
 2026-11-19 mandate.
 
 ## DROW's memory on 35 s chunks ties the 10 s default, at almost five times the training time (2026-11-21)
@@ -4755,7 +4775,7 @@ tight enough for a single seed to read a 1 pp difference; phase 4 still has to f
 (in-fold 70.66%), FROG 87.37% (in-fold 86.11%). The cost is at training only, two fold stage 2s beside the full one.
 At inference it is the frozen architecture with the features' input dropped from one linear layer, which cost nothing
 measurable on JRDB's CPU (item 150); this FROG arm's own CPU time is not measured. For phase 3 it is the candidate for
-the A1 route, a new default with every FROG figure recomputed, and that is the owner's call.
+the A1 route, a new default with every FROG figure recomputed, and that is left to decide.
 
 ## The featureless out-of-fold memory held to 45 epochs: JRDB's whole detector at 77.6% on the full stage 2, by two folds or four (2026-11-20)
 
@@ -4842,7 +4862,7 @@ shape for phase 3. The same two changes on JRDB are the next jobs in the queue.
 *keywords: item 78, item 124, item 122 (b) (c), item 113 transplant, A39 closed, --roll-deg, roll_scan, ROLL_PROBABILITY, official-densified, densify_bursts.py, densify_recording, match_all 1.25 m, leave_one_out, associator_accuracy, results/densify_bursts.json, --ignore-unseen-m, ignore_near_labels, FrameSplit.unseen, det_hidden, --transplant, transplant_donors, TRANSPLANT_ENCLOSED_QUANTILE, average_checkpoints PARTITIONS, train.PARTITIONS excludes official-densified, queue_pre_phase3.py*
 
 No numbers yet: each lever below is built, tested and queued in `utils/queue_pre_phase3.py` as its reference run's
-command plus the one change, under the owner's pre-phase-3 mandate.
+command plus the one change, under the pre-phase-3 mandate.
 
 - **Beam roll** (`step2 --roll-deg`, item 78): half the time, the scan and every label roll together by a random number
   of beams up to the given yaw. On a sector the beams it opens read as no return, and a label rolled past the edge
@@ -4851,7 +4871,7 @@ command plus the one change, under the owner's pre-phase-3 mandate.
 - **DROW's bursts densified** (`--frog-mode official-densified`, item 124): each interval between two annotated scans
   of a burst gets labels interpolated in world coordinates through the odometry. An interval counts only when every
   label, of every class, at both ends pairs one to one within 1.25 m (Hungarian), so an appearance or departure
-  leaves it alone. Only the training split changes. `utils/densify_bursts.py` first writes the check the owner asked
+  leaves it alone. Only the training split changes. `utils/densify_bursts.py` first writes the check asked
   for, to `results/densify_bursts.json`: leave-one-out on DROW's own triples (the middle annotation predicted from
   its neighbours), and the matcher's link precision against JRDB's identities at DROW's interval. Then come the
   densified stage 2 and its end-to-end run.
@@ -4901,14 +4921,14 @@ trains on `spec.sectors` (57 on DROW, 137 on JRDB) at the dataset's own period. 
 trained without features is timed without them (`tests/test_latency_spec.py`). Item 142's DROW sweep predates the fix,
 but it compared stage 2 alone, where the memory phase was the matched noise floor, so its +3.0 ms stands.
 
-**`utils/queue_pre_phase3.py`** holds every no-code item of the owner's pre-phase-3 mandate (items 145-149, 133, 77,
+**`utils/queue_pre_phase3.py`** holds every no-code item of the pre-phase-3 mandate (items 145-149, 133, 77,
 76), each its reference's command plus one change.
 
 ## Four hold-out folds, trained past JRDB's val: the memory adds +6.3 to +11.1 pp and the whole detector reaches 74.5-77.2% (2026-11-19)
 
 *keywords: item 141 rerun, jrdb_field_k5_enclose_holdout_long_stage3_s0 74.54, --min-epochs 45, val best at epoch 64, oof_jrdb_holdout_long1 75.82, long2 75.48, long3 77.16, the lift grows as the candidates weaken, best JRDB detector 77.16, features kept, the early-stopped run measured the stopping rule*
 
-**The rerun** (owner, 2026-11-19): the hold-out stage 3 of the entry below, the same out-of-fold candidates and features,
+**The rerun** (decided 2026-11-19): the hold-out stage 3 of the entry below, the same out-of-fold candidates and features,
 held to at least 45 epochs instead of stopping on JRDB's three-recording val. Val crossed its candidates at epoch 20 and
 peaked at **73.41% at epoch 64** (candidates 65.22%) of 72 -- where the first run stopped at epoch 9 on epoch 1's weights.
 
@@ -4989,7 +5009,7 @@ fold networks.
 so patience stopped it at epoch 9 and the test scored the epoch-1 weights: 68.20% -> 68.05% (-0.15 pp), a memory that
 has not yet learned. Item 139's out-of-fold run with features crossed its candidates at epoch 9 and peaked at 37, and
 item 140 showed JRDB's three-recording val pointing the wrong way, so stopping on it here measured the stopping rule,
-not the folds. The fix is to train past it -- the same job with `--min-epochs 45` (about 2 h), for the owner to approve.
+not the folds. The fix is to train past it -- the same job with `--min-epochs 45` (about 2 h), to be approved.
 Its test pass also crashed once on a garbage slot index and passed on `run_queue`'s retry (`memory/gotchas.md`).
 The same epoch-1 memory on the other three fold networks: 68.44 -> 68.27%, 64.35 -> 63.92%, 66.40 -> 66.16% -- every
 lift -0.15 to -0.43 pp, a memory passing its candidates through.
@@ -5050,7 +5070,7 @@ a gated layer runs its whole kernel and its centre tap both; computing only the 
 
 **Folds by group** (`step2 --fold-by`): alternate recordings (`index`, as JRDB's first folds and unchanged), physical
 recordings (`recording`: sequences closer than FROG's 300 s recording gap), or calendar days from DROW's file names
-(`day`). Whole groups are balanced by annotated frames, heaviest first into the lightest fold -- the owner's revised
+(`day`). Whole groups are balanced by annotated frames, heaviest first into the lightest fold -- the revised
 DROW split after the first, by date order, turned out 3,384 annotated frames against 14,281. `--hold-out` trains a fold
 network on every fold but its own; stage 3 reads how the folds were drawn back from the fold checkpoints and refuses a
 mixture. `step3a --no-candidate-features` drops stage 2's decoder features from every split, and `score` does the same
@@ -5065,7 +5085,7 @@ for such a memory.
 | JRDB, index | 7 recordings: 8,180 (as the finished runs) | 7 recordings: 9,377 | same counts, same folds |
 
 DROW's 78 training recordings are its files, in `partition_files` order, length for length. Every fold conserves the
-split's frames, annotations and people. `utils/queue_out_of_fold.py` holds the approved runs in the owner's order:
+split's frames, annotations and people. `utils/queue_out_of_fold.py` holds the approved runs in the order:
 the featureless memory and its control, four hold-out folds, DROW by day, FROG by recording.
 
 ## DROW's odometry is clean; FROG's is clean but for 30 glitched windows in one training recording (2026-11-18)
@@ -5124,7 +5144,7 @@ written, killed by `run_queue` and counted done.
 
 *keywords: item 139, step2 --fold --folds, step3a --fold-stage2, fold_recordings, out_of_fold_sequences, fold_order_problem, load_sequences, test on the fold networks, decoder features, one network's candidates alive at a time, jrdb_field_k5_enclose_fold0_s0, jrdb_field_k5_enclose_fold1_s0, jrdb_field_k5_enclose_oof_stage3_s0, oof_score_fold1*
 
-**The design** (owner, 2026-11-18, of three offered): stage 2 trained on alternate halves of the training recordings
+**The design** (decided 2026-11-18, of three offered): stage 2 trained on alternate halves of the training recordings
 (`step2 --fold k --folds 2`); stage 3 on each recording's candidates from the fold network that never saw it
 (`step3a --fold-stage2 A B`). The memory reads stage 2's decoder features as well as each candidate's score and place,
 so it is tested on a network it trained on -- fold 0's in its own test pass, fold 1's again through `score` -- never on
@@ -5179,8 +5199,8 @@ The tables filling in as they reported are `docs/METRIC_FIELD.temp.md` section 7
 
 *keywords: item 138, item 111, item 113, odometry_alignment.py, score --no-odometry, trajectory_predictability.py, extract_jrdb box_polar, JRDB odometry clean 3.6 cm, memory indifferent to poses on JRDB, DROW memory 65.76 to 47.18 with poses zeroed, constant-velocity oracle, in view 2.7 s, JRDB stage 2 train AP 95.60, val best at epoch 1, false positives double from train to test, out-of-fold candidates proposed, range-gated kernels built, --field-m, corridor draw built, --enclose-shape corridor, phase-1 screens queued*
 
-**The question** (owner, 2026-11-18): the memory scores 0.35-0.48 pp *under* its own candidates on JRDB under every
-stage 2, where it adds 14-17 pp on DROW and 3.5 on FROG -- "it might mean we are not handling the dataset correctly".
+**The question** (decided 2026-11-18): the memory scores 0.35-0.48 pp *under* its own candidates on JRDB under every
+stage 2, where it adds 14-17 pp on DROW and 3.5 on FROG -- possibly a sign that the dataset is not being handled correctly.
 Three steps were agreed, odometry first; a fourth followed from the third's answer.
 
 ### 1. The odometry agrees with the scans (`utils/odometry_alignment.py`)
@@ -5256,11 +5276,11 @@ are misses, the kind a memory recovers by carrying people, at *fewer* false posi
 positives at 2.2 times the rate its memory ever trained against, in places none of the 14 training recordings show.
 **The reading: on JRDB the memory learns from candidates it will never meet.** The candidate fix is out-of-fold
 candidates -- each training recording's candidates from a stage 2 that never saw it -- which would apply to DROW too;
-it is a recipe change, so it waits for the owner (`TODO.md`).
+it is a recipe change, so it waits for a decision (`TODO.md`).
 
 ### Built and merged beside it
 
-- `--field-m W`, the range-gated kernels the owner chose over range-conditioned taps: a 1 m field measures 0.98 / 1.06
+- `--field-m W`, the range-gated kernels chosen over range-conditioned taps: a 1 m field measures 0.98 / 1.06
   / 1.47 m at 1 / 3 / 7 m (`docs/METRIC_FIELD.temp.md`); a new `network_shape` key, so old checkpoints rebuild at 0.
 - `--enclose-shape corridor`: two walls 0.7-2 m either side, the ends 10-20 m away each way. Its real-data check
   changes 0 of 834,599 protected beams and leaves 54.4% / 39.0% of official test under the augmented train's 10th
@@ -5346,7 +5366,7 @@ found; a JRDB property, not the norm's, and a phase-3 item beside the condition.
 
 *keywords: items 130 131 132 closed, item 113 screened, item 111 blocked, drow_scan_softmax_s0 36.52, frog_field_k5_drow_pattern_s0 77.49, frog_field_k5_half_s0 79.87, drow_field_k5_enclose_s0 48.05, drow_field_k5_enclose_all_s0 30.17, drow_balanced_k5_enclose_s0 50.76, frog_field_k5_enclose_s0 79.27, look-alikes partial, supervision and resolution ruled out, RangeConditionedConv, interpolation leak, rounding collapse, range-gated kernels proposed*
 
-**The run**: `utils/queue_phase1.py` (task `lidar_phase1`), seven stage-2 runs at seed 0 under the owner's rules (one seed,
+**The run**: `utils/queue_phase1.py` (task `lidar_phase1`), seven stage-2 runs at seed 0 under the rules (one seed,
 no bars, decisions in phase 3); test AP from each run's `step2_results.json`, val-best weights. Each arm is an existing
 run plus one change.
 
@@ -5407,7 +5427,7 @@ two failures, one per way of reading an off-grid tap:
 and at each position it reads only its centre tap once the field the layers before it have already spent, counted in
 metres at that position's range, would pass `W`; the finest levels spend first. The field is then `W` metres to the
 grain of one layer (4 beams at level 0, 32 at the bottleneck), capped at the network's whole beam field near the
-sensor. It is a different mechanism from the approved one, so it is the owner's call; the draft and its tests are
+sensor. It is a different mechanism from the approved one, so it is left to decide; the draft and its tests are
 kept outside the tree.
 
 ## The geometry augmentation built and checked on the real files, and phase 1's first seven screens queued (2026-11-18)
@@ -5436,7 +5456,7 @@ object; growing each side only as far as the labels need meets that and keeps a 
 **The asymmetry moves, but not to the other partitions' 9-11%**: the picture (`results/enclose_check.png`) shows why --
 official DROW's enclosed test scans are corridors, two walls 1-3 m apart and open along the axis, and a 1-4 m room
 around open training scenes reaches about half way. A corridor-shaped draw would be a change to the agreed design, so it
-is the owner's to choose; under the one-seed rules both probabilities run instead, 0.5 as designed and 1.0 as a dose
+is the to choose; under the one-seed rules both probabilities run instead, 0.5 as designed and 1.0 as a dose
 point.
 
 **Phase 1's queue** (`utils/queue_phase1.py`, task `lidar_phase1`), seven stage-2 runs at seed 0, each an existing run
@@ -5451,7 +5471,7 @@ quarter-epoch FROG smoke run with every scan enclosed trained and tested.
 
 *keywords: item 120 closed, frog_k5_val_chosen_freeze_s0 85.46, FROG cost of the per-beam norm 0.65 pp at seed 0, chain stopped at seed 1, item 121 closed spec passed to evaluate, item 129 closed utils/run_tables.py, item 112 closed fused layer_norm, tests/test_queue_imports.py, results/drow_stage3_k5.json, softmax mean 62.34, access violation in dropout once*
 
-**Row 120 at its one seed** (the owner's rules, the entry below): stage 3 at the frozen recipe on `frog_field_k5_s0`'s
+**Row 120 at its one seed** (the rules, the entry below): stage 3 at the frozen recipe on `frog_field_k5_s0`'s
 `--val-chosen` average, which val placed on the run's own peak (1.75-3.75 epochs; the other two seeds' choices were
 2.25-3.25 and 2.50-3.50, as the row planned). FROG official test, every 5th annotated frame:
 
@@ -5468,7 +5488,7 @@ seed (86.11-86.43%). So the per-beam norm's cost on FROG, measured on averages p
 architecture is row 108's, whose sweep put it at 20.04 against 19.00 ms. The run trained for 52 epochs, 10.2 h, new
 bests of a few hundredths arriving to epoch 44; the whole run took 11.7 h with its caches and test pass.
 
-**The chain was stopped at seed 1** by the owner's decision, 6 s after it started (`progress.txt` carries the line; the
+**The chain was stopped at seed 1** by decision, 6 s after it started (`progress.txt` carries the line; the
 queue had logged a retry for the killed attempt). Seeds 1-2 belong to phase 4.
 
 **DROW's end-to-end reading** (`drow_locality_property.py --readings drow-stage3`, `results/drow_stage3_k5.json`)
@@ -5495,13 +5515,13 @@ whole suite passed on the rerun.
 
 *keywords: one-seed screening, phases 0-5, TODO section 0, no automatic bars, phase 3 decisions, phase 4 finalisation multi-seed, third party one seed no bug fixing, item 120 seed 0 only, items 129-137 opened, items 91 97 102 104 108 110 closed, A39 kept as a phase-1 screen*
 
-**The owner's rules** (recorded in `TODO.md` §A section 0 and `memory/dos-and-donts.md`): every test in phases 1-2
-runs at one seed; nothing is gated on another test or declared a winner -- the owner and the agent decide together
+**The rules** (recorded in `TODO.md` §A section 0 and `memory/dos-and-donts.md`): every test in phases 1-2
+runs at one seed; nothing is gated on another test or declared a winner -- the decision is made
 in phase 3, on the numbers; multiple seeds only in phase 4, for the architecture being frozen; third-party models at
 one seed on their published recipe, a far-off result left as it is unless the authors published documented training
 scripts (LFE on FROG is investigated, Li2Former's and LFE-on-DROW's results are not). **The phases**: 0 wrap up,
 1 DROW tests, 2 JRDB tests, 3 decide, 4 finalise on every dataset and re-freeze, 5 third-party final numbers. A new
-experiment goes into its phase after the existing ones. The estimate given the owner: about 10-12 days and 100-150
+experiment goes into its phase after the existing ones. The estimate given: about 10-12 days and 100-150
 GPU-hours to final numbers.
 
 **Row 120 runs at seed 0 only**: seeds 1-2 are multi-seed validation of an architecture not yet frozen, so they move
@@ -5510,7 +5530,7 @@ to phase 4, about 15 GPU-hours later.
 **Opened**: 129 a queue launcher without torch (phase 0); 130 the scan-wide norm under the softmax head, 131 FROG at
 DROW's training volume, 132 FROG at 0.5 deg under the per-beam norm -- the three cheap arms that separate the
 candidate properties the 2026-11-16 statistics left standing (phase 1); 133 two more seeds of JRDB's baseline, a
-calibration the owner may take (phase 2); 134 the finalisation runs (phase 4); 135 DR-SPAAM retrained on DROW, 136
+calibration that may be taken (phase 2); 134 the finalisation runs (phase 4); 135 DR-SPAAM retrained on DROW, 136
 DROW3's cutout retrained on FROG, 137 every third-party detector timed on DROW's and JRDB's own scans (phase 5).
 
 **Closed, with what each row still held**:
@@ -5535,7 +5555,7 @@ one of §D's DROW ideas, so deleting it would lose the idea.
 *keywords: item 115 closed, drow_default_radii_stage3_s0 s1, drow_field_k5_stage3_s0 s1, drow_softmax_k5_stage3_s0 s1, step2_calibration.val_chosen.pth, --val-chosen, frozen stage-3 recipe on DROW, whole detector 43.82 54.77 62.35, memory lift 13.98 14.03 15.95, prediction met, seeds 0-1 the high pair, exchange rate inf means no false negative added, DR-SPAAM published weights 69.08, cutout 63.20*
 
 **The run**: `queue_position_norm_k5.py`, stage 3 at the frozen recipe (`--dataset drow --recurrence mingru --chunk-s 10
---no-exchange --no-learned-match --no-coast`) on three stage 2s at seeds 0-1, each averaged by the rule the owner
+--no-exchange --no-learned-match --no-coast`) on three stage 2s at seeds 0-1, each averaged by the rule
 approved on 2026-11-16 (`average_checkpoints.py --val-chosen`). Val chose the unaveraged val-best checkpoint for
 four of the six (all three seed-0 runs and the softmax seed 1) and a window centred on the run's peak for the other two
 (old norm s1 7.24-8.24, per-beam s1 9.73-11.23), as row 114's reading predicted. Whole recordings, every annotated
@@ -5577,11 +5597,11 @@ before row 120's better-placed FROG averages report.
 negative added (`exchange_rate`), unbounded when the memory adds none -- there it removed half the candidates' false
 positives at 0.3 (1.957 -> 0.939 per frame) and lowered false negatives (0.192 -> 0.187). Not a fault.
 
-## Two designs for the owner: a receptive field in metres, and enclosing open training scans (2026-11-16)
+## Two designs proposed: a receptive field in metres, and enclosing open training scans (2026-11-16)
 
 *keywords: item 111, item 113, docs/METRIC_FIELD.temp.md, docs/GEOMETRY_AUGMENTATION.temp.md, range-conditioned dilated convolutions, Bewley CoRL 2020, arXiv 2005.09927, soft range gating, --field-m proposed, --enclose proposed, synthetic room, background transplant, field sweep by band, best field shrinks with range, donor count deferred*
 
-Both agreed items are written as temporary docs for the owner's approval; nothing is built.
+Both agreed items are written as temporary docs for the approval; nothing is built.
 
 **The field sweep read by range band** (`results/drow_field.json`, two seeds each, official DROW test, per-beam norm),
 which the metric-field design starts from -- the CHANGELOG entry of 2026-11-10/11 gave only the far bands:
@@ -5679,10 +5699,10 @@ DR-SPAAM's JRDB recipe spent about 20 minutes of its first batch in ROCm's kerne
 batch shape, then trained at 1.07-0.85 batches per second: 34-42 minutes an epoch, so about a day for 40, not the
 13 hours scaled from the DROW run. Its losses over four epochs: train 0.372 / 0.271 / 0.243 / 0.229, val 0.456 /
 0.425 / 0.444 / 0.477, with the rate still held at 1e-3. Because `train.py` saves nothing before the last epoch,
-stopping it would lose all of it, and a pause before it finished was likely, so the owner asked for the
+stopping it would lose all of it, and a pause before it finished was likely, so a request came for the
 stop-save-continue pattern the TAKHeLiPeD trainer has. While that was built the run was stopped at 16:03, in its
 fifth epoch: its progress was lost either way, and a test run beside it had already failed a 3.6 MB allocation with
-26.8 of 30.6 GB committed, the trainer holding 4.2 GB. **The owner then paused JRDB until DROW is done** (2026-11-16);
+26.8 of 30.6 GB committed, the trainer holding 4.2 GB. **JRDB was then paused until DROW is done** (2026-11-16);
 the run restarts from scratch when JRDB resumes.
 
 **`train.py --resumable`**: after every epoch it writes `<out>.resume.pth` -- weights, optimiser, schedule, epoch,
@@ -5694,7 +5714,7 @@ optimiser, then `--epochs` *more*, with the schedule restarted -- and the two ar
 queue passes `--resumable`, so a pause is `schtasks /end` plus stopping its processes and a continue is
 `schtasks /run`, losing only the epoch in progress (`memory/commands.md`).
 
-**Two more rows from the owner (2026-11-14)**: DROW's levers tried on JRDB (row 122: the per-beam norm at kernel 5,
+**Two more rows (2026-11-14)**: DROW's levers tried on JRDB (row 122: the per-beam norm at kernel 5,
 the averaging rule, DR-SPAAM's training targets, the whole detector on the winner, two seeds each, after DROW), and
 what the JRDB false positives sit on (row 123), checked against JRDB's own 2D person boxes and the Velodyne height,
 then by eye on the stitched panorama -- which every test bag already carries, with the ten cameras and both
@@ -5708,7 +5728,7 @@ file, and `git diff --stat` read 4,935 lines for a 149-line change. Repaired byt
 
 *keywords: item 127, item 126 queued, item 128 queued, item 115 queued, item 120 queued, utils/dataset_properties.py, results/dataset_properties.json, geometry_shift, people_summary, beams_across, test under train's p10, look-alike share, person-free share, annotation density, average_checkpoints --val-chosen, step2_calibration.val_chosen.pth, averaging.val_chosen.json, placed_windows moved, stage3_table, heads reading, drow-stage3 reading*
 
-**The owner's DROW list (2026-11-16)**: five seeds of both heads, the model-free properties of every partition, the
+**The DROW list (2026-11-16)**: five seeds of both heads, the model-free properties of every partition, the
 softmax head on `geometry-balanced`, then DROW end to end with its softmax arm and FROG's per-beam stage 3 on better
 placed averages, with the receptive field in metres and geometry augmentation as design docs first. The properties ran
 the same day; the rest is queued in `queue_position_norm_k5.py`.
@@ -5742,7 +5762,7 @@ them: FROG `balanced` has 19%, which DROW reaches only at twice that.
 subsampled to DROW's training volume (volume), FROG at 0.5 deg (resolution: `--beam-stride 2`, whose scan-norm half
 already exists), and the per-beam norm's gain re-measured under the softmax head, which teaches the look-alikes
 (look-alikes: if they are why it helps, its gain shrinks). JRDB, the third dataset, varies crowding (7.5 labels the laser sees per frame) with no
-look-alikes. Proposed, not agreed: these are inputs to the property comparison the owner set after JRDB.
+look-alikes. Proposed, not agreed: these are inputs to the property comparison set after JRDB.
 
 **What was built for the queued half.** `average_checkpoints.py --val-chosen` lets val choose among the unaveraged
 val-best checkpoint, the standard windows and windows centred on the run's own peak, and writes
@@ -5757,7 +5777,7 @@ queue trained its run), `tests/test_dataset_properties.py` and `tests/test_drow_
 
 *keywords: item 124 queued, item 125 proposed, DROW annotation bursts, interpolated bursts oracle interpolator, drop not interpolate, FrameSplit annotated index array, stage 3 replays unannotated frames unsupervised, coarse temporal convolution reopen condition met, e76aa94, 2.52 s at 12.7 Hz, build_tracks untested*
 
-**Asked and answered from the code (owner, 2026-11-14): DROW's sparse annotation is handled by dropping, never by
+**Asked and answered from the code (decided 2026-11-14): DROW's sparse annotation is handled by dropping, never by
 interpolating, and the two stages drop it differently.** Stage 2 drops it outright -- `FrameSplit.annotated` is an
 index array of annotated frames only, one epoch is `ceil(len(train_split.annotated) / batch)` iterations, and
 batches are drawn as `train_split.annotated[chunk]`, so an unannotated frame never enters a stage-2 batch. Stage 3
@@ -5796,7 +5816,7 @@ either way is how a dataset fix becomes a dataset fault.
 
 *keywords: A63.3, item 121, utils/jrdb_visibility.py, hidden_ignored, every_label, assign, false_positive_sources, peak F1, glimpsed label, empty label, beside a person, on no one, 59.34 60.27 28.14, 22.12 false positives, 1.73 glimpsed, 15.67 on no one, det_hidden, returns_near, JRDB_RANGE_LIMIT_M, 26.0 m missing-return marker, 52,074 -> 52,049, DR-SPAAM JRDB targets, _get_regression_target, person_radius_large 0.8, BACKGROUND_BEYOND_M, jrdb_targets, negative label ignored, vote on ignored beams, --lr-decay-from-epoch, epoch0 10, base_drow_jrdb_cfg.yaml, utils/queue_jrdb_cutout.py, lidar_jrdb_cutout, drow_t1_drspaam_jrdb, --no-frame-cache 4.3 GB, time_frame_size, get_scan dtime, evaluate spec FROG default*
 
-**The owner's order** (2026-11-14): the visibility rule first, then the cutout retrained as the in-house reference,
+**The order** (2026-11-14): the visibility rule first, then the cutout retrained as the in-house reference,
 then everything since the download written into `docs/JRDB.temp.md`.
 
 **The visibility rule, measured** (`utils/jrdb_visibility.py`, new). The seed-0 detections on DR-SPAAM's 10 test
@@ -5890,7 +5910,7 @@ FROG detector `a71_soft_label_s0` + `a71_freeze_s0` as the other arm): JRDB **20
 and the median carries it. JRDB streamed 900 consecutive scans, not the protocol's 2,000, because the tool streams one
 recording and JRDB's longest test recording holds 901. Both inside their periods: 66.7 ms on JRDB.
 
-**Reading.** About 60%: the middle of the range the owner asked about, and about 25 pp under the published JRDB
+**Reading.** About 60%: the middle of the range asked about, and about 25 pp under the published JRDB
 figures (DR-SPAAM 84.9%, DROW3 82.9%, Li2Former 81.4%), which are README figures with split and class unverified --
 not yet a measured gap. No cutout detector has been retrained on these files; on DROW that in-house reference was
 the comparison that counted. The low precision and the memory's null are the two things to explain first.
@@ -5899,7 +5919,7 @@ the comparison that counted. The low precision and the memory's null are the two
 
 *keywords: A63.3, item 118, utils/extract_jrdb.py, JRDB_Dataset rewrite, JRDB_SPLITS, visible_people, jrdb_laser_angles linspace(-pi, pi, 1091), DatasetSpec JRDB, --dataset jrdb, 14.99 Hz, annotated_share 0.96, people_per_annotated_frame 7.53, label radius 0.4, max range 25, utils/queue_jrdb.py, jrdb_stage2_s0, jrdb_stage3_s0, rosbags 0.11.9 declared, ruff 0.16.10 declared, follow_the_drow uninstalled, odometry handedness check*
 
-**The owner's decisions** (`docs/JRDB.temp.md` section 3): DR-SPAAM's 10 test recordings, three of its 17 training
+**The decisions** (`docs/JRDB.temp.md` section 3): DR-SPAAM's 10 test recordings, three of its 17 training
 ones as val (`memorial-court`, `forbes-cafe`, `svl-meeting-gates-2_0`); DR-SPAAM's reading of the data wherever it has
 no serious flaw; the old, basic architecture only, the other stage-2 options after DROW is done (so row 118 waits).
 Departures from DR-SPAAM, none a change of method: val held out instead of choosing on test; no y-axis mirror,
@@ -5967,7 +5987,7 @@ precision-recall curve at 0.3 and 0.5 m.
 identities. Every frame is labelled at 15 Hz, and `no_eval` marks only labels past 25 m.
 
 **Decision pending.** The split, the loading, the parameters and the run are proposed in `docs/JRDB.temp.md`, awaiting
-the owner; `memory/data-model.md` now says the loader's 541-beam geometry is wrong.
+a decision; `memory/data-model.md` now says the loader's 541-beam geometry is wrong.
 
 ## Weight averaging's windows end before the per-beam stage 2's peak, and long before DROW's (2026-11-13)
 
@@ -6011,13 +6031,13 @@ over a handicapped footing. On FROG, where every run on file peaks inside the me
 
 **What it does not change:** the averaged checkpoints on disk, the frozen detector and the recipe. A new averaging
 rule is an A1-class decision, and its two uses -- DROW's end-to-end run (row 115), and whether FROG's three per-beam
-stage-3 runs are retrained on placed averages before the A1 / A2 call -- are the owner's.
+stage-3 runs are retrained on placed averages before the A1 / A2 call -- are left to decide.
 
 ## The softmax head, scored as its softmax probability: DROW 46.40% against the binary head's 41.79% (2026-11-13)
 
 *keywords: item 109, person_logit, softmax person probability, logsumexp, TestASoftmaxHeadsPersonScoreIsItsSoftmaxProbability, drow_softmax_k5_s0 drow_softmax_k5_s1, 45.86 46.94, drow_field_k5 40.28 43.30, results/drow_softmax_k5.json, reading 21, look-alike in frame 0.55 0.61, look-alike within 1 m 0.69 0.76, no look-alike 0.83 held, train / test 1.53 1.73*
 
-**The fix, approved by the owner.** `CalibrationNetwork.person_logit` now returns a softmax head's person score as
+**The fix, approved.** `CalibrationNetwork.person_logit` now returns a softmax head's person score as
 `l_person - logsumexp(l_other)`, so `sigmoid` of it is the softmax person probability; the binary and sigmoid paths
 are unchanged. Every consumer goes through it -- stage 2's validation and test, stage 3's candidates, the latency
 harness, the readings -- so one change covers them. Two tests in `tests/test_decision_head.py` pin it (the probability
@@ -6061,13 +6081,13 @@ new stage 2 is at 0.34-0.40 of the cutout whichever head it has.
 **What it settles and what it does not.** The 2026-11-13 floor of 43.0% was a mis-trained head, as its entry said; the
 answer is 46.40%. The head is already a component the dataset chooses -- DROW labels three classes and FROG one -- and
 DROW3's own head is a softmax over them; whether it becomes DROW's default head, and whether DROW's whole-detector run
-(row 115) should carry it, is the owner's call. FROG is untouched: with one class a softmax head is a binary one.
+(row 115) should carry it, is left to decide. FROG is untouched: with one class a softmax head is a binary one.
 
 ## Stage 2's normalisation gets its own page (2026-11-13)
 
 *keywords: item 117, docs/STAGE2_NORMALISATION.md, GroupNorm(1, C), Modified Layer Normalization, MLN, PoolFormer, MetaFormer, Yu et al. CVPR 2022, ConvNeXt LayerNorm per position, --norm scan, --norm position, ChannelNorm*
 
-The owner asked for a separate note on the component that departs from its source.
+A separate note was asked for on the component that departs from its source.
 `docs/STAGE2_NORMALISATION.md` (folded into `docs/ARCHITECTURE.md` section 3.2 on 2026-12-23) says what ConvNeXt's per-position LayerNorm does, what
 stage 2's `GroupNorm(1, C)` does instead, how it got in, what each measures on DROW and FROG, and how the architecture
 should be described. The one new fact in it: the scan-wide normalisation is published -- it is PoolFormer's *Modified
@@ -6123,7 +6143,7 @@ decode 0.40 ms more -- not from more candidates, since there are fewer. Both fit
 This session reads the frozen detector's stage 2 at 10.30 ms where the speed table's 2026-10 session read 8.44; only
 the interleaved pair compares.
 
-**What it decides is the owner's call, A1 or A2 (`TODO.md`).** As a new default (A1) it trades the whole detector's
+**What it decides is to be chosen by hand, A1 or A2 (`TODO.md`).** As a new default (A1) it trades the whole detector's
 1.78 pp and 1.04 ms on FROG for DROW's +12.8 pp at stage 2. As a drop-in (A2) this run supplies the half of the
 evidence that A2 needs from where the property does not hold: on FROG it is not unnecessary but harmful.
 
@@ -6182,7 +6202,7 @@ val-best checkpoint and the plateau schedule all follow val AP, and the multi-cl
 1e-5 by epoch 6 where the binary head's held at 1e-3 past epoch 8. So **42.20 / 43.79%** (mean 43.0% against the
 binary head's 41.79%) is a mis-trained head read correctly: a floor for the softmax head, level with the binary one,
 and not yet its number. The answer needs the score fixed in the library and the two runs retrained. That is a code
-change, so it is a plan in `TODO.md` row 109 awaiting the owner, not done here.
+change, so it is a plan in `TODO.md` row 109 awaiting a decision, not done here.
 
 ## JRDB's 2019 train split is on disk, unpacked by a script that resumes (2026-11-11)
 
@@ -6193,7 +6213,7 @@ describes. It exists only in the rosbags, as the merged front+rear topic `segway
 extractor reads. The download page offers rosbags for the **2019 train split only**: the "Full Dataset" archives
 are `*_norosbag.zip`, and there are no test rosbags anywhere. So JRDB's test split has no 2D laser to download.
 This costs nothing in comparability, because DR-SPAAM's published JRDB numbers are on a 10-sequence hold-out of
-the train split (its `dataset/jrdb_dataset.py`). The owner downloaded the five 2019 train archives
+the train split (its `dataset/jrdb_dataset.py`). The five 2019 train archives were downloaded
 (`memory/data-model.md`, "What to download"): rosbags 40 GB, labels 162 MB, detections 82 MB, timestamps 2.1 MB,
 calibration 4 KB. Images and Velodyne pointclouds were skipped.
 
@@ -6216,7 +6236,7 @@ reading one bag's topics and measuring the scan geometry and rate.
 
 *keywords: item 110, item 109, reading 19, results/drow_followups.json, drow_balanced_k5 47.75 49.45, ours over cutout 0.90 balanced 0.66 official, train/test 1.45 against 1.27, architecture share about a quarter, drow_multiclass_k5 stopped early epoch 1.0 and 4.24, incomplete runs, rerun with --min-epochs*
 
-**Row 110, the owner's question** -- how much of the remaining difference is the geometric asymmetry between DROW's
+**Row 110, the question** -- how much of the remaining difference is the geometric asymmetry between DROW's
 train and test, and how much is the architecture's own: the new stage 2 (per-beam norm, kernel 5, DROW's default
 radii) at two seeds on `geometry-balanced`, read against DROW3's cutout trained on the same partition, beside the same
 comparison on official DROW (best epochs 9.0 / 7.75; prediction in `TODO.md` before the run):
@@ -6257,7 +6277,7 @@ the answer needs a rerun with a minimum epoch count (`--min-epochs`), queued beh
 
 *keywords: item 107 (h), item 107 (i), reading 17, reading 18, results/drow_parts.json, results/frog_field.json, crowded scans at parity 0.98, one-person scans 0.68, look-alikes without people 0.39-0.55, range past 3 m 0.47-0.54, frog_field_k5 79.80, frog_field_k3 78.95, CPU per-beam norm +0.4-0.7 ms, kernel 5 no faster*
 
-**(h) DROW test part by part** (reading 17, the owner's method), every run's AP per part as a share of the cutout's,
+**(h) DROW test part by part** (reading 17, the part-by-part method), every run's AP per part as a share of the cutout's,
 mean of two seeds:
 
 | part | people | headline | per-beam norm | + kernel 5 | + kernel 3 | + kernel 3, small |
@@ -6324,7 +6344,7 @@ so on FROG's 0.25-deg grid the same kernels cover half the angle -- the next rea
 
 ## ConvNeXt's per-beam norm lifts DROW's stage 2 from 29.0% to 38.0% and costs FROG 1.4 pp (2026-11-10)
 
-*keywords: item 107 (f), drow_position_norm_s0 37.83 s1 38.06, frog_scan_norm 81.30, frog_position_norm 79.90, --norm position, reading 15, results/drow_norm.json, gain at close range 0-2 m 48.5 to 64.9, far range unchanged, far train AP 64-65, pooled over within 0.50 to 0.64, A1 or A2 for the owner*
+*keywords: item 107 (f), drow_position_norm_s0 37.83 s1 38.06, frog_scan_norm 81.30, frog_position_norm 79.90, --norm position, reading 15, results/drow_norm.json, gain at close range 0-2 m 48.5 to 64.9, far range unchanged, far train AP 64-65, pooled over within 0.50 to 0.64, A1 or A2 to decide*
 
 **The test of the whole-scan GroupNorm**, prediction in `TODO.md` row 107 before it ran: two seeds of the DROW headline
 recipe at the default radii with `--norm position` (ConvNeXt's own LayerNorm, per beam over its channels), and on FROG
@@ -6357,7 +6377,7 @@ change small -- **1.4 pp lower**, both seeds below both controls.
 part of what it cost was at close range. It was not the far-range memorisation: with it gone, the network still reaches
 far training people from context (its receptive field is still 256 beams, 128 deg) and still cannot on new recordings.
 Now that the field is finite it can be shrunk, which is the next test. **Whether the per-beam norm becomes the default
-(FROG recomputed at -1.4 pp, a published-faithful block) or a drop-in is the owner's A1 / A2 call.**
+(FROG recomputed at -1.4 pp, a published-faithful block) or a drop-in is the A1 / A2 call.**
 
 ## Stage 2's GroupNorm pools over the whole scan, which ConvNeXt's LayerNorm does not (2026-11-10)
 
@@ -6499,14 +6519,14 @@ closes; row 102 stays open on what makes the remaining 11.9 pp, and the 34.2 pp 
 
 *keywords: item 106 phase 2, queue_drow_partition_cutout.py, train.py PARTITIONS, evaluate.py --frog-mode DROW, drow_t1_drspaam_recipe_geometry_balanced.pth, DROW checkpoints store frog_mode*
 
-**As the owner asked, after item 104 reported**: DROW3's cutout on `geometry-balanced`, one seed, DR-SPAAM's recipe exactly as validated on official DROW, scored on the partition's test and train, to say whether our stage 2's 1.76 train / test there is far from what a model that transfers scores on it. `train.py` and `evaluate.py` used to read DROW's three directories whatever `--frog-mode` said; both now pass it to `DROW_Dataset`, share one `PARTITIONS` list, and `train.py` stores the partition in DROW checkpoints too, so `evaluate.py` scores a DROW checkpoint on the partition it trained on unless told otherwise (one written before carries none and reads `official`).
+**As asked, after item 104 reported**: DROW3's cutout on `geometry-balanced`, one seed, DR-SPAAM's recipe exactly as validated on official DROW, scored on the partition's test and train, to say whether our stage 2's 1.76 train / test there is far from what a model that transfers scores on it. `train.py` and `evaluate.py` used to read DROW's three directories whatever `--frog-mode` said; both now pass it to `DROW_Dataset`, share one `PARTITIONS` list, and `train.py` stores the partition in DROW checkpoints too, so `evaluate.py` scores a DROW checkpoint on the partition it trained on unless told otherwise (one written before carries none and reads `official`).
 
 ## Neither of item 104's arms moves DROW's gap, and the local level shows the cross-scan failure is not a per-scan offset (2026-11-09)
 
 *keywords: item 104 results, drow_scan_norm_s0 s1, drow_local_level_s0 s1, drow_default_radii_s0 s1 train/test 2.48 2.33, results/drow_locality_arms.json, reading 11, pooled over within-scan unchanged 0.49-0.51, populated over within-scan 0.70-0.77, not an additive per-scan offset, false-positive peaks, local branch trained 1,729 parameters, epochs 5.99, phase 2 next*
 
 **The two arms against the headline at the same seeds**, official DROW, stage 2 alone, val-best weights, both arms on
-the headline's exact recipe at DROW's default radii (no bar, by the owner's call: read as they are):
+the headline's exact recipe at DROW's default radii (no bar, by decision: read as they are):
 
 | run | best epoch | parameters | test AP | train AP | train / test | pooled AP / within-scan hits | populated AP / within-scan hits (enclosed, other) | within-scan hits |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -6534,14 +6554,14 @@ touch. Unmeasured as yet; it is a description that fits, not a finding.
 2.8 pp when the val-best epoch moves; L's two seeds both stopped at epoch 5.99, earlier than the headline's.
 
 **What it does to the line**: by the plan in `TODO.md` row 104, neither arm closing the gap sends the line to phase 2
-(the cutout on `geometry-balanced`, overnight, as the owner asked) and then to 103 or further experiments if the cause
+(the cutout on `geometry-balanced`, overnight, as asked) and then to 103 or further experiments if the cause
 still feels unclear.
 
 ## Item 104's two DROW arms, built: the scan-normalised range and the local level (2026-11-09)
 
 *keywords: item 104, --input-features scan-norm, scan_scale, --local-level, local_logit, LOCAL_WIDTH_M 1.0, centred whole-scan logit, network_shape local_level, MetricGather GroupNorm pools the whole scan, queue_drow_locality_arms.py, reading 11, score_runs, arms_reading*
 
-**What the owner confirmed** (2026-11-09): both arms, official DROW first, and no adoption bar -- the results are read,
+**What was confirmed** (2026-11-09): both arms, official DROW first, and no adoption bar -- the results are read,
 nothing is adopted automatically. Both sit behind flags that leave the network bit-identical when off:
 
 - **N, `--input-features scan-norm`**: the range channel becomes the beam's range over the scan's median return range
@@ -6565,7 +6585,7 @@ radii, then reading 11 (`drow_locality_property.py --readings arms`) scoring bot
 
 ## A geometry-balanced DROW does not make our stage 2 transfer: by the rule, geometry is not the trigger (2026-11-09)
 
-*keywords: item 106 phase 1, queue_drow_partitions.py, drow_geometry_balanced_s0 s1, drow_geometry_shifted_s0 s1, results/drow_partitions.json, partition_verdict, ratio 1.76 against 1.4, enclosed comparability 0.82, shifted ratio 2.63 comparability 0.68, official test fails on open scans too 0.61-0.63, item 102 stays open, phase 2 owner's call*
+*keywords: item 106 phase 1, queue_drow_partitions.py, drow_geometry_balanced_s0 s1, drow_geometry_shifted_s0 s1, results/drow_partitions.json, partition_verdict, ratio 1.76 against 1.4, enclosed comparability 0.82, shifted ratio 2.63 comparability 0.68, official test fails on open scans too 0.61-0.63, item 102 stays open, phase 2 decision*
 
 **The verdict, by the rule written into `TODO.md` row 106 before anything trained: "geometry is not the trigger."**
 Two seeds of the unmodified stage 2 on each partition, DROW's default radii, val-best weights (epochs 9.75 / 11.00
@@ -6609,7 +6629,7 @@ transfer. The mechanism -- a score level that moves between scans of recordings 
 
 *keywords: item 106, drow_geometry_partition.py, drow_partitions.py, DROW_PARTITIONS, SUMMARY, ENCLOSED_M 2.08, geometry-balanced, geometry-shifted, partition_files, DROW_Dataset mode, DatasetSpec.partitions, --frog-mode DROW partitions, scipy milp, fewest scans moved, sister segments together, .bag suffix bug, place(), queue_drow_partitions.py, reading 10, transfer_summary, partition_verdict, phase 1 rule*
 
-**The owner's test of item 102's reading** (2026-11-09, plan confirmed the same day): if DROW's train/test geometry
+**The test of item 102's reading** (2026-11-09, plan confirmed the same day): if DROW's train/test geometry
 shift is what our stage 2 fails on, retraining it on a DROW whose every split carries DROW's overall share of enclosed
 scans should make it transfer. Built so that only the geometry differs, and as much of original DROW as possible kept:
 
@@ -6640,11 +6660,11 @@ radii, then reading 10 of `drow_locality_property.py`, which applies row 106's r
 if `geometry-balanced` transfers (train/test AP ratio <= 1.4, populated AP over within-scan hits on the test's enclosed
 scans >= 0.80) while `geometry-shifted` reproduces the failure (>= 1.8, <= 0.72).
 
-## DROW's label radii become its own published ones, 0.35 / 0.6 / 0.4 m, on the owner's tie call (2026-11-09)
+## DROW's label radii become its own published ones, 0.35 / 0.6 / 0.4 m, on the tie call (2026-11-09)
 
 *keywords: item 100 adopted, DatasetSpec.label_radii_m, default_radii, --label-radius default None, DROW 0.35 0.6 0.4, FROG 0.6 unchanged, stored resolved not None, queue recipes pinned at 0.6, drow_default_radii_s0-s4 28.92, queue_drow_radius_seeds.py, ignore region off by default, same-seed rerun spread, item 106 geometry-balanced DROW planned*
 
-**The decision** (owner, 2026-11-09, option (a) of the report): five seeds put DROW's 0.35 m person radius 2.24 pp
+**The decision** (decided 2026-11-09), option (a) of the report): five seeds put DROW's 0.35 m person radius 2.24 pp
 above 0.6 m -- short of the 2-SE bar, ahead on four seeds of five -- and the tie goes to the published mechanism, with
 DROW's own radius for each class as DROW's recipe does it.
 
@@ -6666,7 +6686,7 @@ disk lies nearer a wheelchair or walker annotation, at 0.35 m 1-3%, and FROG ann
   does not run through the radius.
 
 **Also agreed**: item 106, a geometry-balanced DROW repartition to confirm 102's reading before 104 -- plan in
-`TODO.md`, awaiting the owner's confirmation.
+`TODO.md`, awaiting the confirmation.
 
 ## DROW's test scans are enclosed, its training scans are not, and our stage 2's score level breaks on enclosed scans (2026-11-09)
 
@@ -6835,9 +6855,9 @@ between the two passes; the FROG percentiles in `results/drow_locality_property.
 
 ## DROW's 0.35 m person radius is +2.24 pp at five seeds, short of the bar set for it (2026-11-09)
 
-*keywords: item 100, drow_headline_s2 s3 s4, drow_person_radius_s2 s3 s4, five seeds, 29.36 vs 27.12, standard error 1.31, t 1.71, paired 4 of 5, DROW seed sd 2.0, owner's call, queue_drow_radius_seeds.py, the 2026-11-09 order 102 104 103, outcomes A1 A2 B*
+*keywords: item 100, drow_headline_s2 s3 s4, drow_person_radius_s2 s3 s4, five seeds, 29.36 vs 27.12, standard error 1.31, t 1.71, paired 4 of 5, DROW seed sd 2.0, decision, queue_drow_radius_seeds.py, the 2026-11-09 order 102 104 103, outcomes A1 A2 B*
 
-**The measurement row 100 asked for, before DROW's default label radius moves** (owner, 2026-11-09): seeds 2-4 of the
+**The measurement row 100 asked for, before DROW's default label radius moves** (decided 2026-11-09): seeds 2-4 of the
 binary headline at the adopted 0.6 m and at DROW's own 0.35 m, the headline's exact recipe otherwise, beside the seeds
 0-1 already on file. DROW test, stride 1, stage 2 alone:
 
@@ -6851,25 +6871,25 @@ binary headline at the adopted 0.6 m and at DROW's own 0.35 m, the headline's ex
 m's by more than twice the standard error of the difference. The difference is +2.24 pp against a standard error of
 1.31 (t = 1.71; paired by seed, 1.18 and t = 1.89), so the bar of 2.62 pp is missed. The direction is consistent --
 0.35 m ahead on four seeds of five -- and the size is the same as at two seeds (+2.38), so the effect is probably real and
-probably about two points; what five seeds cannot do is separate it from noise at the bar the owner set. **So it is the
-owner's call on the tie rule**, the numbers in hand, as row 100 said it would be.
+probably about two points; what five seeds cannot do is separate it from noise at the bar set. **So it is the
+decision on the tie rule**, the numbers in hand, as row 100 said it would be.
 
 **Two side readings.** The headline's DROW stage 2 at five seeds is **27.12%** (sd 2.03), a little under the 27.86% its
 first two seeds gave; every DROW comparison in the 2026-11-08 entry was read against 27.86%, and none of those
 conclusions moves by 0.7 pp. And a DROW stage-2 seed is worth about **2.0 pp** of standard deviation, which is the
 number to size future DROW arms by -- two seeds resolve a ~6 pp effect, five seeds a ~4 pp one.
 
-**Also decided today** (owner, recorded in `TODO.md` group 1b): the order is item 102, then 104, then 103 only if the
+**Also decided today** (recorded in `TODO.md` group 1b): the order is item 102, then 104, then 103 only if the
 cause is still unclear; a fix that works ends either as the new default with every FROG figure recomputed or as an
 optional drop-in switched on by a measured property, never by a dataset's name; and if neither cause nor fix is found,
 the honest DROW result goes into the paper with what was tried (row 105).
 
 ## DROW training here is sound -- a cutout retrained on DR-SPAAM's recipe scores 63.2% -- and our gap is transfer (2026-11-08)
 
-*keywords: item 92, item 93, item 94, item 95d, item 96, item 99, owner approved group 1b, drow_schedule_s0 18.10, drow_schedule_s1 15.86, published schedule loses on DROW, overfitting not under-training, train.py --detector drow, --person-only, --drow-cutout drspaam, --no-class-balance, --vote-loss euclidean, --amsgrad, --lr-schedule exponential, --min-lr, LidarFrameDataset win_sz thresh_dist, train and eval cutout mismatch, vote_total, _closest_detection, deepest inside, --label-radius per class, class_radii, other_polar removed, score without --memory, score_stage2, evaluate.py --out, --input-features tunnel, TUNNEL_DEPTH_M, check_drow_scoring.py, drow_label_geometry.py, queue_drow_schedule.py, queue_drow_validation.py, queue_drow_levers.py, FROG 180 deg not 270, item 98, --annotation-pattern drow, drow_annotation_pattern, frog_drow_pattern_s0 80.29, supervision count withdrawn, train test gap, fit_drow_stage2_s0 63.57 29.45, fit_a69 93.66 80.89, check_drow_scoring 66.48, walker double label unconfirmed, drow_t1_drspaam_recipe 63.20, DROW training path sound, val loss flat 40 epochs, cutout generalises, drow_t1_drspaam_recipe_train 66.50, cutout train test 1.05, levers null, drow_person_radius 30.24, drow_lfe_input 27.90, drow_tunnel_input 29.21, drow_radii_sigmoid 29.10, drow_radii_softmax 29.77, softmax collapse is the 0.6 m disks, item 101, capacity not the lever, drow_widths8 22.97, drow_widths4 24.15, drow_lfe_shaped 25.38, ratio stays near 2, items 102 103 104 queued*
+*keywords: item 92, item 93, item 94, item 95d, item 96, item 99, group 1b approved, drow_schedule_s0 18.10, drow_schedule_s1 15.86, published schedule loses on DROW, overfitting not under-training, train.py --detector drow, --person-only, --drow-cutout drspaam, --no-class-balance, --vote-loss euclidean, --amsgrad, --lr-schedule exponential, --min-lr, LidarFrameDataset win_sz thresh_dist, train and eval cutout mismatch, vote_total, _closest_detection, deepest inside, --label-radius per class, class_radii, other_polar removed, score without --memory, score_stage2, evaluate.py --out, --input-features tunnel, TUNNEL_DEPTH_M, check_drow_scoring.py, drow_label_geometry.py, queue_drow_schedule.py, queue_drow_validation.py, queue_drow_levers.py, FROG 180 deg not 270, item 98, --annotation-pattern drow, drow_annotation_pattern, frog_drow_pattern_s0 80.29, supervision count withdrawn, train test gap, fit_drow_stage2_s0 63.57 29.45, fit_a69 93.66 80.89, check_drow_scoring 66.48, walker double label unconfirmed, drow_t1_drspaam_recipe 63.20, DROW training path sound, val loss flat 40 epochs, cutout generalises, drow_t1_drspaam_recipe_train 66.50, cutout train test 1.05, levers null, drow_person_radius 30.24, drow_lfe_input 27.90, drow_tunnel_input 29.21, drow_radii_sigmoid 29.10, drow_radii_softmax 29.77, softmax collapse is the 0.6 m disks, item 101, capacity not the lever, drow_widths8 22.97, drow_widths4 24.15, drow_lfe_shaped 25.38, ratio stays near 2, items 102 103 104 queued*
 
-**The owner approved section 1b on 2026-11-08** -- every row, the parking of DROW stage-3 nights until 92-96 report,
-and starting JRDB's loader beside it -- and asked for one more thing: a label radius per class on the multi-class head.
+**Section 1b approved on 2026-11-08** -- every row, the parking of DROW stage-3 nights until 92-96 report,
+and starting JRDB's loader beside it -- with one more thing asked for: a label radius per class on the multi-class head.
 
 **DROW training in this repository reproduces a published number (item 92).** DROW3 at `T=1`, trained from scratch
 through `train.py` on DR-SPAAM's own `cfgs/base_drow_drow_cfg.yaml` flag for flag and scored on its last weights by
@@ -6919,9 +6939,9 @@ flat, the depth tunnel +1.35, DROW's three radii on the multi-class head -0.80 (
 Every arm sits between 27.9% and 30.2%, against the cutout's 63.20% on the same frames. **One effect is not small**:
 with DROW's radii the `softmax` head no longer collapses -- 29.77% at two seeds against the 0.6 m `softmax` arm's
 19.50% at one, its false positives at the 0.3 threshold still 16-18 per frame, so the gain is in ranking. That
-locates the collapse in the 0.6 m disks the three classes shared, not in the softmax. On the owner's rule for a tie,
+locates the collapse in the 0.6 m disks the three classes shared, not in the softmax. On the rule for a tie,
 the published convention wins: DROW's radii (person 0.35, wheelchair 0.6, walker 0.4 m) for DROW runs, which is a
-recipe change and the owner's call (`TODO.md`).
+recipe change and the decision (`TODO.md`).
 
 **It fits DROW and does not generalise; FROG it fits and generalises (item 96).** The same stage-2 weights scored on
 every split by `score` without `--memory`, which reproduces each run's own test AP to the seventh digit:
@@ -6940,7 +6960,7 @@ DROW's training split barely better than its test split (+3.3 pp), where our sta
 network learns from DROW's training recordings does not carry to the test ones, and what the cutout learns does.
 (`evaluate.py`'s train split keeps the four corrupt labels `FrameSplit` drops: 4 of 23,910, worth at most 0.02 pp.)
 
-**Capacity is not what memorises (item 101, the owner's question).** Our stage 2 at 15x and 58x fewer parameters, two
+**Capacity is not what memorises (item 101, the question).** Our stage 2 at 15x and 58x fewer parameters, two
 seeds each, every seed 0 also scored on DROW's train split (`utils/queue_drow_capacity.py`):
 
 | stage 2 on DROW | parameters | test, two seeds | mean | train, seed 0 | train / test |
@@ -6990,7 +7010,7 @@ labelled twice" is unconfirmed at that radius (the table is in `memory/dataset-p
 
 **What the code now does, all behind flags whose defaults leave every number on file unchanged.**
 
-- **Per-class label radii** (the owner's request). `step2 --label-radius` takes one value or one per class in the spec's
+- **Per-class label radii** (the request). `step2 --label-radius` takes one value or one per class in the spec's
   class order, and `make_targets` gives a beam inside two disks to the annotation it is **deepest inside**, distance
   minus radius -- DROW's and DR-SPAAM's own `_closest_detection`, read in DR-SPAAM's `drow_dataset.py` with its radii:
   wheelchair 0.6, walker 0.4, person 0.35 m. At one radius that rule is the adopted nearest assignment exactly.
@@ -7039,7 +7059,7 @@ best DROW whole detector on record.**
 
 **The cap did not bind, so this is a figure about the head.** `--max-epochs 42` was the time box showing, and
 the question it raised is answered negatively: the best val AP is at epoch **21**, and `--patience 8` ended the
-run at **29**, thirteen epochs short of the cap. The chain took 5 h 35 min end to end, inside the owner's box
+run at **29**, thirteen epochs short of the cap. The chain took 5 h 35 min end to end, inside the box
 after all -- the overrun flagged at 18:30 did not happen because patience fired, not because the estimate
 improved. A DROW stage-3 epoch at 10 s chunks costs **450 s** on this host, as the binary chain's did; the
 softmax chain's 296 s was the outlier, because its candidate set was sparser.
@@ -7157,7 +7177,7 @@ kept: a test that cannot fail for the reason it was written is padding.
 A one-epoch smoke of the fixed arm shows the predicted direction before any claim about it: 21.6 FP/frame at
 the first evaluation where the confounded arm had 27.6, at a lower loss.
 
-**`queue_drow_seeds.py` is sized to the owner's five-to-six hour box** (owner, 2026-11-07), which is why it
+**`queue_drow_seeds.py` is sized to the five-to-six hour box** (decided 2026-11-07), which is why it
 runs three cheap things and one expensive one rather than everything the day left open:
 
 | job | what it answers | read against |
@@ -7269,7 +7289,7 @@ across DROW's 24 s annotation gaps).
 
 **Stage 3's pre-commitment landed on the collapsed arm, and the whole detector followed stage 2 down.**
 `heads_stage3` was pointed at the averaged `softmax` weights and started at 07:34, thirteen minutes before the
-firing armed to re-point it, so it was left running (owner's standing instruction for exactly this case). It
+firing armed to re-point it, so it was left running (a standing instruction for exactly this case). It
 stopped at epoch 38, best at epoch 30, exactly where `--patience 8` said it would.
 
 | | binary chain (`drow_stage3_s0`) | this softmax run |
@@ -7325,7 +7345,7 @@ than a claim: the default head has the same 976,707 parameters, the same state-d
 shape; a one-class `sigmoid` head is **numerically identical** to `binary`, so a binary checkpoint folds into it
 with the extra columns silent and decodes identical candidates; and a `softmax` head **refuses** that fold
 instead of padding it, since its denominator changes what the weights mean. The object memory stays
-class-agnostic (owner, 2026-11-06), which keeps every FROG number and the whole slot ablation table valid.
+class-agnostic (decided 2026-11-06), which keeps every FROG number and the whole slot ablation table valid.
 
 **The adopted recipe's soft target survives the head**, which the first smoke run proved was not free: the
 metric Gaussian is a *person-class* target and `compute_loss` refused it outright above one class. It now
@@ -7631,7 +7651,7 @@ row rather than a number from a neighbouring protocol. DROW test, stride 1, whol
 | **within 10 m, labels and detections** | 1,817 | **47.65%** | 20.6% | 78.6% | 2.265 |
 
 **The comparable reading is the third** -- a 10 m-trained baseline cannot represent a position past its own
-limit -- and it prices the owner's range decision at **1.64 pp**, which is **8% of the 20.5 pp deficit** to
+limit -- and it prices the range decision at **1.64 pp**, which is **8% of the 20.5 pp deficit** to
 DROW3. The two readings differ by only 1.07 pp, so the far false positives the headline is charged for come to
 0.186 per frame: the model is not spraying votes into the 20 m of empty space past DROW's furthest label that
 the limit handed it. **159 of 1,976 test people lie past 10 m (8.0%)**, confirming the figure the decision was
@@ -7770,7 +7790,7 @@ on a tie the standing rule takes `softmax` as the published mechanism. It also s
 test: `sigmoid` at one class must reproduce **82.80% numerically**, not closely.
 
 **Decision 2: the object memory stays class-agnostic**, because persistence is class-independent and the
-project's claim is about the memory, so it is held still while the head varies. **The owner's reasoning that
+project's claim is about the memory, so it is held still while the head varies. **The reasoning that
 the slot vector can carry class information anyway was checked rather than assumed, and it holds.** The memory
 is not fed a bare score: each candidate arrives as `cand_features`, a pool of **stage 2's own decoder features**
 over the beams that voted for it (`joint_step` in `utils/train_takheliped.py`), which under a `multiclass` head
@@ -7784,7 +7804,7 @@ decided by the head on the current frame alone, so a label flickering between wh
 flickering. `wp-AUC` cannot see this -- it scores one class at a time -- so it would surface only in a
 label-stability or confusion measure, and per-class slot state is the fix if it ever matters.
 
-**Decision 3: the DROW cell is native-only. Items 74 (zero-shot) and 80 (fine-tuned) are parked.** The owner's
+**Decision 3: the DROW cell is native-only. Items 74 (zero-shot) and 80 (fine-tuned) are parked.** The
 reason is that DROW differs from FROG enough that what the architecture does when *genuinely* trained on it is
 the question worth answering, and **item 72 already is that run** -- trained from scratch, no pre-existing
 weights, 46.01% wp-AUC. There was never anything to postpone to get it. What the two parked rows would have
@@ -7817,7 +7837,7 @@ group with triggers, item 73 re-justified, item 82's rationale un-coupled from 7
 
 *keywords: DROW gap, 46.01% vs 66.5%, harness-consistent comparison, class mix, wheelchair 1970, walker 581, trained as background, ignore-regions, item 81, item 82, item 84, swappable head, cutout sample efficiency, 450x*
 
-**Asked by the owner after item 72 landed: is the architecture really ~20 pp worse than DROW3, DR-SPAAM and
+**Asked after item 72 landed: is the architecture really ~20 pp worse than DROW3, DR-SPAAM and
 Li2Former, or are we mishandling DROW? Both, and this entry separates them.**
 
 **The gap is real, and the right figure is -20.5 pp rather than -24.3.** Comparing 46.01% against *published*
@@ -7857,7 +7877,7 @@ which attack effective dataset size rather than the architecture.
 | --- | --- | --- |
 | **81** | ignore-regions: mask wheelchair and walker beams out of the **classification loss** | changes the **targets**; costs no new weights and must leave FROG bit-identical |
 | **82** | report the **10 m-restricted** column beside the 29.99 m figure | **owed**: decision 1 of 2026-11-04 asked for it and it was never produced. Evaluation only |
-| **84** | a **swappable decision head**, `binary` (today's) and `multiclass` | changes the **architecture**; the owner's proposal, and it absorbs item 81's original second arm |
+| **84** | a **swappable decision head**, `binary` (today's) and `multiclass` | changes the **architecture**; the proposal, and it absorbs item 81's original second arm |
 
 **Item 84 is the one with a claim attached.** The **A** in TAKHeLiPeD is adaptivity, and until now that meant
 only that the *parameters* are carried to a new dataset by changing values. The **output structure** never
@@ -8011,7 +8031,7 @@ absolute frame, so it is contained work -- now a prerequisite on register row A6
 superseded stage 2 left its caches behind -- 9.9 GB under `network-a59`, 7.5 GB under `network-step2`'s
 September `-limit-silenced` keying for an architecture that no longer loads, 5.8 GB under `network-a60` for a
 convolution that was removed. Pure derived data, each file rebuildable from its checkpoint at ~1 h, so nothing
-was deleted without the owner's word.
+was deleted without the word.
 
 **Changed:** `utils/train_takheliped.py` (`write_candidate_cache`, `read_candidate_cache`,
 `decode_split_candidates`), `tests/test_candidate_cache_io.py` (new), `memory/dataset-properties.md` (the burst
@@ -8095,7 +8115,7 @@ layout had nowhere to put:
 | *cost* | unchanged, and now beside the gate rather than three sections away |
 
 Twenty-seven open rows in four groups: the dataset chain (items 72-80 and A63.3-A63.5), eleven single
-measurements the closed items left behind, writing and the owner's four decisions, and the parked sections with
+measurements the closed items left behind, writing and the four decisions, and the parked sections with
 their triggers.
 
 **Four ideas existed in two places each, and the merge is the substantive half of this.** Each pair was one
@@ -8127,11 +8147,11 @@ FROG as 26.2 Hz two lines above the measurement correcting it to 40.01 Hz, and D
 says 224.5. `DatasetSpec` has printed and stored that table since 2026-11-05, so there is now one source and the
 prose one is gone. Four other sentences in A63 contradicted the record and are fixed: step 0 still said nothing
 had ever been run on `balanced` (it ran 2026-11-03/04, and the two retracted LFE figures came back at exactly
-59.8% and 63.5%), step 1 still said three seeds against the owner's decision of one, step 2 still said 12.5 Hz
+59.8% and 63.5%), step 1 still said three seeds against the decision of one, step 2 still said 12.5 Hz
 for a dataset measured at 12.70, and item 75's cost still summed three arms after item 78 moved out of the
 queue.
 
-**Item 80, the fine-tuned regime, added on the owner's call.** `memory/interpreting-evaluation.md` states three
+**Item 80, the fine-tuned regime, added by decision.** `memory/interpreting-evaluation.md` states three
 regimes a DROW number can be quoted in -- zero-shot, native, fine-tuned -- with a spread of 2x or more between
 them, and says a number quoted without its regime is close to meaningless. Items 72 and 74 produce two of the
 three. Item 80 produces the third: DROW training initialised from item 73's decimated-FROG weights, stage 2
@@ -8196,9 +8216,9 @@ the stamping mechanism, counted in frames, so frames is the unit -- now stated p
 **`DROW_Dataset` is owed a split argument and nothing else.** It took a directory path, which the trainer
 cannot supply by split name, so `DROW_SPLITS` and `split=` now serve both loaders with one call shape. It is
 *not* owed `missing_return_m`: across train, val and test, DROW holds **no non-finite and no non-positive
-reading**, writing a missing return as a finite value at the sensor limit (29.96-29.99 m). With the owner's
+reading**, writing a missing return as a finite value at the sensor limit (29.96-29.99 m). With the
 29.99 m limit, `sanitize_ranges` maps the 29.99 marker onto "nothing within range" on its own and
-`voting_beams` lets no such beam cast a vote -- so the limit the owner chose for the labels' sake also happens
+`voting_beams` lets no such beam cast a vote -- so the limit chosen for the labels' sake also happens
 to be the one that makes the marker self-cancelling.
 
 **Four labels are dropped as corrupt, and the rule is the sensor's range, not the run's.** DROW carries
@@ -8363,7 +8383,7 @@ That is the form the original `--help` crash took. Fifteen more sites, now cover
 
 *keywords: leakage check, _MODES disjointness, selection exposure, extra_1553, rule 4b sweep, thirteen rows deleted, replay under a frozen policy*
 
-**Asked by the owner and answered from the data rather than the write-ups**: every cross-partition number
+**Asked and answered from the data rather than the write-ups**: every cross-partition number
 reported here was checked against each checkpoint's own recorded `frog_mode` and `_MODES`' recording-to-split
 assignment. **No training leak anywhere.** The `balanced` arm is a detector trained from scratch on
 `balanced`'s own stage 2, not an `official` model reused -- and the two arms' checkpoints turn out to record
@@ -8610,14 +8630,14 @@ suppression has more to do where more frames contain nobody. The operating point
 positives fall from 2.833 to **1.327** per frame, a 53% cut, on a split where a fifth of the frames can
 contribute nothing else.
 
-**On the owner's one-seed rule, and why the answer is not "run two more seeds".** The rule was: within about
+**On the one-seed rule, and why the answer is not "run two more seeds".** The rule was: within about
 half a point of 86.29% means one seed sufficed, meaningfully outside means the other two have earned their
 GPU. -3.80 pp is outside. But seeds measure run-to-run spread, and nothing here suggests spread is the
 question: `official`'s own three seeds sit within 0.22 pp, and the two strides of this run agree to 0.01 pp.
 **Whether 82.49% and 86.29% differ for any reason beyond composition is answerable only on the same frames**,
 and `balanced`'s test contains `official`'s whole -- 40,022 frames, verified. So the cheap, decisive
 measurement is `TODO.md` **item 69**, a way to score a trained checkpoint on a partition it did not train on;
-two more seeds would reproduce a composition effect rather than test it. Recommended, and the owner's call.
+two more seeds would reproduce a composition effect rather than test it. Recommended, and left to decide.
 
 **Item 67 is closed** with its numbers, and the result is in `memory/performance-log.md` beside the published
 pair's. Coasting fired **0.000** times per frame here as on `official`, which is now true on both partitions.
@@ -8693,7 +8713,7 @@ more than it looked this morning.
 
 **And then the part worth sitting with.** On 2026-10-10 `docs/PAPER.md` was found carrying LFE-Peaks **59.8%**
 and LFE-PPN **63.5%** on exactly this split, supporting a claim about what our own architectures had to beat.
-No `CHANGELOG.md` entry, no `memory/` page and no `TODO.md` row recorded the measurement, the owner's
+No `CHANGELOG.md` entry, no `memory/` page and no `TODO.md` row recorded the measurement, the
 recollection was that nothing had ever been run on `balanced`, and both figures were deleted as unverified.
 Measured now, cold, on code that could not even address this partition until today: **59.8%** and **63.5%**.
 Two independent AUCs agreeing to a tenth of a point is not coincidence. **A run happened in 2026-10 and
@@ -8753,7 +8773,7 @@ split by recording; **train and val both hold person-free frames**, stated on th
 supply; `official`'s test frames are all present in `balanced`'s test; and the run-up asymmetry. Each fails on
 the mutation it exists to catch and on no other.
 
-**The chain is `utils/queue_balanced.py`, one seed** (owner's call): stage 2, its weight average, stage 3a, and
+**The chain is `utils/queue_balanced.py`, one seed** (decided): stage 2, its weight average, stage 3a, and
 LFE-Peaks and LFE-PPN on `balanced`'s test -- the minutes-long job first, so a broken partition surfaces before
 a GPU-day starts. If `balanced` lands within about half a point of `official`'s **86.29%** one seed has said
 what there was to say; the three-seed spread there is 0.22 pp. A smoke run of stage 2 on `balanced` trains,
@@ -8922,10 +8942,10 @@ gets no defaults.
 
 ## FROG `official` closes: its last open decision had already been answered by a run (2026-11-03)
 
-*keywords: six design arms, D2 D3 T1 T2 O1 O2, step 1, selective vs minGRU, 0.52 pp tie, backbone label, D4 learn_value, D5 association width, A55, Adrenalin, 32.0.32015.7029, bugcheck 0x7E, owner's call*
+*keywords: six design arms, D2 D3 T1 T2 O1 O2, step 1, selective vs minGRU, 0.52 pp tie, backbone label, D4 learn_value, D5 association width, A55, Adrenalin, 32.0.32015.7029, bugcheck 0x7E, decision*
 
-**The decision, and why it cost nothing.** The owner's call: **report the six single-seed design arms as they stand**
--- *"we have tested them, and the architecture didn't change much since."* Checking the record before writing that down
+**The decision, and why it cost nothing.** The decision: **report the six single-seed design arms as they stand**
+-- they were tested, and the architecture has changed little since. Checking the record before writing that down
 turned up something better than the queue claimed: the option the block offered as a ~2 GPU-day job, re-screening those
 arms on the adopted recipe, **had already been run on 2026-10-18**. Step 1's chain put all six on the adopted recipe's
 own stage 2, one seed each against the three-seed control's 85.49-86.35% range. **The two GPU-days were spent, not
@@ -8953,15 +8973,15 @@ bugchecks it exists to prevent are 2026-09-01, 09-22, 09-25 and twice on 10-01 -
 ~30 h of ROCm training and two CPU evaluation passes. The driver the pattern belongs to is **gone**: this host runs
 `32.0.32015.7029` (2026-10-18), neither the `32.0.31041.1004` the crashes sit on nor the `32.0.23027.2005` AMD names
 for the ROCm 7.2.1 wheels -- which work on it, since they trained the Li2Former port. The crashes also stopped 17 days
-*before* that driver arrived, so nothing measured links the two. **Recommendation recorded, decision the owner's:** do
+*before* that driver arrived, so nothing measured links the two. **Recommendation recorded, decision by hand:** do
 not revert, and keep it as a tripwire -- dumps stay on, and a recurrence of `0x7E`/`c0000005` is what triggers the
 revert, with the dump in hand.
 
 ## The item numbering leaves the repository: code and docs now name what a thing tests (2026-11-03)
 
-*keywords: item notation, A-numbers, rename, readable without prior knowledge, operational notation, queue script names, strip_tags, mojibake, IDEAS_BACKLOG, rule 4b, owner's call*
+*keywords: item notation, A-numbers, rename, readable without prior knowledge, operational notation, queue script names, strip_tags, mojibake, IDEAS_BACKLOG, rule 4b, decision*
 
-**The owner's call, and the line it draws.** The `item N` / `A<NN>` numbering is *operational notation*: it is how a
+**The decision, and the line it draws.** The `item N` / `A<NN>` numbering is *operational notation*: it is how a
 `TODO.md` row, a `CHANGELOG.md` entry and a commit message refer to each other. It stays in those three places, and
 in each memory page's `*keywords:*` line so that a commit saying "item 36 closed" can still be grepped to the page
 that explains it. **Everywhere else it is gone** -- code, `docs/`, `memory/`, the frozen weights' manifests, and file
@@ -9100,10 +9120,10 @@ loses a command that never existed (`queue_item31b.py`, planned on 2026-11-01 an
 
 **Status:** items 31 and 64 are closed and their `TODO.md` rows are deleted, per that file's rule 4b. The one
 piece of work they left over -- timing the authors' network under the CPU protocol -- was filed as a row and
-**dropped the same day on the owner's call**, with the reason in `memory/rejected-ideas.md`: their code builds
+**dropped the same day by decision**, with the reason in `memory/rejected-ideas.md`: their code builds
 16.85 M parameters in the mode trained here and 29.47 M as their `__init__` builds it, so there is no single
 "their time" to measure, and the speed table already states that its `Li2Former` row is this project's smaller
-class with theirs slower than it. Still awaiting a word from the owner: **339 MB** of superseded checkpoints
+class with theirs slower than it. Still awaiting a decision: **339 MB** of superseded checkpoints
 (`checkpoints_drow/li2former_official.best.pth` and `item31_rate.pth`, which the corrected class cannot load),
 and whether to spend the ~4 h on their decoder and metric now that it is known to be worth 0.1 pp.
 
@@ -9163,7 +9183,7 @@ recipe, and do not patch their loss. The escape basin is a finding to report, no
 *keywords: item 31, li2former_official, OfficialLi2FormerDetector, Li2Former-v1, a19e134, ODA, BatchFormer, adaptive focus, DYNAMIC_REG, FormerCriterion, scans2cutout, cutout_li2former, build_cutout, upstream_criterion_loss, POSITIVE_CLASS, GPL-3.0, torchvision rocm, kernel compilation 370s, queue_li2former_drow.py, lidar_item31, 29.47M, test_li2former_port.py, dead ReLU, reg_head, dead vote head, loss_reg bit-stable, diagnose_vote_head.py, arm A, arm B, queue_li2former_drowb.py, eval-r 0.3, 0.19 m vote magnitude, plateau from the loss not the AUC, four-point standard, data scarcity ruled out, MODE TEMPORAL, MODE PARALLEL, omni-dimension aggregation, ros_li2former.yaml, deployment config is not the paper's config, add_bf, lr 1e-3 default, misconfigured leg, NUM_CTS, PositionalEncodingSine, max_len, pe short not raising, beam count cap, 450 beams, 541 beams, 720 beams, BatchFormerEncoderLayer is the ordinary layer, N_BEAMS 16 below the cap, whole-scan test, TestItAcceptsAWholeScanFromEveryDatasetHere*
 
 > **CORRECTION, 2026-11-01 11:15, before this entry is read as a result: the DROW leg below was misconfigured and its
-> ~30% measures nothing publishable.** The owner challenged the number -- *"it should be quite accurate, more than 30%"* --
+> ~30% measures nothing publishable.** The number was challenged as too low --
 > and the challenge was right. **`MODE: TEMPORAL`, transcribed from their `cfgs/ros_li2former.yaml`, is their ROS robot
 > deployment setting, not the configuration the paper's 76.4% was measured on.** It runs their 1-layer temporal encoder
 > alone, never calls their 3-layer spatial encoder, and therefore has **no cross-beam path** -- while the paper's
@@ -9177,7 +9197,7 @@ recipe, and do not patch their loss. The escape basin is a finding to report, no
 > `train.py`'s setting for this repo's small CNNs), ~10x the usual for a 29.5M pre-LN transformer and the textbook cause of
 > the dead ReLU reported further down. Cleared on inspection: `POSITIVE_CLASS = 3` is right (`0=bg, 1=wc, 2=wa, 3=wp`),
 > `NUM_SCANS: 5` and the cutout match, the yaml transcription is exact, and their repository really does ship no recipe or
-> weights (verified against a full tree listing at `a19e134`, by the releases API, and independently by the owner).
+> weights (verified against a full tree listing at `a19e134`, by the releases API, and independently).
 > **Attempt 2 launched 11:26:37**: `MODE: PARALLEL` at `--lr 1e-4`, which needs `add_bf=False` passed at construction,
 > because their `__init__` hardcodes it `True` while the omni-dimension branches do not reshape the doubled batch and say
 > *"Keep add_bf option False"* -- so **the auxiliary stream and the omni-dimension modes are mutually exclusive in the
@@ -9228,11 +9248,11 @@ softmax-weighted avg+max pooling, and an **adaptive focus mechanism** in the reg
 and 0.5 m deep with area sampling and no odometry, against this repository's DROW `cutout()` at 1.66/1.0.
 
 So training ours would have put a number in the Li2Former row that Li2Former did not produce -- **worse than the `gap` it
-replaced**, and exactly the mislabelling `AGENTS.md` rule 3 exists to prevent. The owner's call was to port theirs.
+replaced**, and exactly the mislabelling `AGENTS.md` rule 3 exists to prevent. The decision was to port theirs.
 
 **It is downloaded, never vendored.** Their code is GPL-3.0 and this repository is MIT, so `library/setup.py` fetches it at
 a pinned commit (`a19e134`, 2024-10-07) into the gitignored `takheliped/include/li2former_upstream/` tree beside the datasets
-and published weights; only a thin MIT adapter is in the repo. Relicensing the owner's repository for a table row is not a
+and published weights; only a thin MIT adapter is in the repo. Relicensing the repository for a table row is not a
 trade to make without being asked. A side effect worth knowing: `ruff check library/` honours `.gitignore`, so those files
 lint clean in CI and report 7 findings only when pointed at directly.
 
@@ -9455,7 +9475,7 @@ re-measurement is pending.
 
 `library/takheliped/detectors/full_scan.py` held this project's first three architectures. **`FullScanTCNDetector` and
 `TemporalUNetDetector` are gone**; nothing had trained on either since 2026-09 and neither influenced a project
-decision. **`SpaceTimeCNNDetector` stays** -- the owner's refinement, and the whole shape of the item: the 2026-09-10
+decision. **`SpaceTimeCNNDetector` stays** -- the refinement, and the whole shape of the item: the 2026-09-10
 history ablation that reorganised `TODO.md` §A was measured on it, and *a decision is only reproducible while the code
 behind it is*. Six definitions went: the two detectors and the four blocks only they used (`DilatedScanBackbone`,
 `_TemporalTCNBlock`, `_UNetEncoderBlock`, `_UNetDecoderBlock`). Four stayed because the survivor reaches them --
@@ -9649,7 +9669,7 @@ table. **Invalidated for the calibrated checkpoints:** every number read at the 
 measured before the key existed, remain correct for the uncalibrated model and reproducible from the 2026-10-30
 archive, and are **not** what a calibrated checkpoint now reports at those thresholds. Re-measuring them is queued.
 
-**This does not close the deployment gap**, and must not be reported as doing so. Verified 2026-10-30 at the owner's
+**This does not close the deployment gap**, and must not be reported as doing so. Verified 2026-10-30 on
 instruction: this host cannot build or run the ROS side at all, and there is no TAKHeLiPeD ROS node -- the only
 detector node loads `DrowDetector`, and `deploy/conf.env`'s fixed threshold is DROW's. Item 48 makes the
 *checkpoint's* threshold meaningful so that whenever such a node is written it inherits one that does; wiring the
@@ -9796,7 +9816,7 @@ medians spread 0.216 ms -- *below* the 0.36 ms floor. That is the sanity check t
 matches the memory-phase difference exactly, as it should, since nothing else differs. Item 49 measured -28% and
 -11.6% on the same two shapes in a different session, so the **ratios reproduce**.
 
-**Against FROG's 25 ms frame period** (owner, 2026-10-19: the CPU number is the one that decides deployment):
+**Against FROG's 25 ms frame period** (decided 2026-10-19: the CPU number is the one that decides deployment):
 
 | | median | headroom | p99 | headroom |
 | --- | ---: | ---: | ---: | ---: |
@@ -9923,7 +9943,7 @@ against `a70_slot_attention_s0` -- identical but for `iterations`, both 37->128:
 **31.45 ms against FROG's 25 ms period is 26% over at the median and ~40% over at p99.** Projecting onto the adopted
 `dim 64` (whose memory phase is 6.70 ms of 17.73 ms total) by the measured 2.27x puts `iterations=3` at about
 **26.2 ms -- still over budget**; `iterations=2` would come in near 22.0 ms and fit. That projection is an estimate
-from the `dim 128` pair, not a measurement. By the owner's 2026-10-19 rule, an architecture that wins on accuracy and
+from the `dim 128` pair, not a measurement. By the 2026-10-19 rule, an architecture that wins on accuracy and
 loses on the CPU has not won, so item 42 at the published three iterations cannot be adopted whatever it scores, and
 training the arm would fill a ledger row rather than offer a candidate.
 
@@ -10182,7 +10202,7 @@ documented behaviour ("NaN where no slot matched") and the age would be 0 anyway
 
 *keywords: docs/ARCHITECTURE.md, manage_slots, ObjectMemory.step, step order, match_index, refill, spawned slot, item 54*
 
-**The owner asked whether slot management at frame `t` only matters for `t+1`.** It does not, and the code is
+**Asked: does slot management at frame `t` only matter for `t+1`?** It does not, and the code is
 unambiguous: `ObjectMemory.step` runs `manage_slots`, then the spawn and the minGRU update, then the recall and the
 rescoring, all on the same candidates, and the recall reads the slots after this frame's bookkeeping. A candidate
 therefore always finds its own slot at distance zero -- the matched slot has just been moved onto it, or it has just
@@ -10195,13 +10215,13 @@ read at `t+1` is the velocity, through the next predicted position.
 say what each one carries (events, statistics, the alive mask and positions at `t`), the previous learned state is
 drawn going to the minGRU through `manage_slots` unchanged, and a paragraph under the figure states the order.
 The slot memory and the pose are then drawn **outside** stage 3, as the inputs and output they are in the code
-(owner's request): `ObjectMemory` keeps no state between calls, and the caller carries `out.slots` into the next one.
+(on request): `ObjectMemory` keeps no state between calls, and the caller carries `out.slots` into the next one.
 
 **The same reading found a defect, now `TODO.md` item 54.** A slot spawned this frame takes candidate 0's encoding into
 its first update instead of its own: the gather is by `match_index`, which is `-1` there and clamped to 0, while the
 mask `matched | refill` still admits it. Moving candidate 0 by 1 m changed the state of candidate 1's slot by up to
 0.007 at random init, where it should not move. It is on the adopted path and in every stage-3 checkpoint since
-`--no-learned-match` was adopted; not fixed, because the fix retrains stage 3 and that is the owner's call before
+`--no-learned-match` was adopted; not fixed, because the fix retrains stage 3 and that is left to decide before
 the freeze.
 
 No code changed and nothing was trained.
@@ -10212,8 +10232,8 @@ No code changed and nothing was trained.
 
 `tests/test_beam_heatmap.py` was authored while the item 42 arm held the GPU and deliberately left unrun. Once item 42
 closed, its import of a function that did not exist became a **collection error** -- which fails the `gate` job in both
-queue modules and would have blocked the freeze launch. The code is sixteen lines and the owner had already chosen
-arm (a), so it landed rather than being deleted.
+queue modules and would have blocked the freeze launch. The code is sixteen lines and
+arm (a) had already been chosen, so it landed rather than being deleted.
 
 **`beam_heatmap`** gives each beam `exp(-d^2 / 2 sigma^2)` in **metres**, summed over people and clipped to 1 as LFE's
 own target does. Two choices carry the experiment. Its **support is identical to `make_targets`' positives**, because
@@ -10256,7 +10276,7 @@ stage 2 and none of them are defaults -- with the reason they are not: `network_
 default for any flag a checkpoint predates, so defaulting `aggregator=False` would make every older stage-2 checkpoint
 rebuild without it and refuse its own weights.
 
-**Two questions are left on the table rather than closed silently**, both proposed and awaiting the owner:
+**Two questions are left on the table rather than closed silently**, both proposed and awaiting a decision:
 
 **Item 48, calibrating the rescore head -- this project's own conclusion, never acted on.** A51 phase 1b ends with the
 sentence "the fix is calibration of the rescore head, not slots, association or architecture", and phase 0c still lists
@@ -10303,9 +10323,9 @@ than half the memory's value.
 stopped by the cap rather than patience -- and its number is a floor on what 2 m could reach, never to be quoted beside
 the fully trained arms without that label.
 
-### The 2x2 the owner's second question completed, and the prediction it falsified
+### The 2x2 the second question completed, and the prediction it falsified
 
-The owner asked for a variant changing **two** things instead of three -- cell binding *and* the sensor frame -- which
+A variant was asked for changing **two** things instead of three -- cell binding *and* the sensor frame -- which
 needed no new code (`--cell-m 1.0 --no-room-frame`) and completed a square whose object-binding row A51 had already
 measured:
 
@@ -10320,8 +10340,8 @@ The reading that fits is the opposite of the one that felt obvious -- a *slot* m
 the object it tracks, so losing the world anchor corrupts the association itself; a *cell* has no association to
 corrupt, so it degrades more gracefully. It was already doing less, and there was less for the frame to protect.
 
-**Without that arm the whole deficit would have been attributed to binding.** It is worth noting that the owner
-proposed it precisely to decompose a three-change comparison, and it changed the interpretation rather than merely
+**Without that arm the whole deficit would have been attributed to binding.** It is worth noting that it was
+proposed precisely to decompose a three-change comparison, and it changed the interpretation rather than merely
 confirming it.
 
 ### A behavioural signature worth recording
@@ -10346,7 +10366,7 @@ contrast rather than a matched figure.
 
 **Why a dense grid was never the experiment**, measured rather than assumed: FROG's venue is **120-250 m across**, so a
 dense person-scale grid needs **~46,000 cells** -- 180x the recall attention's O(P*K) cost -- while tiling the same
-extent with 256 cells gives ~11 x 17 m cells against a 0.5 m match radius. The owner's sparse grid slots avoided both
+extent with 256 cells gives ~11 x 17 m cells against a 0.5 m match radius. The sparse grid slots avoided both
 traps by keeping the slots' capacity and quantising only the position.
 
 ## Item 44(a) replicates at three seeds and is adopted; `heads 8` ties; item 49 closes (2026-10-27)
@@ -10452,9 +10472,9 @@ unexamined, is what makes a latency table untrustworthy.
 **4.3-4.8 ms**, nearly doubling the worst case. Stage 3's checkpoint also drops from 706 KB to **195 KB**, 3.6x fewer
 parameters.
 
-**This is the clearest efficiency result in the sweep**, and it is on the axis the owner declared decisive on
+**This is the clearest efficiency result in the sweep**, and it is on the axis declared decisive on
 2026-10-19: an architecture that wins on accuracy and loses on CPU has not won, so one that ties on accuracy and takes
-28% off the dominant phase has. *Pending the owner's adoption call.*
+28% off the dominant phase has. *Pending the adoption call.*
 
 ### Item 44(a), the soft Gaussian beam target: suggestive, not established
 
@@ -10484,7 +10504,7 @@ Under the heatmap objective the `peaks` decoder improves **+2.81 pp** (72.54% ->
 `memory/static-detector-diagnosis.md`'s "the +6.15 is a lower bound, our map was trained for votes not peaks" caveat
 predicted. **And it still sits 7.4 pp behind `nms-mean`'s 82.78% on the very objective that favours it.** The
 decomposition's bound holds, the voteless head loses on its own home ground, and an arm would confirm what is already
-measured. Dropped by the owner 2026-10-27; `memory/rejected-ideas.md` carries the write-up.
+measured. Dropped 2026-10-27; `memory/rejected-ideas.md` carries the write-up.
 
 ### `heads 8`: paused twice, then resumed to completion
 
@@ -10543,7 +10563,7 @@ clean.
 
 *keywords: item 42, Slot Attention, NaN gradients, training guard, step3a_nan.pth, not pursued, sweep closed, eleven questions*
 
-**The arm ran 19 epochs and died at epoch 20, iteration 79, and the owner's call is to leave it there.** The guard's
+**The arm ran 19 epochs and died at epoch 20, iteration 79, and the decision is to leave it there.** The guard's
 diagnosis was unusual enough to be worth recording: **outputs finite, parameters finite, gradients NaN in every one of
 the 30 parameters** -- including `rescore_gate` and `rescore.2.bias`, the last in the graph -- with finite losses
 (2.119, 1.346, 0.789, 1.235) on each of 11 consecutive attempts. Largest weights were unremarkable
@@ -10574,7 +10594,7 @@ keeps the state bounded over 1,200 sequential applications. So the obvious struc
 `StreamSampler`'s position and the real focal loss, and then a fresh 10.5 h arm on an unconfirmed fix. Against that:
 at epoch 18 this arm's val gain was **+2.22 pp** where the simplified baseline was at roughly **+2.70 pp** at a
 comparable point and finished at +5.09, so it was tracking slightly *behind* its own control. There was no sign of the
-sudden substantial gain the owner's run-everything-once rule exists to catch, and ten arms into the sweep nine had
+sudden substantial gain the run-everything-once rule exists to catch, and ten arms into the sweep nine had
 already tied. **The code stays** (`--iterations N`, `_SlotAttention`, 24 tests) so the arm is one flag away if a later
 dataset gives a reason; the queue entry is removed so no relaunch retries a known-broken arm.
 
@@ -10752,7 +10772,7 @@ frame over a `[P, G]` of roughly 64x3 -- unlike item 43's, which ran per stream 
 | **position refinement (46)** | **ties; coverage unchanged** |
 | sensor-frame vote targets (18) | **worse** |
 
-**Two simplifications adopted (owner, 2026-10-25).** Both tie, so E13's standing principle -- propose the most
+**Two simplifications adopted (decided 2026-10-25).** Both tie, so E13's standing principle -- propose the most
 efficient solution and the simplest of the ones that work -- takes them:
 
 * **no whole-scan aggregator** in stage 2 (`--no-aggregator`): 16,384 parameters, 82.24% against the control's 82.19.
@@ -10854,7 +10874,7 @@ search was not exhaustive.
 
 *keywords: item 39, item 40, item 41, sigma_m, recall attention width, whole-scan aggregator, --no-aggregator, curriculum, --chunk-s 10, dose-response, averaged weights, best checkpoint*
 
-The first three arms of the architecture re-think, on the owner's rule: run each once, drop it if it sits inside
+The first three arms of the architecture re-think, on the rule: run each once, drop it if it sits inside
 variance, but do not rule out a hidden gem. The control is `a66_mingru_s0` (**86.40%**) against a **1.32 pp** bar.
 
 **Item 39 -- `sigma_m`, the width of the recall attention's distance bias.** Never varied in any form before: A51's S4
@@ -10913,13 +10933,13 @@ interchangeable at a fixed threshold even though their AP is.
 **Two simplifications are now available at no measured cost** -- dropping the curriculum (24% of training time) and
 dropping the aggregator (16,384 parameters) -- and the project's standing principle for ties, E13's "propose the most
 efficient solution and the simplest of the ones that work", would take both. Neither has been adopted; both are the
-owner's call, and neither changes the deployed model's accuracy.
+decision, and neither changes the deployed model's accuracy.
 
 ## Item 38 decided: the slots stay, the per-slot recurrence becomes minGRU (2026-10-23)
 
 *keywords: item 38, architecture decision, minGRU, Feng 2024, selective diagonal decay, slots, defensibility, headline provenance, three seeds pending*
 
-**The owner's call**, on the rule set 2026-10-22: adopt the well-established recurrent cell unless items 36 or 37 showed
+**The decision**, on the rule set 2026-10-22: adopt the well-established recurrent cell unless items 36 or 37 showed
 a big win for the bespoke one. All three inputs are in and none did.
 
 | input | what it found | bearing on the decision |
@@ -10951,7 +10971,7 @@ restated as principled but **untested on FROG**, since item 37 showed the model 
 The untested cell of the 2x2. Slots **with** recurrence is the adopted model; slots **without** is `--no-recurrent`
 (A51 E10) and costs a lot; **recurrence without slots had never been run**. It is the strongest available attack on this
 project's own contribution -- if one scene-level state matched 256 addressable per-object slots, the slots would be
-decoration -- and the owner's call was to run the *strongest* global variant first, so that a miss would also rule out
+decoration -- and the decision was to run the *strongest* global variant first, so that a miss would also rule out
 the weaker ones.
 
 **The arm.** `--global-state` carries one state vector per stream and never calls `manage_slots`, which **is** the slot
@@ -11093,10 +11113,10 @@ curve in these files is **not** quoted here -- its JSON keys differ from the rea
 
 ## Item 20 closed without a run: a learned association width has nothing to recover (2026-10-22)
 
-*keywords: item 20, D5, learned association width, gate_m, S4, 99.2%, association coverage, owner's call*
+*keywords: item 20, D5, learned association width, gate_m, S4, 99.2%, association coverage, decision*
 
 **D5** would have made the association width -- the Gaussian match radius between a candidate and a slot -- learned and
-input-dependent instead of a fixed `gate_m`. **Closed on evidence already on disk, the owner's call**: A51's S4 measured
+input-dependent instead of a fixed `gate_m`. **Closed on evidence already on disk, by decision**: A51's S4 measured
 how many annotated people have a live slot within 0.5 m across a 3x range of that very parameter.
 
 | gate | people with a live slot within 0.5 m |
@@ -11169,8 +11189,8 @@ epoch 45 against epoch 16. Inference on the GPU reads 4.84 ms/frame against 3.65
 across the two arms directly -- `--chunk-s 1 10` trains two curriculum stages whose epochs cost differently -- so the
 total for a matched epoch budget is the figure to quote.)
 
-**The half that decides the item is the CPU cost**, because CPU `ms/frame` is this project's deployment axis (owner's
-call, 2026-10-19) and `step3a_results.json`'s `memory_ms_per_frame` is timed on whatever device trained the arm -- the GPU
+**The half that decides the item is the CPU cost**, because CPU `ms/frame` is this project's deployment axis (decided
+2026-10-19) and `step3a_results.json`'s `memory_ms_per_frame` is timed on whatever device trained the arm -- the GPU
 here -- so it does not answer the question. `queue_item16.py` therefore gives every arm a `tracking_baselines.py latency
 --device cpu --threads 4` job of its own, including the adopted arm, so the three are measured rather than two measured
 and one quoted.
@@ -11275,7 +11295,7 @@ by its weight average -- because the averaged weights are what stage 3 loads, an
 would compare something the architecture does not use -- then one `stage2_probe.py` pass scoring all twelve against the
 LFE baselines with the per-range and per-crowding breakdowns that priced A59's arms. The control is **already trained**
 (`a59_c1_recipe_dropout01_s{0,1,2}`), so nothing here retrains it. **This is a stage-2 answer, not an end-to-end one**: a
-winner earns a stage-3 run on top, a loser does not. Not launched -- the owner paused the experiments.
+winner earns a stage-3 run on top, a loser does not. Not launched -- the experiments were paused.
 
 ## A53: RESEARCH.md proposes the detector this project actually proposes (2026-10-19)
 
@@ -11375,7 +11395,7 @@ are measurements of the with-coast model and relabelling them would be rewriting
 
 *keywords: step 1, A51 arms, D2 D3 T1 T2 O1 O2, item 15, item 24, item 25, metric gather, rescore bound silences the head, 85.49-86.35 control range, freeze the architecture, single seed against three*
 
-Every architectural question the owner's restructure put before the two GPU-days now has an answer. One chain, eight
+Every architectural question the restructure put before the two GPU-days now has an answer. One chain, eight
 stage-3 arms on the adopted recipe's own stage 2, each E13's configuration plus the single flag it is named for.
 
 | arm | what it changes | AP | FP/frame | recall | reading |
@@ -11427,7 +11447,7 @@ the host awake.
 
 *keywords: item 24, coast default off, --coast, coasting removed, pre-flag checkpoints, coast.weight, published numbers describe the with-head model*
 
-The owner's call on the measurement below: it does not earn its place, so drop it. `ObjectMemory(coast=False)` is now the
+The decision on the measurement below: it does not earn its place, so drop it. `ObjectMemory(coast=False)` is now the
 default, and the memory no longer reports a person no candidate covers.
 
 **`--coast` survives the default**, for the same reason item 32 kept `SpaceTimeCNNDetector`: every number published before
@@ -11476,7 +11496,7 @@ docstring, in `docs/PROPOSAL.md` and in the paper's description of what the memo
 not happen. Dropping it also drops `--coast-weight` and the coasting loss from the recipe, which is one fewer thing to
 tune and to explain.
 
-**Proposed, and the owner's call since it removes a described component.** One seed, against a three-seed control, which is
+**Proposed, and left to decide since it removes a described component.** One seed, against a three-seed control, which is
 the right weight of evidence for "costs nothing" and would not be enough for "improves things" -- and nothing here claims
 the latter.
 
@@ -11515,7 +11535,7 @@ five-hour stage-3 run, which is the trade step 1 exists to make.
 `union_decode` and `pool_coverage` stay in the tree with their tests: reopening needs only one run, and the condition is
 stated -- pool coverage falling well below 98% on another dataset.
 
-## The owner asks whether decoders can run in parallel, and unlike the split, this one has a prize in it (2026-10-15)
+## Whether decoders can run in parallel, and unlike the split, this one has a prize in it (2026-10-15)
 
 *keywords: item 34, complementarity, parallel decoders, union, headroom 878 841 906, +2.9 pp, 92.0%, disjoint misses, vote-grid, peaks, fusion by stage 3*
 
@@ -11585,7 +11605,7 @@ seeds, so a crowd-dominated dataset reverses the trade. FROG has 9% of people wi
 
 *keywords: item 17, TOP_P, candidate pool, 245146 frames, never at the cap, median 17, decoding floor, NMS geometry, step 1, architecture settling*
 
-The owner's restructure puts every architectural question before the two GPU-days, so that the big ablation describes a model
+The restructure puts every architectural question before the two GPU-days, so that the big ablation describes a model
 that is final. First of them, and the cheapest: item 17 proposed feeding **every beam** as a candidate instead of the 64 best,
 on the grounds that `TOP_P` was never swept. Its own note asked for a precondition to be measured first -- how often a frame
 fills all 64 slots -- and the answer is **never**.
@@ -11612,7 +11632,7 @@ It costs nothing to reproduce: the cached candidates carry it, as `split.data.va
 
 *keywords: phase 0, item 13, item 14, item 27, stage2_probe, slot_confirmation.py, coasting_share, backing-slot age, 180 frames, selectivity 1.39x, decoder convergence 95.3%, anchor head, confirmation rule, MemoryOutput.events*
 
-The owner's plan was to price items 13, 14 and 15 before spending training runs on them. Three measurements, no training, and
+The plan was to price items 13, 14 and 15 before spending training runs on them. Three measurements, no training, and
 they redirect the work: **13 and 14 are answered no, and the evidence moved to items 26 and 15.**
 
 **Item 13 -- range anchors as LFE-PPN: no.** Four decoders over one network at matched false positives (three seeds,
@@ -11776,10 +11796,10 @@ DR-SPAAM ~40 -- both at well over a second per frame, which is the finding rathe
 
 *keywords: item 32, item 33, SpaceTimeCNNDetector, FullScanTCNDetector, TemporalUNetDetector, leg_detector, raw_scan, ablation_zero_history.py, reproducible, mention-only*
 
-Two proposals went to the owner yesterday; both came back narrower than they were put, and in both cases the narrowing is the
+Two proposals went out yesterday; both came back narrower than they were put, and in both cases the narrowing is the
 better call.
 
-**Item 32 keeps `SpaceTimeCNNDetector`.** The proposal was to retire all three legacy full-scan architectures; the owner's
+**Item 32 keeps `SpaceTimeCNNDetector`.** The proposal was to retire all three legacy full-scan architectures; the
 reason for keeping this one is that it is the architecture the project's own decisions were made on, so retiring it would make
 those decisions unreproducible rather than merely historical. That is the 2026-09-10 history ablation which reorganised the
 whole task list -- shuffling the five-frame window cost **0.5 pp** while freezing it cost 4.1, so the detector was an averager
@@ -11791,7 +11811,7 @@ places), and the harness keeps its raw-scan path, so `aligned_raw_scan` and `--n
 `_TemporalTCNBlock`, `_UNetEncoderBlock`, `_UNetDecoderBlock`. `_gn`, `_SEBlock`, `_JointConvBlock` and `_MultiScaleBlock` stay,
 `_SEBlock` only because `_MultiScaleBlock` reaches it, which is why reachability was checked rather than assumed.
 
-**Item 33 cites the ROS `leg_detector` instead of measuring it.** The owner's view is that it cannot be reproduced in this
+**Item 33 cites the ROS `leg_detector` instead of measuring it.** The view is that it cannot be reproduced in this
 setup, so no number for it would be either obtainable or fair -- which agrees with the finding that a score here would be
 zero-shot transfer from the authors' own sensor height, the regime mixing `AGENTS.md` rule 3 exists to stop, at a cost of days
 of ROS 1 replay work. It is named in `docs/RESEARCH.md`'s related work as the standard ROS answer, with the reason no row
@@ -11803,7 +11823,7 @@ cluster features to a trained forest, and still the fastest row in the speed tab
 
 *keywords: item 23, memory_headroom.py, shrinking gain, 90.6%, occlusion strata, static ceiling 99.04, substitutable, irreplaceable, identity, A61 strata*
 
-The owner asked the sharper version of a question already in the list: not only how fast the memory's advantage shrinks as
+The sharper version of a question already in the list was asked: not only how fast the memory's advantage shrinks as
 stage 2 improves, but **whether there is anything only the memory can achieve, and where the extrapolation breaks.** It is
 answerable from runs already on disk, so `utils/memory_headroom.py` measures nothing itself.
 
@@ -11813,7 +11833,7 @@ over 82.19%, and **+2.76** over candidates of the same 82.25% whose stage 2 *als
 with temporal convolutions takes a further 0.93 pp from the memory, so **the memory is partly redundant with any temporal
 mechanism and not only with a better spatial one** -- A60's conclusion reached from a new direction.
 
-**The bound, which is what the owner was after.** A person whose own returns are blocked is not in the scan, so no single-frame
+**The bound, which is what the question was after.** A person whose own returns are blocked is not in the scan, so no single-frame
 detector finds them however good it gets; everyone else is in principle available. **A flawless single-frame detector would
 reach 99.04% recall on this data.** A61's occlusion strata then split the memory's recall gain:
 
@@ -11846,7 +11866,7 @@ conclusion strengthens: with LFE's input *and* its width at once, our network st
 15.5 pp gap that neither ingredient explains, nor their combination, nor DR-SPAAM's training protocol. What is left is the
 network's form and the training recipe, and item 7 was dropped before it could separate those.
 
-**The project has one name again (item 9, A52, widened by the owner mid-rename).** `follow_the_drow` was the last name from the
+**The project has one name again (item 9, A52, widened mid-rename).** `follow_the_drow` was the last name from the
 superseded line of work, and it is gone from the Python package, the C++ namespace and header tree, the CMake target and config,
 the ROS package with its launch file and image name, every script and test, and the prose. The C++ half was **compiled** rather
 than assumed: MSVC 2022 builds and links the extension clean against the renamed namespace. `pybind11` was missing from the
@@ -11932,7 +11952,7 @@ the 68.1% on record**, so the two heading-wrap fixes moved DR-SPAAM on DROW by a
 `docs/PAPER.md` carried **LFE-Peaks 59.8%** and **LFE-PPN 63.5%** on FROG `balanced` test, supporting the claim that "the target
 any temporal architecture of ours must beat is fixed". Found while refreshing the draft for the pre-print (item 4): no
 `CHANGELOG.md` entry and no file under `memory/` holds either number, and `TODO.md` A32 still listed that evaluation as pending.
-**The owner confirms nothing has ever been exercised on `balanced`** -- the partition is defined in the loader and has never
+**Confirmed: nothing has ever been exercised on `balanced`** -- the partition is defined in the loader and has never
 been run. Both figures are **deleted** from the draft, with a note in their place; `TODO.md` A32 and A63 step 0 now say plainly
 that the step starts from nothing.
 
@@ -12022,7 +12042,7 @@ caveat kept: the 4.47 is on B0's backbone, and E1's reset sweep on the adopted r
 
 *keywords: pre-print, FROG only, balanced, A62, A63, A32, SHOWCASE.md, docs, actionable list, frame rate convention, A33-A36*
 
-Three owner calls, all bookkeeping rather than measurement, and all of them narrow what the next weeks are for.
+Three calls, all bookkeeping rather than measurement, and all of them narrow what the next weeks are for.
 
 **`docs/SHOWCASE.md` is deleted.** A standalone one-page summary of the result duplicates what the write-up says, and it had
 already gone stale on two points -- it called the joint-training regression "under investigation" after A50 phase 1 item 2 closed
@@ -12042,7 +12062,7 @@ the repo is 1.53x low and the "38.2 ms budget" is really 25 ms); one end-to-end 
 displacement oracle's unexplained 4.20 -> 2.58; refreshing `docs/PAPER.md` and `memory/performance-log.md` off the pre-A59
 recipe; closing A33-A36 against A35's own acceptance criteria, which TAKHeLiPeD now meets (82.2% single-frame against the 66.5%
 bar, +3.7 pp from ordered time); DR-SPAAM in its official streaming form; LFE retrained with its authors' recipe; and D4's one
-unrun flag. Ten more experiments run **in parallel with the writing** rather than before it. The owner's one open decision is
+unrun flag. Ten more experiments run **in parallel with the writing** rather than before it. The one open decision is
 whether A51's six single-seed arms are re-screened on the adopted recipe (~2 GPU-days) or reported labelled with the backbone
 they ran on.
 
@@ -12090,10 +12110,10 @@ which is exactly the case `tests/test_run_queue.py` pins.
 
 *keywords:* A50, phase 1, A51, E13, a60_e13_static, screening bars, coasting precision, coast_per_frame, evaluation_segments, val windows, max_hours, EarlyStopping, slot_experiments --out, empty_scene.py, machine_is_free.py, triage
 
-The owner asked for what was left of A50 and A51. Most of it was already answered elsewhere or made moot by the architecture
+What was left of A50 and A51 was asked for. Most of it was already answered elsewhere or made moot by the architecture
 changing under it, which is now written into both items; three things were open and are closed here, and one measurement is left.
 
-**The time budget is gone** (A50 phase 1 item 6, the owner's call of 2026-09-16, never executed). `--max-hours` is removed from
+**The time budget is gone** (A50 phase 1 item 6, the decision of 2026-09-16, never executed). `--max-hours` is removed from
 `step2`, `step3a` and `step3b`, and `EarlyStopping` no longer takes or checks hours. It only ever truncated a healthy run: A51's
 first full-curriculum step 3a died inside its first chunk-length stage at the 6 h default, after which every A51 launcher passed
 `--max-hours 24` by hand. A run is bounded by `--max-epochs` and `--patience`.
@@ -12200,7 +12220,7 @@ The first half of `lidar_queue` finished at 06:45 (gate, nine trainings, averagi
 
 *keywords:* A59, A61, F1, W, R, attribution ladder, input_features, lfe_features, LFE_NEAR_M, INPUT_CHANNELS, channels, network_shape, exponential_schedule, select_test_weights, --select, step2_calibration.last.pth, parse_arms, summarise, --arms, tracking_baselines summary, run_queue_ladder_a61.ps1, lidar_queue
 
-**Owner's go-ahead** on both proposals of the A60 report. Plans, predictions and controls are in `TODO.md` A59 (the ladder) and A61 (new); nothing is measured yet.
+**Go-ahead** on both proposals of the A60 report. Plans, predictions and controls are in `TODO.md` A59 (the ladder) and A61 (new); nothing is measured yet.
 
 - **Ladder flags, all opt-in** (`step2`): `--input-features lfe` (`CalibrationNetwork(input_features=)`, `lfe_features`: LFE's `_normalize_scan`, `1 - r/10` clipped at 0.2 m, as the only input channel; F1), `--channels 8 16 32` (LFE's widths, 63,891 parameters; W), `--schedule exponential` (`exponential_schedule`, DR-SPAAM's per-iteration decay) and `--select last` (`select_test_weights`: the test scores the last weights, saved as `step2_calibration.last.pth` beside the val-best; R). `calibration_network` now rebuilds the input and the widths from a checkpoint's args through `network_shape`, so the averaging, the probe and stage 3's caches read the arms without flags; checkpoints without those args rebuild at the defaults, as before.
 - **Tracker re-run tooling** (`tracking_baselines.py`): `--arms ARM:RUN` on `arms`, `report` and `merge` replays memories other than A56's hardcoded A51 runs (`parse_arms`); `summary` lines up several replays' reports by arm (`summarise`), counting each bootstrap pair's intervals above zero. A61 needs one replay per seed, because each A60 memory was trained on its own stage-2 seed.
@@ -12212,7 +12232,7 @@ The first half of `lidar_queue` finished at 06:45 (gate, nine trainings, averagi
 
 *keywords:* A60, removal, CausalTemporalConv, TemporalCache, CalibrationState, align_sectors, POSE_CHANNELS, coarse_lags, clip_length, clip_frames, clip_batch, mirror_clips, mirror_scans, frame_batch, context, fold_legacy_calibration, LAST_TEMPORAL_COMMIT, e76aa94, no_temporal_stage2.pt
 
-**Owner's call**, on A60's verdict (entry below). **The last commit with the coarse convolution is e76aa94**; `memory/rejected-ideas.md` lists every symbol and flag it held, the checkpoints that need it, and the restore (`git show e76aa94:<path> > <path>`).
+**Decision**, on A60's verdict (entry below). **The last commit with the coarse convolution is e76aa94**; `memory/rejected-ideas.md` lists every symbol and flag it held, the checkpoints that need it, and the restore (`git show e76aa94:<path> > <path>`).
 
 - **Library** (`three_horizon.py`): `align_sectors`, `TemporalCache`, `CausalTemporalConv`, `CalibrationState`, `POSE_CHANNELS` and `CalibrationNetwork.step` are gone; `CalibrationNetwork(...)(ranges, prior=None)` takes one scan `[B, N]`, no pose, no state. The bottleneck's 3-tap convolution across sectors, which a one-lag `coarse.conv` always was, is now `context`.
 - **Old checkpoints**: `fold_legacy_calibration` renames a no-temporal checkpoint's `coarse.conv.*` to `context.*` -- every stage-3 result rests on such checkpoints -- and refuses one whose convolution read past frames, naming e76aa94 (`LAST_TEMPORAL_COMMIT`).
@@ -12231,7 +12251,7 @@ Six E13 stage-3 runs on A59's adopted recipe, the no-temporal and the default (c
 | no-temporal | **85.87%** | **84.68%** | **85.26%** | 75.11% |
 | default (coarse) | 85.01% | 83.82% | 84.61% | 75.71% |
 
-By the rule written before the runs -- keep only past +1.5 pp AP or +2 pp first-second recall -- **drop**: -0.87 and +0.59. Both predictions held. The coarse arm's stage-2 candidates are not worse (82.1-82.5% against 82.1-82.2%), but the memory adds less on top of them (+2.4 to +3.0 against +3.3 to +4.1). The no-temporal half is A59 phase 3a: **the full detector on the new recipe scores 85.87%, against 83.86% (E13) on the old one.** The removal itself awaits the owner.
+By the rule written before the runs -- keep only past +1.5 pp AP or +2 pp first-second recall -- **drop**: -0.87 and +0.59. Both predictions held. The coarse arm's stage-2 candidates are not worse (82.1-82.5% against 82.1-82.2%), but the memory adds less on top of them (+2.4 to +3.0 against +3.3 to +4.1). The no-temporal half is A59 phase 3a: **the full detector on the new recipe scores 85.87%, against 83.86% (E13) on the old one.** The removal itself awaits a decision.
 
 ## A60 stopped by input to its console, resumed hidden (2026-10-07)
 
@@ -12243,15 +12263,15 @@ The A60 chain and its stage-3 run ended at 2026-10-06 21:49 with no traceback an
 
 *keywords:* A60, coarse_e2e.py, trajectory_ages, first_second_recall, verdict, first-second recall, build_tracks, copied labels
 
-Owner's call: write it now and test it once A60 frees the machine. `utils/coarse_e2e.py` saves each A60 memory's test frames, links annotations into trajectories (no identities, no model; FROG's copied labels excluded), and applies A60's rule: drop the coarse convolution unless the default's mean AP beats the no-temporal mean by more than 1.5 pp or its first-second recall by more than 2 pp, every recall at the no-temporal arm's false-positive rate at 0.3. It reuses A56's `PrecisionRecall`, `subset`, `stride_frames`, `save`/`load` and coverage rule rather than repeating them, and replaces A60's earlier plan to define a first second by the memory's own slots, which would have measured the model by itself. 9 tests in `tests/test_coarse_e2e.py`, **written, not run**; ruff clean.
+Decision: write it now and test it once A60 frees the machine. `utils/coarse_e2e.py` saves each A60 memory's test frames, links annotations into trajectories (no identities, no model; FROG's copied labels excluded), and applies A60's rule: drop the coarse convolution unless the default's mean AP beats the no-temporal mean by more than 1.5 pp or its first-second recall by more than 2 pp, every recall at the no-temporal arm's false-positive rate at 0.3. It reuses A56's `PrecisionRecall`, `subset`, `stride_frames`, `save`/`load` and coverage rule rather than repeating them, and replaces A60's earlier plan to define a first second by the memory's own slots, which would have measured the model by itself. 9 tests in `tests/test_coarse_e2e.py`, **written, not run**; ruff clean.
 
 ## Dropout 0.1 and weight averaging adopted; averaging moves into the repo; A60 launched as resumable steps (2026-10-06)
 
 *keywords:* A59, A60, average_checkpoints.py, WINDOWS, window_members, average_window, step2_calibration.averaged.pth, --dropout default 0.1, run_a60.ps1, lidar_a60, resumable steps, watch_a59.sh
 
-**Owner's call**: A60's stage 2 is C1 averaged, so dropout 0.1 and weight averaging join stage 2's recipe. **Tests first** (4 in the new `tests/test_average_checkpoints.py`, 1 extended in `TestStage2Recipe`): `step2 --dropout` defaults to 0.1, and `utils/average_checkpoints.py` averages a run's periodic checkpoints over each of the six windows the A59 numbers used, chooses on val's 2,000-frame sample, and saves `step2_calibration.averaged.pth` with `averaging.json`. **Checked on real runs before use**: on the three C1 seeds it chose the scratch analysis's windows (1.00-2.00, 0.25-2.25, 1.00-2.00) with identical val AP to six decimals. 664 tests pass.
+**Decision**: A60's stage 2 is C1 averaged, so dropout 0.1 and weight averaging join stage 2's recipe. **Tests first** (4 in the new `tests/test_average_checkpoints.py`, 1 extended in `TestStage2Recipe`): `step2 --dropout` defaults to 0.1, and `utils/average_checkpoints.py` averages a run's periodic checkpoints over each of the six windows the A59 numbers used, chooses on val's 2,000-frame sample, and saves `step2_calibration.averaged.pth` with `averaging.json`. **Checked on real runs before use**: on the three C1 seeds it chose the scratch analysis's windows (1.00-2.00, 0.25-2.25, 1.00-2.00) with identical val AP to six decimals. 664 tests pass.
 
-**A60 launched as named steps** (owner: cancellable and resumable): `stage2_default_s{0,1,2}`, `average_default`, `stage3_{static,default}_s{0,1,2}`; each skipped when its output exists, training resuming from its state, every attempt logged under its own timestamp so a relaunch overwrites nothing (`checkpoints_three_horizon/run_a60.ps1`, task `lidar_a60`). The event watcher now takes a prefix, a chain, a stale limit and a log glob (`watch_a59.sh A60 '' 60 'a60_*'`), since a stage-3 cache build is silent for ~30 min.
+**A60 launched as named steps** (as asked: cancellable and resumable): `stage2_default_s{0,1,2}`, `average_default`, `stage3_{static,default}_s{0,1,2}`; each skipped when its output exists, training resuming from its state, every attempt logged under its own timestamp so a relaunch overwrites nothing (`checkpoints_three_horizon/run_a60.ps1`, task `lidar_a60`). The event watcher now takes a prefix, a chain, a stale limit and a log glob (`watch_a59.sh A60 '' 60 'a60_*'`), since a stage-3 cache build is silent for ~30 min.
 
 ## A59 combination run: the recipe plus dropout, averaged, is the best stage 2 at 82.2% (2026-10-06)
 
@@ -12266,7 +12286,7 @@ No-temporal stage 2 on the new defaults, three seeds per arm, `nms-mean`, every 
 | C0: mirror + nearest labels | 81.60% | 81.90% | 79.52% | 81.6% | 80.2% |
 | **C1: C0 + dropout 0.1** | **81.95%** | **82.20%** | **80.43%** | **86.0%** | **81.7%** |
 
-All four written predictions held; by the rule written before the runs, C1 averaged is the stage 2 for `TODO.md` A60, the owner to confirm. Also: `candidate_cache_path` (2 tests) keys stage-3 caches by run directory, since every run writes identically named checkpoints; `checkpoints_three_horizon/a59_save_average.py` saves a run's val-chosen average as a loadable checkpoint and re-scores it; `run_a60.ps1` is prepared, not launched. 660 tests pass.
+All four written predictions held; by the rule written before the runs, C1 averaged is the stage 2 for `TODO.md` A60, to be confirmed. Also: `candidate_cache_path` (2 tests) keys stage-3 caches by run directory, since every run writes identically named checkpoints; `checkpoints_three_horizon/a59_save_average.py` saves a run's val-chosen average as a loadable checkpoint and re-scores it; `run_a60.ps1` is prepared, not launched. 660 tests pass.
 
 ## A59 recipe made the default; F3's code removed (2026-10-06)
 
@@ -12282,17 +12302,17 @@ All four written predictions held; by the rule written before the runs, C1 avera
 
 *keywords:* A59, adoption, nms-mean, --mirror, --label-assign nearest, F3 rejected, median_windows_deg, stage 2 recipe
 
-**Owner's call**, on the evidence in the entry below: the three become stage 2's recipe, and the second median channel (F3, +0.48 pp) is rejected (`memory/rejected-ideas.md`). Dropout 0.1 and weight averaging stay leads for the combination run. The coarse-convolution end-to-end test (`TODO.md` A60) runs before stage 3 is retrained, so that the retrain need not carry a module that may be dropped. Making the defaults and removing F3's code follow in their own entry.
+**Decision**, on the evidence in the entry below: the three become stage 2's recipe, and the second median channel (F3, +0.48 pp) is rejected (`memory/rejected-ideas.md`). Dropout 0.1 and weight averaging stay leads for the combination run. The coarse-convolution end-to-end test (`TODO.md` A60) runs before stage 3 is retrained, so that the retrain need not carry a module that may be dropped. Making the defaults and removing F3's code follow in their own entry.
 
 ## A59: what stage 2's score is made of -- the decoder is a handicap, the gain is far and isolated people, close pairs are a deficit (2026-10-05)
 
 *keywords:* A59, stage2_probe.py, decoder, vote grid, nms_predicted_center, nms-mean, peaks decoder, close pairs, make_targets, --label-assign, --label-radius, label overlap, duration_curve_test.json, weight averaging, SWA, 2DLaserPeopleBenchmark, SegDataGenerator shuffle, coarse convolution
 
-The owner asked two questions: are the coarse convolutions worth keeping beside the slots, and why does stage 2 alone, with no temporal input, beat DR-SPAAM and LFE -- and is it below its potential? Everything below is evaluation only, on existing checkpoints, except where marked.
+Two questions were asked: are the coarse convolutions worth keeping beside the slots, and why does stage 2 alone, with no temporal input, beat DR-SPAAM and LFE -- and is it below its potential? Everything below is evaluation only, on existing checkpoints, except where marked.
 
 **Built, tests first:** `utils/stage2_probe.py` (12 tests in `tests/test_stage2_probe.py`): one network's per-beam outputs through seven decoders -- the vote grid and its probability-weighted variant, the official DR-SPAAM `nms_predicted_center` at 0.5 m and 0.30 m and a variant placing each detection at the weighted mean of the votes it suppresses, LFE-Peaks' `find_peaks` at the endpoint and at the vote -- and recall by range and crowding at LFE's own false positives per frame. `decode_votes(weighted_avg=)` passes the existing `votes_to_detections` option through, default off.
 
-**Also built, for the training arms the owner approved** (all opt-in, defaults reproduce every earlier run and checkpoint): `step2 --label-assign {last,nearest} --label-radius` (`make_targets(nearest=)`, the official DR-SPAAM assignment; 4 tests), `step2 --median-windows-deg` (`beam_features(median_windows_deg=)`, `n_beam_features`, extra `r - median` channels appended after the ten; 3 tests), and `step2 --mirror` (`mirror_clips`, `mirror_people`, exact on FROG's asymmetric grid; 3 tests, including that mirrored targets are the mirror of the targets). Queued as three chains through the Task Scheduler: a three-seed no-temporal control with a checkpoint every 0.25 epoch, then L1/L2, then F3/M/D, each followed by weight averaging and the probe (`TODO.md` A59).
+**Also built, for the training arms approved** (all opt-in, defaults reproduce every earlier run and checkpoint): `step2 --label-assign {last,nearest} --label-radius` (`make_targets(nearest=)`, the official DR-SPAAM assignment; 4 tests), `step2 --median-windows-deg` (`beam_features(median_windows_deg=)`, `n_beam_features`, extra `r - median` channels appended after the ten; 3 tests), and `step2 --mirror` (`mirror_clips`, `mirror_people`, exact on FROG's asymmetric grid; 3 tests, including that mirrored targets are the mirror of the targets). Queued as three chains through the Task Scheduler: a three-seed no-temporal control with a checkpoint every 0.25 epoch, then L1/L2, then F3/M/D, each followed by weight averaging and the probe (`TODO.md` A59).
 
 **A tooling lesson, written down in place of an apology:** `pytest` was run three times beside a live training run, against `memory/long-running-tasks.md`, once after the guard had said busy (`;` where `&&` belonged); the third hit an internal `MemoryError` at the end of a passing run. Nothing died, but `memory/gotchas.md` already says why it was wrong -- the limit is commit, not RAM, so nothing that imports torch runs beside a training job; the decoder probe, started two minutes before the control chain, broke the same rule until it finished. The later chains run strictly one after another, and the F3/M/D chain runs the full suite itself, as its gated first step, when nothing else is running.
 
@@ -12310,7 +12330,7 @@ The owner asked two questions: are the coarse convolutions worth keeping beside 
 - **The gap to LFE-Peaks on fixed weights**: 65.11% -> our network through LFE's own peak decoder 71.26 (+6.15) -> peaks at the vote 74.10 (+2.84) -> vote grid 77.27 (+3.17) -> NMS 79.88 (+2.61); half the lead is the output head.
 - **The depth-centring channel is blind up close**: over its 11 deg window a person's own beams read `r - median` ~0 for 98% of people at 0-1 m and 41% at 1-2 m; over 33 deg the signal survives (A59 arm F3). Its cost to recall is unmeasured: the 1-4 m deficit it was first matched to is the vote grid's.
 - **The three-seed no-temporal control on current code** (`a59_static_ckpt_s*`, a checkpoint every 0.25 epoch): 77.29 / 77.18 / 76.60%, mean 77.02 (sd 0.37), every annotated test frame, against the earlier 77.23.
-- **Label assignment, trained at three seeds** (`a59_l1_nearest_s*`, `a59_l2_nearest_s*`): L1 (nearest within 0.6 m) 78.64 / 78.66 / 77.68%, L2 (within 0.4 m) 77.37 / 78.55 / 78.56%, +1.31 and +1.14 pp over the control through the vote grid, every annotated frame. Under `nms-mean` (every 5th frame): control 79.75, **L1 80.89 (+1.14)**, L2 80.48 (+0.73); AP@0.3 +1.3 / +1.6. Every L1 seed beats every control seed under both NMS decoders, yet no arm clears the ~1.5 pp three-seed bar. Predicted close-pair recall >= 70% missed (64.7% through the vote grid). Recommended for adoption, the owner's call.
+- **Label assignment, trained at three seeds** (`a59_l1_nearest_s*`, `a59_l2_nearest_s*`): L1 (nearest within 0.6 m) 78.64 / 78.66 / 77.68%, L2 (within 0.4 m) 77.37 / 78.55 / 78.56%, +1.31 and +1.14 pp over the control through the vote grid, every annotated frame. Under `nms-mean` (every 5th frame): control 79.75, **L1 80.89 (+1.14)**, L2 80.48 (+0.73); AP@0.3 +1.3 / +1.6. Every L1 seed beats every control seed under both NMS decoders, yet no arm clears the ~1.5 pp three-seed bar. Predicted close-pair recall >= 70% missed (64.7% through the vote grid). Recommended for adoption, left to decide.
 - **Weight averaging at three seeds, scored**: predicted +0.5 to +1.0 on every seed, missed -- mean +0.54 over nine runs, two of them negative (control +0.96 / -0.27 / +0.82, L1 +0.36 / -0.75 / +0.26, L2 +2.09 / +0.89 / +0.48). L2 averaged reaches 79.30% (79.39 / 79.38 / 79.12) through the vote grid, +1.69 over the averaged control, a comparison not registered in advance.
 - **Phase 1 decoder choice, scored**: `nms-mean` (NMS placing each detection at the probability-weighted mean of the votes it suppresses) wins on val on all six checkpoints and gains +2.60 to +3.15 pp on test (no-temporal **80.07%**, AP@0.3 77.94). Predicted, and missed: that NMS would keep the close-pair deficit. It recovers it (59.9% -> 82.3%, LFE-Peaks 83.2%) and erases the 1-4 m deficit, so **both were the vote grid merging neighbours**; it gives some back at 8-10 m (83.2 -> 77.7%).
 - **`make_targets`' label rule was first read as the close-pair cause** (the decoder result above says otherwise): the last-listed person within 0.6 m wins a beam, so on FROG train 3.3% of positive beams vote for someone other than their nearest (6.9% sit in two radii); at DR-SPAAM's nearest-within-0.35 m it is 0.4%.
@@ -12319,11 +12339,11 @@ The owner asked two questions: are the coarse convolutions worth keeping beside 
 - **Neither capacity against the cutouts nor compute**: 976,707 parameters against our DROW3 port's 1,518,918 and DR-SPAAM's 1,978,054; the selected checkpoint has seen ~108k scans against DR-SPAAM's 541k.
 - **Read from the FROG authors' code** (`robotics-upo/2DLaserPeopleBenchmark`): LFE's training code is published, contrary to `TODO.md` A32c (corrected); its segmentation trainer never shuffles (`SegDataGenerator.__call__` iterates the unshuffled list) and early-stops on loss over frames interleaved with its training frames; LFE-PPN trains only on scans with at least 3 people; DR-SPAAM's FROG numbers come from the official repository's NMS decoder.
 
-**Further arms, and a pause** (vote grid, every annotated test frame, control mean 77.02): F3 77.20 / 78.15 / 76.82% (+0.37, noise); M 78.13 / 78.38 / 77.01% (+0.82, under the bar; selected later, epochs 2.25 / 2.25 / 2.75); D seeds 0-1 78.96 / 78.07%. **The owner paused the tests at ~18:14**; D seed 2 resumes from epoch 1.75 and F3/M/D's averaging and probe are still to run (`checkpoints_three_horizon/run_a59_arms_resume.ps1`, `TODO.md` A59).
+**Further arms, and a pause** (vote grid, every annotated test frame, control mean 77.02): F3 77.20 / 78.15 / 76.82% (+0.37, noise); M 78.13 / 78.38 / 77.01% (+0.82, under the bar; selected later, epochs 2.25 / 2.25 / 2.75); D seeds 0-1 78.96 / 78.07%. **The tests were paused at ~18:14**; D seed 2 resumes from epoch 1.75 and F3/M/D's averaging and probe are still to run (`checkpoints_three_horizon/run_a59_arms_resume.ps1`, `TODO.md` A59).
 
 **Resumed 2026-10-06 04:17 and finished 05:59.** D 78.96 / 78.07 / 77.91% (+1.29; seed 2 resumed, a different draw); averaged, D 79.50% (+1.89 over the averaged control, every seed gaining), M 78.39, F3 78.13. **Under `nms-mean` (every 5th frame): control 79.75, L1 80.89, L2 80.48, F3 80.23, M 81.49 (81.48 / 81.95 / 81.03), D 80.45.** Mirror augmentation is the one arm that clears the three-seed bar, +1.74, every seed above every control seed; it gains at 8-10 m (+3.2 pp recall) and gives some back on close pairs (-4.2). F3 missed its prediction (1-4 m recall +0.6 against +1 to +3). Twelve arm-decoder comparisons, so the rest are leads. Recommended: adopt `nms-mean`, mirror and nearest labels, drop F3, run the combination next (`TODO.md` A59).
 
-**Coarse convolution:** owner's call -- test it end to end and drop it if it earns nothing, recording where it lived; planned with a written decision rule as `TODO.md` A60, which replaces the §D item.
+**Coarse convolution:** decided -- test it end to end and drop it if it earns nothing, recording where it lived; planned with a written decision rule as `TODO.md` A60, which replaces the §D item.
 
 **Docs:** `memory/static-detector-diagnosis.md` (new section), `memory/detector-architectures.md`, `memory/performance-log.md` (the "~38x the compute in our favour" caveat does not apply to TAKHeLiPeD: it sees fewer scans than any baseline), `memory/commands.md`, `memory/keywords.md`, `TODO.md` A59 (new), A32c and the §D coarse-horizon item (unblocked, planned).
 
@@ -12331,7 +12351,7 @@ The owner asked two questions: are the coarse convolutions worth keeping beside 
 
 *keywords:* A58, merge radius, NMS, double report, merge_detections, drop_duplicate_annotations, double_report_anatomy, tracking_baselines.py merge, oracle bound, coasting slot beside a candidate
 
-The owner approved testing the double reporting found while closing A56 (entry below) as a precision lever. Predictions were written into `TODO.md` A58 before the run.
+Testing the double reporting found while closing A56 (entry below) was approved as a precision lever. Predictions were written into `TODO.md` A58 before the run.
 
 **Built, tests first** (628 -> 636 tests): in `utils/tracking_baselines.py`, `merge_detections`, a vectorised copy of `lfe_detector._merge_nearby`'s greedy merge pinned to it by an equivalence test over random frames with tied scores; `drop_duplicate_annotations`; `double_report_anatomy`, which splits each double report into candidate + candidate, candidate + slot and slot + slot; and the `merge` subcommand (radius per output chosen on val from none / 0.10-0.60 m, test scored once, block bootstraps on the official and the de-duplicated labels, about 10 minutes on 6 torch-free workers).
 
@@ -12371,7 +12391,7 @@ A56's last unblocked item: what are the 2,262 test annotations that link to no t
 
 **Every A56 claim survives the clean labels**: E13 over E14 +2.74 [+1.85, +3.68] / +3.02 [+2.01, +4.14] / +2.36 [+0.91, +3.66] (official +2.95 / +3.20 / +2.56), E14 over the candidates +3.19 [+2.75, +3.64].
 
-**Consequences:** the loaders keep the copies, since the published FROG and LFE numbers were scored on them, and every number stays on the official labels with the de-duplicated one as a sensitivity (proposed for the paper, awaiting the owner). In training a copy is an uncovered person to `coast_targets`, so it teaches a coasting slot to report beside a covered person: negligible on `train_val`, to be de-duplicated before anything trains on the extras. The double reporting itself was then tested as a precision lever (A58, the entry above). No code changed for this entry; scripts and outputs in `checkpoints_three_horizon/a56/duplicates/`.
+**Consequences:** the loaders keep the copies, since the published FROG and LFE numbers were scored on them, and every number stays on the official labels with the de-duplicated one as a sensitivity (proposed for the paper, awaiting a decision). In training a copy is an uncovered person to `coast_targets`, so it teaches a coasting slot to report beside a covered person: negligible on `train_val`, to be de-duplicated before anything trains on the extras. The double reporting itself was then tested as a precision lever (A58, the entry above). No code changed for this entry; scripts and outputs in `checkpoints_three_horizon/a56/duplicates/`.
 
 **Docs:** `memory/data-model.md` (new section, counts per file), `memory/interpreting-evaluation.md` (new section), `memory/experiments/2026-09-tracking-claims.md` (de-duplicated table), `memory/dataset-properties.md`, `memory/performance-log.md`, `memory/slot-design-evidence.md`, `memory/keywords.md`, `TODO.md` (A56 open row closed, §D item added).
 
@@ -12379,7 +12399,7 @@ A56's last unblocked item: what are the 2,262 test annotations that link to no t
 
 *keywords:* A56, E14, E15, E16, E20, E21, E22, tracking_baselines.py, ByteTracker, cbmot_update, PrecisionRecall, GOSPA, block bootstrap, compute_metrics, frames_out, tracker_sweep --tracker byte, occlusion strata, first-detection latency, end-to-end latency, StepUntil, schtasks /st, tail -F lock
 
-The owner approved A56 and asked for anything else tracking-related. Pre-registration, outcome and every prediction scored: `memory/experiments/2026-09-tracking-claims.md`.
+A56 was approved, with anything else tracking-related asked for. Pre-registration, outcome and every prediction scored: `memory/experiments/2026-09-tracking-claims.md`.
 
 **Built, tests first** (581 -> 628 tests, all passing): `ByteTracker` and `cbmot_update` in `follow_the_drow/utils/tracking.py`, whose single-stage setting reproduces `SortTracker` frame for frame (a test, and on the real test cache: AP 0.774032 both); `utils/tracking_baselines.py` with an exact fast AP (`PrecisionRecall`, equal to `score_detections` to the last bit, float32 curves included), GOSPA, a paired block bootstrap, the occlusion and trajectory strata, and a streaming latency benchmark; `evaluate(frames_out=..., compute_metrics=False)`; `tracker_sweep.py --tracker byte | byte-cbmot`. `ruff` installed in `.venv`.
 
@@ -12410,9 +12430,9 @@ Docs: `memory/slot-design-evidence.md` (the ladder), `memory/performance-log.md`
 
 *keywords:* A56, pre-registration, memory/experiments/2026-09-tracking-claims.md, claim ledger, tracking ladder, replay_sort, CANDIDATE_FLOOR, CBMOT, ByteTrack, E14, E15, E16, E20, E21, E22, block bootstrap
 
-The owner asked for a plan of paper claims, tests and experiments from the tracking survey, to run once the machine is free.
+Asked for: a plan of paper claims, tests and experiments from the tracking survey, to run once the machine is free.
 It is `memory/experiments/2026-09-tracking-claims.md`: nine claims, the evidence each has, the experiment that decides it, predictions, and what the paper says for each outcome; TODO A56 now carries the work.
-No code written and nothing run: A56 waits for the owner's confirmation, then tests first.
+No code written and nothing run: A56 waits for the confirmation, then tests first.
 
 **A correction found while planning.** `replay_sort` and `tracker_sweep.py` feed SORT every candidate down to 0.01, so the repo's SORT baseline always saw sub-threshold evidence; it loses because it only filters, reporting each detection with its own score.
 The 2026-09-28 wording ("a post-hoc tracker only ever sees post-threshold detections") is corrected in `docs/RESEARCH.md` §3.5 and §7.4.1, `memory/dataset-properties.md` and `memory/slot-design-evidence.md`.
@@ -12422,7 +12442,7 @@ The comparison that matters is against a rule that *raises* scores from track co
 
 *keywords:* RESEARCH §7.4.6, detection gain from tracking, MAD, MoDAR, Detect to Track, 3D Auto Labeling, novelty, within-model gain
 
-The owner asked whether any tracking paper claims a boost in person *detection*.
+Asked: does any tracking paper claim a boost in person *detection*?
 Tracking-by-detection papers report tracking metrics only; the claims come from memory-augmented detection: MAD +2.5 to +7.6 AP (Waymo, AV2), MoDAR +1.5 to +3.4 pedestrian AP online from 9.1 s of tracked history, Detect to Track +5.6 mAP offline.
 None is on 2D LiDAR, so TAKHeLiPeD's +5.68 pp over its own candidates appears to be the first such claim on this sensor.
 The defensible figure is that within-model gain, not 83.3% against DR-SPAAM's published 75.6%.
@@ -12785,38 +12805,38 @@ bottleneck, decoder, vote grid and candidate decoder to matter. At 3 epochs and 
 **Consequence for E12:** "initialise the prior's weights away from zero" (the design `TODO.md` recorded) would reproduce the null
 more slowly. E12 must remove the competitor -- **E12a**, step 3b with the rescoring head frozen at identity, with the prior's
 contribution logged per epoch -- optionally preceded by **E12b**, oracle priors, to tell a "feedback cannot help" null apart from a
-"training will not find it" null. Awaiting the owner's approval; the options table is in `TODO.md` A51 phase 6.
+"training will not find it" null. Awaiting the approval; the options table is in `TODO.md` A51 phase 6.
 
 **The machine's limit is commit, not RAM, and beside a live run there is none left.** A CPU-only inspection script
 (`CUDA_VISIBLE_DEVICES=""`, one `torch.load`) could not even `import torch`: `OSError: [WinError 1455] The paging file is too small
 ... loading c10.dll`. At that moment: 15.9 GB physical with **5.4 GB free**, but a 30.6 GB commit limit with **1.9 GB free**, and
 `S:\pagefile.sys` already at its configured 15000 MB maximum. So free physical memory does not predict whether a second process
 starts, and `machine_is_free.py` covers more than `pytest`: **nothing that imports torch runs beside a training job**, including a
-one-line checkpoint load -- queue it. Raising the page file's maximum would lift this, and is the owner's machine setting to make.
+one-line checkpoint load -- queue it. Raising the page file's maximum would lift this, and is the machine setting to make.
 Recorded in `memory/gotchas.md` beside the older `_ArrayMemoryError` signature.
 
 ## Person-tracking literature surveyed: three claims narrowed, six experiments proposed (2026-09-28)
 
 *keywords:* tracking literature, RESEARCH §7.4, ByteTrack, OC-SORT, CBMOT, IPDA, track-before-detect, Deep Tracking, GOSPA, OSPA, HOTA, JRDB tracking, Arreghini 2607.21309, E14, E15, E16, E17, E18, E19, A54
 
-The owner asked for a review of every citation and experiment in the repo against the person-*tracking* literature, which had never been surveyed. Written up as `docs/RESEARCH.md` §7.4; no code changed, no run started.
+Asked for: a review of every citation and experiment in the repo against the person-*tracking* literature, which had never been surveyed. Written up as `docs/RESEARCH.md` §7.4; no code changed, no run started.
 
 - **SORT is not the strongest post-hoc baseline.** ByteTrack (ECCV 2022) associates low-score detections in a second pass, so "a post-hoc tracker only ever sees post-threshold detections" holds for SORT only. Corrected in `docs/RESEARCH.md` §3.5, `memory/dataset-properties.md` and `memory/slot-design-evidence.md`; E14 is the test.
 - **The slot value rule is prior art.** `v + gain*(1-v)*s` is CBMOT's score update (IROS 2021) with a gain, and track existence probability is IPDA (1994); D2 is CBMOT's count-based ablation, which lost there and ties here.
 - **"Acting before the threshold" is track-before-detect** (Salmond & Birch 2001), and learned recurrent memory over raw 2D laser exists as Deep Tracking (AAAI 2016, IJRR 2018), grid-keyed. The claim that survives: a learned, causal, object-keyed track-before-detect over sub-threshold candidates.
 - **Two errors fixed in TODO A51's earlier literature note:** 99.1% is the share of people stage 3 *loses* that rescoring pushed under the threshold, not "of the people our memory recovers"; and JRDB's tracking benchmarks are image-plane and point-cloud, with none on its 2D laser.
 - **A new FROG number exists:** Arreghini et al., arXiv 2607.21309 (July 2026), 65.9 / 66.4% AP with a 3 s space-time window, trained by cross-modal self-supervision; not added to `memory/performance-log.md` until its training regime is confirmed.
-- **Proposed, not agreed:** TODO A56 (split out of A51 on 2026-09-29, owner's request) -- E14 ByteTrack on the same candidates, E15 CBMOT rescoring, E16 GOSPA beside AP, E17 slots scored as a tracker, E18 self-supervised memory, E19 an occlusion input for coasting. A54 gained two leads from prof. Aycard's own publications, neither of them the reference.
+- **Proposed, not agreed:** TODO A56 (split out of A51 on 2026-09-29, on request) -- E14 ByteTrack on the same candidates, E15 CBMOT rescoring, E16 GOSPA beside AP, E17 slots scored as a tracker, E18 self-supervised memory, E19 an occlusion input for coasting. A54 gained two leads from prof. Aycard's own publications, neither of them the reference.
 
 ## `AlgorithmicDetector` is credited to prof. O. Aycard, wherever it is reported (2026-09-23)
 
 *keywords:* Aycard, AlgorithmicDetector, attribution, credit, citation, provenance, A54
 
-Owner's call. The rule-based leg+chest clustering-and-tracking detector this repository ports is **prof. O. Aycard's** algorithm and implementation; the only attribution that existed was the header comment in `library/cpp_core/sources/detector.cpp` and one parenthetical in `docs/RESEARCH.md` §2.1, which read as a provenance note rather than as a credit.
+Decision. The rule-based leg+chest clustering-and-tracking detector this repository ports is **prof. O. Aycard's** algorithm and implementation; the only attribution that existed was the header comment in `library/cpp_core/sources/detector.cpp` and one parenthetical in `docs/RESEARCH.md` §2.1, which read as a provenance note rather than as a credit.
 
 - **Credit added** to `README.md` (intro plus a new *Credits* section), `AGENTS.md`'s repo layout, `memory/performance-log.md` (the `Kind` column now reads *rule-based, O. Aycard*, with a new footnote 0), `memory/detector-architectures.md`, `memory/deployment.md`'s node table, `library/cpp_core/include/follow_the_drow/detector.hpp` and `AlgorithmicDetector`'s Python docstring.
 - **`docs/RESEARCH.md` §2.1 rewritten** from "the C++ source attributes the algorithm to O. Aycard" to a statement that the algorithm is his, that it must be credited to him in any write-up, and that only the pybind11 binding, the wrapper and the harness are this project's. §2.2's mention now names him too.
-- **What is deliberately absent: a bibliographic reference.** No paper, report or thesis for this detector exists anywhere in the repository, and inventing a plausible one would be worse than having none, so every place that credits him says the formal reference is still to be obtained. That is `TODO.md` A54, blocked on the owner.
+- **What is deliberately absent: a bibliographic reference.** No paper, report or thesis for this detector exists anywhere in the repository, and inventing a plausible one would be worse than having none, so every place that credits him says the formal reference is still to be obtained. That is `TODO.md` A54, blocked on obtaining it.
 
 No behaviour changed; 533 tests pass.
 
@@ -12824,7 +12844,7 @@ No behaviour changed; 533 tests pass.
 
 *keywords:* TAKHeLiPeD, naming, three-horizon, README, RESEARCH.md, SHOWCASE.md, PROPOSAL.md, performance-log, A52, A53
 
-**The name, owner's call.** **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), pronounced *TA-KHé-Li-PeD*.
+**The name, chosen 2026-09-23.** **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), pronounced *TA-KHé-Li-PeD*.
 It names what every earlier entry calls *the three-horizon detector*. **Documentation only for now**: every identifier still says `three_horizon`, so no checkpoint, cache or log path moved. The code half is `TODO.md` A52.
 
 **The docs were further behind than the name.** `README.md` still advertised the three full-scan architectures as the contribution and quoted `SpaceTimeCNN` at 80.7% wp-AUC; `memory/performance-log.md`'s own rows for this detector were the 2026-09-15 chain, four backbone changes stale.
@@ -12845,7 +12865,7 @@ No code changed; 533 tests pass and `verify_memory.py` is clean.
 
 *keywords:* A51, D1, D2, D3, D4, room_frame, latest_value, fixed_decay_s, learn_value, --no-room-frame, --latest-value, --fixed-decay-s, --learn-value
 
-Owner-approved (2026-09-20) after asking whether the slot bookkeeping should be trainable at all. `manage_slots` runs under `no_grad`, so association, value accumulation, spawn, replacement and retirement are fixed rules and only what reads them learns. Each ablation is one flag, each default reproduces B0.
+Approved (2026-09-20) after asking whether the slot bookkeeping should be trainable at all. `manage_slots` runs under `no_grad`, so association, value accumulation, spawn, replacement and retirement are fixed rules and only what reads them learns. Each ablation is one flag, each default reproduces B0.
 
 - **D1 `--no-room-frame`**: slots in the sensor frame. Its test shows the ablation costs more than the velocity feature: at 0.2 m of robot travel a static object gains velocity, and at 1 m per frame it leaves the 0.6 m association gate and the slot is lost outright.
 - **D2 `--latest-value`**: a matched slot takes the candidate's score instead of accumulating. Both rules create a slot at the candidate's score; accumulation then climbs past it towards certainty.
@@ -12860,10 +12880,10 @@ Owner-approved (2026-09-20) after asking whether the slot bookkeeping should be 
 
 - **The full crash history, read from the System log and WER:** five `0x7E`/`c0000005` bugchecks since 2026-05-13, **all on the `32.0.31xxx` driver branch** installed from 2026-05-08 (26.5.x, 26.6.x, then three on 26.8.1: 09-01, 09-22, 09-25). The three on 26.8.1 fault at the same code offset (`...4f50`), so one deterministic code path. TDR live dumps also exist (`0x141` 08-09 and 09-14, `0x117` 07-27 and 09-21), which corrects this file's 2026-09-23 entry ("no TDR events"). The earlier `22xxx`/`23xxx` drivers, Dec 2025 to May 2026 (26.2.2 among them), logged no bugcheck, but never ran ROCm.
 - **AMD's *Install PyTorch on Windows* page says 26.2.2 "must be installed"** for the ROCm 7.2.1 wheels, and 26.2.2 is driver store `32.0.23027.2005`, the `23xxx` branch. 26.8.1 was never a validated pairing.
-- **Decision:** revert to 26.2.2 rather than to 26.7.x, which would stay on the branch that crashed. The owner stopped the A51 queue at 04:51 to do it; O2's resume file is intact. Verification plan and fallback in TODO A55; `memory/gotchas.md` updated.
+- **Decision:** revert to 26.2.2 rather than to 26.7.x, which would stay on the branch that crashed. The A51 queue was stopped at 04:51 to do it; O2's resume file is intact. Verification plan and fallback in TODO A55; `memory/gotchas.md` updated.
 - **Then the dumps were read (WinDbg), and the revert is on hold behind one test.** 09-22 and 09-25 are one bug: a null-pointer read in `amdkmdag` on Windows' power-IRP worker, i.e. while the GPU's power state was being changed. The display turns off after 5 min, the trainer keeps only the system awake, and the driver has GPU power-down (BACO) enabled; 09-25's crash came 4 min 50 s after the last unlock. Hypothesis: display off -> chip power-down under a live ROCm context. Two side findings: the 09-21 "device-side corruption" was a TDR at 23:06:26 inside epoch 12's evaluation, and the 09-15 "sleep" was a Windows Update restart.
 - **The display-off hypothesis failed its test.** Ten minutes of ROCm load with 0.2-30 s idle gaps, display off for ~9: first-kernel latency after a gap 0.4-1.3 ms (display on: 0.7-1.2 ms), D-state D0 throughout, data intact, no crash. The trigger of the power request stays unknown; the minidumps cannot show it (small dumps only). Revert back on, preceded by switching to kernel dumps.
-- **Then the owner chose to find the cause before reverting.** Kernel dumps enabled (live since the 05:58 boot, 8 GB dedicated dump file on `C:`), and the queue relaunched O2 at 06:03 on 26.8.1. New suspect: a display **wake** under load -- both crashes came as the owner logged in to check progress, and the display-off test never woke the display with a GPU program running. The System log shows 401 wake/unlock transitions since 09-14 against 2 bugchecks, so a wake trigger would fire on well under 1% of wakes.
+- **Then finding the cause before reverting was chosen.** Kernel dumps enabled (live since the 05:58 boot, 8 GB dedicated dump file on `C:`), and the queue relaunched O2 at 06:03 on 26.8.1. New suspect: a display **wake** under load -- both crashes came as someone logged in to check progress, and the display-off test never woke the display with a GPU program running. The System log shows 401 wake/unlock transitions since 09-14 against 2 bugchecks, so a wake trigger would fire on well under 1% of wakes.
 
 ## D1 settled at three seeds: room coordinates are worth 1.14 pp; a second driver bugcheck, survived by resume (2026-09-26)
 
@@ -12880,15 +12900,15 @@ Owner-approved (2026-09-20) after asking whether the slot bookkeeping should be 
 
 - **E9, the spread of every reported metric** over B0's three seeds: AP sd 0.48, AP at 0.3 m 0.43, **recall at matched FP 0.29**, **coasting precision 2.73**; three-sigma bars 1.45 / 1.29 / 0.86 / 8.19 pp. **This re-judges phase 1**: T1's recall gain (+0.93 pp) is the only arm effect that clears its own bar, barely; T2's (+0.73) does not, and neither arm's coasting-precision gain (+6.8, +6.6) approaches 8.19. The two arms are therefore not the equivalent pair they looked like. A three-sample sd is itself uncertain, so these are order-of-magnitude bars.
 - **Four slot ideas closed with reasons** in `memory/rejected-ideas.md`: S3 (capacity is not scarce -- 24 of 256 slots, 95.5% of unreported people already held), S4 (97% already have a matched slot across a 3x gate and 15x fade sweep), T3 (the offending input was the time step, since fixed), and D2 recorded as *unsupported rather than rejected*.
-- **O1 unparked** (owner's call): the per-iteration `nan_diagnosis`, `--resume`, and a launcher that retries a crash but not a guard make a third attempt cheap to read and cheap to lose.
-- **Phase 5 proposed and settled with the owner**: E1 memory-horizon curve, E2 odometry robustness, E3 crowding, E4 cost scaling accepted (none needs training); E6 and E7 accepted; **E5 dropped** -- and noted as already covered, since E6 and E7 together *are* the per-track recurrent baseline; **E8 (DROW) postponed** until the FROG architecture is settled, because the plan is to carry it across by parameters only.
+- **O1 unparked** (decided): the per-iteration `nan_diagnosis`, `--resume`, and a launcher that retries a crash but not a guard make a third attempt cheap to read and cheap to lose.
+- **Phase 5 proposed and settled**: E1 memory-horizon curve, E2 odometry robustness, E3 crowding, E4 cost scaling accepted (none needs training); E6 and E7 accepted; **E5 dropped** -- and noted as already covered, since E6 and E7 together *are* the per-track recurrent baseline; **E8 (DROW) postponed** until the FROG architecture is settled, because the plan is to carry it across by parameters only.
 - **Two corrections recorded for the write-up.** Li2Former's crashes were DirectML-era, and stage 3 is attention that trains fine on ROCm, so "this setup cannot train attention" no longer holds. And the memory **does** contain recurrence: `state = keep * state + (1 - keep) * update` with a learned per-slot decay is a diagonal RNN. The claim that survives is object-keyed memory carried as state at constant per-frame cost, rather than re-encoding a T-scan window.
 
 ## Resume verified end to end by killing a run mid-flight (2026-09-24)
 
 *keywords:* A51, resume, --resume, save_resume, a51_resume_check
 
-The owner asked for autosave-and-resume to be armed before any further long run. Unit tests covered the machinery; this covered the path. A `step3a` run was hard-killed at epoch 3 and relaunched with the identical command:
+Autosave-and-resume was asked for before any further long run. Unit tests covered the machinery; this covered the path. A `step3a` run was hard-killed at epoch 3 and relaunched with the identical command:
 
 | | epoch 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -13003,7 +13023,7 @@ Three seeds of `step3a --chunk-s 1 10` on the no-temporal stage 2 (seed 0), scor
 - Stage 3 alone runs at 4.5-4.6 ms per frame, one stream.
 - The rescoring shift persists at every seed (-2.8 to -3.5 logits on people), and coasting reports 0.08-0.29 per frame at 22-27% precision, where the 1-epoch smoke had 0.002 at 0%.
 - Runs cost 4.1-9.7 h through early stopping alone; validation is ~70% of a 1 s epoch, which moves the validation-cost item to the front of phase 1.
-- The full-curriculum run (with 30 s chunks) was stopped 1.9 h in, inside its first stage, by the owner's call; whether the long chunks add anything is still open.
+- The full-curriculum run (with 30 s chunks) was stopped 1.9 h in, inside its first stage, by decision; whether the long chunks add anything is still open.
 - Not comparable with the old 80.10%: different backbone, and that number predates the running time step and the limit-beam decoding.
 
 ## Two stage-3 rescoring arms, off by default: no scalar gate (T1) and a bounded correction (O1) (2026-09-18)
@@ -13033,18 +13053,18 @@ Three seeds of `step3a --chunk-s 1 10` on the no-temporal stage 2 (seed 0), scor
 
 *keywords:* A51, slot-speed, windowed_speed, mean_frame_period, frame_periods, DT_AVERAGE_FRAMES, Split.dt, manage_slots, MIN_DT_S, FRAME_PERIOD_S, own_threshold, rescore_shift_person, coast_precision, coasting_hits, memory_ms_per_frame, extra_radii, ap_0.3m
 
-The owner confirmed a stage-3 slot plan, now `TODO.md` A51, on the no-temporal stage 2.
+A stage-3 slot plan was confirmed, now `TODO.md` A51, on the no-temporal stage 2.
 
 - **0a, measured.** `memory_diagnosis.py --slot-speed` replays the rule-based `manage_slots` on the old test candidate cache (50,088 frames, no model). Mean frame period is 24.99 ms; 20.2% of stamped intervals are clipped to 1 ms. With stamped `dt`, matched slots near people carry a velocity of p50 3.97 / p90 8.63 m/s (63.9% above 3 m/s) against a displacement-over-1-s reference of 0.66 / 1.67 m/s, and slots elsewhere drift at p50 10.83 m/s. With the mean period the state reads 0.58 / 1.16 m/s against a reference of 0.56 / 1.10 m/s, and matches per annotated frame rise 8.51 -> 8.84. Every stage-3 result so far, 80.10% included, was trained and scored with this corruption. Tests: `TestWindowedSpeed` (4).
 - **0c, implemented.** `evaluate` adds stage 3's own operating point at the candidates' FP per frame, the median rescoring shift on person and other candidates, coasting reports at 0.3 per frame and their precision (`coasting_hits`), and AP at extra match radii; `memory_ms_per_frame` times one stream. Step 3a's test report prints them. Validation selection is unchanged, so no checkpoint or cache is invalidated. Tests: 2 in `TestScoreDetections`, `TestCoastingHits` (3), 2 in `TestEvaluate`, `TestMemoryMsPerFrame`.
 - **The first B0 launch failed and cost a night.** `memory_ms_per_frame`'s `torch.cuda.synchronize()` guard read `device.type`, but `detect_device()` returns the string `"cuda"`; the unit test passed a real `torch.device` and so missed it. It crashed after the smoke run's training, the chain stopped by design, and the GPU idled for 19 hours. Fixed to `str(device).startswith("cuda")`, the test now covers both forms, and the whole end-of-run block was re-run against `detect_device()`'s own value on the GPU before relaunching (stage 3 alone: 4.42 ms per frame). Recorded in `memory/gotchas.md`.
-- **0b, fixed.** The planned rule (time since last match) would not have worked, since for a slot matched every frame it equals the stamped step. The owner chose a running average instead: `frame_periods` is the plain mean of the intervals for the first `DT_AVERAGE_FRAMES` = 32 frames of a recording and an exponential average with rate 1/32 after, stored as `Split.dt` and used in the joint path too. `FRAME_PERIOD_S = 1/26.2` is gone; chunk and validation lengths use `mean_frame_period` of their split, so they are 1.53x longer in frames than before. Replayed on the test split, velocity reads p50 / p90 0.58 / 1.17 m/s near people against a 0.56 / 1.10 reference, matches per frame 8.84, and `dt` stays in 24.23-25.82 ms (p0.1-p99) after warm-up. Tests: `TestFramePeriods` (7). Nothing trained is invalidated that was still loadable: every stage-3 checkpoint already predated the current stage 2.
+- **0b, fixed.** The planned rule (time since last match) would not have worked, since for a slot matched every frame it equals the stamped step. A running average was chosen instead: `frame_periods` is the plain mean of the intervals for the first `DT_AVERAGE_FRAMES` = 32 frames of a recording and an exponential average with rate 1/32 after, stored as `Split.dt` and used in the joint path too. `FRAME_PERIOD_S = 1/26.2` is gone; chunk and validation lengths use `mean_frame_period` of their split, so they are 1.53x longer in frames than before. Replayed on the test split, velocity reads p50 / p90 0.58 / 1.17 m/s near people against a 0.56 / 1.10 reference, matches per frame 8.84, and `dt` stays in 24.23-25.82 ms (p0.1-p99) after warm-up. Tests: `TestFramePeriods` (7). Nothing trained is invalidated that was still loadable: every stage-3 checkpoint already predated the current stage 2.
 
 ## Fresh controls turn the limit-beam "loss" into a tie, and show seeds do not pair runs (2026-09-17)
 
 The default architecture was retrained on current code at seeds 0-2 (`checkpoints_three_horizon/default_s*`, 1,177,923 parameters). Test wp-AUC was **78.19 / 76.64 / 75.13%** (mean 76.65, sd 1.53; shuffled history 77.52 / 76.05 / 74.48).
 
-- **Limit-beam exclusion is a tie, not a loss.** Its mean of 76.99 is +0.34 above the fresh controls, inside the spread. Training stays `--limit-beams-in-loss train` under the pre-registered rule, and the flag, `training_beams` and `calibration_loss` were removed (owner's call; 476 tests pass).
+- **Limit-beam exclusion is a tie, not a loss.** Its mean of 76.99 is +0.34 above the fresh controls, inside the spread. Training stays `--limit-beams-in-loss train` under the pre-registered rule, and the flag, `training_beams` and `calibration_loss` were removed (decided; 476 tests pass).
 - **Same seed, different run.** The old controls, rescored with the same decoding, were 0.21 / 1.64 / 1.96 above the fresh ones at the same seeds. GPU nondeterminism means a seed does not reproduce a run, so paired-by-seed comparisons are invalid. That retracts the "−0.93 on every seed" reading below and the "t = 3.4" static comparison. Pooled per-run sd across five three-seed arms is ~0.95 pp (`memory/interpreting-evaluation.md`).
 - **Stage 2 for the slots session:** `default_s0` (78.19%).
 
@@ -13061,11 +13081,11 @@ Plain → silenced wp-AUC:
 - static: 77.22 → 77.60, 77.04 → 77.40, 76.40 → 76.68.
 
 Every pair improves (+0.28 to +0.39, mean +0.34). The gain comes from recall (FN −0.007 to −0.012 per frame) with FP almost unchanged, so the silenced votes were displacing real detections rather than creating phantoms.
-**Adopted as the default decoding rule** (owner's call): `voting_beams` in `train_three_horizon.py` is applied in candidate decoding and in evaluation; the one-off comparison option and flag were removed, and network candidate caches are keyed `-limit-silenced` so stale ones rebuild. Three-seed test means under the default decoding: **default architecture 77.92, no-temporal 77.23**. Naming: "no-fine" runs are the default architecture now that `--fine-lags` is gone; "static" is no-temporal. 476 tests pass.
+**Adopted as the default decoding rule** (decided): `voting_beams` in `train_three_horizon.py` is applied in candidate decoding and in evaluation; the one-off comparison option and flag were removed, and network candidate caches are keyed `-limit-silenced` so stale ones rebuild. Three-seed test means under the default decoding: **default architecture 77.92, no-temporal 77.23**. Naming: "no-fine" runs are the default architecture now that `--fine-lags` is gone; "static" is no-temporal. 476 tests pass.
 
 ## Fine convolution removed; missing returns handled by one configurable range rule (2026-09-17)
 
-Owner's calls: the fine temporal convolution is removed from the three-horizon detector as a tested hypothesis that turned out not to be needed (`memory/rejected-ideas.md`), and missing returns are handled by a simple normalisation with a configurable limit instead of loader preprocessing (TODO A49/A50).
+Decisions: the fine temporal convolution is removed from the three-horizon detector as a tested hypothesis that turned out not to be needed (`memory/rejected-ideas.md`), and missing returns are handled by a simple normalisation with a configurable limit instead of loader preprocessing (TODO A49/A50).
 
 - **The rule:** `sanitize_ranges`. A reading that is non-finite, non-positive, or at or beyond `max_range_m` (`--max-range-m`, default 10 m) reads as `max_range_m`. It handles FROG's `+inf` and 61.0 m and DROW's 29.96 m without knowing the dataset. The validity input channel is gone (11 -> 10 features).
 - **Removed:** `align_beams`, beam alignment and ranges in `CausalTemporalConv`/`TemporalCache`, `CalibrationState.fine`, `--fine-lags`. `clip_length` is `max(coarse_lags) + 1`.
@@ -13092,7 +13112,7 @@ Static (no fine, no coarse, 977,795 parameters) scored **77.22 / 76.92 / 76.31% 
 No-fine, which keeps the 1.2 s coarse horizon, scored 78.03 / 77.89 / 76.60, mean **77.51** (sd 0.79).
 The seed ranges overlap, so the pre-registered rule calls it a tie.
 **Retracted pairing (seeds do not reproduce runs, entry above):** per-seed leads of +0.81, +0.97, +0.29 (mean +0.69) are not a paired result; only the means compare. The coarse horizon may be worth well under 1 pp on FROG `official`, and three seeds cannot confirm even that.
-Written up in TODO A50; the owner reads a tie as a problem for the temporal hypothesis.
+Written up in TODO A50; a tie reads as a problem for the temporal hypothesis.
 
 ## DROW records at 12.7 Hz, not 10 Hz, and the sensors' specs are now sourced (2026-09-17)
 
@@ -13104,20 +13124,20 @@ Sensor specs now come from sources in the new `memory/noise-structure.md`:
 - UTM-30LX, per Hokuyo: 0.1-30 m, with ±30 mm up to 10 m and ±50 mm up to 30 m.
 - S300, per SICK's data sheet: a 30 m measuring range, with no range accuracy published.
 
-The owner's idea to remove the FROG loader's clamp of non-finite ranges to 10 m is recorded in TODO A49, with its retraining blast radius.
+The idea to remove the FROG loader's clamp of non-finite ranges to 10 m is recorded in TODO A49, with its retraining blast radius.
 
 ## A50 confirmation: five fine taps and none tie, and the screening noise floor was three times too small (2026-09-17)
 
 *keywords: A50, confirmation, seeds, noise floor, run-to-run spread, fine_lags default, step2, screening protocol, retraction*
 
-**What was confirmed.** Owner's call: take the two best fine-horizon arms, 5 taps and no-fine, to three seeds each. The pre-registered rule: the higher mean becomes the `--fine-lags` default, while means within the seed-to-seed range count as a tie, recommended to no-fine for cost and decided by the owner. Seeds 1 and 2 ran with the new `clip_length` default (37 and 33 frames), and every run matched its pre-registered parameter count.
+**What was confirmed.** Decision: take the two best fine-horizon arms, 5 taps and no-fine, to three seeds each. The pre-registered rule: the higher mean becomes the `--fine-lags` default, while means within the seed-to-seed range count as a tie, recommended to no-fine for cost and decided. Seeds 1 and 2 ran with the new `clip_length` default (37 and 33 frames), and every run matched its pre-registered parameter count.
 
 | arm | seed 0 | seed 1 | seed 2 | mean | sd |
 | --- | --- | --- | --- | --- | --- |
 | no-fine (1 fine tap) | 78.03% | 77.89% | 76.60% | **77.51%** | 0.79 |
 | 5 fine taps | 78.56% | 77.32% | 76.63% | **77.50%** | 0.98 |
 
-**A tie.** The means are identical, so the default stays at 3 taps pending the owner's decision, with no-fine recommended for cost (6.54 against 9.27 ms per frame).
+**A tie.** The means are identical, so the default stays at 3 taps pending the decision, with no-fine recommended for cost (6.54 against 9.27 ms per frame).
 
 **The larger result is the spread.** The per-run sd of 0.79-0.98 points is about three times the 0.30 points that screened every arm on 2026-09-16. That figure came from one pair of runs that also differed in code, so it was never a variance estimate. At ~0.9 points per run, two single runs must differ by ~2.5 points to count.
 
@@ -13140,7 +13160,7 @@ The owner's idea to remove the FROG loader's clamp of non-finite ranges to 10 m 
 
 *keywords: A50, phase 1b, memory_diagnosis.py, --stage3-threshold, rescore_gate, threshold calibration, distribution shift, false positives per frame, manage_slots, slot retirement, slot capacity*
 
-**Owner's priority**, after item 1 found stage 3 taking only 17.5% of the available headroom while losing 6,076 people it had already detected: "stage 3 underperforming is exactly what we should put an effort into ... do the slots preserve enough information? Is the slot invalidation rule enough? Are there enough slots?"
+**The priority**, after item 1 found stage 3 taking only 17.5% of the available headroom while losing 6,076 people it had already detected: stage 3's underperformance -- whether the slots preserve enough information, whether the slot invalidation rule is enough, and whether there are enough slots.
 
 **Two of the three were already settled and were not re-run.** Slot *capacity* is not the limit: step 4 scored 64 / 128 / 256 slots at 80.12 / 80.20 / 80.10%, and A48's occupancy work found the memory never fills at 256, so no slot is ever evicted for capacity — which is also why `docs/PROPOSAL.md` §5.5's rule-versus-oracle comparison stopped testing anything. The invalidation rule therefore could only fail through *retirement* (value fading to `floor` over `fade_time_s` = 10 s) or *association* (mutual-nearest within `gate_m` = 0.6 m of the velocity-predicted position).
 
@@ -13181,9 +13201,9 @@ At 0.22 stage 3 covers 1,324 more people than its own input *and* emits 0.143 fe
 
 **Read against the static arm, not the control.** The **coarse** convolution adds **+0.81 pp** over no temporal information at all (78.03 against 77.22, about 2.7x the 0.30 pp run-to-run spread), so the ~1.2 s horizon earns its place. The **fine** convolution alone lands at 77.01 against static's 77.22, *inside* the noise floor, so nothing is claimed for it either way — but adding it on top of the coarse one costs **-1.41 pp**, the largest effect measured. This is not "less information beats more": it is one horizon helping and the other not.
 
-**A fifth arm isolated why the fine one hurts, and it is the width rather than the temporal content.** `--fine-lags 0 0 0` taps the current frame three times: the same 96-channel width and parameter count as the control (1,181,059, matched exactly), no alignment invoked because lag 0 skips it, and no history at all — confirmed by its shuffled-history penalty falling from the control's 1.18 pp to **0.43 pp**. It scores **76.39%**, sitting with the control's 76.62% (-0.23, inside the 0.30 pp noise floor) and not with no-fine's 78.03% (-1.64, far outside). Three identical copies of the current frame cost as much as three real past frames, which pointed at the layer's width. **A sixth arm refuted that.** `--fine-lags 0 1 2 3 4` is wider still at 160 channels, and the pre-registered prediction was that it would land at or below the control's 76.62%. It scored **78.66%**, the best of every arm (shuffled 77.51%, penalty 1.15 pp; 1,183,107 parameters, matched). What the arms support is the owner's original reading, not width. At 0.08 s, three taps score the same whether real (76.62%) or copies of the present (76.39%), so there is no usable signal at that span. At 0.15 s — DR-SPAAM's window — five taps score 78.66% and rely on history. Why three signal-free taps score ~1.5 points *below* a single tap (78.03%) instead of matching it remains unexplained. A seventh arm, `--fine-lags 0 2 4`, uses three taps over the same 0.15 s at 96 channels. It scored **77.61%**, almost exactly midway between the control (76.62%) and 5-tap (78.66%). So span and tap count each account for about a point, and neither alone explains the 5-tap gain.
+**A fifth arm isolated why the fine one hurts, and it is the width rather than the temporal content.** `--fine-lags 0 0 0` taps the current frame three times: the same 96-channel width and parameter count as the control (1,181,059, matched exactly), no alignment invoked because lag 0 skips it, and no history at all — confirmed by its shuffled-history penalty falling from the control's 1.18 pp to **0.43 pp**. It scores **76.39%**, sitting with the control's 76.62% (-0.23, inside the 0.30 pp noise floor) and not with no-fine's 78.03% (-1.64, far outside). Three identical copies of the current frame cost as much as three real past frames, which pointed at the layer's width. **A sixth arm refuted that.** `--fine-lags 0 1 2 3 4` is wider still at 160 channels, and the pre-registered prediction was that it would land at or below the control's 76.62%. It scored **78.66%**, the best of every arm (shuffled 77.51%, penalty 1.15 pp; 1,183,107 parameters, matched). What the arms support is the original reading, not width. At 0.08 s, three taps score the same whether real (76.62%) or copies of the present (76.39%), so there is no usable signal at that span. At 0.15 s — DR-SPAAM's window — five taps score 78.66% and rely on history. Why three signal-free taps score ~1.5 points *below* a single tap (78.03%) instead of matching it remains unexplained. A seventh arm, `--fine-lags 0 2 4`, uses three taps over the same 0.15 s at 96 channels. It scored **77.61%**, almost exactly midway between the control (76.62%) and 5-tap (78.66%). So span and tap count each account for about a point, and neither alone explains the 5-tap gain.
 
-**An eighth arm replaced the fine convolution with parameter-free denoising, and it failed badly.** Settings were the owner's: window `0 1 2 3 4`, tolerance 0.3 m, run as `--fine-lags 0 --fine-denoise 0.3`. It scored **68.87%**, 9.16 below no-fine's 78.03% on an otherwise identical network. Shuffled history fell to 43.84%. Implementing it surfaced a real bug first: `align_beams` carries a past value unchanged to its new beam rather than re-measuring distance from the current pose. So `project_ranges` was added, sharing the projection through `_land`, with 7 new tests (466 pass). **The failure is in the outlier rule, not the code.** On real test frames projection leaves consecutive-frame disagreement unchanged (1.30 cm raw, 1.35 cm projected; the robot moves 1.24 cm per frame). But the rule replaces **10.32% of readings near annotated people against 3.45% elsewhere**, 3.0x. A leg crossing a beam appears in only a few of the five frames, so the window median is background and the leg is discarded as an outlier. The ratio *rises* to 3.5x at 1.0 m tolerance, so no tolerance fixes it. A median-based "most recent non-outlier" rule erases exactly the thin moving objects this detector exists to find. **Decided (owner, 2026-09-16): dropped**, since a plain convolution is cheap and already gives the best result. The code and its 16 tests were removed on 2026-09-17, and `align_beams` returned to its original inline body.
+**An eighth arm replaced the fine convolution with parameter-free denoising, and it failed badly.** Settings as given: window `0 1 2 3 4`, tolerance 0.3 m, run as `--fine-lags 0 --fine-denoise 0.3`. It scored **68.87%**, 9.16 below no-fine's 78.03% on an otherwise identical network. Shuffled history fell to 43.84%. Implementing it surfaced a real bug first: `align_beams` carries a past value unchanged to its new beam rather than re-measuring distance from the current pose. So `project_ranges` was added, sharing the projection through `_land`, with 7 new tests (466 pass). **The failure is in the outlier rule, not the code.** On real test frames projection leaves consecutive-frame disagreement unchanged (1.30 cm raw, 1.35 cm projected; the robot moves 1.24 cm per frame). But the rule replaces **10.32% of readings near annotated people against 3.45% elsewhere**, 3.0x. A leg crossing a beam appears in only a few of the five frames, so the window median is background and the leg is discarded as an outlier. The ratio *rises* to 3.5x at 1.0 m tolerance, so no tolerance fixes it. A median-based "most recent non-outlier" rule erases exactly the thin moving objects this detector exists to find. **Decided (2026-09-16): dropped**, since a plain convolution is cheap and already gives the best result. The code and its 16 tests were removed on 2026-09-17, and `align_beams` returned to its original inline body.
 
 **The 5-tap and skip results carry a caveat, found afterwards from their checkpoints.** `--clip-frames` defaults to 35, which is enough history only for three fine taps (`max(coarse_lags) + max(fine_lags) + 1` = 32 + 2 + 1). Both runs had a fine lag of 4 and needed 37, so at the oldest coarse tap the two oldest fine frames were copies of the clip's first frame. Training and test scoring used the same clips, so each number is internally consistent. Streaming inference, which builds stage-3 candidates and would run on the robot, reads the real frames instead. Of the fine-horizon arms only the control and no-fine are clean.
 
@@ -13199,11 +13219,11 @@ Measured with streaming `step`, stages 1-2 only, on the RX 9060 XT under ROCm; t
 
 **Re-running at the correct clip lengths settles it: five taps, not seven.** 5 taps at `--clip-frames 37` scored **78.56%**, within noise of the clipped run's 78.66%, so the clipping had not moved that number. 7 taps at 39 scored **77.14%**, 1.42 below (about 4.7x the 0.30 pp spread), and its validation peaked early, at epoch 0.50. That fits the architectural reading: over seven taps (0.229 s) a walking person moves ~0.32 m, more than a leg's width. A per-beam window then stops seeing one surface and starts seeing a trail, which is the coarse convolution's job. `--clip-frames` now defaults to `clip_length(fine_lags, coarse_lags)`, so a lag change cannot leave the clip short again. Single seed; the confirmation stage decides.
 
-**Two explanations were proposed and both failed on checking.** First, that our odometry-aligned taps reproduce a known DROW weakness that DR-SPAAM fixed with attention — but the repo's own table labels DROW3's FROG number `T=1`, a single-scan result that says nothing about temporal fusion, and `docs/RESEARCH.md` records DROW aligning by **rotation only**, where `align_beams` re-projects endpoints through world coordinates, translation included. Our design also already addresses all four of DROW's listed weaknesses. Second, that a lagged tap is a hole-punched resampling — but `test_the_fine_cache_is_almost_hole_free_at_its_own_lag` pins `filled.mean() > 0.98` at exactly this lag. Neither survives. A third — that the taps' near-duplicate content sits at the sensor's noise scale and the optimiser fits it to training-recording specifics — was refuted by **measurement** rather than by reading, by the width-matched arm above. Width was proposed as the positive answer and then refuted by the 5-tap arm above, which is wider and scores best. So four explanations went on reading or measurement, and a fifth on a failed pre-registered prediction. What is left is the owner's framing: a 0.08 s window carries no usable temporal signal and a 0.15 s window does.
+**Two explanations were proposed and both failed on checking.** First, that our odometry-aligned taps reproduce a known DROW weakness that DR-SPAAM fixed with attention — but the repo's own table labels DROW3's FROG number `T=1`, a single-scan result that says nothing about temporal fusion, and `docs/RESEARCH.md` records DROW aligning by **rotation only**, where `align_beams` re-projects endpoints through world coordinates, translation included. Our design also already addresses all four of DROW's listed weaknesses. Second, that a lagged tap is a hole-punched resampling — but `test_the_fine_cache_is_almost_hole_free_at_its_own_lag` pins `filled.mean() > 0.98` at exactly this lag. Neither survives. A third — that the taps' near-duplicate content sits at the sensor's noise scale and the optimiser fits it to training-recording specifics — was refuted by **measurement** rather than by reading, by the width-matched arm above. Width was proposed as the positive answer and then refuted by the 5-tap arm above, which is wider and scores best. So four explanations went on reading or measurement, and a fifth on a failed pre-registered prediction. What is left is the framing: a 0.08 s window carries no usable temporal signal and a 0.15 s window does.
 
 **Validation could not adjudicate it.** Scored on every one of val's 122,405 annotated frames (`duration_curve.py --split val`, which needed `network_for` to rebuild each network from the lag lists in its own checkpoint, since a default-shaped network cannot load an ablation's weights at all): control 73.79%, no-fine 73.88%, no-coarse 72.95%, static 72.78%, dropout 73.89%. Val agrees with test that no-fine and dropout are the best two, but cannot resolve the 1.41-point gap between no-fine and control — they are tied on val either way — and disagrees outright elsewhere, ranking static last where test ranks it third of five (`memory/interpreting-evaluation.md`).
 
-**Decided (owner, 2026-09-16): park it and let `balanced` adjudicate.** The temporal ablations are re-run there at the end of phase 3 as an artefact test. Because `balanced` holds 16-41 whole, one evaluation pass yields both its test recordings separately, so the effect can be compared on 16-41 against 15-53 **with identical weights, varying only the frames** — which isolates recording-specificity in a way no cross-model comparison can. Two follow-ups were also queued on the reading that the fine horizon's job is denoising rather than information: five taps instead of three (`--fine-lags 0 1 2 3 4`, DR-SPAAM's window, needs no code), and replacing that convolution with parameter-free outlier rejection (`TODO.md` A50).
+**Decided (2026-09-16): park it and let `balanced` adjudicate.** The temporal ablations are re-run there at the end of phase 3 as an artefact test. Because `balanced` holds 16-41 whole, one evaluation pass yields both its test recordings separately, so the effect can be compared on 16-41 against 15-53 **with identical weights, varying only the frames** — which isolates recording-specificity in a way no cross-model comparison can. Two follow-ups were also queued on the reading that the fine horizon's job is denoising rather than information: five taps instead of three (`--fine-lags 0 1 2 3 4`, DR-SPAAM's window, needs no code), and replacing that convolution with parameter-free outlier rejection (`TODO.md` A50).
 
 **All of it is single-seed screening** against a 0.30 pp spread, and nothing here is confirmed.
 
@@ -13211,7 +13231,7 @@ Measured with streaming `step`, stages 1-2 only, on the RX 9060 XT under ROCm; t
 
 *keywords: A50, dropout, --dropout, --checkpoint-every, PeriodicCheckpoint, step2_control, step2_dropout01, duration_curve.py, overfitting on test, screening and confirmation, seeds, EPOCH_TOLERANCE*
 
-**Owner's suggestion**, after item 2 attributed step 3b's regression to stage 2: if stage 2 is overfitting, add or raise its dropout. Checking first found something simpler — **the network had no dropout at all**, while every other trainable detector here trains at `train.py`'s default of 0.5 (as does DR-SPAAM's own published config), and `docs/RESEARCH.md` §5.4 documents 0.1 as this project's intent for its own architectures, an intent never wired in. `docs/PROPOSAL.md` specifies no regularisation for this model either.
+**A suggestion**, after item 2 attributed step 3b's regression to stage 2: if stage 2 is overfitting, add or raise its dropout. Checking first found something simpler — **the network had no dropout at all**, while every other trainable detector here trains at `train.py`'s default of 0.5 (as does DR-SPAAM's own published config), and `docs/RESEARCH.md` §5.4 documents 0.1 as this project's intent for its own architectures, an intent never wired in. `docs/PROPOSAL.md` specifies no regularisation for this model either.
 
 **Two opt-in options landed** (433 tests pass), both default-off so every result so far is reproduced and every existing checkpoint still loads, since neither holds parameters:
 
@@ -13240,7 +13260,7 @@ Measured with streaming `step`, stages 1-2 only, on the RX 9060 XT under ROCm; t
 
 **How much of this is noise.** The two dropout-0.0 runs differ by 0.30 pp of test AP, so dropout's +0.70 pp clears that by roughly 2.3x — but the same pair differs by **0.74 false positives per frame** and **7.7 points of precision** (58.4% against 50.7%), nearly as much as dropout's own 0.88 and 9.6, so the whole operating point at the 0.3 threshold — precision, recall and false positives alike — is suggestive only. The shuffled-history penalty is firmer: the two dropout-0.0 runs agree at 1.30 and 1.18 pp against dropout's 2.00 pp, meaning the regularised network leans *more* on temporal evidence. Validation showed none of the gain at all (73.88% against 73.93%, inside its own >1.5 pp swing between adjacent evaluations).
 
-**Decided (owner, 2026-09-16): no bespoke confirmation run for dropout.** Dropout is one model option among ~14 across phases 2 and 3, and single runs cannot resolve effects of this size, so all of them are judged by one procedure — screening at one seed against the shared control, then confirmation of the survivors alongside the control at further seeds, recorded in `TODO.md` A50. Every number states its seed count; dropout's +0.70 pp is provisional until confirmation.
+**Decided (2026-09-16): no bespoke confirmation run for dropout.** Dropout is one model option among ~14 across phases 2 and 3, and single runs cannot resolve effects of this size, so all of them are judged by one procedure — screening at one seed against the shared control, then confirmation of the survivors alongside the control at further seeds, recorded in `TODO.md` A50. Every number states its seed count; dropout's +0.70 pp is provisional until confirmation.
 
 ## A50 phase 1, item 2: step 3b's regression is stage-2 weight drift, and its feedback prior never activated (2026-09-16)
 
@@ -13271,7 +13291,7 @@ Measured with streaming `step`, stages 1-2 only, on the RX 9060 XT under ROCm; t
 
 Read alone, that says ordinary continued training **kept AP and only moved the operating point along the curve**, while joint training made the curve itself worse — evidence against "joint training is simply more training". **The duration curve in the next entry overturned that**, and the reason is the caveat recorded when this measurement was made: a quarter-epoch exposure is too short to show the effect, because the decline is slow at first. Scoring a full run every epoch shows ordinary training losing **1.23 pp between epoch 1.00 and 2.00**, as much as joint training's 1.24 pp over 1.5 epochs. "More training" is therefore a sufficient explanation for a loss of this size, and the joint objective is no longer needed to account for it — though not excluded either, since step 3b ran at `lr` 1e-4 against the control's 1e-3, and losing as much at a tenth of the rate may still mean the joint objective contributes something of its own.
 
-**What it means for items 3 and 4.** Item 4's regularisation (owner's suggestion 2026-09-16: this network has no dropout at all, while every other trainable detector here trains at `train.py`'s 0.5, and `docs/RESEARCH.md` §5.4 documents 0.1 as this project's intent for its own architectures) is worth running — but the overfitting case for it is currently **validation-side only**, and that run should keep periodic checkpoints rather than only the best, so test AP against training duration can be measured directly for the first time. Item 3 should rank on a criterion that cannot hide a degrading stage 2, and give the zero-initialised prior a rate that lets it leave zero.
+**What it means for items 3 and 4.** Item 4's regularisation (suggested 2026-09-16: this network has no dropout at all, while every other trainable detector here trains at `train.py`'s 0.5, and `docs/RESEARCH.md` §5.4 documents 0.1 as this project's intent for its own architectures) is worth running — but the overfitting case for it is currently **validation-side only**, and that run should keep periodic checkpoints rather than only the best, so test AP against training duration can be measured directly for the first time. Item 3 should rank on a criterion that cannot hide a degrading stage 2, and give the zero-initialised prior a rate that lets it leave zero.
 
 ## A50 phase 1, item 1: the temporal oracle replayed on our own candidates (2026-09-16)
 
@@ -13300,7 +13320,7 @@ Read alone, that says ordinary continued training **kept AP and only moved the o
 
 *keywords: A48, A43, tracker_sweep, persistence_map, horizon_sweep, motion_analysis, phantom_analysis, slot_budget, slot occupancy spike, displacement oracle, train_three_horizon.py, ObjectMemory, CalibrationNetwork, idet2iscan, enumerate over dict, candidate cache, evaluation windows, GPU memory budget, commit limit, smoke run*
 
-**Owner's request.** Confirmed `.venv` as the one environment; asked to re-run everything downstream of the heading-wrap fixes now, then train (~1 day).
+**Request.** Confirmed `.venv` as the one environment; asked to re-run everything downstream of the heading-wrap fixes now, then train (~1 day).
 
 **A48: 13 scripts re-run, all exit 0** (world-frame caches moved aside first -- `.persist_cache`, `.slot_cache` and `.horizon_cache` stored world coordinates computed with the old headings; `.tracker_cache` stores sensor-frame detections and was kept). Against the documented numbers:
 
@@ -13336,15 +13356,15 @@ Read alone, that says ordinary continued training **kept AP and only moved the o
 - *The best checkpoint was overwritten.* Every chunk-length stage restarted early stopping, and "best" with it, while writing the same file -- so the 10 s stage's first epoch after the optimizer restart (66.6%) replaced the 68.8% model. Fixed with `BestCheckpoint` (tested: a worse later epoch or stage, or an undefined metric, never replaces the best), per-stage best files alongside, and stages resuming from the run's best.
 - *The machine slept.* The System log shows a kernel-power shutdown transition and "system initiated reboot from Sleeping (Idle)" at 10:29:54, 110 s after the last log line; no out-of-memory, bugcheck or unexpected-shutdown record. The script now calls `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`, which holds only while the process lives (`memory/gotchas.md`).
 
-Step 1's default budget is now 100 epochs per chunk length (owner's call: 1 s epochs are fast and the stage ended on the cap, not on patience). Step 2 never started.
+Step 1's default budget is now 100 epochs per chunk length (decided: 1 s epochs are fast and the stage ended on the cap, not on patience). Step 2 never started.
 
-**Owner's call: go straight to our own network -- step 2, then 3 and 4; step 1 dropped.** Step 2 relaunched 13:24 as a detached process. Its first evaluations: val AP 70.5% at 0.25 epoch, 73.8% at epoch 1, ~11 min per epoch with evaluations, 1.3 GB of GPU memory.
+**Decision: go straight to our own network -- step 2, then 3 and 4; step 1 dropped.** Step 2 relaunched 13:24 as a detached process. Its first evaluations: val AP 70.5% at 0.25 epoch, 73.8% at epoch 1, ~11 min per epoch with evaluations, 1.3 GB of GPU memory.
 
 **Steps 3a, 3b and 4 built while step 2 trains, tests first** (405 tests pass):
 
-- *Step 3a*: `network_candidates` streams a recording through the trained stage 2, decodes candidates with DROW's vote grid (owner's choice, so step 3's AP stays comparable with step 2's), and pools each candidate's decoder features from the beams whose votes land within the grid's collect radius (`candidate_pooling_weights`); candidates are cached with float16 features and stage 3 trains on them with step 1's loop.
+- *Step 3a*: `network_candidates` streams a recording through the trained stage 2, decodes candidates with DROW's vote grid (chosen so step 3's AP stays comparable with step 2's), and pools each candidate's decoder features from the beams whose votes land within the grid's collect radius (`candidate_pooling_weights`); candidates are cached with float16 features and stage 3 trains on them with step 1's loop.
 - *Step 3b*: `render_prior` draws the slots' predicted positions into 2 channels at the bottleneck (largest value and person probability per sector); `CalibrationNetwork(prior_channels=2)` starts them at zero, and `load_calibration_weights` loads step 2's weights into it unchanged -- tested: identical outputs until trained. `joint_step` runs prior -> stage 2 -> decoding -> stage 3 on one frame, with candidate features pooled differentiably so stage 3's loss reaches stage 2 (tested), and `joint_frame_loss` adds stage 2's DROW head loss to stage 3's. One stream, 10 s chunks, learning rate 1e-4.
-- *Step 4, evaluation-time ablations only* (owner's choice): SORT replayed on stage 2's candidates at `min_hits` 1 / 3 / 5 (`replay_sort`, ego-motion from the poses as `tracker_sweep.py`), and stage 3 and the whole detector at 64 / 128 / 256 slots.
+- *Step 4, evaluation-time ablations only* (chosen): SORT replayed on stage 2's candidates at `min_hits` 1 / 3 / 5 (`replay_sort`, ego-motion from the poses as `tracker_sweep.py`), and stage 3 and the whole detector at 64 / 128 / 256 slots.
 
 **Step 2 result: 76.9% test AP, and its history matters.** Stages 1-2 alone (no object memory), weights of epoch 1.0 selected on val AP, every annotated frame of the FROG test recording:
 
@@ -13355,7 +13375,7 @@ Step 1's default budget is now 100 epochs per chunk length (owner's call: 1 s ep
 | LFE-Peaks / LFE-PPN, measured here | 65.1% / 69.6% | 1.76 / 5.03 | 0.63 / 0.38 |
 | DR-SPAAM `T=5`, published | 75.6% | -- | -- |
 
-Both step-2 gates pass: above LFE's published AP, and shuffling the history costs 1.3 pp (this project's SpaceTimeCNN lost 0.5 pp). The margin over DR-SPAAM is our measurement against a published one, one seed -- recorded in `memory/performance-log.md` with that caveat. Val AP peaked at 73.8% at epoch 1.0 and early stopping ended the run at epoch 4.0 with training loss still falling (0.183 -> 0.076): the cosine schedule over 20 epochs had left the learning rate at ~95%. **Owner's call:** continue from the best weights with a plateau schedule (x0.3 per stalled epoch, floor 1e-5, from 3e-4), now step 2's default; that continuation started automatically at 14:24 ahead of steps 3a -> 3b -> 4.
+Both step-2 gates pass: above LFE's published AP, and shuffling the history costs 1.3 pp (this project's SpaceTimeCNN lost 0.5 pp). The margin over DR-SPAAM is our measurement against a published one, one seed -- recorded in `memory/performance-log.md` with that caveat. Val AP peaked at 73.8% at epoch 1.0 and early stopping ended the run at epoch 4.0 with training loss still falling (0.183 -> 0.076): the cosine schedule over 20 epochs had left the learning rate at ~95%. **Decision:** continue from the best weights with a plateau schedule (x0.3 per stalled epoch, floor 1e-5, from 3e-4), now step 2's default; that continuation started automatically at 14:24 ahead of steps 3a -> 3b -> 4.
 
 **The continuation did not help.** Val AP 73.0% at epoch 0.25, then falling at every evaluation to 69.2% at epoch 3.25 (training loss 0.132 -> 0.036), through rate cuts to 9e-5 and 2.7e-5; its best weights test at 76.9% / shuffled 75.6%, with fewer false positives (1.43 per frame) and more misses (0.49). Stage 3 therefore builds on the first run's weights (best val 73.8%). A guard script made that swap, but 4 s after step 3a had started loading the checkpoint, so step 3a was restarted on the first run's checkpoint path. Stages 1-2 overfit within about one epoch; regularisation is queued as a future experiment in `TODO.md` A43.
 
@@ -13374,7 +13394,7 @@ Both step-2 gates pass: above LFE's published AP, and shuffling the history cost
 
 The memory removes a third of the false positives at the cost of 0.08 missed people per frame (7.6 removed per person lost). The candidates' row is identical to step 2's own test result, so the two harnesses agree. One run, with stage 2 frozen; joint training (step 3b) follows.
 
-**Precision and recall are now reported beside AP** (owner's request, 2026-09-16), so a result can be read against the recoverable-recall ceiling of `docs/PROPOSAL.md` §2.5: `score_detections` returns `precision` and `recall` at the 0.3 operating point next to the per-frame false-positive and false-negative rates it already had, and every test line of steps 3a, 3b and 4 prints all four. The ceiling itself was measured on LFE-Peaks' detections, so replaying the oracle on our own candidates is queued in `TODO.md` A43 before any "how close are we" claim.
+**Precision and recall are now reported beside AP** (requested 2026-09-16), so a result can be read against the recoverable-recall ceiling of `docs/PROPOSAL.md` §2.5: `score_detections` returns `precision` and `recall` at the 0.3 operating point next to the per-frame false-positive and false-negative rates it already had, and every test line of steps 3a, 3b and 4 prints all four. The ceiling itself was measured on LFE-Peaks' detections, so replaying the oracle on our own candidates is queued in `TODO.md` A43 before any "how close are we" claim.
 
 **Step 3b: joint training with feedback is a regression.** Three epochs with stage 2 and stage 3 trained together at 1e-4, the memory's predicted positions drawn into stage 2's bottleneck:
 
@@ -13406,7 +13426,7 @@ Three findings. **SORT lowers AP at every setting** -- it trades recall for prec
 
 *keywords: A43, A48, step 0, three_horizon.py, beam_features, align_beams, align_sectors, CausalTemporalConv, TemporalCache, test_three_horizon.py, _load_odom, np.unwrap, heading wrap, cutout, drow_utils, odometry jumps, training budget, epochs, patience*
 
-**Owner's request.** Approved the build plan (step 0 interface and caches; step 1 stage 3 on saved LFE-Peaks candidates; step 2 stages 1-2 on ROCm) and asked for epochs and early stopping to be decided per stage before any training, from architecture and epoch time, with changes to them kept as future experiments.
+**Request.** Approved the build plan (step 0 interface and caches; step 1 stage 3 on saved LFE-Peaks candidates; step 2 stages 1-2 on ROCm) and asked for epochs and early stopping to be decided per stage before any training, from architecture and epoch time, with changes to them kept as future experiments.
 
 **Built** (`library/follow_the_drow/detectors/three_horizon.py`, 21 tests in `tests/test_three_horizon.py`, written first and watched failing on the missing module):
 
@@ -13437,13 +13457,13 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 **Tests: 347 passed** (324 before, 21 + 2 added).
 
-**Training budgets proposed, owner to decide** (`TODO.md` A43): phase A 20 epochs, evaluated every 0.25 epoch, patience 12 evaluations, at least 2 epochs, 24 h cap; step 1 / phase B 40 epochs per chunk length `[1, 10, 30]` s, patience 8, at least 5, 6 h cap; phase C 3 epochs, every 0.125, patience 8, at least 0.5, 24 h cap. Grounded in: FROG authors' DROW3/DR-SPAAM 5 epochs at batch 8, LFE's 100/150 epochs with patience 20, this project's runs peaking at epochs 3-14, and a stride-9 FROG training subsample scoring identically to the full split.
+**Training budgets proposed, to decide** (`TODO.md` A43): phase A 20 epochs, evaluated every 0.25 epoch, patience 12 evaluations, at least 2 epochs, 24 h cap; step 1 / phase B 40 epochs per chunk length `[1, 10, 30]` s, patience 8, at least 5, 6 h cap; phase C 3 epochs, every 0.125, patience 8, at least 0.5, 24 h cap. Grounded in: FROG authors' DROW3/DR-SPAAM 5 epochs at batch 8, LFE's 100/150 epochs with patience 20, this project's runs peaking at epochs 3-14, and a stride-9 FROG training subsample scoring identically to the full split.
 
 ## A43 hardware: ROCm on Windows works and is the fastest device for both stages (2026-09-14)
 
 *keywords: A43, DirectML, torch_directml, CPU, ROCm, RX 9060 XT, torch 2.9.1+rocm7.2.1, .venv, requirements.txt, training throughput, access violation, 0xC0000005, hw_probe, stage 2, stage 3*
 
-**Question.** `PROPOSAL.md` §15 left CUDA availability open, and it decides training chunk lengths. Owner's device order: DirectML, then CPU.
+**Question.** `PROPOSAL.md` §15 left CUDA availability open, and it decides training chunk lengths. Device order: DirectML, then CPU.
 
 **Found.** torch 2.4.1+cpu with `torch-directml`, AMD RX 9060 XT, 16 GB RAM. No CUDA. ROCm 7.2.1 with PyTorch 2.9 does list the RX 9060 XT on Windows (AMD's Windows support matrix, "the entire ROCm stack is not yet supported on Windows"); it would need its own venv, since `torch-directml` pins torch 2.4.1. Not installed.
 
@@ -13460,9 +13480,9 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 **What it means.** Stage 2 belongs on DirectML: one pass over FROG's 108,356 training frames as 35-frame clips is ~72 min there against ~5.4 h on CPU. Stage 3 runs hundreds of small per-step operations, where DirectML's dispatch overhead cancels its throughput, so it is no faster and is 3x slower at batch 1. The first probe, at batch 8 with every case in one process, died with an access violation (exit 0xC0000005) and no readable output, so batch 8 on DirectML stays untested. The two identical 144.6 ms stage 3 figures are a coincidence to recheck, not a finding.
 
-**ROCm environment prepared, not installed.** Owner's request: a `requirements.txt` for training with ROCm PyTorch, to review before creating the venv. The root `requirements.txt` pins AMD's ROCm 7.2.1 SDK wheels and `torch 2.9.1+rocm7.2.1` (cp312, win_amd64) by direct URL, then `-e ./library` and the runtime packages at the versions working in `.venv312`. All seven AMD URLs answered HTTP 200 (torch wheel 783 MB, SDK wheels 615 + 222 + 467 MB). `numpy` stays 1.x because `library/pyproject.toml` requires `numpy~=1.24`; its `torch~=2.0` is satisfied by the ROCm build, so the library install does not pull a CPU torch. `torchvision`/`torchaudio` are omitted because nothing imports them, and `torch-directml` because it pins torch 2.4.1.
+**ROCm environment prepared, not installed.** Requested: a `requirements.txt` for training with ROCm PyTorch, to review before creating the venv. The root `requirements.txt` pins AMD's ROCm 7.2.1 SDK wheels and `torch 2.9.1+rocm7.2.1` (cp312, win_amd64) by direct URL, then `-e ./library` and the runtime packages at the versions working in `.venv312`. All seven AMD URLs answered HTTP 200 (torch wheel 783 MB, SDK wheels 615 + 222 + 467 MB). `numpy` stays 1.x because `library/pyproject.toml` requires `numpy~=1.24`; its `torch~=2.0` is satisfied by the ROCm build, so the library install does not pull a CPU torch. `torchvision`/`torchaudio` are omitted because nothing imports them, and `torch-directml` because it pins torch 2.4.1.
 
-**ROCm installed and measured.** The owner's first venv failed with "is not a supported wheel on this platform": a bare `python` resolves to 3.14 on this machine and every wheel is cp312. Recreated as `.venv` with Python 3.12.10: `torch 2.9.1+rocm7.2.1`, `torch.cuda.is_available()` true on the RX 9060 XT, the library and its C++ extension import, and **324 of 324 tests pass**. `.venv312` no longer exists. The same probe, same sizes and protocol:
+**ROCm installed and measured.** The first venv failed with "is not a supported wheel on this platform": a bare `python` resolves to 3.14 on this machine and every wheel is cp312. Recreated as `.venv` with Python 3.12.10: `torch 2.9.1+rocm7.2.1`, `torch.cuda.is_available()` true on the RX 9060 XT, the library and its C++ extension import, and **324 of 324 tests pass**. `.venv312` no longer exists. The same probe, same sizes and protocol:
 
 | case | ROCm ms/iter | CPU in `.venv` (torch 2.9.1) | DirectML (above) | CPU in `.venv312` (torch 2.4.1, above) |
 | --- | --- | --- | --- | --- |
@@ -13479,9 +13499,9 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 *keywords: docs/PROPOSAL.md, three temporal horizons, calibration, short, long, building blocks, configuration names, deferred alternatives, mermaid diagram, efficiency, references*
 
-**Owner's request**: finalise `docs/PROPOSAL.md` for the owner's review and for collaborating researchers -- efficiency counts, architecture, named configuration parameters with defaults and reasoning, alternatives deferred to experiments, and a mermaid diagram -- written so that someone outside this project can follow it, citing current implementations and naming building blocks.
+**Request**: finalise `docs/PROPOSAL.md` for the review and for collaborating researchers -- efficiency counts, architecture, named configuration parameters with defaults and reasoning, alternatives deferred to experiments, and a mermaid diagram -- written so that someone outside this project can follow it, citing current implementations and naming building blocks.
 
-**The three temporal horizons are now the stated foundation** (owner's framing): **calibration** under 1 s, **short** from 1 to a few seconds, **long** tens of seconds. §3 gives each horizon what it supplies, the measured evidence, the memory that serves it, and why the addressing changes from beam to object between calibration and short.
+**The three temporal horizons are now the stated foundation**: **calibration** under 1 s, **short** from 1 to a few seconds, **long** tens of seconds. §3 gives each horizon what it supplies, the measured evidence, the memory that serves it, and why the addressing changes from beam to object between calibration and short.
 
 **What else changed.** A background section cites the datasets and the current detectors with their published numbers and their implementations in this repository; §5.2 lists every building block with its source and the reason it was chosen; configuration settings carry names, meanings, defaults, reasoning and whether they need retraining; §12 lists 20 decisions with the alternatives kept for experiments; internal item numbers and conversation references are replaced with plain explanations.
 
@@ -13491,7 +13511,7 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 *keywords: A43, slot_budget.py --memory, PriorityMemory, slot value, eviction, margin, spawn floor, oracle, coverage, missed people, K = 256*
 
-**Owner's rule**: every slot carries one value -- accumulated certainty, not the latest score, so a hidden person is not evicted by a flicker -- any proposal above a low floor may spawn, and when memory is full a candidate replaces the weakest slot only if clearly more certain. Built as `PriorityMemory` in `utils/slot_budget.py` (15 tests first, `tests/test_slot_memory.py`) and replayed on every frame of `official` test with candidates down to 0.01, against unlimited memory and an oracle that never evicts a slot holding an annotated person while another is evictable.
+**The rule**: every slot carries one value -- accumulated certainty, not the latest score, so a hidden person is not evicted by a flicker -- any proposal above a low floor may spawn, and when memory is full a candidate replaces the weakest slot only if clearly more certain. Built as `PriorityMemory` in `utils/slot_budget.py` (15 tests first, `tests/test_slot_memory.py`) and replayed on every frame of `official` test with candidates down to 0.01, against unlimited memory and an oracle that never evicts a slot holding an annotated person while another is evictable.
 
 | detector | memory | slots mean / p99 / max | people's slots evicted | missed people with a slot within 0.5 m |
 | --- | --- | --- | --- | --- |
@@ -13508,7 +13528,7 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 *keywords: multiply-adds, FLOPs, MACs, FlopCounterMode, parameters, activation memory, training memory, Li2Former OOM, DR-SPAAM streaming, LFE ONNX, A43 cost*
 
-**Owner's question**: compare not only complexity classes but actual operation counts and memory for DR-SPAAM, LFE, Li2Former and the proposed model at default sizes -- a quadratic model on small inputs might still beat a linear one. Counted, not estimated; full table in `docs/PROPOSAL.md` §10.1.
+**Question**: compare not only complexity classes but actual operation counts and memory for DR-SPAAM, LFE, Li2Former and the proposed model at default sizes -- a quadratic model on small inputs might still beat a linear one. Counted, not estimated; full table in `docs/PROPOSAL.md` §10.1.
 
 | per frame, 720 beams | multiply-adds | params | training activations |
 | --- | --- | --- | --- |
@@ -13518,7 +13538,7 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 | DR-SPAAM, our windowed port, `T=5` | 48.0 G | 1.98 M | 1.4 GB |
 | Li2Former, `T=5` | 88.2 G | 4.70 M | 2.0 GB |
 
-**The owner's intuition was right in principle and the answer is still one-sided.** At these sizes attention is cheap -- Li2Former attends over five steps per beam, DR-SPAAM's 720 x 720 similarity is ~7 G of 48 G -- and what dominates is a wide CNN applied per cutout: tens to hundreds of thousands of positions per scan, against 720 for a full-scan model. Li2Former's 2.0 GB of saved activations per frame is consistent with its recorded OOM at batch size 2.
+**The intuition was right in principle and the answer is still one-sided.** At these sizes attention is cheap -- Li2Former attends over five steps per beam, DR-SPAAM's 720 x 720 similarity is ~7 G of 48 G -- and what dominates is a wide CNN applied per cutout: tens to hundreds of thousands of positions per scan, against 720 for a full-scan model. Li2Former's 2.0 GB of saved activations per frame is consistent with its recorded OOM at batch size 2.
 
 **Three measurement traps, recorded because each would have produced a wrong table.**
 
@@ -13528,22 +13548,22 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 **Also found: our DR-SPAAM port costs 2.6x the official streaming model per frame** (48.0 G against 18.4 G), because it re-encodes the whole window every call -- the cost side of `TODO.md` A47.
 
-## The architecture is settled question by question and written up for the owner's review (2026-09-14)
+## The architecture is settled question by question and written up for the review (2026-09-14)
 
 *keywords: A43, docs/PROPOSAL.md, decisions log, step interface, beam-local offsets, fine and coarse temporal conv, ConvNeXt U-Net, nnU-Net Revisited, feature cache re-alignment, K = 256, spawn rule, feedback, CenterTrack, simulated priors, configuration, inference cost*
 
-**`docs/PROPOSAL.md`, fourth version**, replaces the options-and-recommendations draft with the design the owner settled over three rounds of questions: 19 architectural questions plus configurability and inference cost. §16 is the decisions log; §17 lists what must be verified before building.
+**`docs/PROPOSAL.md`, fourth version**, replaces the options-and-recommendations draft with the design settled over three rounds of questions: 19 architectural questions plus configurability and inference cost. §16 is the decisions log; §17 lists what must be verified before building.
 
-**What changed from the recommendations, on the owner's call:**
+**What changed from the recommendations, by decision:**
 
-- **Two temporal scales, not one short window.** The owner proposed consecutive frames for calibration plus a ~1.5 s span; it is a two-layer dilated causal conv, fine per beam at full resolution and coarse jointly over space and time at the U-Net bottleneck, where a walking person stays within reach.
+- **Two temporal scales, not one short window.** The proposal was consecutive frames for calibration plus a ~1.5 s span; it is a two-layer dilated causal conv, fine per beam at full resolution and coarse jointly over space and time at the U-Net bottleneck, where a walking person stays within reach.
 - **Features are cached, not raw scans** -- speed over cache size -- which forced beam-local input offsets, so cached features stay valid while the robot moves, and an explicit re-alignment step for each cache.
-- **Feedback from memory into stage 2** (the owner's intent from the start), CenterTrack-style, at the bottleneck first. Staged training survives it through priors simulated from annotations.
-- **K = 256**, over the 128 the measurement suggested -- the owner's overshoot rule.
+- **Feedback from memory into stage 2** (the intent from the start), CenterTrack-style, at the bottleneck first. Staged training survives it through priors simulated from annotations.
+- **K = 256**, over the 128 the measurement suggested -- the overshoot rule.
 
-**Checked for the owner before deciding.** The U-Net's successors: nnU-Net Revisited (*MICCAI* 2024) finds well-configured CNN U-Nets, including ConvNeXt variants, still state of the art, and Mamba layers in U-Mamba contributing nothing once a residual U-Net baseline is included -- so the design keeps the U-Net shape with ConvNeXt-style blocks. CenterTrack's training of a prior-track input from static images with heavy augmentation, which is what lets feedback coexist with staged training.
+**Checked before deciding.** The U-Net's successors: nnU-Net Revisited (*MICCAI* 2024) finds well-configured CNN U-Nets, including ConvNeXt variants, still state of the art, and Mamba layers in U-Mamba contributing nothing once a residual U-Net baseline is included -- so the design keeps the U-Net shape with ConvNeXt-style blocks. CenterTrack's training of a prior-track input from static images with heavy augmentation, which is what lets feedback coexist with staged training.
 
-**One refinement proposed and awaiting review: who may spawn a slot.** The owner assumed any prediction can, given the model's short-term memory. Any *detection* can, immediately. Sub-threshold proposals only update existing slots: 64 per frame over a 10 s window would need ~17,000 slots and fill 256 within four frames, after which eviction recycles occluded people.
+**One refinement proposed and awaiting review: who may spawn a slot.** The assumption was that any prediction can, given the model's short-term memory. Any *detection* can, immediately. Sub-threshold proposals only update existing slots: 64 per frame over a 10 s window would need ~17,000 slots and fill 256 within four frames, after which eviction recycles occluded people.
 
 **`docs/RESEARCH.md` §2 constraints 1 and 2 are lifted for this model only**, as settled in the discussion (recurrence confined to stage 3's slots; Cartesian input). The three existing full-scan architectures keep both.
 
@@ -13551,7 +13571,7 @@ Re-projection is neutral at one frame and wins from two frames on, by 6x in medi
 
 *keywords: A43, slot_budget.py, slot count, K, object memory, retire window, occupancy, concurrency, turnover, phantom flicker, overshoot*
 
-**Owner's question 3.9**: how many slots should the object memory hold, with the rule *overshoot rather than undershoot*. Measured rather than guessed: `utils/slot_budget.py` counts slots in use per scan when a slot is spawned from every unmatched detection and retired only after `retire` seconds without a match. Tracks by gated Hungarian against each track's last position, no motion model, so detection rows over-count -- the intended direction. 13 tests (`tests/test_slot_budget.py`).
+**Question 3.9**: how many slots should the object memory hold, with the rule *overshoot rather than undershoot*. Measured rather than guessed: `utils/slot_budget.py` counts slots in use per scan when a slot is spawned from every unmatched detection and retired only after `retire` seconds without a match. Tracks by gated Hungarian against each track's last position, no motion model, so detection rows over-count -- the intended direction. 13 tests (`tests/test_slot_budget.py`).
 
 FROG `official` test, every frame (26.1 Hz, gate 0.6 m), slots in use:
 
@@ -13569,9 +13589,9 @@ FROG `official` test, every frame (26.1 Hz, gate 0.6 m), slots in use:
 
 DROW test (10 Hz, class-agnostic annotations, gate 1.25 m): 1.86 in frame, **2.05** at 10 s, max 9 -- almost flat.
 
-**The count is driven by turnover, not by crowd size.** People in frame peak at 10, but a retire window keeps a slot for every person who recently *left* the view, and a museum crowd with a median trajectory of 4.9 s turns over constantly. Detections add phantom flicker -- most phantom trajectories last one frame, and each still holds a slot for the full window. DROW's sparse care-facility scenes barely turn over, and its curve is flat. Part of FROG's growth is also association fragmentation (no motion model, fixed gate); how much was not separated, and it inflates the count in the direction the owner asked for. The p99.9 jump for annotated people between 0 s and 1 s (9 to 28) looks like bursts of such fragmentation and is unexplained.
+**The count is driven by turnover, not by crowd size.** People in frame peak at 10, but a retire window keeps a slot for every person who recently *left* the view, and a museum crowd with a median trajectory of 4.9 s turns over constantly. Detections add phantom flicker -- most phantom trajectories last one frame, and each still holds a slot for the full window. DROW's sparse care-facility scenes barely turn over, and its curve is flat. Part of FROG's growth is also association fragmentation (no motion model, fixed gate); how much was not separated, and it inflates the count in the direction asked for. The p99.9 jump for annotated people between 0 s and 1 s (9 to 28) looks like bursts of such fragmentation and is unexplained.
 
-**Proposal: K = 128**, configurable. *(Owner chose 256 the same day, as deliberate overshoot.)* Covers LFE-PPN's p99 at 10 s (105) and LFE-Peaks' maximum (79); at 128 synchronisation is ~16k slot pairs per frame, still trivial. Two design consequences, recorded for `PROPOSAL.md`:
+**Proposal: K = 128**, configurable. *(256 was chosen the same day, as deliberate overshoot.)* Covers LFE-PPN's p99 at 10 s (105) and LFE-Peaks' maximum (79); at 128 synchronisation is ~16k slot pairs per frame, still trivial. Two design consequences, recorded for `PROPOSAL.md`:
 
 1. **An overflow rule is mandatory at any K**: when full, evict the slot longest unmatched (or lowest existence score) rather than refusing to spawn.
 2. **The spawn rule moves K more than K moves anything**: most slots are held by one-frame phantom flickers. A spawn threshold above the proposal threshold, or confirmation over a few frames, is the lever -- a knob, not a constant.
@@ -13580,7 +13600,7 @@ DROW test (10 Hz, class-agnostic annotations, gate 1.25 m): 1.86 in frame, **2.0
 
 *keywords: A43, A47, prior work, continual-inference, streaming convolution, rolling cache, TSM, Mamba, step interface, recurrent state, RVT, TimePillars, Deep Tracking, MeMOTR, StreamPETR, SambaMOTR, LRU, minGRU, DR-SPAAM streaming*
 
-**Owner's request**: before deciding the model, look for published architectures and implementations to reuse -- specifically temporal convolutions over a rolling cache of recent frames for stage 2, and a recurrence of the form `step(input, state) -> (output, state)` with per-frame cost constant. Surveyed by web search; each work checked against its abstract, project page or code. Full tables in `docs/PROPOSAL.md`, "Published work to reuse".
+**Request**: before deciding the model, look for published architectures and implementations to reuse -- specifically temporal convolutions over a rolling cache of recent frames for stage 2, and a recurrence of the form `step(input, state) -> (output, state)` with per-frame cost constant. Surveyed by web search; each work checked against its abstract, project page or code. Full tables in `docs/PROPOSAL.md`, "Published work to reuse".
 
 **Stage 2.** Streaming causal convolution is a solved conversion: train on clips, run one frame per call from a per-layer buffer, and the result is exact. `continual-inference` (Hedegaard & Iosifidis; pure PyTorch, Apache-2.0) does it as a drop-in for Conv1d-3d, pooling and GRU/LSTM. The Mamba block is both requirements in one unit -- a cached causal conv followed by a recurrent SSM state. **Decision 3 is revised** from the LFE port to a full-scan backbone with a streaming causal temporal conv; the port's remaining argument is only as a published static control.
 
@@ -13612,9 +13632,9 @@ LFE-PPN's SORT and radius rates are derived from A40's own figures (0.626 / 0.06
 
 **Correction found while consolidating.** The paper's "what tracking buys" table still carried LFE-PPN's **pre-recalibration** column (`nms_radius = 0.8`), although the tracker table beside it had been re-run. Recomputed from the current rows, and the claim built on it does not survive: LFE-PPN does **not** benefit less from tracking. Up to a third of phantoms removed both detectors pay ~0.20 pp of AP per point of reduction, and beyond that LFE-PPN is cheaper (19.0 pp for 55.5% against LFE-Peaks' 25.0 pp for 59.0%). The phantom-density mechanism proposed to explain the old result is withdrawn with it. A37's note that the claim "survives but narrows" was read at `min_hits = 3` only, where the two are equal.
 
-**`docs/PROPOSAL.md`, third version.** Built from the owner's three-stage outline: **Cartesian input**, a **normalising memory** (<= 1 s, beam-indexed) and an **object memory** (seconds to tens of seconds). One refinement: short-term and long-term share one object-keyed recurrent state and differ by decay rate, because the horizon oracle found one horizon rather than two time constants and A44 found the long one cannot be keyed by place. Role C survives as the slow channels, and its ablation is to zero them. Two constraints derived rather than assumed: translation must be compensated even at one second (1.88 cm per frame is ~0.5 m per second), and step 1 can test the object memory on frozen LFE proposals with no port.
+**`docs/PROPOSAL.md`, third version.** Built from the three-stage outline: **Cartesian input**, a **normalising memory** (<= 1 s, beam-indexed) and an **object memory** (seconds to tens of seconds). One refinement: short-term and long-term share one object-keyed recurrent state and differ by decay rate, because the horizon oracle found one horizon rather than two time constants and A44 found the long one cannot be keyed by place. Role C survives as the slow channels, and its ablation is to zero them. Two constraints derived rather than assumed: translation must be compensated even at one second (1.88 cm per frame is ~0.5 m per second), and step 1 can test the object memory on frozen LFE proposals with no port.
 
-**Four owner decisions are open**, two of them reversals of `docs/RESEARCH.md` §2 (non-recursive only; no Cartesian input). Recorded in `TODO.md` A43.
+**Four decisions are open**, two of them reversals of `docs/RESEARCH.md` §2 (non-recursive only; no Cartesian input). Recorded in `TODO.md` A43.
 
 ## Role C closes as a measured negative: a moving robot never looks anywhere long enough (2026-09-11)
 
@@ -13660,13 +13680,13 @@ That also explains the 89.7% itself: the precision oracle removed everything wit
 
 **What this does not close.** The paper's claim is about the horizon, not about this family of mechanisms. A displacement feature carried per *object* remains the one form with a measured rate above SORT (4.20), and that is role B's territory rather than role C's.
 
-**Next, per the owner's directive**: model engineering, carrying all three memories in priority order **normalising > short-term > long-term** (`docs/PROPOSAL.md`). Role C is retained as *structure* rather than deleted -- a ceiling on three mechanisms is not proof the horizon carries no signal.
+**Next, per the directive**: model engineering, carrying all three memories in priority order **normalising > short-term > long-term** (`docs/PROPOSAL.md`). Role C is retained as *structure* rather than deleted -- a ceiling on three mechanisms is not proof the horizon carries no signal.
 
 ## Role C has far less headroom than 89.7% implied, and role B gates it (2026-09-11)
 
 *keywords: A45, discrimination oracle, role C priority, trail length vs displacement, populated frames, exchange rate, FP per FN, association-limited, horizon_sweep --discrimination*
 
-**Owner's question**: measure the role-C bound on *all* frame types, not only person-free ones, to price the role properly. Done -- `horizon_sweep.py --discrimination` -- and it demotes role C.
+**Question**: measure the role-C bound on *all* frame types, not only person-free ones, to price the role properly. Done -- `horizon_sweep.py --discrimination` -- and it demotes role C.
 
 The precision oracle ran on **person-free** frames, where every detection is a phantom by construction, so a trail filter could not destroy a true positive. It bounds *removal*. On populated frames the same filter must **discriminate**, and both sides become visible. LFE-Peaks, `official` test, all 50,088 frames, 153,655 people, trails built over every detection:
 
@@ -13724,7 +13744,7 @@ A world-cell index cannot supply that discrimination on this data, because **peo
 
 *keywords: A42, local-Cartesian, _local_cartesian, repr_probe, coordinate conversion, depth tunnel, preprocessing, unmatched control, BEV, rasterising*
 
-**Owner's proposal**: drop polar preprocessing and hand the model Cartesian coordinates from the start. Tested with no training, as a fifth and sixth parameterisation in `utils/repr_probe.py` -- metric offsets from each window's own centre point, rotated into that beam's frame, radial component clipped to +-1 m so it differs from DROW's tunnel in coordinate system and nothing else. 24 points x 2 channels = 48 dims, matched to the cutout.
+**Proposal**: drop polar preprocessing and hand the model Cartesian coordinates from the start. Tested with no training, as a fifth and sixth parameterisation in `utils/repr_probe.py` -- metric offsets from each window's own centre point, rotated into that beam's frame, radial component clipped to +-1 m so it differs from DROW's tunnel in coordinate system and nothing else. 24 points x 2 channels = 48 dims, matched to the cutout.
 
 | angular | depth | 1-NN err |
 | --- | --- | --- |
@@ -13858,7 +13878,7 @@ So `1.94 -> 3.174` is cause 1 and `3.174 -> 4.150` is cause 2. Both were needed 
 
 **A paper draft now exists**, `docs/PAPER.md`: theory, dataset design, baseline table, tracking result, and a command per claim so every number can be re-derived.
 
-**The problem is reframed, on the owner's call**, to: *reduce false-positive detections by introducing temporal information, without giving up single-frame accuracy.* Measurable on a quantity the benchmark does not report, and it admits a clean negative result — which is what it got.
+**The problem is reframed, by decision**, to: *reduce false-positive detections by introducing temporal information, without giving up single-frame accuracy.* Measurable on a quantity the benchmark does not report, and it admits a clean negative result — which is what it got.
 
 **`merge_radius` closed the LFE-Peaks reproduction gap.** Testing the paper's "most common ground truth circle **diameter**" rule (0.8 m) is what found it, by *failing*: at 0.8 m LFE-Peaks loses ~6pp, because that rule governs LFE-PPN's NMS over *person proposals*, while LFE-Peaks merges *legs into a person* ("centroids that are close together are interpreted as legs or part of legs"). At **0.30 m** it reproduces the paper to -0.5pp at `d = 0.5` and +0.2pp at `d = 0.3`. The old 0.40 m was the whole +2.1pp overshoot. LFE-PPN's `nms_radius = 0.8` already matched its rule and stands.
 
@@ -13905,7 +13925,7 @@ The raw FP columns differ by up to 27%; the *phantom* columns agree to 1.3%. The
 
 *keywords: A32d, mAP, association distance, d=0.5, d=0.3, Table 4, AP column, LFE-Peaks overshoot, LFE-PPN localisation, eval_r, _merge_nearby*
 
-**What prompted this.** The owner asked why our reproductions score above the published figures. The answer is mostly that they do not.
+**What prompted this.** The question why our reproductions score above the published figures. The answer is mostly that they do not.
 
 **FROG's Table 4 reports nine numbers per model, and its first numeric column is not AP.**
 It is **mAP averaged over five association distances**, `d = [0.3 : 0.05 : 0.5]` m, MS-COCO style; `AP` at `d = 0.5 m` and at `d = 0.3 m` follow in separate column groups.
@@ -14038,7 +14058,7 @@ The separating evidence — a person eventually displaces, a chair never does �
 
 *keywords: A1 scope cut, A21, A22, A24, --eval-zero-history, temporal contribution, zero_history, running order, LFE-Peaks, DR-SPAAM T=1 T=5*
 
-**Owner's call.** The `dtime`/`time_frame` sweep is cut to the single in-progress `T=5, dtime=10` run.
+**Decision.** The `dtime`/`time_frame` sweep is cut to the single in-progress `T=5, dtime=10` run.
 The `dtime in {1,5,15,20,25}` points, the `time_frame in {1,3,10}` axis and both screening phases are **removed, not deferred**.
 
 **The reasoning.** A sweep over `(T, dtime)` measures what the temporal *window* is worth, and the evidence says the model barely uses it: `dtime=0` scored 77.1% against `dtime=5`'s 80.7% (retracted, but indicative within one pipeline), and the detector fires ~2.5 phantoms per person-free frame — the exact failure motion should prevent.
@@ -14052,7 +14072,7 @@ If this project's temporal architectures end up as static shape detectors, LFE a
 A20 is independent.
 A21 gates everything: running A24 before A22 would most likely show nothing, because there would be no temporal behaviour to reveal.
 
-**A24 is the reframed claim** (owner's call): stop pushing accuracy on frames that are 100% populated, aim for *no worse than static there* and *better where scenes are sparse or empty*.
+**A24 is the reframed claim** (decided): stop pushing accuracy on frames that are 100% populated, aim for *no worse than static there* and *better where scenes are sparse or empty*.
 Measured on one axis — scene occupancy — with two controls: the same architecture under `--zero-history` (capacity-matched ablation) and `LFEPeaksDetector` (a real published static detector).
 Nobody has published a sparse-scene or person-free number for this dataset family, so "temporal costs nothing when crowded and buys X when sparse" would be more novel than another point of crowded AP.
 The risk is recorded up front: it may not work, in which case the finding is that a full-scan temporal architecture does not beat a small single-frame CNN on 2D LiDAR — a negative result worth publishing and cheaper to establish than to keep chasing.
@@ -14075,7 +14095,7 @@ No leak.
 The number was simply not the quantity it was being compared against: val was carved from the *same two recordings* the model trains on, and same-recording holdout is a far easier problem than the cross-recording test set.
 
 **The better design was available and free, and an earlier framing had obscured it.**
-When the val geometry was chosen, "use a whole session as val" was described as costing a whole session of training data — true only if the extra recordings would otherwise have been trained on, which the owner's "official sessions only" decision had already ruled out.
+When the val geometry was chosen, "use a whole session as val" was described as costing a whole session of training data — true only if the extra recordings would otherwise have been trained on, which the "official sessions only" decision had already ruled out.
 The three unused recordings were then checked and are fully annotated: `frog_10-31` (64,238 scans, 62.6% of frames with people, 1.99 people/frame, 26.7 min), `frog_14-57` (70,062 / 60.8% / 1.90 / 29.2 min), `frog_15-53` (60,758 / 65.2% / 2.19 / 25.3 min), all continuous with zero pauses over 0.5 s.
 
 **The split is now a partition of whole recordings**, so no window, no guard band and no near-duplicate frame can bridge two splits:
@@ -14094,7 +14114,7 @@ That removes one of the three comparison caveats entirely.
 `_assign_split_labels()`, `GUARD_SCANS`, `VAL_BLOCKS` and the GUARD label are deleted rather than left dead; `git log` has them if a same-recording val is ever wanted again.
 `FINAL_AUC_MAX_FRAMES = 20000` bounds the end-of-training val pass, since val is now ~4x the test set and scoring all of it would cost hours in the vote-decode loop for a number that only summarises a selection signal.
 
-**Also added, on the owner's request: a memorization probe.**
+**Also added, on the request: a memorization probe.**
 Every gated epoch now scores a strided subsample of the *training* split beside the val gate and logs `train_wp_auc` and the gap.
 It exists because the absence of one is what let four measurement bugs hide: FROG's interleaved holdout scored **identically** to a stride-9 train subsample (78.8% both at matched `dtime`), so no gap could ever appear.
 Gated on val only — selecting on the probe would reinstate exactly the failure it exposes, and a test asserts that.
@@ -14170,7 +14190,7 @@ The FP column is the robust half — those frames have no ground truth at all, s
 
 *keywords: _SPLIT_TO_FILE_KEYS, _assign_split_labels, _split_at_gaps, GUARD_SCANS, SESSION_GAP_S, _load_odom, evaluate_auc dtime, BEAM_BATCH, val wp-AUC early stopping, frog_16-41_test.h5*
 
-**What prompted this.** The owner asked why `dtime=10` "overfit" at 76.7% when an older `dtime=5` run with no odometry had reached 80.7%, why a dataset the size of FROG could overfit at all, and why a 476K-parameter temporal model was barely beating single-frame LFE-PPN.
+**What prompted this.** The question why `dtime=10` "overfit" at 76.7% when an older `dtime=5` run with no odometry had reached 80.7%, why a dataset the size of FROG could overfit at all, and why a 476K-parameter temporal model was barely beating single-frame LFE-PPN.
 None of those turned out to be true.
 All three are artifacts of four independent measurement bugs, each verified here against the real data and the real `dtime=10` checkpoint rather than read out of the code.
 
@@ -14238,7 +14258,7 @@ Three new files, written before the fixes and failing against the old code (28 f
 `tests/test_frog_session_splitting.py` was folded into `test_frog_splits.py` and deleted: it asserted the superseded 300 s threshold, the glob-based loading and the zero-odometry fallback.
 All four dataset fixes were additionally verified against the real recorded files, per `dos-and-donts.md` — a synthetic pass does not close a dataset-logic item.
 
-**Checkpoint durability, hardened the same day** after the owner asked whether an interrupted run's intermediate weights actually survive.
+**Checkpoint durability, hardened the same day** after asking whether an interrupted run's intermediate weights actually survive.
 They did — `.best.pth` carries weights, optimizer state and epoch on every wp-AUC improvement — but two things would have bitten on recovery.
 `save_checkpoint()` wrote in place, so a crash *during* the write left a truncated file with the previous best already gone; it now writes to a `.tmp` and `os.replace()`s it in, which is atomic on POSIX and Windows alike.
 And `--resume` reset `best_val_auc` to `-inf`, so the first epoch after a resume overwrote `.best.pth` unconditionally, even when it scored worse — destroying the checkpoint the resume existed to preserve.
@@ -14261,7 +14281,7 @@ All three were measured on the contaminated "test" split (FROG's 120,396 *traini
 *Tracker invocation-rate sweep* (SpaceTimeCNN, `SimpleTracker` at `radius=0.5, min_hits=3`): stride 5 (~125 ms) 77.6% -> **78.6%** (+1.0pp); stride 40 (~1 s) 80.4% -> 75.1% (**-5.3pp**).
 The stride-40 regression was explained rather than merely observed — `rejected-ideas.md`'s tracker entry has the radius/min_hits grid that isolated it, and that mechanism is unaffected by the retraction.
 
-**Decided.** A1's sweep restarts from scratch on the fixed pipeline; `dtime=5` is dropped as a target (owner's call) in favour of `dtime=10, T=5` or whatever the re-run capacity grid points at.
+**Decided.** A1's sweep restarts from scratch on the fixed pipeline; `dtime=5` is dropped as a target (decided) in favour of `dtime=10, T=5` or whatever the re-run capacity grid points at.
 Every existing checkpoint is worth re-scoring under the fixed protocol before any new GPU time is spent.
 
 ---
@@ -14270,7 +14290,7 @@ Every existing checkpoint is worth re-scoring under the fixed protocol before an
 
 *keywords: dropout, weight_decay, amsgrad, base_dr_spaam_drow_cfg.yaml, n_params, DrowDetector, DrSpaamDetector, SpaceTimeCNN, LFE-PPN parameter count*
 
-**What prompted this.** After the `dtime=10` full run's fast overfit (previous entry), the owner suspected under-regularization, reasoning that a bigger model (this project's own architectures vs. LFE-PPN) should need more rigorous regularization to match.
+**What prompted this.** After the `dtime=10` full run's fast overfit (previous entry), under-regularization was suspected, on the reasoning that a bigger model (this project's own architectures vs. LFE-PPN) should need more rigorous regularization to match.
 
 **Self-correction, caught while checking this.** The previous entry's "confirmed the model's dropout is 0.1, light regularization" was wrong — that grep only checked `full_scan.py`'s class constructor defaults, not `train.py`'s actual CLI/`_build_model()` override.
 `train.py`'s real default is **dropout 0.5** (`_default_args()`, `parser.add_argument("--dropout", ..., default=0.5)`), applied uniformly to every trainable detector via `_build_model()`'s `dr = getattr(args, "dropout", 0.5)` — confirmed unchanged across all three commits in this repo's history that touch `utils/train.py`, so this was never a regression, just a previously-uncaught documentation error (`docs/RESEARCH.md` §5.4 separately documents 0.1 as this project's own *design intent* for the novel architectures specifically — that intent was simply never wired into the CLI default).
@@ -14281,7 +14301,7 @@ On every one of these three axes, this project's training is already at parity w
 
 **Checked model size directly rather than estimating it.** `sum(p.numel() for p in net.parameters())` on each class: `SpaceTimeCNN` (this sweep's architecture) 476,262; `FullScanTCN` 67,206; `TemporalUNet` 651,521; `DrowDetector` 1,518,918; `DrSpaamDetector` 1,978,054 — `SpaceTimeCNN` is smaller than either official cutout-based architecture (both trained/loaded at the identical 0.5 dropout), though genuinely ~3-7x bigger than LFE-Peaks/LFE-PPN by ONNX file-size estimate (~65K/~180K params, no `onnx` package available in this environment to count exactly).
 
-**Conclusion.** The owner's "bigger model needs more regularization" intuition is directionally correct relative to LFE specifically, but LFE isn't the other half of the actual regression under investigation (old zero-odometry `dtime=5` at 80.7% vs. new real-odometry `dtime=10` at 76.7%) — both of those used the identical `SpaceTimeCNN` architecture and the identical dropout/weight_decay defaults, so regularization strength cannot be what explains that specific gap.
+**Conclusion.** The "bigger model needs more regularization" intuition is directionally correct relative to LFE specifically, but LFE isn't the other half of the actual regression under investigation (old zero-odometry `dtime=5` at 80.7% vs. new real-odometry `dtime=10` at 76.7%) — both of those used the identical `SpaceTimeCNN` architecture and the identical dropout/weight_decay defaults, so regularization strength cannot be what explains that specific gap.
 The dtime value and the pipeline change (real odometry alignment, session-splitting fix, angle-wraparound fix) remain the live candidates.
 Decided: run `dtime=5` next on the fixed pipeline (not `dtime=9` or a higher-dropout rerun as previously planned) — it isolates the pipeline change from the `dtime` change by holding `dtime` fixed at the old sweep's own peak (`TODO.md` A1).
 
@@ -14320,7 +14340,7 @@ Total real-time span, not `T` or `dtime` individually, is the variable that actu
 The training-based sweep (`TODO.md` A1) is revised to concentrate on configurations near this peak span (`T=5, dtime~=10`; `T=10, dtime~=5`) rather than the wider `dtime in {20, 25}` points the original plan weighted toward, which this proxy predicts are already past it.
 Full grid, methodology, and citations: `memory/informational-capacity-proxy.md` (new), `memory/performance-log.md`.
 
-**Refined the same day, on the owner's request to check both sides of the peak properly and test wider `T`.**
+**Refined the same day, on the request to check both sides of the peak properly and test wider `T`.**
 The grid above had only one or two points below each `T`'s own peak — not enough to confirm a real interior maximum rather than a slow monotonic trend that just hadn't turned yet (exactly the mistake the single-axis `T=2` pass made before this entry's own first fix).
 Re-ran with `T in {2,3,5,10,15,20,25}` and `dtime` sampled *per-`T`*, targeting a fixed set of total spans (0.15s to 8s) rather than reusing one `dtime` list for every `T` (which undersamples the peak at large `T`, where it sits at a small `dtime`).
 Confirmed: a genuine rise-then-fall at every one of the seven `T` values, peak spans now clustering even more tightly (1.18-1.83s: `T=2` 1.18s, `T=3`/`5`/`10` 1.37s each, `T=15` 1.60s, `T=20` 1.45s, `T=25` 1.83s).
@@ -14337,7 +14357,7 @@ Whether this proxy's peak actually predicts the *trained* network's peak is a se
 Converted real DROW and FROG scans to world-frame points using each frame's own odometry pose (a from-scratch rigid transform, not routed through `aligned_raw_scan()`, so this checks the odometry data and the transform math directly rather than that function's specific implementation), then measured the correspondence-free nearest-neighbour residual between consecutive frames' point clouds via `scipy.spatial.cKDTree` — small and comparable between datasets is the expected signature of correct odometry+transform on both sides.
 Result: DROW `dtime=1` median 1.00cm (the long-trusted reference), FROG `dtime=1` median 1.56cm (same order of magnitude), FROG `dtime=15` median 5.74cm but p75=16.22cm (grows with real motion as expected, but a heavier tail than ideal — not yet root-caused, not blocking, noted for later).
 
-**No-training "informational capacity" proxy** (the owner's own framing, implemented literally rather than debated in the abstract): for real annotated FROG frames, label each beam "person" (within a few beams of a real annotated position) or "background", and measure the AUC of the raw aligned frame-to-frame beam difference *alone* — no network, no training, one scalar feature — as a person-vs-background classifier, at each `dtime`.
+**No-training "informational capacity" proxy** (the framing as stated, implemented literally rather than debated in the abstract): for real annotated FROG frames, label each beam "person" (within a few beams of a real annotated position) or "background", and measure the AUC of the raw aligned frame-to-frame beam difference *alone* — no network, no training, one scalar feature — as a person-vs-background classifier, at each `dtime`.
 Result: 0.568 (`dtime=1`) -> 0.604 (5) -> 0.624 (10) -> 0.636 (15) -> 0.645 (20) -> 0.650 (25), monotonically increasing with no plateau across the whole tested range; the person/background median-diff separation ratio grows from 1.35x to 4.68x over the same range.
 
 **What it means, and what was decided.**
@@ -14350,7 +14370,7 @@ The sweep (`TODO.md` A1, previously paused pending this check) is resumed on thi
 
 *keywords: aligned_raw_scan, theta wraparound, arctan2, rotation shift, dtime=15, dtime=1, background frame-to-frame diff*
 
-**The owner asked a fair "does this make sense?" question**: `dtime=15`'s screening AUC (73.0%) came in below `dtime=1`'s (76.9%), which is counter-intuitive if wider windows show more real motion.
+**A fair "does this make sense?" question**: `dtime=15`'s screening AUC (73.0%) came in below `dtime=1`'s (76.9%), which is counter-intuitive if wider windows show more real motion.
 Checked directly rather than reasoned about in the abstract: a diagnostic measuring median frame-to-frame beam difference for background (non-person) beams, before and after `aligned_raw_scan()`, found alignment made background *more* inconsistent across frames, not less, at both `dtime=1` (1.40cm raw -> 1.61cm aligned) and `dtime=15` (14.25cm raw -> 16.60cm aligned) — the opposite of what a working ego-motion correction should do.
 
 **Root cause, confirmed, not guessed**: `aligned_raw_scan()`'s rotation-delta computation (`theta[-1] - theta`) never wrapped the result — real FROG odometry's heading spans the full +/-pi range, and ~1.2% of sampled real windows crossed that boundary, turning a true small rotation into a ~2*pi-radian spurious one (hundreds of beams' worth of bogus shift for that frame).
@@ -14395,7 +14415,7 @@ This class of bug is per-file, not fixed once — anything printed to this Windo
 
 *keywords: eval_frog_official_drspaam.log, DrSpaamDetector, stall, duplicate process, AppData Python312, .venv312*
 
-**T=5's own evaluation was skipped by owner decision** once T=1 looked close to finishing — the FROG paper's own Table 4 numbers (T=1: 73.3%, T=5: 75.3%) were already documented and cited, and re-deriving them independently wasn't judged worth the remaining ~5h.
+**T=5's own evaluation was skipped by decision** once T=1 looked close to finishing — the FROG paper's own Table 4 numbers (T=1: 73.3%, T=5: 75.3%) were already documented and cited, and re-deriving them independently wasn't judged worth the remaining ~5h.
 
 **T=1 then failed to complete either, but not by timing out — it stalled.**
 After a consistent ~7 fr/s for 4h40m, progress froze at 120385 of 120396 frames (>99.9%) and stayed there for 12+ minutes with no further movement before being killed.

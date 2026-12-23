@@ -1,4 +1,4 @@
-"""DROW's per-class and "any object" readings of a stage 2, the way DROW's own papers report them (owner, 2026-11-26).
+"""DROW's per-class and "any object" readings of a stage 2, the way DROW's own papers report them (decided 2026-11-26).
 
 Per class: the joint decode at the fixed radii, each class scored against its own labels. "Any object": each beam's
 summed class probability -- the chance it is any annotated object -- decoded at the default radius and scored against

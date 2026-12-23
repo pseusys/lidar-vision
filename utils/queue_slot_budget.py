@@ -12,7 +12,7 @@ weights untouched):
 
 **Why a trained arm anyway.** The replay's weights adapted to 256, which makes a flat curve weak evidence in general
 -- though less so in the *reducing* direction, since a model that needed those slots would lose immediately when they
-were removed, and at 64 it visibly does. The owner's call (2026-10-28) is to confirm rather than adopt on a replay,
+were removed, and at 64 it visibly does. The decision (2026-10-28) is to confirm rather than adopt on a replay,
 because this would otherwise stack an unexercised capacity on top of an already-untested soft-label + `dim 64`
 combination.
 

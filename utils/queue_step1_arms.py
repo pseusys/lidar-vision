@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Step 1's five stage-3 design arms, on the adopted recipe (`TODO.md` §A, the owner's restructure of 2026-10-15).
+"""Step 1's five stage-3 design arms, on the adopted recipe (`TODO.md` §A, the restructure of 2026-10-15).
 
-**Why these run before the big ablation rather than inside it.** The owner's call: the two GPU-days go to the *final*
+**Why these run before the big ablation rather than inside it.** The decision: the two GPU-days go to the *final*
 architecture only, so every choice that decides what the model **is** gets settled first. Five of the six arms are exactly
 that -- what holds a slot, how it decays, how the rescoring is gated and bounded, what coasting is worth -- and only T2 is a
 training schedule rather than a design choice. They were screened once on the superseded no-temporal backbone, which is the
-staleness that made the owner's (a)/(b) question necessary; re-screening them here removes the question instead of answering
+staleness that made the (a)/(b) question necessary; re-screening them here removes the question instead of answering
 it.
 
 Every arm is E13's own configuration -- the adopted memory, without the slot-to-slot exchange and without learned matching --

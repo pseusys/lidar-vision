@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's `balanced` partition -- geometry- and label-balanced -- trained and read at one seed (owner, 2026-12-04).
+"""DROW's `balanced` partition -- geometry- and label-balanced -- trained and read at one seed (decided 2026-12-04).
 
 `geometry-balanced` balanced the share of enclosed scans alone and left walkers at 1.0% of val's labels and 3.3% of
 test's; `balanced` holds every class's share as well (`drow_geometry_partition.py`). It is trained exactly as phase 4

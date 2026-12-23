@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW3 (`T=1`) retrained on FROG the way the FROG authors trained it, one seed (owner, 2026-12-16: "Ideally, we should
+"""DROW3 (`T=1`) retrained on FROG the way the FROG authors trained it, one seed (decided 2026-12-16): "Ideally, we should
 replicate the FROG authors experiment").
 
 The FROG paper (section 5.2.3) trains DROW3 with DR-SPAAM's code "with minimal modifications": Adam at batch 8 for 5
@@ -12,7 +12,7 @@ training frame, and the last weights are scored on FROG's test.
     python queue_drow3_frog.py --list
     python queue_drow3_frog.py
 
-No time cap (owner, 2026-12-21: "Please don't put up any automatic stop caps"): only the memory and disk guard can stop
+No time cap (decided 2026-12-21): only the memory and disk guard can stop
 a job. About 8 hours. Launch detached through the Task Scheduler, behind `conhost.exe --headless`, as
 `memory/long-running-tasks.md` shows.
 """

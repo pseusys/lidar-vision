@@ -15,7 +15,7 @@ their own recipe, and no checkpoint of theirs was ever released -- so cell 4 ans
 say about these weights", never "did their paper reproduce".
 
 **Their metric raises rather than returning zero when a cell has no true positives at all**, from
-`np.where(precs != 0)[0][0]` inside their `eer()`. That is left as released, on the owner's instruction not to
+`np.where(precs != 0)[0][0]` inside their `eer()`. That is left as released, on the instruction not to
 fix their code; a cell dying there is itself the answer, since its AP would be 0.
 
     python queue_upstream_grid.py --list

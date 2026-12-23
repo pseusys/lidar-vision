@@ -1,11 +1,10 @@
-"""A stalled laser on Sixth-Sense (found 2026-12-05; owner: "Do you think we could try to 'sanitize' the dataset instead
-(remove the faulty records)? Also let's try your proposal").
+"""A stalled laser on Sixth-Sense (found 2026-12-05).
 
 The test recording's front laser repeats one scan for its first 140 s while the robot drives. A stall is a raw laser
 repeating the row before exactly, on over half its valid beams, for `STALL_S` or more -- a condition a robot can
 measure on itself. Every partition has two variants keyed to it:
 
-- `<partition>-sanitized` (the owner's): the stalled rows are dropped from the data, and a stall in mid-recording is
+- `<partition>-sanitized`: the stalled rows are dropped from the data, and a stall in mid-recording is
   refused, since dropping it would join the rows either side across a time gap;
 - `<partition>-stall-unscored` (the agent's): the stalled rows stay as input and are left unscored, as DROW's
   unannotated scans are, so a memory still carries what it saw there into the live rows.

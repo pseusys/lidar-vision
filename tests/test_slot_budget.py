@@ -1,9 +1,9 @@
-"""Slot budget for the object memory (owner's question 3.9).
+"""Slot budget for the object memory (question 3.9 of the design proposal).
 
 Stage 3 holds a fixed number of slots K. A slot is spawned from an unmatched
 proposal and retired only after `retire` frames without a match, so at any
 frame the slots in use are every track that has started and has not yet been
-unmatched for longer than `retire`. The owner's rule: overshoot rather than
+unmatched for longer than `retire`. The rule: overshoot rather than
 undershoot, so the measurement must never *under*-count.
 
 Two pieces, both pure:

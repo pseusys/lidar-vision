@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sixth-Sense repartitioned by scan geometry: writes `takheliped/datasets/sixth_sense_partitions.py` (owner, 2026-12-04).
+"""Sixth-Sense repartitioned by scan geometry: writes `takheliped/datasets/sixth_sense_partitions.py` (decided 2026-12-04).
 
 Measured on the files, a scan is enclosed when its median return within 10 m -- over the camera's crop, the view train
 and val read -- is under official train's 10th percentile, DROW's rule (`drow_geometry_partition.py`). Sixth-Sense is
 7.8% enclosed overall, but its official test, the OptiTrack `lab` recording, is 0%, so no split keeping that test can be
-geometry-balanced; the owner let test change and asked for the tightest feasible sizes.
+geometry-balanced; test was allowed to change, at the tightest feasible sizes.
 
 **`geometry-balanced`**: a session -- a room on a day -- never crosses a split; every split's enclosed share is within
 2 points of the overall share; DROW's integer program moves the fewest rows from official; and the size tolerance is

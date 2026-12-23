@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The rejected ideas' reopen conditions measured, and the error sources by range, no training (owner, 2026-11-28).
+"""The rejected ideas' reopen conditions measured, and the error sources by range, no training (decided 2026-11-28).
 
-The owner's two calls: measure the conditions `memory/rejected-ideas.md` found met on paper and never measured; and,
+The two calls: measure the conditions `memory/rejected-ideas.md` found met on paper and never measured; and,
 with no range-specific detector to be built, find what the leading error is under 1 m and beyond 3 m. Each dataset is
 read through the stage 2 (and memory) its whole-detector band reading used (`queue_near_range.py`), so the candidates
 are those numbers' own and the caches are reused:

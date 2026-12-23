@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LFE trained on JRDB's two 2D lasers by its authors' own code, one seed, as on DROW (owner, 2026-12-16).
+"""LFE trained on JRDB's two 2D lasers by its authors' own code, one seed, as on DROW (decided 2026-12-16).
 
 The JRDB row's LFE cells are empty and nothing published fills them. Both heads are trained as their repository
 trains them on FROG -- the segmentation network (LFE-Peaks), then the proposal network on its backbone (LFE-PPN) --

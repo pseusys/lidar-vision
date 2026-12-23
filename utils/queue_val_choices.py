@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Two choices read on val, no training (owner, 2026-11-29: "go ahead and run them").
+"""Two choices read on val, no training (decided 2026-11-29).
 
 1. **Stage 2's decoder, `nms-mean` against DROW's vote grid, on every dataset's val** (`stage2_probe.py --split val`): on
    Sixth-Sense's full circle the vote grid read 66.82% at stage 2 against 60.91% on test, and `nms-mean` was chosen on
    FROG's alone. All four datasets are read, FROG included, so that the choice can be made by a circumstance the four
-   points reveal -- beam spacing, returns per person -- rather than per dataset (the owner's rule: "in these
-   circumstances use that").
+   points reveal -- beam spacing, returns per person -- rather than per dataset (the drop-in rule: a choice
+   keyed to a measured circumstance).
 2. **Sixth-Sense's one-sided scan on its val** (the camera's crop): its adopted detector on the crop's own scan and
    through the one-sided rule, stage 2 alone and whole.
 

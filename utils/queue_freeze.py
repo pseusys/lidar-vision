@@ -43,7 +43,7 @@ runs -- roughly 40 minutes apiece, already inside the ~4 h figure but invisible 
   batch 1, against FROG's 25 ms period.
 * **The person-free phantom column.** `empty_scene.py` at three seeds, after the arms exist.
 
-Launch, when the owner says so, per `memory/long-running-tasks.md` -- Task Scheduler, `/it`, a **past** `/st`, never
+Launch, when asked, per `memory/long-running-tasks.md` -- Task Scheduler, `/it`, a **past** `/st`, never
 `Start-Process`:
 
     python queue_freeze.py --list
@@ -61,7 +61,7 @@ SEEDS = (0, 1, 2)
 #: curriculum stage, and a **64-wide** slot state. The recurrence comparison pinned minGRU; two ablations removed the
 #: curriculum and the aggregator; **`dim` was halved on 2026-10-27** -- it ties on accuracy (86.12% against
 #: 86.20%, recall at matched false positives 96.5% against 96.43%) and takes **28% off the memory phase** on the CPU
-#: (9.30 -> 6.70 ms), which nearly doubles p99 margin against FROG's 25 ms period. That is the axis the owner made
+#: (9.30 -> 6.70 ms), which nearly doubles p99 margin against FROG's 25 ms period. That is the axis made
 #: decisive on 2026-10-19, so a tie on accuracy plus a win on CPU is an adoption. Both figures in that comparison
 #: predate the spawn fix, so the *tie* stands -- they carried the same defect -- but neither is the reference here.
 #: 256 slots and 4 heads are the constructor defaults, so they need no flag.
@@ -98,7 +98,7 @@ def stage3(seed: int) -> Job:
                     "--seed", str(seed), "--out-dir", str(out), "--resume"))
 
 
-# **Seed 0 is a gate, not just the first arm** (the owner's procedure, 2026-10-28). The adopted combination -- the soft
+# **Seed 0 is a gate, not just the first arm** (the procedure of 2026-10-28). The adopted combination -- the soft
 # Gaussian beam target *and* `--dim 64` -- has **never been run end to end**: `dim 64` was measured on the hard-label
 # stage 2 and the target was adopted afterwards. Each tied or won against its own control, but the two ablations are the
 # precedent for why that is not enough: both tied individually and "both at once" still needed its own number.

@@ -1,4 +1,4 @@
-"""The appearance embedding tried for the identity gallery (`utils/appearance_embedding.py`, owner 2026-11-27).
+"""The appearance embedding tried for the identity gallery (`utils/appearance_embedding.py`, 2026-11-27).
 
 A small head on stage 2's decoder features at each detection, trained on JRDB's training identities with the batch-hard
 triplet loss, and read by verification AUC on the pairs the gallery meets before the gallery uses it. What these tests

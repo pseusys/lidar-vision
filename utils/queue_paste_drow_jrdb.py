@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The range paste carried past DROW's stage 2 (owner, 2026-12-09): DROW's whole detector, and JRDB's stage 2.
+"""The range paste carried past DROW's stage 2 (decided 2026-12-09): DROW's whole detector, and JRDB's stage 2.
 
 One seed of DROW stage 2 with `--paste 0.5` found held-out walkers at 2-4 m 53.3% / 40.9% against 35.0% / 17.0% on
 `official` / `balanced`, with person AP 64.47% / 59.95% against 60.64% / 60.27% (`queue_drow_paste.py`). Two questions

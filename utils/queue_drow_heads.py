@@ -18,7 +18,7 @@ are closed:
 
 **So this queue runs the four untested cheap levers, and none of them is a tweak of a lever already measured.**
 
-1. **The multi-class head** (the owner's item, two arms). The ignore region throws away the information that an
+1. **The multi-class head** (two arms). The ignore region throws away the information that an
    object is there; a head with a column per class *uses* it, and the vote regression stays shared, which is
    DROW3's own split. `softmax` is DROW's normalisation; `sigmoid` makes the binary head a strict special case.
 2. **The range span**, which nothing has isolated. DROW trains at 29.99 m against FROG's 10 m -- 3x the depth,
@@ -40,7 +40,7 @@ this proves it on the real split.
 
 **Stage 3 is pre-committed to the `softmax` arm**, because a runner cannot branch on a result and because the
 standing rule picks the published mechanism on a tie. It is the only job here that costs hours, and it is the
-one that answers the owner's question -- the memory is worth **+22.56 pp** on DROW against +3.49 on FROG, so
+one that answers the question -- the memory is worth **+22.56 pp** on DROW against +3.49 on FROG, so
 the whole-detector figure is where a better stage 2 pays most. If the screens land before it starts and
 `sigmoid` beats `softmax` by more than 1 pp, stop the chain and re-point this job by hand; that is a decision,
 not an automation.
@@ -77,7 +77,7 @@ AVERAGED = "step2_calibration.averaged.pth"
 
 #: The dataset, which every subcommand takes.
 DROW = ("--dataset", "drow")
-#: DROW's own sensor limit (owner, 2026-11-04). `step2`'s flag alone -- it shapes the network, so stage 3 reads
+#: DROW's own sensor limit (decided 2026-11-04). `step2`'s flag alone -- it shapes the network, so stage 3 reads
 #: it back out of the checkpoint and refuses the flag, which stopped a chain nine seconds in on 2026-11-05.
 LIMIT = ("--max-range-m", "29.99")
 #: The 10 m arm's limit, FROG's, with the restricted column that makes the two arms readable against each other.
@@ -109,7 +109,7 @@ JOBS = [
     Job(name="frog_regression", outputs=(REGRESSION,),
         cli=("train_takheliped.py", "score", "--stage2", str(FROG_STAGE2), "--memory", str(FROG_MEMORY),
              "--test-strides", "1", "--out", str(REGRESSION))),
-    # The owner's item: DROW's wheelchairs and walkers as classes rather than as background or as holes.
+    # DROW's wheelchairs and walkers as classes rather than as background or as holes.
     stage2("heads_softmax", HEADS_SOFTMAX, *MULTICLASS, "--class-norm", "softmax", needs=("frog_regression",)),
     stage2("heads_sigmoid", HEADS_SIGMOID, *MULTICLASS, "--class-norm", "sigmoid", needs=("heads_softmax",)),
     # The range span, both halves. `range_full` is the headline recipe again with item 82's column added, which

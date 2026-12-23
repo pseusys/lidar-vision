@@ -2,7 +2,7 @@
 """The per-beam norm at kernel 5: its two DROW follow-ups first, then FROG end to end (`TODO.md` rows 108-110).
 
 Item 107 found the change -- ConvNeXt's per-beam norm in place of the scan-wide `GroupNorm`, kernel 5 in place of 7:
-DROW stage 2 29.03 -> 41.79%, FROG stage 2 81.30 -> 79.80%. The owner agreed three readings of it (2026-11-12):
+DROW stage 2 29.03 -> 41.79%, FROG stage 2 81.30 -> 79.80%. Three readings of it were agreed (2026-11-12):
 
 - **row 110**, `drow_balanced_k5`: two seeds on `geometry-balanced`, read against the cutout trained there, to split
   the remaining official gap into the train / test geometric asymmetry and the architecture's own share;
@@ -40,7 +40,7 @@ DROW_ARMS["drow_multiclass_k5_long"] = (*DROW_ARMS["drow_multiclass_k5"], "--min
 #: softmax head as its softmax probability, so stopping, checkpoint choice and schedule read the right score. No
 #: `--min-epochs`, so the recipe is the binary head's own.
 DROW_ARMS["drow_softmax_k5"] = DROW_ARMS["drow_multiclass_k5"]
-#: The owner's DROW list (2026-11-16). The binary head's recipe is `queue_drow_field.py`'s `drow_field_k5`, flag for flag,
+#: The DROW list (2026-11-16). The binary head's recipe is `queue_drow_field.py`'s `drow_field_k5`, flag for flag,
 #: so its seeds 2-4 extend that run; the softmax head on `geometry-balanced` is the two arms above combined.
 DROW_ARMS["drow_field_k5"] = ()
 DROW_ARMS["drow_balanced_softmax_k5"] = (*DROW_ARMS["drow_balanced_k5"], *DROW_ARMS["drow_multiclass_k5"])
@@ -88,7 +88,7 @@ SOFTMAX = Job(name="softmax_reading", outputs=(RESULTS / "drow_softmax_k5.json",
 AVERAGING = Job(name="averaging_reading", outputs=(RESULTS / "stage2_averaging.json",),
                 cli=("drow_locality_property.py", "--readings", "averaging", "--out", str(RESULTS / "stage2_averaging.json")))
 
-#: The owner's DROW list (2026-11-16), cheap half first. The model-free properties of every partition; three more seeds
+#: The DROW list (2026-11-16), cheap half first. The model-free properties of every partition; three more seeds
 #: of both heads on official DROW and the softmax head on `geometry-balanced`, read together.
 PROPERTIES = Job(name="dataset_properties", outputs=(RESULTS / "dataset_properties.json",),
                  cli=("dataset_properties.py", "--out", str(RESULTS / "dataset_properties.json")))

@@ -1,4 +1,4 @@
-"""Sixth-Sense's memory fed the full circle, its loss and its AP kept inside the camera's window (owner, 2026-12-04).
+"""Sixth-Sense's memory fed the full circle, its loss and its AP kept inside the camera's window (decided 2026-12-04).
 
 Trained on the camera's crop, the memory loses on Sixth-Sense's test because the head pans: a person who left the
 window starts a new slot when they come back, a fixed object finds its old one, and the memory reads an old slot as a

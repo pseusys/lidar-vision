@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A trained TAKHeLiPeD pair -- stage 2 and its stage-3 memory -- as `safetensors` plus a JSON config, and back.
 
-The release format approved by the owner (2026-11-25). A `.pth` checkpoint is a pickle, and loading one runs code;
+The release format approved 2026-11-25. A `.pth` checkpoint is a pickle, and loading one runs code;
 weights handed to other people are tensors and text instead:
 
     <name>.stage2.safetensors   the stage-2 network's tensors
@@ -16,7 +16,7 @@ so a release loads with neither pickle nor a dataset. Fold networks are not expo
 recipe regenerates them. Every path a checkpoint stored is written relative to the repository, so no config names the
 machine it was trained on.
 
-`--all` exports the release itself (owner, 2026-11-25): every seed phase 4 reported, on every dataset, and every
+`--all` exports the release itself (decided 2026-11-25): every seed phase 4 reported, on every dataset, and every
 sub-row's three seeds, one directory per dataset and partition. DROW's seeds, `official` and `balanced`, are the ones
 trained with the range paste, its drop-in since 2026-12-10, each the pair its score read. The seed whose memory reads
 the median val AP of its group is marked recommended, never the best one. `index.json` lists each group's seeds, val

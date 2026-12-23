@@ -1,4 +1,4 @@
-"""DROW's densified bursts on `geometry-balanced` as on `official` (owner, 2026-11-25: the second partition carries the
+"""DROW's densified bursts on `geometry-balanced` as on `official` (decided 2026-11-25): the second partition carries the
 same recipe and reports the same numbers).
 
 A densified partition is its source partition with the training split's bursts densified by `densify_bursts.densify`;

@@ -10,9 +10,9 @@ trained later is added to `RUNS`, not timed apart. LFE's JRDB and Sixth-Sense mo
 (`lfe_to_onnx.py --dataset jrdb`, `--dataset sixth-sense`); the smoke fails on a graph that is missing.
 
 **The host.** Idle, and this script started at Normal priority, never from a queue: by hand from a terminal, or through
-the Task Scheduler with the task's priority set to 4 and read back, since its tasks run at BelowNormal by default (owner,
-2026-12-22). No training, no queue, no other Python process of the project; Steam and
-Edge closed; VS Code's C/C++ extension not indexing. Before each step the host's CPU load is read over three seconds
+the Task Scheduler with the task's priority set to 4 and read back, since its tasks run at BelowNormal by default (decided
+2026-12-22). No training, no queue, no other Python process of the project, and no
+other heavy program running. Before each step the host's CPU load is read over three seconds
 (`cpu_busy`); a step that would start with the host more than 10% busy is not timed then but moved to the end of its
 round, and one still busy there is timed and marked `busy` in the journal.
 

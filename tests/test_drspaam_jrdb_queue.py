@@ -27,7 +27,7 @@ def _value(cli, flag):
 
 
 def test_the_queue_runs_behind_the_full_suite_and_a_memory_guard_with_no_time_cap():
-    """No hard stop and no time limit (owner, 2026-12-21: "Please don't put up any automatic stop caps"); the guard only
+    """No hard stop and no time limit (decided 2026-12-21); the guard only
     stops a job that would run the host out of memory or disk."""
     validate(q.JOBS)
     assert q.GATE == GATE

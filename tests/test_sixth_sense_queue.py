@@ -3,7 +3,7 @@ readings on the crop and on the full circle.
 
 The comparison the recipe rests on is JRDB's: a stage 2 or a memory that differed from JRDB's in anything but the
 dataset, its range and the paths would put a second change inside the reading. The one other difference is circular
-padding, which JRDB's full circle takes (owner, 2026-11-26) and the camera's 64-degree crop, an open arc, cannot.
+padding, which JRDB's full circle takes (decided 2026-11-26) and the camera's 64-degree crop, an open arc, cannot.
 """
 import sys
 from pathlib import Path
@@ -88,7 +88,7 @@ class TestTheConditionArm:
 
 
 class TestTheConditionArmEndToEnd:
-    """The owner's call (2026-11-27): the frozen FROG stage 2 read as a whole detector before choosing Sixth-Sense's
+    """Decided 2026-11-27: the frozen FROG stage 2 read as a whole detector before choosing Sixth-Sense's
     phase-4 recipe. Its fold networks and memory are seed 0's but for the three plug-ins."""
 
     def test_its_fold_networks_are_seed_0_s_without_the_plug_ins(self):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""World-location persistence on JRDB, where the robot stands still (owner, 2026-11-29).
+"""World-location persistence on JRDB, where the robot stands still (decided 2026-11-29).
 
 The false-positive filters keyed on a world location were rejected on FROG because a moving robot's observation span is
 set by its own path: a chair it drives past looks as short-lived as a person. Their reopen condition is a platform that

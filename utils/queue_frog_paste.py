@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The range paste screened at one seed on FROG's stage 2 (owner, 2026-12-10).
+"""The range paste screened at one seed on FROG's stage 2 (decided 2026-12-10).
 
 The paste lifts every class on DROW's stage 2 over five seeds, and ties on JRDB and Sixth-Sense at one seed. Sixth-Sense's
 tie says little, since its test holds almost nobody at range. Whether a class's distant training labels should be

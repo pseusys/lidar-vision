@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Stage-2 plug-ins screened before phase 4 (owner, 2026-11-26), one seed each, at stage 2 alone.
+"""Stage-2 plug-ins screened before phase 4 (decided 2026-11-26), one seed each, at stage 2 alone.
 
 - **batch-wise attention** (`--batch-attention`), BatchFormer's training-only stream, on DROW's and JRDB's adopted
   stage 2, against 60.64% and 71.11%;
 - **circular padding** (`--circular`) on JRDB's, against 71.11%: JRDB's is the one full-circle scan;
-- **Li2Former's adaptive focusing** (`--afm`), the paper's adaptive version (owner's choice), on DROW's and JRDB's.
+- **Li2Former's adaptive focusing** (`--afm`), the paper's adaptive version, on DROW's and JRDB's.
 
 Each arm is its dataset's adopted stage-2 command with one flag added, so the difference it measures is that flag's.
 An arm that clears its dataset's stage-2 spread (DROW 2.2-3.5 pp, JRDB 3.0 pp) goes end to end before phase 4.

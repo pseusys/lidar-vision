@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The architecture re-think's sweep: one arm each for the shape, binding and head questions.
 
-**The owner's rule, 2026-10-23:** run every idea **at least once**; if the result sits inside variance, drop the idea and
+**The rule, 2026-10-23:** run every idea **at least once**; if the result sits inside variance, drop the idea and
 move on -- but do not rule out a *hidden gem*, a sudden substantial gain. The search is explicitly **not** exhaustive and
 the write-up says so (`memory/interpreting-evaluation.md`).
 
@@ -70,7 +70,7 @@ def stage3(name: str, *flags: str) -> Job:
 
 
 AGGREGATOR = CHECKPOINTS / "a69_no_aggregator_s0"
-#: The architecture after the owner's two simplifications of 2026-10-25, both adopted because they tie: stage 2 without
+#: The architecture after the two simplifications of 2026-10-25, both adopted because they tie: stage 2 without
 #: the whole-scan aggregator (16,384 parameters) and stage 3 without the 1 s curriculum stage (24% of
 #: training time). Dropping the curriculum also removes the 26-stream configuration behind two of this sweep's five
 #: out-of-memory failures, so it buys reliability as well as time.
@@ -99,7 +99,7 @@ JOBS = [
     # The Slot-Attention arm's arm is **deliberately absent**, and this comment is the reason so nobody re-adds it. It ran 19 epochs on
     # 2026-10-25 and died at epoch 20 on the non-finite-gradient guard -- finite outputs, finite parameters, NaN
     # gradients in all 30 -- and the cause was never found: a degenerate frame, the clamped normalisation and the
-    # compounded MLP residual were each tested against the failing run's own weights and each refuted. The owner's call
+    # compounded MLP residual were each tested against the failing run's own weights and each refuted. The decision
     # was to abandon it rather than buy a debugging session plus a fresh 10.5 h arm, because at epoch 18 it was tracking
     # *behind* its own control (+2.22 pp val gain against ~+2.70). A job here would make every relaunch retry it, and a
     # guard failure means the run is wrong rather than interrupted, so retrying is exactly what must not happen. The

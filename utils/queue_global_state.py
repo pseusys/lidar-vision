@@ -5,7 +5,7 @@
  and costs a lot; **recurrence without slots has never been run**. It is the strongest available attack on this
 project's own contribution: if one scene-level state matches 256 addressable per-object slots, the slots are decoration.
 
-**One arm, attention pooling, minGRU** (the owner's call, 2026-10-22): run the *strongest* global variant first to
+**One arm, attention pooling, minGRU** (the decided 2026-10-22): run the *strongest* global variant first to
 estimate the ceiling of a swap. If it cannot reach the frozen model's 86% then a masked mean cannot either, and
 `global + selective` is moot -- the slots have earned their place and the recurrence is decided by the three-way tie alone. If it
 *can*, the swap is not merely "minGRU instead of our rule" but a far simpler architecture with a citable mechanism and

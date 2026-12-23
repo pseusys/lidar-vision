@@ -1,5 +1,5 @@
 """Li2Former at its authors' batch of 16 recomputes its activations in the backward pass instead of storing them
-(owner, 2026-12-18): the same network, the same gradients and the same running statistics, in less memory.
+(decided 2026-12-18): the same network, the same gradients and the same running statistics, in less memory.
 
 At batch 16 on DROW their backbone sees 36,000 cutouts a step (16 scans x 450 beams x 5 scans of history), and the
 activations it stored for the backward pass passed one process's ~10.75 GiB on this GPU at the first step. Recomputed,

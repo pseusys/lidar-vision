@@ -3,7 +3,7 @@
 *keywords:* noise, denoising, denoiser, missing return, NaN, infinity, sentinel, clamp, 10 m, spike, jitter, outlier, sensor specs, UTM-30LX, S300, LMS500, rated range, accuracy, scan anomalies
 
 What each dataset's range readings actually contain, what the sensors promise, and what loaders do to the readings before a model sees them.
-Which denoising mechanism a dataset gets depends on what is found here (owner's framing, 2026-09-17):
+Which denoising mechanism a dataset gets depends on what is found here (the framing of 2026-09-17):
 
 | noise found | mechanism |
 | --- | --- |
@@ -13,7 +13,7 @@ Which denoising mechanism a dataset gets depends on what is found here (owner's 
 | none of these | no denoising |
 
 A-B-B steps are real motion and must never be filtered.
-**Goal (owner, 2026-09-17): the model should be feedable with any dataset's raw data, without a dataset-specific preprocessor.** Whatever this file's measurements call for should be learned by the network or should work identically everywhere.
+**Goal (decided 2026-09-17): the model should be feedable with any dataset's raw data, without a dataset-specific preprocessor.** Whatever this file's measurements call for should be learned by the network or should work identically everywhere.
 The measurements come from `utils/scan_anomalies.py`, run 2026-09-17 over every file of both datasets; full output in `results/scan_anomalies_{frog,drow}.json`. Robot motion is not compensated, so jitter and spike figures are upper bounds.
 
 **Verdict, both datasets: the sensors are clean, and the only thing that needs handling is how "no return" is written.**
@@ -57,7 +57,7 @@ Sources: Hokuyo's [UTM-30LX product page](https://www.hokuyo-aut.jp/search/singl
 
 ## FROG
 
-**How missing returns are handled now (implemented 2026-09-17, owner's call):**
+**How missing returns are handled now (decided and implemented 2026-09-17):**
 
 - The three-horizon detector reads **raw** scans, as the loader hands them back. The network applies one dataset-agnostic rule, `sanitize_ranges`: a reading that is non-finite, non-positive, or at or beyond `max_range_m` (`--max-range-m`, default 10 m) reads as `max_range_m`. The validity input channel is gone.
 - **Why no validity channel and no healing:** invalid readings are open space in both datasets (verdict above). "No return" and "a return beyond the limit" mean the same thing to a detector with a range limit, so one value carries both.

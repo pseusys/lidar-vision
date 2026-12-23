@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Leg 1 continued: the DROW run the owner paused on 2026-11-01, resumed from its epoch 1.
+"""Leg 1 continued: the DROW run paused by hand on 2026-11-01, resumed from its epoch 1.
 
-Attempt 3 launched 13:18:02 and was stopped at the owner's request at 15:58, 87% through epoch 2's train pass.
+Attempt 3 launched 13:18:02 and was stopped on request at 15:58, 87% through epoch 2's train pass.
 Epoch 1 is on disk and is a **full** resume point, measured rather than assumed
 (`checkpoints_drow/li2former_official_parallel.best.pth`, 203,879,046 bytes): `epoch 1`, `val_wp_auc 0.31308`,
 `detector li2former_official`, `dataset drow`, 145 tensors / 17,224,533 elements -- which is the corrected

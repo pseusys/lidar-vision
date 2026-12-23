@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The near-range merge chosen on val, one seed (owner, 2026-11-28): the first half, the sweeps.
+"""The near-range merge chosen on val, one seed (decided 2026-11-28): the first half, the sweeps.
 
 On JRDB at 0-1 m the whole detector misses fewer people than the cutout but reports 0.216 false positives a frame against
 its 0.019, 0.095 of them beside a person -- one near person decoded twice. Wider median windows and drawing near scans

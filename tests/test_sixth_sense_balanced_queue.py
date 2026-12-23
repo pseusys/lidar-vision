@@ -1,4 +1,4 @@
-"""Sixth-Sense's `balanced` partition trained and read as phase 4 trained and read the official one (owner, 2026-12-04):
+"""Sixth-Sense's `balanced` partition trained and read as phase 4 trained and read the official one (decided 2026-12-04):
 every network and memory phase 4's in everything but the partition, and every reading phase 4's plus the crop against
 the head camera's tracker, so the two partitions differ in the split alone."""
 import sys
@@ -31,7 +31,7 @@ def test_every_network_and_memory_is_phase_4_s_but_for_its_partition():
 
 
 def test_one_seed_as_every_second_partition():
-    """A new split is a screen: one seed, read and decided on before anything more runs (owner, 2026-12-04)."""
+    """A new split is a screen: one seed, read and decided on before anything more runs (decided 2026-12-04)."""
     assert q.ALL_SEEDS == (0,)
 
 

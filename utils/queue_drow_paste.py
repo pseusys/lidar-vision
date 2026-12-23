@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The range paste, screened at one seed on DROW's stage 2 (owner, 2026-12-09), then on `official`'s seeds 1-4
-(owner, 2026-12-10).
+"""The range paste, screened at one seed on DROW's stage 2 (decided 2026-12-09), then on `official`'s seeds 1-4
+(decided 2026-12-10).
 
 DROW's walker past 2 m is fit in training and lost held out, and every class's train-to-test gap widens with range,
 the walker's earliest: it has 7-9 times fewer training labels there than the other classes (`CHANGELOG.md`,

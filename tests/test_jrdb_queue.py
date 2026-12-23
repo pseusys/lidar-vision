@@ -1,4 +1,4 @@
-"""What the JRDB queue runs, pinned: the owner's 2026-11-14 decisions are flags, and a flag left to its default
+"""What the JRDB queue runs, pinned: the 2026-11-14 decisions are flags, and a flag left to its default
 silently changes what the number means -- the dataset defaults to `frog` and the range limit to FROG's 10 m."""
 import sys
 from pathlib import Path
@@ -32,7 +32,7 @@ def test_stage_two_reads_to_the_drivers_25_m_with_jrdbs_label_radius():
 
 
 def test_stage_two_is_the_frozen_architecture_not_an_arm():
-    """The norm, kernel and head arms wait until DROW is done (owner, 2026-11-14)."""
+    """The norm, kernel and head arms wait until DROW is done (decided 2026-11-14)."""
     args = tak.build_parser().parse_args(flags("stage2")[1][1:])
     assert (args.norm, args.head, args.block, args.dropout, args.channels) == ("scan", "binary", "convnext", 0.1, None)
 

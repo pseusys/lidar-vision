@@ -176,7 +176,7 @@ question, and it is a standard shape: an oracle/upper-bound analysis in the voca
 MOT evaluation — Mostly-Tracked / Partially-Tracked / Mostly-Lost (Li, Huang & Nevatia,
 *CVPR* 2009) and track-lifetime filtering.
 
-**The framing** (owner's, 2026-09-10). Every annotated person is a trajectory; a perfect
+**The framing** (decided 2026-09-10). Every annotated person is a trajectory; a perfect
 temporal model follows each one, so every point on a trajectory the static detector *missed*
 is potentially recoverable, and the only irrecoverable people are those never detected at
 all. Symmetrically, every prediction is a trajectory; a perfect model is not fooled by
@@ -290,8 +290,8 @@ the case for a temporal architecture over a tracking cascade.
 The horizon table above answers *"how far has a person moved after t seconds"*, which bounds
 methods discriminating **by displacement** -- its own stated scope. A trajectory reasoner is not
 such a method: a stationary person still emits a weak-but-consistent return that integrates. So
-the horizon question is better put to the oracle, which is agnostic to the mechanism (owner's
-framing, 2026-09-11).
+the horizon question is better put to the oracle, which is agnostic to the mechanism (the framing
+of 2026-09-11).
 
 Produced by `utils/horizon_sweep.py`: one detector pass, then both axes swept analytically over
 the cached tracks.
@@ -508,7 +508,7 @@ the 2,809 real people past 10 m are precisely what the 29.99 m limit exists to k
 **1.35**, so the density ratio against FROG is 3.8x on test and 2.3x on train. Quote the one that matches the
 split being discussed.
 
-**Two consequences of the owner's 29.99 m range limit, both measured.**
+**Two consequences of the 29.99 m range limit, both measured.**
 
 * **It makes DROW's missing-return marker self-cancelling.** DROW holds no non-finite and no non-positive
   reading in any split; a missing return is a finite value at the sensor limit, 29.96-29.99 m. At a 29.99 m
@@ -840,7 +840,7 @@ labels times the stretch of recording each one stands for (DROW 0.394 s, Sixth-S
   **Read across all five:** the paste gains where a class has few distant training labels (clearly at DROW's
   1.3-12.7k, slightly at 16.9k) and not at 27-281k. Labelled time orders the datasets the same way, except official
   Sixth-Sense, whose test holds almost nobody at range. On these four datasets the condition picks DROW alone.
-  **Decided 2026-12-10 (owner)**: counted in labels; a drop-in, on for DROW and recommended for Sixth-Sense, whose
+  **Decided 2026-12-10**: counted in labels; a drop-in, on for DROW and recommended for Sixth-Sense, whose
   official test holds too few people at range to show it (`../docs/ARCHITECTURE.md`, the range-paste row).
 - Every dataset's distant share is ordinary (53-82% of a class's labels at 2-7 m). What is scarce is the count, not
   the share: DROW's walker is 64% distant, more than DROW's pedestrian.

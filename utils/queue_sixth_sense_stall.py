@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Every Sixth-Sense test figure re-scored without the test recording's stalled front laser, no training (owner,
+"""Every Sixth-Sense test figure re-scored without the test recording's stalled front laser, no training (decided
 2026-12-05).
 
 The test recording's front laser repeats one scan for its first 140 s while the robot drives (`STALL_S` in
 `sixth_sense_dataset.py`). Each released figure -- every `score` job of the queues that wrote one -- is read again on
-its own partition's two stall variants: `-sanitized`, the stalled rows dropped from the data (the owner's), and
+its own partition's two stall variants: `-sanitized`, the stalled rows dropped from the data, and
 `-stall-unscored`, the stalled rows read and left unscored, so a memory still carries what it saw there into the live
 rows. A re-score is the released job in everything but `--frog-mode` and `--out`, so each reading differs from the
 released one in the stalled rows alone; a figure two queues wrote is read once, under the first one's name. The

@@ -9,7 +9,7 @@ Read [`interpreting-evaluation.md`](interpreting-evaluation.md) before quoting a
 
 ## How a cell gets filled
 
-**A cell holds the original authors' published number wherever they published one** (owner's call, 2026-09-10).
+**A cell holds the original authors' published number wherever they published one** (decided 2026-09-10).
 This project evaluates a third-party model only to **fill a gap** — a model/dataset pair nobody published — never to re-derive a number that already exists.
 Re-deriving a published accuracy figure through this pipeline adds risk without adding information; this session's own audit is the case in point.
 
@@ -95,7 +95,7 @@ the matched speed sweep are in section "Phase 4" below.
 
 ¹⁶ **DROW-native, 2026-11-16/17** (`CHANGELOG.md`), at DROW's own radii (0.35 / 0.6 / 0.4 m) and its 29.99 m limit, every annotated test frame.
 The plain cells are the frozen architecture: stage 2 at five seeds, 28.92%; the whole detector at seeds 0-1, each on its stage 2's val-chosen weights (`average_checkpoints.py --val-chosen`), 43.82%.
-**The drop-in is the per-beam norm at kernel 5 with DROW's softmax head over its three classes, and it is not adopted** -- the A1 / A2 call is the owner's: stage 2 42.77% at five seeds, the whole detector 62.35% at seeds 0-1, which are the high pair of the five, so that cell is a same-seed comparison with the 43.82% beside it rather than the drop-in's level.
+**The drop-in is the per-beam norm at kernel 5 with DROW's softmax head over its three classes, and it is not adopted** -- the A1 / A2 call was made by hand: stage 2 42.77% at five seeds, the whole detector 62.35% at seeds 0-1, which are the high pair of the five, so that cell is a same-seed comparison with the 43.82% beside it rather than the drop-in's level.
 The like-for-like reference for a temporal detector is DR-SPAAM retrained here on its authors' DROW recipe, one seed: **67.40%** streaming and 65.94% windowed (2026-12-12), against its published weights' 69.08% through this harness; DROW3 `T=1` retrained on the same path reads 63.20%.
 CPU on the protocol below, with the per-beam stage 2 and the binary head: 20.04 ms per frame, against DR-SPAAM's 1,195.88.
 **One-seed screens since (2026-11-19 to 11-23, not yet in the cells)**: the whole detector on the softmax drop-in with half the training scans enclosed reads 65.76%, and with real training backgrounds transplanted in place of the room **73.66%** -- above DR-SPAAM's and DROW3's published figures -- with beam roll 69.94% and densified bursts 67.53%; all three in one stage 2 (60.64% alone) read **75.09%** whole, 1.3 pp under Li2Former's published 76.4%. The cells wait for phase 4's seeds (`CHANGELOG.md`).
@@ -378,9 +378,9 @@ Stage 2 alone, its own decoder, means over seeds. **FROG**: averaged by the stan
 
 ### The per-beam norm at kernel 5, end to end on FROG: 84.51%, 1.78 pp under the frozen detector (2026-11-13)
 
-Three seeds each, FROG official test, every 5th annotated frame, the frozen stage 3 recipe on each averaged stage 2: whole detector **84.51%** against the frozen **86.29%** (-1.78 pp, every new seed below every frozen one), candidates 79.73% against 82.80% (-3.07 pp); stage 3 recovers 1.29 pp of stage 2's loss. **CPU**, one interleaved sweep, each arm with its own stage 2 and stage 3: **20.04 against 19.00 ms** median, p99 22.08 against 20.92 (88% against 84% of FROG's 25 ms) -- stage 2 +0.67 ms, decode +0.40 ms, memory level. The frozen detector stays the default until the owner's A1 / A2 call (`TODO.md`, `CHANGELOG.md`). On DROW the same stage 2 reads 41.79% against 29.03% (below).
+Three seeds each, FROG official test, every 5th annotated frame, the frozen stage 3 recipe on each averaged stage 2: whole detector **84.51%** against the frozen **86.29%** (-1.78 pp, every new seed below every frozen one), candidates 79.73% against 82.80% (-3.07 pp); stage 3 recovers 1.29 pp of stage 2's loss. **CPU**, one interleaved sweep, each arm with its own stage 2 and stage 3: **20.04 against 19.00 ms** median, p99 22.08 against 20.92 (88% against 84% of FROG's 25 ms) -- stage 2 +0.67 ms, decode +0.40 ms, memory level. The frozen detector stays the default until the A1 / A2 call (`TODO.md`, `CHANGELOG.md`). On DROW the same stage 2 reads 41.79% against 29.03% (below).
 
-**On averages placed on its own peak** (`--val-chosen`, 2026-11-18, one seed under the owner's one-seed rule): **85.46%** at seed 0 against the frozen seed 0's 86.11% (**-0.65 pp**, where the recipe's averages left it 1.75 pp under the same seed), candidates 80.61% against 82.76%. Most of the 1.78 pp was the averaging window, not the norm; the three-seed figure is phase 4's to measure.
+**On averages placed on its own peak** (`--val-chosen`, 2026-11-18, one seed under the one-seed rule): **85.46%** at seed 0 against the frozen seed 0's 86.11% (**-0.65 pp**, where the recipe's averages left it 1.75 pp under the same seed), candidates 80.61% against 82.76%. Most of the 1.78 pp was the averaging window, not the norm; the three-seed figure is phase 4's to measure.
 
 ### The softmax multi-class head on the new stage 2: DROW 42.77% at five seeds, +2.7 pp over the binary head (2026-11-16)
 
@@ -494,7 +494,7 @@ Scored in its streaming form on all 6,915 annotated test frames, the 52,049 labe
   One seed each, so a gap this size is inside what a second seed could move.
 - **The gap to the published figure is about the same for both detectors**, 14.0 pp for DR-SPAAM and 11.2 for DROW3, which reads as the published runs' training (17 recordings to our 14, the checkpoint chosen on test) rather than as either detector's.
 - **TAKHeLiPeD stands 5.1 pp above it.**
-- Validation loss sat at 0.42-0.49 from epoch 2, with two one-epoch spikes in the classification term: epoch 13 (0.62) and epoch 20 (0.51), the last, whose weights are kept as the recipe keeps them (owner, 2026-12-22: "we should keep the authors recipe").
+- Validation loss sat at 0.42-0.49 from epoch 2, with two one-epoch spikes in the classification term: epoch 13 (0.62) and epoch 20 (0.51), the last, whose weights are kept as the recipe keeps them (decided 2026-12-22).
   Training loss was flat at 0.175 from epoch 13; the 3,401 validation frames read 68.3%.
 - 24 h 21 min of training on the RX 9060 XT, ~1.09 minibatches a second over 4,390 an epoch; the streaming test score took 70 min on the CPU.
 - **CPU 284.17 ms a frame streaming** (p99 313.34, 470% of JRDB's 66.7 ms), GPU 30.71, timed 2026-12-22: what the released network costs, 283.46, since the wider wrapped window changes the mask, not the work.
@@ -516,7 +516,7 @@ The temporal half of the like-for-like reference: DR-SPAAM's own network and ten
 - **This project's whole detector, 73.48% +- 2.61 over five seeds, is 6.1 pp above this reference**, against 4.4 pp above the released weights; with the range paste, 76.67% +- 1.06, it is 9.3 pp above it and 7.6 above the released weights (2026-12-15).
 - No CPU ms/frame of its own: it is the same network as the released weights, whose DROW timing is queued with the other third-party speeds.
 - Validation loss sat at 0.118-0.125 from epoch 7 to 40, as flat as DROW3's, except epoch 19 (0.132) and epochs 25-27 right after the relaunch (up to 0.140), and ended at 0.122.
-- The run was paused at the owner's request during epoch 25 and lost to a host reboot, and `--resumable` continued it from epoch 24's state at the exact step and learning rate its decay gives (59,643 and 9.44e-6 after epoch 27).
+- The run was paused on request during epoch 25 and lost to a host reboot, and `--resumable` continued it from epoch 24's state at the exact step and learning rate its decay gives (59,643 and 9.44e-6 after epoch 27).
 
 ### A published full-scan model on DROW: LFE, trained by its authors' own code (2026-12-11)
 
@@ -616,7 +616,7 @@ Each trained on `official`'s 64-ray camera crop (LFE's 66, its pools taking a mu
 
 #### The same third parties retrained the way TAKHeLiPeD is (2026-12-20)
 
-To take the crop's advantage away (owner, 2026-12-19: "an important thing for the fairness of our research"), each was trained again on the full circle with its loss inside the camera's window, as TAKHeLiPeD's memory is (`train.py --dataset sixth-sense-window`; LFE through `lfe_upstream.py --window`), one seed, and read exactly as above.
+To take the crop's advantage away (decided 2026-12-19), each was trained again on the full circle with its loss inside the camera's window, as TAKHeLiPeD's memory is (`train.py --dataset sixth-sense-window`; LFE through `lfe_upstream.py --window`), one seed, and read exactly as above.
 
 | Sixth-Sense test, full circle | window-trained | crop-trained | training |
 | --- | ---: | ---: | --- |
@@ -630,7 +630,7 @@ To take the crop's advantage away (owner, 2026-12-19: "an important thing for th
 - **LFE collapses outside the window and not inside it**: Peaks reads 64.81% inside the camera's +-32 deg (68.03% crop-trained) and 33.83% outside (78.65%), where 14,409 of the test's 16,717 people stand.
   Its detections sit where the crop-trained head's do (median bearing offset -1 deg for both; turning them back 3 or 6 deg changes nothing), and it matches more people within 1 m (16,288 against 15,395); what it adds is confident false positives, 1.42 inside and 8.27 outside a frame at a score of 0.5, against 0.62 and 3.00.
   Its input is each ray's range alone, so it cannot know where the window is, and the masked loss matches theirs inside the window; the cause is open.
-- **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (owner, 2026-12-20, "I agree with your option A"), since a collapse of unknown cause that may be this project's adaptation would understate it.
+- **The cells**: DROW3 and DR-SPAAM take the window-trained figures; LFE keeps its crop-trained ones, the window-trained in its footnote (decided 2026-12-20), since a collapse of unknown cause that may be this project's adaptation would understate it.
 
 #### Where TAKHeLiPeD's Sixth-Sense gap lives (2026-12-20)
 
@@ -825,7 +825,7 @@ The sub-rows (2026-12-18): FROG `balanced` 84.14 / 83.40 / 83.70 and 77.89 / 78.
   **The authors' model** reads 64.53% inside the window (44.94% as released) and 71.68% on the circle (63.98%): on the
   circle the whole detector's 72.18 +- 3.65 is level with it, and inside the window the full-circle memory's 63.43% at
   one seed is 1.1 pp under it. The variants do not change the CPU cost (the circle's 21.01 ms against their 5.49 ms,
-  below). `-stall-unscored` reports the test (owner, 2026-12-06); the write-up is `../docs/RESEARCH.md` section 6.5.
+  below). `-stall-unscored` reports the test (decided 2026-12-06); the write-up is `../docs/RESEARCH.md` section 6.5.
 - **Every memory's gain rests on old slots, and on a fixed laser rightly** (2026-12-07, no training,
   `utils/memory_ranking.py` at phase 4's seed 0; tables in `CHANGELOG.md`). People on slots of 5 s or more carry 61%
   of DROW's gain, 67% of FROG's, 64% of JRDB's and 87% of Sixth-Sense's circle (on `-stall-unscored`); on DROW and
@@ -934,7 +934,7 @@ session (`interpreting-evaluation.md`), and their re-timing on DROW's and JRDB's
 | Sixth-Sense's released model (same session) | 5.49 | 7.70 | 100 ms | 7.7% | network 4.21, suppression 1.28 | | |
 
 The GPU (`--device auto`) is barely faster at batch 1 -- 14.67 ms on FROG, 14.25 on DROW, 19.31 on JRDB, 16.81 on
-Sixth-Sense -- because a single scan leaves it waiting on launch overhead; the CPU decides (owner, 2026-10-19). The memory
+Sixth-Sense -- because a single scan leaves it waiting on launch overhead; the CPU decides (decided 2026-10-19). The memory
 costs ~4.4 ms on every dataset; stage 2 and the decode are what scale with the beam count.
 
 ## FROG `balanced`: the published pair, and the two retracted numbers that turn out to have been right
@@ -961,7 +961,7 @@ decision rule should be read against the subset, not against the whole split.
 
 **And the two figures reproduce the ones retracted on 2026-10-10 exactly.** The write-up's draft carried LFE-Peaks
 **59.8%** and LFE-PPN **63.5%** on this split; both were deleted because no `CHANGELOG.md` entry, no
-`memory/` page and no `TODO.md` row recorded the measurement, and the owner's recollection was that nothing
+`memory/` page and no `TODO.md` row recorded the measurement, and the recollection was that nothing
 had ever been run on `balanced`. Measured now, cold, they come back **59.8%** and **63.5%**. Two independent
 AUCs agreeing to a tenth of a point is not coincidence, so a run did happen and nothing wrote it down.
 **That does not make the retraction wrong**: a number nobody can trace is unpublishable whatever it later
@@ -1548,7 +1548,7 @@ TAKHeLiPeD's figures are the median over every seed and both rounds.
 
 #### The two replaced cells, timed again (2026-12-22)
 
-FROG's DROW3 cell and JRDB's DR-SPAAM cell became the networks retrained here once those runs were scored, so `cpu_latency.TRAINED` points at them and the session re-timed only them, 22:19-23:09 through the Task Scheduler at Normal priority, Edge closed.
+FROG's DROW3 cell and JRDB's DR-SPAAM cell became the networks retrained here once those runs were scored, so `cpu_latency.TRAINED` points at them and the session re-timed only them, 22:19-23:09 through the Task Scheduler at Normal priority.
 The released networks' runs of 2026-12-21 are kept under `results/speed_session/replaced-2026-12-21/`, the cells before as `cells_2026-12-21.json`; every other cell is unchanged.
 
 | row | detector | CPU | CPU p99 | p99 of period | GPU | the released network, 2026-12-21 |

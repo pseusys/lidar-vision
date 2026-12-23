@@ -182,7 +182,7 @@ class TestAssignFolds:
         np.testing.assert_array_equal(assign_folds(np.arange(5), 2, "index"), [0, 1, 0, 1, 0])
 
     def test_drow_s_days_balance_by_annotated_frames(self):
-        """The owner's split (2026-11-18): 2015-11-25 (8,962 annotated frames) against 11-24 and 11-26 together (3,384 and
+        """The split (2026-11-18): 2015-11-25 (8,962 annotated frames) against 11-24 and 11-26 together (3,384 and
         5,319) -- cutting the days in date order would have left 11-24's short staged files a fold of their own, 11% of
         the labelled people."""
         groups = np.repeat([0, 1, 2], [40, 15, 23])

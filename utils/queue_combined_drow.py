@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DROW's three stage-2 levers in one stage 2, end to end (owner, 2026-11-23), seed 0.
+"""DROW's three stage-2 levers in one stage 2, end to end (decided 2026-11-23), seed 0.
 
 Each lever topped DROW's stage-2 spread alone -- the transplant (+3.43 pp; 73.66% end to end), beam roll (+3.13 pp;
 69.94%) and the densified bursts (+3.66 pp; 67.53%) -- and each acts on something different: wall geometry, beam

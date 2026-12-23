@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's released model, scored by its own scorer and by this project's (the two-way comparison, owner 2026-11-26).
+"""Sixth-Sense's released model, scored by its own scorer and by this project's (the two-way comparison, 2026-11-26).
 
 Their code and pretrained model are downloaded, never vendored (`library/setup.py`, pinned commit), and run as
 released: their FCN reads the row's last 30 fused scans newest first (`scan_virtual_history[:, :30]`), and their

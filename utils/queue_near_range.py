@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The near range, diagnosed on every dataset and then given its first fixes, one seed (owner, 2026-11-27).
+"""The near range, diagnosed on every dataset and then given its first fixes, one seed (decided 2026-11-27).
 
 On JRDB TAKHeLiPeD trails the cutout by 4.8 pp under 1.5 m and leads by 6.3 pp beyond. Two of stage 2's ten input channels
 are sized in degrees, and the range-minus-median one reads about 0 on a near person's own beams; DROW holds half its
@@ -9,7 +9,7 @@ people under 2 m. In two steps:
    (`score --eval-range-edges`), stage 2 alone where an arm below is compared with it, the stored metric-field stage 2s
    beside their controls, and DROW3's cutout retrained on DROW and on JRDB (`cutout_range_split.py`).
 2. **Arms**, stage 2 alone, each its control's exact command plus one change: wider median windows (`--extra-median-deg`),
-   33 deg as the 2026-10-05 arm had it and a ladder of 33, 66 and 132 deg (owner's choice over a window in metres), on
+   33 deg as the 2026-10-05 arm had it and a ladder of 33, 66 and 132 deg (chosen over a window in metres), on
    DROW and JRDB; near-range oversampling, the data-starvation control, on JRDB, where 2.1% of the training labels are
    under 1.5 m (DROW's are 24%).
 

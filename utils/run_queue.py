@@ -149,19 +149,19 @@ def host_free_disk_gb() -> float:
     return disk_usage(REPO).free / 2**30
 
 
-#: Nothing runs past this (owner, 2026-12-16): the GPU's last evening before the speed session, the host moving 2026-12-24.
+#: Nothing runs past this (decided 2026-12-16): the GPU's last evening before the speed session.
 HARD_STOP = datetime(2026, 12, 22, 20, 0)
 
 
 @dataclass(frozen=True)
 class Guard:
-    """The resource guard (owner, 2026-12-16): the limits past which a job is stopped rather than left to spend the night.
+    """The resource guard (decided 2026-12-16): the limits past which a job is stopped rather than left to spend the night.
 
     Free memory under `min_free_ram_gb`, or free commit under `min_free_commit_gb`, for `memory_grace_s` each; the disk
     under `min_free_disk_gb` free, more than `max_written_gb` gone from it since the job started -- read off the free space,
     so another writer counts against it too -- or a job past `time_factor` times its estimate. `hard_stop` is the time
     after which nothing runs. The probes are seams for the tests. Commit is the bar a Windows process dies of -- an
-    allocation past it fails with RAM still free -- and was added for that on 2026-12-17 (owner).
+    allocation past it fails with RAM still free -- and was added for that on 2026-12-17.
     """
 
     min_free_ram_gb: float = 2.0
@@ -284,7 +284,7 @@ def finished(job: Job) -> bool:
 
 
 def report(results: Mapping[str, Result]) -> str:
-    """Every job's outcome as a table, for the end of the run and for the report to the owner."""
+    """Every job's outcome as a table, for the end of the run and for the report."""
     width = max((len(name) for name in results), default=3)
     rows = [f"{'job':<{width}}  {'outcome':<7}  attempts  reason", f"{'-' * width}  {'-' * 7}  --------  ------"]
     rows += [f"{name:<{width}}  {result.outcome:<7}  {result.attempts:>8}  {result.reason}".rstrip() for name, result in results.items()]

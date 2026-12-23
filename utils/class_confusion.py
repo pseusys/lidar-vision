@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Where one class's labels go and where its detections land: a stage 2's detection confusion table, both ways
-(owner, 2026-12-04).
+(decided 2026-12-04).
 
 On DROW's `balanced` partition the walker scored 7.64% AP at one seed, against 47.46% for the same recipe on `official`,
 and the two other classes stayed in line. A walker can be lost two ways, and the two need different fixes: missed

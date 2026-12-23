@@ -1,4 +1,4 @@
-"""The range paste screened on Sixth-Sense's stage 2 at seed 0 (owner, 2026-12-10).
+"""The range paste screened on Sixth-Sense's stage 2 at seed 0 (decided 2026-12-10).
 
 The stage 2 must be phase 4's seed 0 in everything but the paste and its own names; each view must be scored by the
 command its reference was scored with, on the pasted weights, with range bands added; and the reference must be scored

@@ -178,7 +178,7 @@ class SlotRules:
     velocity_smoothing: float = 0.1
     latest_value: bool = False
     association: str = "mutual"
-    #: The owner's design. Above zero, a slot's position **snaps to the centre of a room cell of this
+    #: Above zero, a slot's position **snaps to the centre of a room cell of this
     #: many metres and never moves again**: it addresses a patch of the room rather than an object. Everything else is
     #: unchanged -- same capacity, same room frame, same recurrence, recall, head and eviction -- so the arm varies the
     #: one thing in question, whether *spatial* binding substitutes for *object* binding. The global-state ablation established that
@@ -559,7 +559,7 @@ class ObjectMemory(nn.Module):
         self.match = _BiasedAttention(dim, heads) if recurrent and learned_match and addressable else None
         self.exchange = _BiasedAttention(dim, heads) if recurrent and exchange and addressable else None
         self.exchange_norm = nn.LayerNorm(dim) if recurrent and exchange and addressable else None
-        # Attention pooling over the frame's candidates, with a learned query: the owner's call of 2026-10-22 is to probe
+        # Attention pooling over the frame's candidates, with a learned query: the decision of 2026-10-22 is to probe
         # the ceiling of a swap with the strongest global variant, because if this cannot reach the frozen model's 86%
         # then a masked mean cannot either and the slots have earned their place. `_BiasedAttention` carries an always
         # attendable null item, so a frame with no valid candidate still has a defined answer.
@@ -612,7 +612,7 @@ class ObjectMemory(nn.Module):
             self.register_parameter("rescore_gate", None)       # the head starts silent through its own last layer instead
             if rescore:
                 nn.init.zeros_(self.rescore[-1].weight), nn.init.zeros_(self.rescore[-1].bias)
-        # **Off by default since 2026-10-16** (the owner's call): ablating the head cost nothing
+        # **Off by default since 2026-10-16**: ablating the head cost nothing
         # measurable -- AP 86.08% against the matched seed's 86.35% and a three-seed control range of 85.49-86.35 --
         # and it fired 0.0012-0.0020 times per populated frame and 2/0/0 times across 72,533 person-free frames. The
         # argument is not its 137 parameters but that a write-up should not describe a mechanism that never acts.

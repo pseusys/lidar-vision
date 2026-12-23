@@ -67,7 +67,7 @@ Two limits, both real:
 
 ### Cartesian input: can it replace DROW's preprocessing?
 
-Owner's proposal, and the answer is a qualified yes. Instead of a 1D range
+A proposal, and the answer is a qualified yes. Instead of a 1D range
 tunnel, express each window's beams as **metric offsets from the window's own
 centre point, rotated into that centre beam's frame** -- Cartesian coordinates
 from the start. Same beams, same 1-NN, 24 points x 2 channels = **48 dims**,
@@ -315,7 +315,7 @@ On FROG train 6.9% of positive beams sit inside two people's radius and 3.3% vot
 `step2 --label-assign nearest` is still tested (ladder arms L1/L2), but the close-pair loss itself is the vote grid's.
 
 **The radius is per class since 2026-11-08, and the nearest assignment is DR-SPAAM's exactly.** `--label-radius` takes one value or one per class in `DatasetSpec.classes` order, and under `nearest` a beam inside two disks goes to the annotation it is deepest inside -- distance minus that annotation's radius, DR-SPAAM's `_closest_detection` -- which at one radius is the nearest annotation within it, so every number above is unchanged.
-**Since 2026-11-09 the flag defaults to the dataset's recommended radii** (`DatasetSpec.label_radii_m`): DROW's own 0.35 / 0.6 / 0.4 m on the owner's tie call, FROG's 0.6 m unchanged; the trainer stores the resolved list.
+**Since 2026-11-09 the flag defaults to the dataset's recommended radii** (`DatasetSpec.label_radii_m`): DROW's own 0.35 / 0.6 / 0.4 m on a tie call, FROG's 0.6 m unchanged; the trainer stores the resolved list.
 On DROW, two seeds each against their own footings: the person radius at 0.35 m on the binary head **+2.38 pp** (under the 3.19 pp seed spread); DROW's three radii (person 0.35, wheelchair 0.6, walker 0.4 m) on the multi-class head **-0.80 pp** with `sigmoid` (`CHANGELOG.md`, 2026-11-08). The `softmax` head's numbers from that period are withdrawn: they were scored on its raw person-column logit, which softmax leaves free by a per-beam constant, so the "collapse" to 19.50% at 0.6 m and its explanation by the shared 0.6 m disks were both measurement. Read as the softmax probability, the head scores 27.39% at 0.6 m and 32.33% (34.18 / 30.47) at DROW's radii (`CHANGELOG.md`, 2026-11-13).
 The last-listed assignment resolves a beam two classes share by the higher id, which keeps a person a person; the nearest one does not, and at 0.6 m for every class it gave 12-18% of a DROW person's disk to a wheelchair or a walker (`dataset-properties.md`).
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's `balanced` partition trained and read at one seed, as phase 4 read the official one (owner, 2026-12-04).
+"""Sixth-Sense's `balanced` partition trained and read at one seed, as phase 4 read the official one (decided 2026-12-04).
 
-One seed, as every second partition is: a new split is a screen, read and decided on before anything more runs (owner,
-2026-12-04: "we normally only test one seed... let's run one seed, then check the results").
+One seed, as every second partition is: a new split is a screen, read and decided on before anything more runs (decided
+2026-12-04).
 
 `balanced` removes official's one flaw: its val is the session of a training recording made 18 minutes earlier in the
 same room, so model selection and calibration were tuned on a near-replay of training (`sixth_sense_dataset.py`,

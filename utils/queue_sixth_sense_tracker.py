@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's test read in train's and val's own setup: six scores, no training (owner, 2026-12-03).
+"""Sixth-Sense's test read in train's and val's own setup: six scores, no training (decided 2026-12-03).
 
 Every seed's calibrated memory and its stage 2 scored on the camera's crop against the head camera's tracker labels --
 the field of view and the label source train and val carry -- beside phase 4's crop and wrapped-circle scores against

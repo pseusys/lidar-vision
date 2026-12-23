@@ -1,4 +1,4 @@
-"""Sixth-Sense's `balanced` partition: a val that is not a training session (owner, 2026-12-04).
+"""Sixth-Sense's `balanced` partition: a val that is not a training session (decided 2026-12-04).
 
 **The flaw it removes.** Official val, `break_area_2025_01_21-17_35_52`, is the session of a training recording made 18
 minutes earlier in the same room (`break_area_2025_01_21-17_17_22`), so model selection and calibration were tuned on

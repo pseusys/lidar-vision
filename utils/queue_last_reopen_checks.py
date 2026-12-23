@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The last three reopen checks, no training (owner, 2026-11-29: "172-174 only").
+"""The last three reopen checks, no training (decided 2026-11-29).
 
 1. **Both candidate decoders on Sixth-Sense** (`stage2_probe.py --dataset sixth-sense-circle`): its floor coverage is
    95.95%, the first dataset below 98%; does DROW's vote grid reach the people `nms-mean` misses, and their union?

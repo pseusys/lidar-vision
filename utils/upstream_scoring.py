@@ -32,7 +32,7 @@ Two properties of their **metric** worth knowing before reading its output again
   step is negligible; on a handful of frames it is not, which is why the tests here use many frames.
 * **A cell with no true positives raises inside their `eer()`**, which indexes `np.where(precs != 0)[0][0]`.
   That is left to raise. Catching it would hide the only thing it can mean -- the AP of that cell is 0 -- and
-  patching their file is out of scope for this item by the owner's instruction: their code is scored as released.
+  patching their file is out of scope: their code is scored as released.
 """
 
 from dataclasses import dataclass

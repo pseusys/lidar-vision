@@ -100,7 +100,7 @@ class TestTheSolver:
 
 
 class TestTheClassBounds:
-    """`balanced` (owner, 2026-12-04): every split's share of each class held near DROW's overall share, as its share of
+    """`balanced` (decided 2026-12-04): every split's share of each class held near DROW's overall share, as its share of
     enclosed scans is. `geometry-balanced` left walkers at 1.0% of val's labels and 3.3% of test's against 5.3% overall."""
 
     TOLERANCES = {"person": 0.05, "wheelchair": 0.05, "walker": 0.005}

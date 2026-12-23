@@ -1,6 +1,6 @@
 """Li2Former's probe: a few hundred iterations of its authors' recipe on one dataset, measured, nothing kept.
 
-The recipe has to be the paper's (Yang et al. 2024, Section IV-A3), the bars the owner's (2026-12-14, the commit bar
+The recipe has to be the paper's (Yang et al. 2024, Section IV-A3), the bars those agreed (2026-12-14, the commit bar
 2026-12-17), and the measurement has to leave the ROCm warm-up out of its rate and stop before the host runs short.
 """
 import subprocess
@@ -157,7 +157,7 @@ class TestTheMeasurement:
         assert reading.stopped.startswith("out of GPU memory at step 1")
 
     def test_running_out_of_gpu_memory_keeps_what_the_allocator_asked_for(self):
-        """How far the batch is from fitting is the number the owner decides on; the allocator's message carries it."""
+        """How far the batch is from fitting is the number the decision rests on; the allocator's message carries it."""
         def step():
             raise _OutOfMemory("HIP out of memory. Tried to allocate 7.03 GiB.")
         assert "Tried to allocate 7.03 GiB" in _measure(step=step).stopped
@@ -192,6 +192,6 @@ class TestTheCommandLine:
         assert probe.reading_path("drow", 16) == probe.RESULTS / "li2former_probe_drow_b16.json"
 
     def test_it_keeps_no_weights(self):
-        """Nothing kept (owner, 2026-12-14): the probe saves no checkpoint, so its source never calls a saver."""
+        """Nothing kept (decided 2026-12-14): the probe saves no checkpoint, so its source never calls a saver."""
         source = (UTILS / "li2former_probe.py").read_text(encoding="utf-8")
         assert "torch.save" not in source and "save_checkpoint" not in source and "save_resume" not in source

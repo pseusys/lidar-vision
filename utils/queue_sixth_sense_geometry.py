@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's `geometry-balanced` partition trained and read at one seed (owner, 2026-12-04).
+"""Sixth-Sense's `geometry-balanced` partition trained and read at one seed (decided 2026-12-04).
 
 Sessions whole and every split's enclosed share balanced (`utils/sixth_sense_partition.py`). Its test is no longer the
 OptiTrack recording alone, so it is scored on the crop against the head camera's tracker -- train's and val's own setup

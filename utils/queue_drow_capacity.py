@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does a drastically smaller stage 2 stop memorising DROW? Two seeds per width, and the train/test ratio of each.
 
-**The question (owner, 2026-11-08).** Our stage 2 fits DROW's training recordings (63.6% train AP) and reaches its test
+**The question (decided 2026-11-08).** Our stage 2 fits DROW's training recordings (63.6% train AP) and reaches its test
 ones at 29.5%, where DROW3's cutout -- retrained here on the same frames -- scores 66.5% / 63.2%. The obvious remedy for
 fitting what does not transfer is fewer parameters. One reduction is on file, 4x to (16, 32, 64) at one seed: 24.55%,
 worse on test and on train alike. This goes 15x and 58x down, two seeds each, and scores every seed-0 arm on DROW's

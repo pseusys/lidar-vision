@@ -3,10 +3,10 @@
 
 **What this queue answers.** Whether the frozen FROG architecture, given JRDB's own values and nothing else,
 lands near the published 2D-laser detectors on JRDB or far from them -- 20% or 80% is the resolution asked for
-(owner, 2026-11-14). One seed, because the question is the order of magnitude; the norm, kernel and head arms
+(decided 2026-11-14). One seed, because the question is the order of magnitude; the norm, kernel and head arms
 that DROW needed are deliberately not here and wait until DROW is done.
 
-**The decisions it runs under** (owner, 2026-11-14), each recorded in `CHANGELOG.md`:
+**The decisions it runs under** (decided 2026-11-14), each recorded in `CHANGELOG.md`:
 
 1. **DR-SPAAM's split**: its 10 test recordings, and its 17 training ones less three held out as val
    (`JRDB_SPLITS`). DR-SPAAM itself trained on all 17 and chose its checkpoint on test.

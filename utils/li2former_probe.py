@@ -6,15 +6,15 @@ The recipe is the paper's (Yang et al. 2024, Section IV-A3): Adam at batch 16 fo
 frames train.py would read (`frame_dataset`), so the rate and the memory are the training run's.
 
 The network recomputes its activations in the backward pass instead of storing them (`--recompute-activations`,
-owner, 2026-12-18): stored, batch 16 passed what one process can hold on this GPU at its first step; recomputed, the
+decided 2026-12-18): stored, batch 16 passed what one process can hold on this GPU at its first step; recomputed, the
 gradients and running statistics are the same, for one more forward of each layer.
 
 It measures this process's peak GPU memory, the least free host RAM and commit seen, the seconds an iteration takes
 once ROCm has compiled its kernels, and the seconds an epoch's evaluation takes, and projects the hours of the whole
-40-epoch run. The verdict applies the bars agreed with the owner (2026-12-14): the peak under 90% of the GPU's memory
+40-epoch run. The verdict applies the bars agreed 2026-12-14: the peak under 90% of the GPU's memory
 -- one process's ~10.75 GiB, not the card's 15.92 (2026-12-18, `memory/gotchas.md`) -- with 2 GB of host RAM left
 free, and free commit above the resource guard's 1 GB, which would otherwise stop the run. A smaller batch is never
-substituted: a batch that fails goes to the owner as measured.
+substituted: a batch that fails is reported as measured.
 
 The probe stops at once if host RAM or commit falls under its bar, and reports running out of GPU memory as a
 reading rather than a crash. It writes one JSON reading to results/ and no weights.
@@ -44,10 +44,10 @@ DATASETS = ("drow", "frog", "jrdb", "sixth-sense", "sixth-sense-window")
 RECIPE = dict(detector="li2former_official", batch_size=16, epochs=40, lr=1e-4, min_lr=1e-6,
               lr_schedule="exponential", weight_decay=0.0, time_frame=5, frame_cache=False)
 
-GPU_SHARE = 0.9            # the peak under 90% of the card's memory (owner, 2026-12-14)
+GPU_SHARE = 0.9            # the peak under 90% of the card's memory (decided 2026-12-14)
 PROCESS_CEILING_GB = 10.75  # what one process can hold on this card, whatever it reports free (memory/gotchas.md)
-MIN_FREE_RAM_GB = 2.0      # with 2 GB of host RAM left free (owner, 2026-12-14)
-MIN_FREE_COMMIT_GB = 1.0   # and above the guard's commit bar, or the guard stops the run (owner, 2026-12-17)
+MIN_FREE_RAM_GB = 2.0      # with 2 GB of host RAM left free (decided 2026-12-14)
+MIN_FREE_COMMIT_GB = 1.0   # and above the guard's commit bar, or the guard stops the run (decided 2026-12-17)
 
 
 def recipe_cli() -> tuple:
@@ -237,7 +237,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", choices=DATASETS, required=True)
     parser.add_argument("--batch-size", type=int, default=RECIPE["batch_size"],
-                        help="the recipe's 16 unless the owner asks for another; any other is a departure")
+                        help="the recipe's 16 unless another is asked for; any other is a departure")
     parser.add_argument("--steps", type=int, default=300, help="optimiser steps to take (default: 300)")
     parser.add_argument("--warmup", type=int, default=5,
                         help="steps left out of the rate, for ROCm's kernel compilation (default: 5)")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense: how far its labels can be trusted, read against its motion-capture markers (owner, 2026-12-04).
+"""Sixth-Sense: how far its labels can be trusted, read against its motion-capture markers (decided 2026-12-04).
 
 Sixth-Sense has no camera images to check a label by eye. What it has instead, on its test recording alone, is the
 motion-capture pose of each of the three marked people (`optitrack__person_marker_1..3`) and of the robot

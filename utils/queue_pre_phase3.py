@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Everything before phase 3 (owner, 2026-11-19), one seed each.
+"""Everything before phase 3 (decided 2026-11-19), one seed each.
 
 Each job is a reference run's command plus one change, so its reading is the change's alone:
 

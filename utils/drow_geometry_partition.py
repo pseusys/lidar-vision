@@ -6,7 +6,7 @@ on test against 4.33 m on train -- and on held-out val our stage 2's scores stop
 the enclosed ones (`CHANGELOG.md`, 2026-11-09). Retraining on a partition where every split carries DROW's overall
 share of enclosed scans asks whether that is the cause (`TODO.md` row 106).
 
-**What is preserved, the owner's condition (2026-11-09): as much of original DROW as possible.**
+**What is preserved, the condition set 2026-11-09: as much of original DROW as possible.**
 
 - **The unit is a place.** A recording's lettered segments (`-a`, `-b`, ...) go together, so no scene crosses a split --
   which the official partition does not guarantee: 26% of its val's people sit in a sister segment of a train recording.
@@ -21,7 +21,7 @@ official train's 10th percentile -- within 2 points of DROW's overall share. `ge
 official test exactly, and train and val made leak-free by the same rule, so it differs from `geometry-balanced` in the
 geometry and from the official split in the leak alone.
 
-**`balanced`** (owner, 2026-12-04): `geometry-balanced`'s conditions, and every split's share of each class's labels --
+**`balanced`** (decided 2026-12-04): `geometry-balanced`'s conditions, and every split's share of each class's labels --
 person, wheelchair, walker, counted from the `.wp` / `.wc` / `.wa` files -- within `CLASS_TOLERANCES` of DROW's overall
 share. `geometry-balanced` balanced the geometry alone and left walkers at 1.0% of val's labels and 3.3% of test's
 against 5.3% overall, so its walker AP rested on 179 test labels. `geometry-balanced` stays generated, so every number
@@ -54,7 +54,7 @@ SHARE_TOLERANCE = 0.02
 #: DROW's three classes and the loader's field holding each one's labels.
 CLASSES = ("person", "wheelchair", "walker")
 CLASS_FIELDS = {"person": "det_wp", "wheelchair": "det_wc", "walker": "det_wa"}
-#: `balanced`'s bound on every split's share of each class's labels, around DROW's overall share (owner, 2026-12-04).
+#: `balanced`'s bound on every split's share of each class's labels, around DROW's overall share (decided 2026-12-04).
 CLASS_TOLERANCES = {"person": 0.03, "wheelchair": 0.03, "walker": 0.02}
 #: The learning curve's shares of official train's places, and the seed of the order they are taken in (item 107).
 PLACE_FRACTIONS = (0.5, 0.25)

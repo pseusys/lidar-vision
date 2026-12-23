@@ -3,10 +3,10 @@
 
 **What this queue answers.** Whether the architecture carries to a second dataset by changing parameters only,
 never the architecture -- the property that makes "adaptive" a fact about the code rather than a claim in the
-paper. It is the headline DROW cell, and it is the owner's standing question since 2026-09-15: one model per
+paper. It is the headline DROW cell, and it is the standing question since 2026-09-15: one model per
 dataset, one transferred, or both.
 
-**The four decisions it runs under** (owner, 2026-11-04), each of which changes what the number means:
+**The four decisions it runs under** (decided 2026-11-04), each of which changes what the number means:
 
 1. **DROW's own sensor limit, 29.99 m**, not FROG's 10 m. `sanitize_ranges` maps every reading at or past the
    limit onto it, so a 10 m model cannot represent the 8% of DROW's test labels that lie past 10 m, and the

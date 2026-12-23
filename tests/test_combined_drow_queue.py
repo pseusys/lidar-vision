@@ -1,7 +1,7 @@
 """What `utils/queue_combined_drow.py` runs: DROW's three stage-2 levers in one stage 2, end to end.
 
 The transplant, beam roll and the densified bursts each topped DROW's stage-2 spread alone; this queue puts all three
-in one stage 2 and reads it under the featureless out-of-fold memory (the owner's choice, 2026-11-23) and under the
+in one stage 2 and reads it under the featureless out-of-fold memory (chosen 2026-11-23) and under the
 in-fold memory the single-lever runs were read with. These tests pin that each command differs from the adopted DROW
 run's in exactly those levers, plus the fold or memory flags each job names.
 """

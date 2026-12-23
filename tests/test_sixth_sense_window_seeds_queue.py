@@ -1,4 +1,4 @@
-"""Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2, every reading on the test the owner chose
+"""Sixth-Sense's memory trained on the full circle, finalised on seeds 0 and 2, every reading on the test chosen
 (2026-12-06: `-stall-unscored` reports Sixth-Sense's test).
 
 Each seed's memory is seed 1's in everything but its seed and its networks; each reading is seed 1's on the

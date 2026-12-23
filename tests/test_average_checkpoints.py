@@ -1,5 +1,5 @@
 """Weight averaging of one stage-2 run's periodic checkpoints (`utils/average_checkpoints.py`), part of stage 2's recipe since the
-owner's call of 2026-10-06: the average of the epochs in a window, the window chosen on val, saved as a checkpoint
+decision of 2026-10-06: the average of the epochs in a window, the window chosen on val, saved as a checkpoint
 that loads wherever `step2_calibration.best.pth` does."""
 import sys
 from pathlib import Path

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DR-SPAAM retrained on DROW on its released recipe, one seed (owner, 2026-12-11): the like-for-like temporal reference.
+"""DR-SPAAM retrained on DROW on its released recipe, one seed (decided 2026-12-11): the like-for-like temporal reference.
 
 Until now DR-SPAAM on DROW was its published weights scored here (69.08% streaming). Their `base_dr_spaam_drow_cfg.yaml`
 is their DROW3 config with two changes: the network is DR-SPAAM (embedding 128, alpha 0.5, an 11-beam attention window,

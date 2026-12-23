@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sixth-Sense's memory reading stage 2's decoder features, screened at one seed (owner, 2026-12-04).
+"""Sixth-Sense's memory reading stage 2's decoder features, screened at one seed (decided 2026-12-04).
 
 The memory has been featureless since phase 3, and on Sixth-Sense's test it treats a fixed object that stage 2 takes for
 a person the way it treats a person standing still. Whether stage 2's decoder features tell the two apart is read here:

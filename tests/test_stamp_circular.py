@@ -1,4 +1,4 @@
-"""`stamp_circular`: a stage-2 checkpoint read round a full circle, without retraining (owner, 2026-11-26).
+"""`stamp_circular`: a stage-2 checkpoint read round a full circle, without retraining (decided 2026-11-26).
 
 Circular padding is adopted for full-circle scans. Sixth-Sense trains on the camera's 64-ray crop, where there is no
 seam, and is then scored on the full 360-ray circle: the same weights, read with the wrap on. The wrap travels with a

@@ -2,7 +2,7 @@
 
 `train_takheliped.py` named `FROG_Dataset` and `frog_laser_angles(720)` in six places and derived its sector
 count from a literal 720, so "which dataset" was not a thing a run could state -- it was a thing the file
-assumed. The table here is the owner's asked-for per-dataset parameter block: beams, field of view, spacing,
+assumed. The table here is the requested per-dataset parameter block: beams, field of view, spacing,
 rate, annotated share, people per annotated frame, classes and range limit, printed at the head of a run and
 stored in the checkpoint, so a result can be read without knowing the command that made it.
 
@@ -78,7 +78,7 @@ class TestTheTableSaysWhatTheDatasetIs:
 
 
 class TestJrdbIsReadAsDrSpaamReadsIt:
-    """JRDB's values: measured in the bags (`segway/scan_multi`, 2026-11-14), on DR-SPAAM's grid, owner-approved."""
+    """JRDB's values: measured in the bags (`segway/scan_multi`, 2026-11-14), on DR-SPAAM's grid, approved."""
 
     def test_the_merged_scan_is_1091_beams_on_dr_spaams_full_circle(self):
         jrdb = tak.DATASETS["jrdb"]
@@ -113,7 +113,7 @@ class TestTheBeamGrid:
 
 
 class TestDecimatingFrogToDrowsSpacing:
-    """Item 73's chain: the owner's common grid is DROW's 0.5 deg, met by halving FROG rather than interpolating DROW."""
+    """Item 73's chain: the common grid is DROW's 0.5 deg, met by halving FROG rather than interpolating DROW."""
 
     def test_it_halves_the_beams_and_doubles_the_spacing(self):
         half = tak.DATASETS["frog"].decimated(2)
@@ -156,7 +156,7 @@ class TestCorruptLabelsAreNotTargets:
     space. They are corrupt readings of the annotation tool, not distant people.
 
     The rule is the **sensor's** rated range, not the run's `--max-range-m`, and that distinction is the point:
-    DROW's 3,165 labels between 10 m and 18 m are real people the owner chose to keep by training at 29.99 m,
+    DROW's 3,165 labels between 10 m and 18 m are real people kept by training at 29.99 m,
     while these four are not people at all.
     """
 

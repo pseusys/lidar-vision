@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Online adaptation to an unseen place, from the detector's own labels (designed with the owner, 2026-11-26).
+"""Online adaptation to an unseen place, from the detector's own labels (designed 2026-11-26).
 
 Every measured failure of this project's models is a test place unseen in training. This asks whether the detector can
 adapt to such a place while it runs, with no human label, the way LoPF (Chen et al., IEEE TIM 2022) retrains its
@@ -14,7 +14,7 @@ step on that frame's self-labels:
 Three parts may adapt (`adapt`): stage 2's per-beam head, the memory's rescoring head, or both; `none` is the frozen
 detector through the same path, the comparison every arm is read against, on the same frames after the same warm-up.
 
-Every adapting arm of the first screen collapsed, so two more label arms check the machinery rather than adapt (owner,
+Every adapting arm of the first screen collapsed, so two more label arms check the machinery rather than adapt (decided
 2026-11-27), and both read the annotation, on annotated frames only:
 
 - **`oracle`** is the annotation itself: annotated people are people, every other beam and candidate background. It must
@@ -56,7 +56,7 @@ LABELS = ("static", "static+tracks", "static-clean", "oracle", "camera", "oracle
 ANNOTATION_LABELS = ("static-clean", "oracle")
 WINDOW_LABELS = ("camera", "oracle-window")
 OPTIMIZERS = ("adam", "sgd")
-#: One Adam step per frame at this rate; the owner set the arms, the step size is the agent's.
+#: One Adam step per frame at this rate; the arms were agreed, the step size was chosen here.
 LEARNING_RATE = 1e-4
 WARMUP_S = 10.0
 #: The static map's cell, how long a return must hold it, how far the robot must travel meanwhile, and the share of the
