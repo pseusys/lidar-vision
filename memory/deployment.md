@@ -21,6 +21,7 @@ Both run `docker compose -f deploy/docker/docker-compose.yml up --force-recreate
 
 Only `DrowDetector` — the published DROW cutout network — is wired into any ROS node.
 None of this project's newer work (`SpaceTimeCNNDetector`, `TAKHeLiPeD`, the real-odometry pipeline, `SimpleTracker`) has ever been integrated into a ROS node; reaching the robot with any of them needs real node-integration work, not just training-side work.
+Checking TAKHeLiPeD in ROS, or at least inside the image, is an open row in [`../TODO.md`](../TODO.md).
 Node enable/disable, topic names, and every tuning constant go through `deploy/conf.env` — see the file itself for the full variable list, and `dos-and-donts.md` for why it shouldn't be tuned against the live robot.
 
 ```mermaid

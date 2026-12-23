@@ -44,7 +44,7 @@ Workflow rules — what to edit, when to abstract, what to re-run — are in [`d
 - **Trainable detectors stay CNN/TCN-only — no RNN, no attention.**
   This is the research's own scope boundary (`docs/RESEARCH.md` section 5.1, its first constraint), not an oversight; don't reintroduce recurrence or attention into `spacetime_cnn` without asking first.
   (`fullscan_tcn` and `temporal_unet` carried the same boundary and were retired on 2026-10-31.)
-- **Intended linter: `ruff`.** Not yet configured — see `TODO.md`.
+- **Linter: `ruff`**, configured in [`../ruff.toml`](../ruff.toml) and enforced (the table below).
 
 ## C++
 

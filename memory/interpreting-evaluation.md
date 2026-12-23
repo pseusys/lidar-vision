@@ -317,7 +317,7 @@ Two things make this a scoring question rather than a run:
 
 ## A comparison across training data measures two things at once, and the fix is a four-cell design
 
-Moved here from `TODO.md`'s A32b on 2026-11-05, because it is a rule for reading a comparison rather than a
+Moved here from `TODO.md` on 2026-11-05, because it is a rule for reading a comparison rather than a
 task to run.
 
 The published baselines were trained on `official` -- populated frames only, no empty scene ever seen. So
@@ -366,7 +366,7 @@ Read a JRDB false-positive count as the detector's own, then, and an every-label
 
 ## AP does not compare across datasets, and every number states its range limit
 
-Moved here from `TODO.md`'s A63 block on 2026-11-27, where it had stood as a reporting rule since 2026-11-04.
+Moved here from `TODO.md` on 2026-11-27, where it had stood as a reporting rule since 2026-11-04.
 Person density differs 3.8x between FROG and DROW, so an AP is set against that dataset's own published baselines only, never against another dataset's.
 Every figure states its range limit (FROG and Sixth-Sense 10 m, JRDB 25 m, DROW 29.99 m), since 10 m is not a neutral choice on DROW, where 7.3% of the labels lie past it.
 The per-dataset parameters themselves have one home, `DatasetSpec` in `utils/train_takheliped.py`, which `parameter_table` prints at the head of every run and every checkpoint stores; prose quotes the measurements behind it (`dataset-properties.md`), never a copy of the table.

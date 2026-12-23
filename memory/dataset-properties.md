@@ -580,7 +580,7 @@ model-free, every annotated scan, `results/drow_geometry.json`):
 - **Scene novelty, as nearest-neighbour distance of coarse sector medians, does not show it**: FROG test is as far from
   its nearest training scan (median 0.765 m) as DROW test (0.541 m). A nearest neighbour can be close while the
   distribution is not, which is why the shift is read off the quartiles instead.
-- **Balancing the geometry is not enough for our stage 2 to transfer** (`CHANGELOG.md`, 2026-11-09, `TODO.md` row 106):
+- **Balancing the geometry is not enough for our stage 2 to transfer** (`CHANGELOG.md`, 2026-11-09):
   on a repartition with every split ~24% enclosed its train / test ratio is 1.76, against 2.63 on a control that keeps
   the official test. Under that control the official test's *open* scans break as badly as its enclosed ones, so the
   official test differs from training as a set of recordings, and geometry is one measured part of that difference.

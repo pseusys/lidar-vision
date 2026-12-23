@@ -11,7 +11,7 @@ Every routine invocation, with the flags actually used.
 
 ```bash
 py -3.12 -m venv .venv                                                           # 3.12 explicitly: a bare `python` is 3.14 on this machine
-.venv/Scripts/python.exe -m pip install --no-cache-dir -r requirements.txt       # from the repo root; installs ./library too; needs AMD driver 26.2.2
+.venv/Scripts/python.exe -m pip install --no-cache-dir -r requirements.txt       # from the repo root; installs ./library too; AMD names driver 26.2.2 (gotchas.md)
 .venv/Scripts/python.exe -c "import torch; print(torch.cuda.is_available())"     # ROCm exposes the GPU as torch.cuda
 ```
 
@@ -313,16 +313,17 @@ Run `python train.py --help` for the full, current flag list — it changes more
 ```bash
 python evaluate.py --dataset drow --drow --drspaam                                   # published weights, no training needed
 python evaluate.py --dataset frog --lfe-peaks --lfe-ppn                              # bundled ONNX weights
-python evaluate.py --dataset frog --split test --spacetime-cnn ../checkpoints/spacetime_cnn.best.pth --bench   # --eval-dtime now defaults to the checkpoint's own value
+python evaluate.py --dataset frog --split test --spacetime-cnn ../checkpoints/spacetime_cnn.best.pth           # --eval-dtime now defaults to the checkpoint's own value
 python evaluate.py --dataset drow --verify --no-bench                                # dataset FoV/annotation sanity stats only, no models
-python evaluate.py --bench --no-eval --n-beams 720 --time-frame 5                     # synthetic-data speed benchmark, no dataset needed
+python evaluate.py --no-eval --n-beams 720 --time-frame 5                             # synthetic-data speed benchmark, no dataset needed
 python evaluate.py --dataset drow --split test --eval-r 0.5 --upstream-grid --no-bench --li2former-official ../checkpoints_drow/li2former_official_parallel_resumed.best.pth
 ```
 
-`--eval-zero-history` blanks every frame of the temporal window but the current one, at eval time only — the one-pass measurement of whether a trained model actually uses its history. `train.py --zero-history` is the matching train-time ablation.
+The benchmark runs by default; `--no-bench` skips it.
+The zero-history ablation's flags (`evaluate.py --eval-zero-history`, `train.py --zero-history`) left with the superseded windowed detectors; `utils/ablation_zero_history.py` keeps the record of that measurement.
 
 `--eval-batch-size N` (verified numerically equivalent to `batch_size=1`, much faster) and `--eval-stride N` (systematic frame subsample — see `interpreting-evaluation.md` before trusting a strided FROG number) both cut a full-test-split run from hours to minutes.
-`evaluate.py` flags mirror the detector registry: `--drow [WEIGHTS]`, `--drspaam [WEIGHTS]`, `--spacetime-cnn WEIGHTS`, `--fullscan-tcn WEIGHTS`, `--temporal-unet WEIGHTS`, `--li2former WEIGHTS`, `--li2former-official WEIGHTS`, `--lfe-peaks [WEIGHTS]`, `--lfe-ppn [WEIGHTS]` (omit `WEIGHTS` to use bundled/published weights where available).
+`evaluate.py` flags mirror the detector registry: `--drow [WEIGHTS]`, `--drspaam [WEIGHTS]`, `--spacetime-cnn WEIGHTS`, `--li2former WEIGHTS`, `--li2former-official WEIGHTS`, `--lfe-peaks [WEIGHTS]`, `--lfe-ppn [WEIGHTS]` (omit `WEIGHTS` to use bundled/published weights where available).
 `--out FILE` also writes each detector's four AUCs as JSON, which is what lets a queue tell a finished evaluation from an interrupted one.
 `--upstream-grid` runs inference **once** and scores that one pass four ways -- our decoder and Li2Former's, crossed with our wp-AUC and their `calPrecisionRecall` AP -- so a difference between the cells lands on a named half of the measurement rather than on "the harness". It needs the upstream tree in `include/`, costs one CPU pass per radius (~2 h on DROW test), and its baseline cell reproduces `--eval-r`'s own number to 1e-9. The 2026-11-03 answer: the whole decode-and-score path is worth **+0.1 pp at `d = 0.5` and +0.5 pp at `d = 0.3`** (`performance-log.md`).
 Run `python evaluate.py --help` for the full, current flag list.
@@ -415,8 +416,7 @@ actionlint                                                       # workflows, pl
 npx markdownlint-cli2 "**/*.md"                                  # markdown, if Node is available
 ```
 
-No linter is configured yet for this project's own Python (`library/`, `utils/`), C++, or the `entrypoint.sh`/`Dockerfile` under `deploy/docker/` — see `coding-guidelines.md` and `TODO.md`.
-`ruff` itself is installed in `.venv` since 2026-10-02 (`python -m ruff`); until the project has a config, `python -m ruff check --isolated --line-length 320 --select E,F,B <files>` catches real errors without fighting the codebase's `typing.List` style.
+No linter is configured yet for the C++, or for `entrypoint.sh` and the `Dockerfile` under `deploy/docker/` — see `coding-guidelines.md` and `TODO.md`.
 
 ## Commands whose output is easy to misread
 
@@ -555,13 +555,13 @@ cd utils && ../.venv/Scripts/python.exe check_drow_scoring.py   # not -I: it imp
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings drow-test frog-ranking --out ../results/drow_locality_frog_ranking.json
 cd utils && ../.venv/Scripts/python.exe drow_locality_property.py --readings val-geometry --out ../results/drow_val_geometry.json
-# DROW repartitioned by scan geometry, and its control (TODO.md row 106): regenerate the tables -- library/takheliped/
+# DROW repartitioned by scan geometry, and its control: regenerate the tables -- library/takheliped/
 # datasets/drow_partitions.py, never edited by hand -- then train two seeds on each and read the verdict (~1 h).
 cd utils && ../.venv/Scripts/python.exe drow_geometry_partition.py
 cd utils && ../.venv/Scripts/python.exe queue_drow_partitions.py --list   # then launch detached, memory/long-running-tasks.md
 # Item 104's two DROW arms (scan-normalised range, local level), two seeds each beside the headline, then reading 11 (~1 h).
 cd utils && ../.venv/Scripts/python.exe queue_drow_locality_arms.py --list   # then launch detached
-# Phase 2 of row 106: DROW3's cutout on geometry-balanced, DR-SPAAM's recipe, then scored on its test and train (~5 h).
+# The geometry partition's second phase: DROW3's cutout on geometry-balanced, DR-SPAAM's recipe, then scored on its test and train (~5 h).
 # train.py and evaluate.py read DROW's partitions through --frog-mode, as train_takheliped.py does.
 cd utils && ../.venv/Scripts/python.exe queue_drow_partition_cutout.py --list   # then launch detached
 # The per-beam norm at kernel 5 and its follow-ups, one queue: the DROW pair (geometry-balanced, and the softmax

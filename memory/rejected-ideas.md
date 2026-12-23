@@ -298,8 +298,6 @@ off. The failing state is kept at `checkpoints_three_horizon/a70_slot_attention_
 people on FROG, which is part of why the arm was not worth a second night. DROW at 12.5 Hz, where a person moves 3.2x
 further between scans, is the place to look.
 
-**Status 2026-11-28**: waits on the same slot-coverage reading on JRDB and DROW as the learned association width above.
-
 **Measured 2026-11-29 -- stays rejected**: the association reaches 98.1-99.5% of people on every dataset at every gate (the learned association width, above), so the hand-coded rule does not fail where Slot Attention was to repair it.
 
 ## Position refinement: slots regressing a correction to the candidate's position
@@ -588,8 +586,6 @@ All four were in the plan, all four were closed without a training run each, and
 of 256**, and a live slot already sits on **95.5%** of the people stage 3 fails to report, with a median value of 0.986. Spare
 capacity is not what is missing, so feeding more candidates fills a shortage that does not exist. **Reopen if** a dataset appears
 where the memory never learns about a meaningful share of people -- on FROG that is 4.5% of the misses and 0.7% of all people.
-*Status 2026-11-28*: unmeasured on DROW, JRDB and Sixth-Sense; the slot-coverage reading the association entries need
-answers it too.
 
 *Measured 2026-11-29*: of the people the memory misses, a live slot holds 95.4% on FROG, 95.7% on DROW and **84.6% on JRDB** -- 1.9% of JRDB's people never reach a slot. JRDB's replay fills all 64 slots (median and 99th percentile 64), but 256 slots read 77.57% against 77.32% at 64 (2026-11-24), so capacity is not the limit. Stays closed.
 

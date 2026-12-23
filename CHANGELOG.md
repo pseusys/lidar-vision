@@ -38,6 +38,26 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## `memory/` audited against the code and the record: the design as adopted, dead flags out, stale statuses closed (2026-12-23)
+
+*keywords: memory audit, Li2Former honest skip, retracted ordering, 64 slots, minGRU, 43,714 parameters, 2.57 ms, checkpoints_three_horizon, changelog-archive, --bench, --no-bench, --eval-zero-history, --zero-history, --fullscan-tcn, --temporal-unet, ruff.toml, Makefile .venv, A56, item 70, item 106, item 108, item 69, A32b, A63, driver revert, tripwire, slot coverage, official labels, E-codes*
+
+`memory/` was scanned by script for dead paths, dead Python names, dead flags, item numbers and status words, and every hit was checked against the code and this file.
+What the pages said and what is now true:
+
+- **`memory/detector-architectures.md`** still described the design as frozen in October: 256 slots, no recurrent update and the old code name.
+  It now gives the adopted design -- 64 slots, the minGRU update, 960,323 parameters for stage 2 and 43,714 for the memory, 6.52 + 1.48 ms and 2.57 ms on the CPU -- and says the code took the new name on 2026-10-11, with only `checkpoints_three_horizon/` keeping the old one.
+  The slot-capacity reading is titled as measured at the freeze, says 256 was kept then and 64 adopted on 2026-11-24, and calls the trained arms of 2026-11-24 the confirmation it asked for.
+- **`memory/slot-design-evidence.md`**: the cost row reads 2.57 ms on the CPU and the adopted row 64 slots.
+- **`memory/README.md`** lost its row for `changelog-archive/`, a directory that does not exist; **`memory/deployment.md`** points to the open row on checking TAKHeLiPeD in ROS or inside the image.
+- **Nine item numbers** left `memory/` pages (`commands.md`, `data-model.md`, `dataset-properties.md`, `gotchas.md`, `interpreting-evaluation.md`, `performance-log.md`), each replaced by what it names.
+  The experiment codes in `memory/experiments/2026-09-tracking-claims.md` stay, being defined on that page.
+- **Dead flags** left `memory/commands.md`: `evaluate.py --bench` (the benchmark runs by default; `--no-bench` skips it), the zero-history ablation's `--eval-zero-history` and `--zero-history`, and the retired detectors' `--fullscan-tcn` and `--temporal-unet`.
+- **The linter text** was out of date in three places: `memory/commands.md` and `memory/coding-guidelines.md` said ruff was not configured, and `AGENTS.md` said the Makefile still named the wrong venv.
+  ruff is configured in `ruff.toml` and enforced, the Makefile has named `.venv` since 2026-10-11, and only its Python 3.12 check is still open; `TODO.md`'s finished ruff bullet is deleted.
+- **Stale statuses closed**: `memory/performance-log.md` called the DR-SPAAM DROW timing queued (it is in `docs/COMPARISON.md`) and the creation-rule question open (it is unmeasured); `memory/gotchas.md` said reverting the GPU driver was queued (not reverted, kept as a tripwire, decided 2026-11-03); `memory/rejected-ideas.md` kept two 2026-11-28 statuses waiting on the slot-coverage reading that the 2026-11-29 measurements beneath them answer; the tracking-claims page called stating every number on the official labels a proposal, which is the rule the other pages already follow; `memory/detector-architectures.md` held the retired detectors' accuracy ordering pending a re-measurement that will not come; and `memory/performance-log.md`'s Li2Former FROG footnote stopped before the authors' recipe was tried and the cell skipped (2026-12-20).
+- **Checked**: `memory/scripts/verify_memory.py` and the anchored-link check, below; no Python changed.
+
 ## The repository made neutral: decisions without attributions, no quoted messages, no details of the host's other use (2026-12-23)
 
 *keywords: neutral, privacy scrub, decided DATE, attributions removed, quotes removed, desktop programs, relocation, phase 5 condensed, item numbers out of code*

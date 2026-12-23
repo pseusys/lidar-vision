@@ -226,4 +226,4 @@ The memory's 4.82 ms here includes moving each frame's tensors from numpy, which
 - **C6 holds**: 12.9 ms per frame on the GPU and 19.5 ms on four CPU threads for the whole streaming detector, inside a 25 ms scan.
 - **C1 gains a formal metric but a smaller effect**: GOSPA ranks the memory best, 5% below its candidates, not by halving the phantom term.
 - **C4's mechanism claim is narrowed**: the gain is not range- or motion-specific; it is occlusion-specific.
-- **Nothing rests on the unlinked annotations**, since they are duplicate labels; proposed, awaiting a decision: state every number on the official labels, for comparability with every published FROG result, and give the de-duplicated margin (+2.71 mean over E14) once, in a footnote.
+- **Nothing rests on the unlinked annotations**, since they are duplicate labels; every number is stated on the official labels, for comparability with every published FROG result, and the de-duplicated margin (+2.71 mean over E14) only as a sensitivity ([`../interpreting-evaluation.md`](../interpreting-evaluation.md)).

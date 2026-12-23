@@ -214,4 +214,4 @@ Check whether CUDA/ROCm is available first; if only DirectML is, and it crashes 
 
 **I5. Use `.venv/Scripts/python.exe` directly (or activate `.venv`) — do not run bare `python3` or `make venv`/`make test` and assume they work.**
 *Because:* on this machine `python3` resolves to the Windows Store's install stub, not a real interpreter, so `make venv`'s `python3 -m venv venv` does not create a usable environment — the actual working interpreter was created by hand as `.venv` (Python 3.12, the only version the ROCm wheels are built for, see `memory/gotchas.md`).
-Fixing the Makefile itself is queued in `TODO.md`; until then, the manual venv is the source of truth.
+The Makefile has named `.venv` since 2026-10-11, and its Python 3.12 check is still an open row in `TODO.md`; the manual venv stays the source of truth.

@@ -29,7 +29,7 @@ Every stage after preprocessing is shared by every detector; only the extraction
 ## TAKHeLiPeD — the current detector
 
 **T**(emporal) **A**(daptive) **K**(nee-)**He**(ight) **Li**(dar) **Pe**(rson) **D**(etector), named 2026-09-23 — *TA-KHé-Li-PeD*.
-Everything written before that date calls it **the three-horizon detector**, and the code still spells it `three_horizon`: `library/takheliped/detectors/takheliped.py`, `utils/train_takheliped.py`, `checkpoints_three_horizon/`.
+Everything written before that date calls it **the three-horizon detector**; the code took the new name on 2026-10-11 (`library/takheliped/detectors/takheliped.py`, `utils/train_takheliped.py`), and only `checkpoints_three_horizon/` keeps the old one, because each checkpoint stores the absolute path of its own stage 2.
 It is the only detector here that is **stateful across frames**, so it does not go through `DETECTOR_REGISTRY`, `train.py` or `evaluate.py` at all — it has its own trainer with its own steps (`commands.md`).
 
 It breaks the lifecycle above in two places: there is no `T`-scan window (one scan per call), and there is no post-hoc tracker (the memory replaces it, and beats it — `performance-log.md`).
@@ -37,11 +37,11 @@ It breaks the lifecycle above in two places: there is no `T`-scan window (one sc
 | Stage | What it is | Parameters | Cost |
 | --- | --- | --- | --- |
 | 1, features | 10 pose-invariant per-beam features from one raw scan; `sanitize_ranges` maps non-finite, non-positive and beyond-`max_range_m` readings to `max_range_m`, so no dataset-specific preprocessing is needed | — | — |
-| 2, calibration network | 1D ConvNeXt U-Net over **one scan**, a 3-tap convolution across bottleneck sectors and a global max; a DROW vote head, decoded by `nms-mean` into 64 candidates, sub-threshold ones included. No state, no pose: its coarse temporal convolution was removed 2026-10-08 | 0.98 M | 8.75 ms + 2.77 ms decoding, CPU, 4 threads |
-| 3, object memory | 256 slots in **room** coordinates and a dt-aware selective diagonal recurrence (Mamba-style, decay 1-60 s), rescoring the candidates. **What the frozen model uses is a subset of what the class can do**: cross-attention association and slot self-attention both exist and are both **off** (E7, E6), there is **no coasting head**, and the decay is learned rather than fixed (D3). The full configuration, and what each alternative cost, is below | 0.17 M | ~4.4 ms/frame |
+| 2, single-scan detector | 1D ConvNeXt U-Net over **one scan**, normalised by `GroupNorm(1, C)` over the whole scan, with a DROW vote head decoded by `nms-mean` at 0.5 m into 64 candidates, sub-threshold ones included. No state, no pose | 960,323 | 6.52 ms + 1.48 ms decoding, CPU median on FROG, 4 threads |
+| 3, object memory | **64 slots** in **room** coordinates: rule-based bookkeeping, a minGRU per-slot recurrence, recall attention biased by distance and a rescoring head, trained out-of-fold on each candidate's score and place only. The design as built and each dataset's values are in [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md), how it was reached in [`../docs/RESEARCH.md`](../docs/RESEARCH.md) section 5; the sweep below is that history in measurements | 43,714 | 2.57 ms, CPU median on FROG |
 
 
-### The frozen architecture (2026-10-18; the recurrence changed 2026-10-23)
+### Slot capacity, as measured at the freeze (2026-10-28)
 
 **Slot capacity, replayed (2026-10-28).** `a71_dim64_s0` played at other slot counts with its
 weights untouched, scored on the soft-label stage 2:
@@ -60,11 +60,10 @@ adoption.
 **The replay said 128 is the knee -- and a trained arm contradicted it (2026-10-28).** Trained at 128 the memory
 scores **84.99% against 256's 85.73%**, a **0.74 pp loss**, where the replay had them tied to two decimals. The
 replay evicts under the *same trained policy*; a model trained at 128 learns a more conservative one (precision
-68.7% -> 74.1%, false positives 1.220 -> 0.871, recall 87.4% -> 81.2%), which a replay cannot see. **256 is kept.**
+68.7% -> 74.1%, false positives 1.220 -> 0.871, recall 87.4% -> 81.2%), which a replay cannot see. **256 was kept then**; 64 slots were adopted on 2026-11-24, when trained arms at 64 tied 256 on all three datasets (FROG 87.54 / 87.37%, JRDB 77.32 / 77.57%, DROW 75.48 / 75.09%) and took the memory phase from 5.94 to 4.23 ms on DROW (`../docs/ARCHITECTURE.md` section 4).
 The original replay reading is left below because the contradiction is the finding: A flat replay curve is weak evidence for *adding* capacity -- the
 weights adapted to 256 -- but is decent for *removing* it, since a model that needed those slots would lose
-immediately, and at 64 it does. **Confirmation by a trained arm is queued** (`queue_slot_budget.py`), against
-`a71_dim64_s0`'s 86.12% on the same hard-label stage 2, so capacity is the only variable.
+immediately, and at 64 it does. The trained arms of 2026-11-24 are the confirmation this reading asked for.
 
 **Read the absolute numbers with care**: this replay plays a memory trained on the *hard-label* stage 2 against
 *soft-label* candidates, which costs 1.11 pp (85.01% here against the arm's own 86.12%). The curve is valid because
@@ -274,7 +273,7 @@ The four blocks it shares — `_gn`, `_SEBlock`, `_JointConvBlock`, `_MultiScale
 | ~~`TemporalUNetDetector`~~ (C) **retired** | global (bottleneck) + local (skips) | joint (T input channels) | ~2-3 ms/frame | retracted |
 
 A vs. B is a deliberate ablation: does fusing space and time jointly from the first layer beat collapsing time first and mixing space afterward?
-The accuracy ordering that used to sit in this table (A > B > C) is **retracted pending re-measurement** — every FROG number behind it carries at least one of the four 2026-09-10 measurement bugs, and the batch-independence one in particular hit A and B but not C, so the three were not even measured the same way.
+The accuracy ordering that used to sit in this table (A > B > C) is **retracted**, and will not be re-measured now that TAKHeLiPeD supersedes the line — every FROG number behind it carries at least one of the four 2026-09-10 measurement bugs, and the batch-independence one in particular hit A and B but not C, so the three were not even measured the same way.
 The speed ordering (B ~ C < A) is unaffected: it is a timing measurement, not an accuracy one.
 
 **All three set `BEAM_BATCH = True` and take `(B, N_beams, T, C)`.**

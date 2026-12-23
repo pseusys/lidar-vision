@@ -289,7 +289,6 @@ Bundles: (1) confirm the C++ side still actually compiles — `.github/workflows
 
 ### Small tooling gaps found 2026-09-17
 
-- ~~**ruff is not installed in `.venv`**~~ **installed 2026-10-02 (A56)**; `memory/commands.md` has the interim invocation. A project-level ruff config for `library/` and `utils/` is still to be written.
 - **`duration_curve.py --help` prints a `SystemExit: 0` traceback and exits 1.** Its `__main__` wrapper catches `BaseException`. Catch `Exception` or let `SystemExit` through, as the ROCm hang workaround allows.
 
 ### Per-track adaptive tracker gating

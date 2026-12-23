@@ -19,7 +19,7 @@ Start with [`../AGENTS.md`](../AGENTS.md) for orientation; come here for depth.
 
 | File | What's in it |
 | --- | --- |
-| [`detector-architectures.md`](detector-architectures.md) | How a scan becomes a detection, the three proposed architectures vs. the cutout baselines, `DETECTOR_REGISTRY` as source of truth, the tunables table. Full literature review and citations are in `../docs/RESEARCH.md`. |
+| [`detector-architectures.md`](detector-architectures.md) | How a scan becomes a detection: TAKHeLiPeD's stages and the sweep that chose them, the superseded full-scan architectures, the cutout baselines, `DETECTOR_REGISTRY` as source of truth, the tunables table. Full literature review and citations are in `../docs/RESEARCH.md`. |
 | [`data-model.md`](data-model.md) | The DROW/FROG/JRDB file formats, FROG's session-splitting semantics, the real-vs-estimated odometry file formats, and what regenerating either invalidates. |
 | [`dataset-properties.md`](dataset-properties.md) | What the *data* constrains, not what the files contain: how long people actually stay still, the ceiling that puts on any motion-based method, the frame-rate and density differences that make cross-dataset numbers incomparable, and what the false positives turn out to be. **Read before designing an architecture.** |
 | [`noise-structure.md`](noise-structure.md) | What each dataset's range readings contain, what its sensor promises (sourced specs), what the loaders rewrite before a model sees it, and which denoising mechanism each kind of noise calls for. |
@@ -49,7 +49,6 @@ Start with [`../AGENTS.md`](../AGENTS.md) for orientation; come here for depth.
 | File | What's in it |
 | --- | --- |
 | [`rejected-ideas.md`](rejected-ideas.md) | Tested and rejected, with what would be needed to reopen. Check here before proposing. |
-| [`changelog-archive/`](changelog-archive/) | Frozen `CHANGELOG-v*.md` from past releases. Grep here when a search of the live changelog turns up nothing. |
 
 Step-by-step history for the current release is in [`../CHANGELOG.md`](../CHANGELOG.md).
 Open work is in [`../TODO.md`](../TODO.md).
