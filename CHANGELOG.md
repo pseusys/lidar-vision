@@ -38,6 +38,56 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## JRDB's cutout cells read by their authors' decoder, the vote grid grown to the scan's reach, and five cells' speeds taken again (2026-12-23)
+
+*keywords: item 202 closed, item 204, VOTE_REACH_M, votes_to_detections, grid grows, decoder_of, AUTHORS_DECODER, four_classes, one-column head, person_only, drow_t1_drspaam_jrdb_test_grown_grid, upstream_grid, replaced-2026-12-23, first-sitting-2026-12-23, second-sitting-2026-12-23, check before and after, cells_2026-12-22, third-party-2026-12-23*
+
+The previous entry's follow-up, (a) and (b) as agreed: JRDB's two cutout cells now carry their authors'-decoder readings, and the vote grid no longer drops what it cannot hold.
+
+**(b) The vote grid grows.**
+`votes_to_detections` now grows its grid frame by frame, by whole bins on the same 0.1 m lattice, to cover every vote within `VOTE_REACH_M` (30 m) of the laser; a vote beyond it is a stray one, every labelled person on the four test splits standing within 20.63 m.
+A frame whose votes all fall inside the old box, x in [-15, 15) and y in [-5, 15) m, decodes on the old grid, exactly as before.
+Tests first (`tests/test_vote_decoding.py`, seven new cases, the five that exercise the growth red before the change): a person behind the robot and past either side is found, a far vote leaves a near detection exactly where it was, a vote past the reach neither detects nor grows the grid.
+**Checked on real data**: DROW3's JRDB retrain, scored again by `evaluate.py --upstream-grid`, reads **80.61%** through the grown grid against 71.71% through the old one, and its authors' decoder reproduces 83.29% to the last digit.
+So of the 11.6 pp the extent was 8.9 and the grid's blur, merging close neighbours, the other 2.7; the previous entry's AP-times-0.87 estimate had put the extent at 10.8.
+
+**(a) JRDB's DROW3 and DR-SPAAM cells read 83.29% and 83.04%**, decoded by their authors' suppression (decided 2026-12-23), the decoder their published AP was read with: 0.4 pp above and 1.9 under the published figures, and both 7 pp above TAKHeLiPeD's 76.03 +- 1.01%.
+`cpu_latency.py` times those two cells with the same decoder (`decoder_of`, `AUTHORS_DECODER`), so their speed is scan in and detections out as their accuracy is read; tests first (`tests/test_cpu_latency.py`).
+
+**A timing fault the re-timing found.**
+The DROW3 networks retrained here, whose head is DR-SPAAM's one person logit, return one sigmoid column from `forward_one`; `cpu_latency.py` handed it to the vote grid as it came, and the grid, which reads classes from column 1 on, saw no voter, so FROG's, JRDB's and Sixth-Sense's DROW3 cells had timed an empty decode, 0.15 ms where it costs 1.5-1.6.
+`four_classes` now widens the column into the person's slot, as `train.evaluate_auc` does when it scores; a test fakes a one-column head and fails without it.
+The accuracy cells were never affected; the two cells timed with it were re-timed with the rest.
+
+| cell, median ms a frame | CPU | CPU p99, of the period | GPU | CPU decode | before (CPU / GPU) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| FROG DROW3 (`T=1`, trained here), vote grid | 142.52 | 151.41, 606% | 14.53 | 1.50 | 144.64 / 13.07 |
+| JRDB DROW3 (`T=1`, trained here), the authors' | 240.09 | 251.19, 377% | 27.92 | 6.95 | 231.16 / 19.76 |
+| JRDB DR-SPAAM streaming, the authors' | 289.58 | 315.31, 473% | 37.83 | 6.81 | 284.17 / 30.71 |
+| JRDB DR-SPAAM windowed, the authors' | 1581.88 | 1614.16, 2420% | 176.54 | 6.88 | 1639.06 / 171.01 |
+| Sixth-Sense DROW3 (`T=1`, trained here), vote grid | 67.15 | 75.60, 76% | 9.56 | 1.62 | 65.35 / 7.54 |
+
+- **Three sittings, through the Task Scheduler at Normal priority, each with FROG's streaming DR-SPAAM, unchanged, as the check** -- timed after the first, before and after the other two, and a sitting standing only if both checks read within about 1% of the 2026-12-21 session (decided 2026-12-23, now in `memory/interpreting-evaluation.md`).
+  The first (14:46-16:00) read its check 2.2% slow on the CPU and 1.4% on the GPU with the host in use; the second (16:36-17:55) read its CPU check 4.3% slow before and 0.1% after, the host left idle in between, and its GPU checks within 0.3%.
+  The cells are the third sitting's CPU runs (17:56-18:56; checks 1.4% over before and 0.5% after, and the unchanged networks' own phases within 1% of their earlier runs) and the second sitting's GPU runs.
+  Rejected runs are kept under `results/speed_session/first-sitting-2026-12-23/` and `second-sitting-2026-12-23/`, the replaced ones under `replaced-2026-12-23/`, the cells before as `cells_2026-12-22.json`.
+- **The authors' suppression costs about 7 ms a frame on JRDB's 1,091 beams**, on the CPU after the network on either device, where the vote grid cost streaming DR-SPAAM 2.0 ms.
+- **On the GPU the network pass of JRDB's DROW3 and streaming DR-SPAAM and of Sixth-Sense's DROW3 reads 8-11% slower** in all three sittings, where the check's, whose decode did not change, matched within 0.3%; not traced, the likeliest cause the card idling through the longer decode between passes.
+- **No conclusion moves on speed**: every cutout cell misses its sensor's period but Sixth-Sense's, where DROW3 now takes 76% of it at the tail.
+
+**What it invalidated, and what was done about it.**
+- Every page quoting the JRDB comparison or these speeds: `docs/COMPARISON.md` (the cells, the JRDB footnotes, `[^cut]`, `[^win]`, how the speed was taken), `README.md`, `docs/RESEARCH.md` sections 6.4, 7.1, 7.2 and 10, `memory/performance-log.md` (a new section, "Five cells timed again"), `memory/interpreting-evaluation.md` (the grid section rewritten, two speed rules added), `memory/dataset-properties.md`.
+- **Every other cutout cell was scored through the old grid and is not scored again**: nobody on those test splits stands outside the old box, so only a vote now kept behind the robot or past its sides can move one, as a false positive; row 204 re-reads them at their next scoring.
+- The ROS `drow_detector` node decodes through `votes_to_detections` and changes with it only when the Docker image is rebuilt.
+- TAKHeLiPeD decodes by `nms-mean` and is untouched.
+- **The weight archives**: TAKHeLiPeD's `weights_archive/phase4-2026-12-20.zip` is current, its 52 source checkpoints unchanged since that export; the third parties' are now `weights_archive/third-party-2026-12-23/` and its ZIP, the 2026-12-20 folder's 33 files plus LFE's two blanked Sixth-Sense models, its `MANIFEST.md` carrying the JRDB cells' readings and the collapse's cause, every hash checking.
+
+- The ROS `drow_detector` change is listed in `TODO.md`'s not-deployed table.
+
+**The gate**: the full suite, 3,888 passed and 5 skipped (22.5 min); ruff clean on the four files changed; the doc linter 0 errors.
+
+Row 202 is closed and deleted from `TODO.md`; row 204 parks the other cutout cells' re-reading.
+
 ## Why DROW3 and DR-SPAAM read low on JRDB: this project's vote grid, sized for DROW's scan, cannot see 13% of JRDB's people (2026-12-23)
 
 *keywords: item 199 closed, item 202, decoder check, upstream_grid, theirs/ours, votes_to_detections, x_min, x_max, y_min, y_max, grid extent, vote grid, nms_predicted_center, nms-mean, drow_t1_drspaam_jrdb_test_grid, drspaam_jrdb_recipe_test_streaming_grid, drow3_jrdb_released_test_grid, drspaam_jrdb_released_test_streaming_grid*

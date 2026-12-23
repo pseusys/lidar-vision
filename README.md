@@ -35,11 +35,11 @@ For how this differs from the cutout-based baselines, see [`memory/detector-arch
 
 The full table, every detector on every dataset and split with each published figure's source, is [`docs/COMPARISON.md`](docs/COMPARISON.md).
 A *published* figure is its authors' own, through their pipeline, and is not directly comparable for the reason its footnote there gives.
-Every speed, ours and the third parties', comes from one matched session on an idle host (2026-12-21), the two networks retrained after it timed the same way on 2026-12-22.
+Every speed, ours and the third parties', comes from one matched session on an idle host (2026-12-21); the two networks retrained after it were timed the same way on 2026-12-22, and five cells whose decoding changed on 2026-12-23.
 
 - **The temporal gain is the memory's.** On the same stage-2 candidates it adds +4.8 pp on FROG, +13.5 on DROW, +4.8 on JRDB and +5.1 on Sixth-Sense's circle; on FROG a tuned ByteTrack + CBMOT on those candidates bought +1.33 pp where the memory bought +3.49 ([§6.1 of the research write-up](docs/RESEARCH.md#61-frog-the-three-results-and-the-bound), measured on the architecture frozen 2026-10-30).
-- **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB DROW3 and DR-SPAAM, retrained here and decoded as their authors decode, read 83.29% and 83.04%, level with their published figures; this project's own vote grid, which cannot see 13% of JRDB's people, had read them at 71.71% and 70.91%.
-- **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 145 ms at one scan (360 ms at its released five) and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
+- **Where it does not lead.** On Sixth-Sense, DR-SPAAM, DROW3 and LFE-Peaks trained here on the same labels read 78-80%, and the gap lives outside the camera's window, where no training label reaches; on JRDB DROW3 and DR-SPAAM, retrained here and decoded as their authors decode, read 83.29% and 83.04%, level with their published figures; this project's own vote grid, which until 2026-12-23 could not see 13% of JRDB's people, had read them at 71.71% and 70.91%.
+- **The cost.** Every row fits its sensor's period on four CPU threads, at 52% of FROG's 25 ms at the 99th percentile at worst; on the same CPU a FROG frame takes DROW3's per-beam cutouts 143 ms at one scan (360 ms at its released five) and streaming DR-SPAAM 177 ms, while LFE's graphs take 1-2 ms.
 - **The weights** of every seed are exported to `weights_archive/` (outside git) and stay unpublished until each dataset's licence is checked.
 
 The regime behind every number, and the caveats that stop two of them being compared: [`memory/performance-log.md`](memory/performance-log.md) and [`memory/interpreting-evaluation.md`](memory/interpreting-evaluation.md).
@@ -98,7 +98,7 @@ python render_video.py --dataset frog                                # render a 
 ```
 
 ```bash
-.venv/Scripts/python.exe -m pytest tests -q   # from the repo root: ~3,700 tests, CPU-only, no GPU or dataset needed
+.venv/Scripts/python.exe -m pytest tests -q   # from the repo root: ~3,900 tests, CPU-only, no GPU or dataset needed
 make launch-docker-local                      # the full ROS pipeline in Docker, laptop only
 ```
 

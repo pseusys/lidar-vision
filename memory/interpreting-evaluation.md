@@ -1,6 +1,6 @@
 # Interpreting evaluation numbers
 
-*keywords:* wp-AUC, AP, vote grid extent, votes_to_detections, upstream-grid, zero-shot transfer, DROW-native, fine-tuned, native-only, regimes parked, adaptivity is not transfer, restricted range column, 10 m column, eval-max-range-m, two readings, precision, recall, false positive, eval-stride, headline metric, eval-r 0.3, dead vote head, matching radius hides, plateau, converged, epoch-to-epoch noise, training loss as the instrument, score calibration, temperature and bias, fixed threshold not comparable, --no-calibration, confounded comparison, four-cell design, hold training data constant, static control
+*keywords:* wp-AUC, AP, vote grid extent, votes_to_detections, upstream-grid, zero-shot transfer, DROW-native, fine-tuned, native-only, regimes parked, adaptivity is not transfer, restricted range column, 10 m column, eval-max-range-m, two readings, precision, recall, false positive, eval-stride, headline metric, eval-r 0.3, dead vote head, matching radius hides, plateau, converged, epoch-to-epoch noise, training loss as the instrument, score calibration, temperature and bias, fixed threshold not comparable, --no-calibration, confounded comparison, four-cell design, hold training data constant, static control, VOTE_REACH_M, grid grows, decoder_of, four_classes, one-column head, check before and after, replaced-2026-12-23
 
 By how much should a given accuracy or speed number be discounted, and why.
 The standing comparison against published SOTA is in [`performance-log.md`](performance-log.md), and individual runs and sweeps in [`../CHANGELOG.md`](../CHANGELOG.md); this file is about how to read either correctly.
@@ -132,7 +132,9 @@ That day's queue read DROW3 on FROG at 447 ms against 318-321 by hand on an idle
 After the last network the table holds is trained: this project's further seeds on its own splits, Li2Former's retrain on DROW, Sixth-Sense's network on the other datasets, and the third parties on Sixth-Sense.
 LFE's JRDB and Sixth-Sense models are exported to ONNX first, in `.venv-lfe` (`lfe_to_onnx.py --dataset jrdb`, then `--dataset sixth-sense`); the smoke fails on a graph that is missing.
 Nothing is timed before then, so no cell ever needs a second session.
-A cell whose network is replaced after the session is the exception: it is timed again under the same protocol in a short sitting of its own, with an unchanged cell re-timed beside it as the check that the host has not moved, and its old runs kept aside under a dated folder (`results/speed_session/replaced-2026-12-21/` for FROG's DROW3 and JRDB's DR-SPAAM, whose cells became the networks retrained here).
+A cell whose network or decoder is replaced after the session is the exception: it is timed again under the same protocol in a short sitting of its own, its old runs kept aside under a dated folder (`results/speed_session/replaced-2026-12-21/` for FROG's DROW3 and JRDB's DR-SPAAM, whose cells became the networks retrained here; `replaced-2026-12-23/` for JRDB's cutout cells, which took their authors' decoder, and FROG's and Sixth-Sense's DROW3).
+**An unchanged cell is timed before and after such a sitting, and the sitting stands only if both read within about 1% of the session** (decided 2026-12-23).
+On 2026-12-23 two sittings failed that check on the CPU, 2.2% and 4.3% slow, with the host in use; their runs are kept under `first-sitting-2026-12-23/` and `second-sitting-2026-12-23/`, never as cells.
 A timing from an earlier session, the partial round of 2026-12-13 included, is a check on this one and never a cell.
 
 **The host.**
@@ -153,6 +155,8 @@ The test split's longest recording, its scans in order: 2,000 consecutive frames
 Windowed DR-SPAAM and Li2Former run 300 frames a round: they are 20 to 100 times over every frame budget, so a closer figure would decide nothing.
 Untimed first: 5 frames on the CPU and 20 on the GPU for `cpu_latency.py`, 1 and 20 for Sixth-Sense's network, and the first frame on either device for `tracking_baselines.py latency`.
 Each frame's phases are added before any percentile is taken.
+**The decode timed is the one the cell's accuracy was read with, on the scores it reads** (2026-12-23): the vote grid, or on JRDB's DROW3 and DR-SPAAM their authors' suppression (`cpu_latency.decoder_of`).
+Until 2026-12-23 the DROW3 networks retrained here, whose head is one person logit, handed the grid their one sigmoid column, which it reads no class from, so their decode timed an empty grid: 0.15 ms where it costs 1.5-1.7 ms through the grid and 7 ms through the authors' suppression on JRDB's 1,091 beams (`cpu_latency.four_classes` widens it now, as `evaluate_auc` does).
 
 **Which runs.**
 
@@ -364,13 +368,16 @@ Scored against every label within 25 m, the frozen detector's 59.3% becomes 28.1
 The rule is not why its precision is low, though (`utils/jrdb_visibility.py`): ignoring the unseen labels instead of charging the detections on them lifts AP by 0.93 pp, and 1.8 of its 22.1 false positives per frame at threshold 0.3 sit on an unseen person against 15.7 on no label within 1 m.
 Read a JRDB false-positive count as the detector's own, then, and an every-label AP as a property of the sensor height rather than of a detector.
 
-## A cutout cell read through `evaluate.py`'s vote grid cannot see past the grid it votes into (2026-12-23)
+## A cutout cell read through `evaluate.py`'s vote grid could not see past the grid it voted into (2026-12-23)
 
-`votes_to_detections` casts every beam's vote into a fixed grid, x in [-15, 15) and y in [-5, 15) m, sized for DROW's forward-facing scan, and drops the votes outside it; `evaluate.py` and `train.evaluate_auc` pass no extent of their own.
-On a forward-facing scan within 15 m that costs nothing: no test person on DROW, FROG or Sixth-Sense's circle stands outside it.
-On JRDB's full circle 13.0% of the test's people do, nearly all more than 5 m behind the robot, and DROW3 and DR-SPAAM read 71.71% and 70.91% through it against 83.29% and 83.04% by their authors' suppression on the same passes.
-TAKHeLiPeD decodes by `nms-mean` and has no grid, so a cutout cell read through the grid beside it understates the third party, never TAKHeLiPeD.
-Before trusting such a cell on a wide or long-range scan, run its command again with `--upstream-grid`: its "theirs/ours" cell is DR-SPAAM's own decoder under this project's metric, and `--out` keeps it.
+`votes_to_detections` used to cast every beam's vote into a fixed grid, x in [-15, 15) and y in [-5, 15) m, sized for DROW's forward-facing scan, and drop the votes outside it; `evaluate.py` and `train.evaluate_auc` pass no extent of their own.
+On JRDB's full circle 13.0% of the test's people stood outside it, nearly all more than 5 m behind the robot, and DROW3 and DR-SPAAM read 71.71% and 70.91% through it against 83.29% and 83.04% by their authors' suppression on the same passes.
+**Since 2026-12-23 the grid grows**, frame by frame and on the same 0.1 m lattice, to cover every vote within `VOTE_REACH_M` (30 m) of the laser, so a frame whose votes all fall inside the old box decodes exactly as before.
+Through it DROW3's JRDB pass reads 80.61%; the 2.7 pp left to the authors' decoder is the grid's blur merging close neighbours, which a full circle of crowds pays for.
+**JRDB's two cutout cells carry the authors'-decoder figures** (decided 2026-12-23), the decoder their published AP was read with.
+Every other cutout cell is still read through the grid and was scored before it grew: nobody on those test splits stands outside the old box, so only a vote kept behind the robot can move one, as a false positive, and it is re-read at its next scoring.
+TAKHeLiPeD decodes by `nms-mean` and has no grid.
+Before trusting a vote-grid cell on a wide or long-range scan, run its command again with `--upstream-grid`: its "theirs/ours" cell is DR-SPAAM's own decoder under this project's metric, and `--out` keeps it.
 
 ## AP does not compare across datasets, and every number states its range limit
 

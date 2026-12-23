@@ -13,7 +13,8 @@ three phases a deployment pays for separately:
 
     preprocess   building the detector's input on the CPU: the per-beam cutouts, or the aligned raw scan
     network      the forward pass -- on the GPU, moving the input there and the outputs back
-    decode       turning per-beam scores and votes into detections (DROW's vote grid, as `evaluate.py` uses)
+    decode       turning per-beam scores and votes into detections: DROW's vote grid, as `evaluate.py` uses, or on
+                 JRDB's DROW3 and DR-SPAAM their authors' suppression, which those two cells are read by
 
 A detector whose released form does all three inside one call -- the two LFE ONNX graphs --
 is timed as one phase and its row says so. Each row carries the median, the 99th percentile and the share of the laser's
@@ -91,6 +92,10 @@ TRAINED = {("frog", "drow"): REPO / "checkpoints" / "drow_t1_drspaam_frog.pth",
            ("jrdb", "drspaam"): REPO / "checkpoints_jrdb" / "drspaam_jrdb_recipe.pth",
            ("sixth-sense", "drow"): REPO / "checkpoints_sixth_sense" / "drow3_sixth_sense_window.pth",
            ("sixth-sense", "drspaam"): REPO / "checkpoints_sixth_sense" / "drspaam_sixth_sense_window.pth"}
+#: The cells read by their authors' suppression rather than the vote grid, by (dataset, network): JRDB's DROW3 and DR-SPAAM,
+#: whose accuracy is the authors' decoder under this project's metric (2026-12-23). A speed is scan in, detections out, so
+#: the decoder timed is the one the accuracy beside it was read with.
+AUTHORS_DECODER = {("jrdb", "drow"), ("jrdb", "drspaam")}
 #: The dataset `evaluate.py` reads a table's scans as, where its name differs: Sixth-Sense's cells are its full circle.
 EVALUATED = {"sixth-sense": "sixth-sense-circle"}
 DATASET_NAMES = {"frog": "FROG", "drow": "DROW", "jrdb": "JRDB", "sixth-sense": "Sixth-Sense"}
@@ -137,6 +142,12 @@ def default_out(dataset: str, device: str, threads: int) -> Path:
     return REPO / "results" / "latency" / f"latency_{dataset}_{device}_t{threads}.json"
 
 
+def decoder_of(name: str, dataset: str) -> str:
+    """Which decoder this cell's accuracy was read with: `authors` (their greedy suppression) or `vote-grid`."""
+    network = "drspaam" if name == "drspaam_stream" else name
+    return "authors" if (dataset, network) in AUTHORS_DECODER else "vote-grid"
+
+
 def build(name: str, dataset: str, device: str, threads: Optional[int] = None):
     """The network whose accuracy sits in this dataset's cell, on its device -- never a default-constructed stand-in.
 
@@ -174,8 +185,22 @@ def build(name: str, dataset: str, device: str, threads: Optional[int] = None):
     return net
 
 
+def four_classes(confs) -> np.ndarray:
+    """`forward_one`'s scores with a one-column head's in the person's slot, as `train.evaluate_auc` scores them.
+
+    DROW3 retrained here with DR-SPAAM's one person logit returns that one sigmoid column, and the vote grid reads classes
+    from column 1 on: handed it as it came, the grid saw no voter, and the cells timed before 2026-12-23 decoded nothing.
+    """
+    confs = np.asarray(confs)
+    if confs.ndim == 2 and confs.shape[1] == 1:
+        wide = np.zeros((len(confs), 4), confs.dtype)
+        wide[:, 3] = confs[:, 0]
+        return wide
+    return confs
+
+
 def person_scores(logits) -> np.ndarray:
-    """Four-class scores as `forward_one` returns them: a one-column head's sigmoid in the person's slot, else a softmax."""
+    """Four-class scores from the streamed network's logits: a one-column head's sigmoid in the person's slot, else a softmax."""
     import torch                                                    # noqa: PLC0415
     if logits.shape[-1] == 1:
         confs = torch.zeros(logits.shape[0], 4, device=logits.device)
@@ -237,6 +262,7 @@ def time_detector(name: str, dataset: str, device: str, frames: int, threads: in
     scans = ds.scans[sequence]
     angles = cfg.angles_fn(len(scans[0]))
     count = min(frames + WARMUP[device], len(scans))
+    decoder = decoder_of(name, dataset)
 
     def history(index, size):
         return ds.get_scan(sequence, index, size, dtime=1)
@@ -252,7 +278,8 @@ def time_detector(name: str, dataset: str, device: str, frames: int, threads: in
             past, poses = history(index, 1)
             return _extract_input(net, scans[index], past, poses, angles, cfg, "cpu")[:, 0, :]
 
-        step = streaming_step(net, prepare, lambda confs, votes, index: decode(net, scans[index], angles, confs, votes), target)
+        step = streaming_step(net, prepare, lambda confs, votes, index: decode(net, scans[index], angles, confs, votes,
+                                                                              decoder=decoder), target)
     else:
         def step(index):
             past, poses = history(index, window)
@@ -262,8 +289,9 @@ def time_detector(name: str, dataset: str, device: str, frames: int, threads: in
             x = network_input(name, _extract_input(net, scans[index], past, poses, angles, cfg, "cpu"))
             built = time.perf_counter()
             confs, votes = net.forward_one(x)
+            confs = four_classes(confs)
             ran = time.perf_counter()
-            decode(net, scans[index], angles, confs, votes)
+            decode(net, scans[index], angles, confs, votes, decoder=decoder)
             done = time.perf_counter()
             return dict(preprocess=1000 * (built - start), network=1000 * (ran - built), decode=1000 * (done - ran))
 
@@ -276,13 +304,20 @@ def network_input(name: str, tensor):
     return tensor if name in TENSOR_IN else tensor.cpu().numpy()
 
 
-def decode(net, scan, angles, confs, votes) -> None:
-    """Turn per-beam outputs into detections the way `evaluate.py` does for this head: a vote grid, or peaks."""
+def decode(net, scan, angles, confs, votes, decoder: str = "vote-grid") -> None:
+    """Turn per-beam outputs into detections the way this head's cell is read: peaks, a vote grid, or with `decoder`
+    `authors` their greedy suppression at 0.5 m on the person's column, as `upstream_scoring.decode_theirs` reads it."""
     from scipy.signal import find_peaks                             # noqa: PLC0415
     from takheliped.utils.drow_utils import _win2global, votes_to_detections    # noqa: PLC0415
 
     if getattr(net, "head_type", "drow") == "heatmap":
         find_peaks(np.asarray(confs).reshape(-1), height=HEATMAP_HEIGHT, distance=HEATMAP_DISTANCE)
+        return
+    if decoder == "authors":
+        import upstream_scoring                                     # noqa: PLC0415
+        confs = np.asarray(confs, np.float32)
+        upstream_scoring.nms_detections(np.asarray(scan)[None], angles,
+                                        confs[:, upstream_scoring.WP_COLUMN] if confs.ndim == 2 else confs, votes, min_dist=0.5)
         return
     # A vote head decodes in two steps, as `evaluate_auc` does it: each beam's offset becomes a global point, then the points
     # are voted into detections. `votes_to_detections` takes those points and the probabilities -- not the scan and the votes.

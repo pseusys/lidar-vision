@@ -649,7 +649,7 @@ Two maps are checked on the real files before anything is sorted:
   That passes the 0.35 m gate at its edge, against 0.16-0.24 m on the four frames checked while building.
 
 JRDB test, the adopted seed-0 whole detector (77.32%) and DROW3's cutout retrained on JRDB (71.71%), at each one's peak-F1 threshold (0.49 and 0.72).
-The cutout's column is read through `evaluate.py`'s vote grid, which keeps no detection more than 5 m behind the robot or 15 m out (2026-12-23), so its false positives exclude that region; decoded by its authors' suppression the same network reads 83.29%.
+The cutout's column was read through `evaluate.py`'s vote grid as it stood before 2026-12-23, which kept no detection more than 5 m behind the robot or 15 m out, so its false positives exclude that region; through the grid grown to the scan's reach the same network reads 80.61%, and by its authors' suppression 83.29%.
 
 | false positives on no one | TAKHeLiPeD | cutout |
 | --- | ---: | ---: |

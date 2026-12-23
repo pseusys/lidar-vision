@@ -339,6 +339,109 @@ class TestWhichNetworkIsTimed:
         assert seen["providers"] == ["DmlExecutionProvider"]
 
 
+class TestEachCellIsTimedWithTheDecoderItsAccuracyWasReadWith:
+    """JRDB's DROW3 and DR-SPAAM cells are read by their authors' suppression (2026-12-23), since this project's vote grid
+    cannot see 13% of JRDB's people; every other vote-head cell keeps the grid. A cell's speed is scan in, detections out,
+    so it has to be timed with the decoder that produced its accuracy."""
+
+    N = 6
+
+    @pytest.mark.parametrize("name", ["drow", "drspaam", "drspaam_stream"])
+    def test_jrdbs_cutout_cells_take_their_authors_decoder(self, name):
+        assert cpu_latency.decoder_of(name, "jrdb") == "authors"
+
+    @pytest.mark.parametrize("dataset", ["frog", "drow", "sixth-sense"])
+    @pytest.mark.parametrize("name", ["drow", "drspaam", "drspaam_stream"])
+    def test_every_other_cutout_cell_keeps_the_vote_grid(self, dataset, name):
+        assert cpu_latency.decoder_of(name, dataset) == "vote-grid"
+
+    def _frame(self):
+        confs = np.zeros((self.N, 4), np.float32)
+        confs[:, 3] = np.linspace(0.1, 0.6, self.N)
+        return np.full(self.N, 3.0), np.linspace(-0.5, 0.5, self.N), confs, np.zeros((self.N, 2), np.float32)
+
+    def test_the_authors_decoder_is_the_suppression_their_ap_was_read_with(self, monkeypatch):
+        import upstream_scoring
+
+        seen = {}
+
+        def nms(scan, phi, pred_cls, pred_reg, min_dist):
+            seen.update(scan=scan, cls=pred_cls, min_dist=min_dist)
+            return np.zeros((0, 2)), np.zeros(0)
+
+        monkeypatch.setattr(upstream_scoring, "nms_detections", nms)
+        scan, angles, confs, votes = self._frame()
+        cpu_latency.decode(None, scan, angles, confs, votes, decoder="authors")
+
+        assert seen["min_dist"] == 0.5 and seen["scan"].shape == (1, self.N)
+        assert np.allclose(seen["cls"], confs[:, 3])                    # the person's column, as their AP was read
+
+    def test_the_authors_decoder_runs_their_own_code_on_a_frame(self):
+        cpu_latency.decode(None, *self._frame(), decoder="authors")
+
+    def test_the_vote_grid_is_still_the_default(self, monkeypatch):
+        from takheliped.utils import drow_utils
+
+        seen = []
+        monkeypatch.setattr(drow_utils, "votes_to_detections", lambda *a, **k: seen.append(k) or [[]])
+        cpu_latency.decode(None, *self._frame())
+
+        assert seen and seen[0]["vote_collect_radius"] == cpu_latency.V2D["vote_collect_radius"]
+
+    def _timed(self, monkeypatch, name, dataset, scores=None):
+        """`time_detector` over a fake network and dataset: what each frame handed `decode`, as (decoder, confs)."""
+        import torch
+
+        import evaluate
+        import train
+
+        n = self.N
+        scores = np.zeros((n, 4), np.float32) if scores is None else scores
+
+        class Net:
+            num_scans = 1
+
+            def forward_one(self, x):
+                return scores, np.zeros((n, 2), np.float32)
+
+            def stream(self, x, state):
+                return torch.zeros(n, 1), torch.zeros(n, 2), state
+
+        class Dataset:
+            scans = [np.full((8, n), 3.0, np.float32)]
+
+            def get_scan(self, sequence, index, size, dtime=1):
+                return self.scans[sequence][[index] * size], None
+
+        cfg = type("Cfg", (), {"angles_fn": staticmethod(lambda count: np.linspace(-0.5, 0.5, count))})()
+        decoded = []
+        monkeypatch.setattr(cpu_latency, "build", lambda *a, **k: Net())
+        monkeypatch.setattr(evaluate, "_load_dataset", lambda args: (Dataset(), cfg))
+        monkeypatch.setattr(train, "_extract_input", lambda *a, **k: torch.zeros(n, 1, 8))
+        monkeypatch.setattr(cpu_latency, "decode", lambda net, scan, angles, confs, votes, **k:
+                            decoded.append((k.get("decoder", "vote-grid"), np.asarray(confs))))
+        cpu_latency.time_detector(name, dataset, "cpu", 2, 4)          # the thread count the other tests leave set
+        return decoded
+
+    @pytest.mark.parametrize("name, dataset, decoder", [("drow", "jrdb", "authors"), ("drspaam_stream", "jrdb", "authors"),
+                                                        ("drow", "frog", "vote-grid")])
+    def test_the_timed_frame_hands_its_outputs_to_the_cells_decoder(self, monkeypatch, name, dataset, decoder):
+        decoded = self._timed(monkeypatch, name, dataset)
+
+        assert decoded and {d for d, _ in decoded} == {decoder}
+
+    @pytest.mark.parametrize("dataset", ["frog", "jrdb", "sixth-sense"])
+    def test_a_one_column_head_is_decoded_from_the_persons_slot(self, monkeypatch, dataset):
+        """DROW3 retrained here has DR-SPAAM's one person logit, and its `forward_one` returns that one sigmoid column. The
+        vote grid reads classes from column 1 on, so handed it as it comes the grid saw no voter at all and the decode
+        timed nothing (2026-12-23); `evaluate_auc` widens it into the person's slot first, and so must the timing."""
+        decoded = self._timed(monkeypatch, "drow", dataset, scores=np.full((self.N, 1), 0.7, np.float32))
+
+        for _, confs in decoded:
+            assert confs.shape == (self.N, 4)
+            assert np.allclose(confs[:, 3], 0.7) and not confs[:, :3].any()
+
+
 class TestTheStreamedFrame:
     """DR-SPAAM as its authors published it: one scan encoded a frame, the attention template carried to the next."""
 
