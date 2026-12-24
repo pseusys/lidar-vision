@@ -163,6 +163,93 @@ def test_each_memory_ships_with_the_stage_2_it_was_scored_on():
     assert all("_gb_" not in r.memory.parent.name for r in ex.RELEASES)      # superseded by `balanced`
 
 
+# ---- the way back: a release's pairs as the `.pth` checkpoints every script reads by path
+
+def exported_from(tmp_path, monkeypatch, **memory_args):
+    """`trained_pair` exported as if `tmp_path` were the repository it was trained in, so its config's paths are
+    relative to it the way a real release's are, with `memory_args` over the memory's stored arguments; the two
+    trained networks and the config's path."""
+    origin = tmp_path.resolve()
+    monkeypatch.setattr(ex, "_ROOTS", (f"{origin}\\", f"{str(origin).replace(chr(92), chr(92) * 2)}\\\\", f"{origin.as_posix()}/"))
+    net, memory, stage2, stage3 = trained_pair(origin)
+    checkpoint = torch.load(stage3, map_location="cpu", weights_only=False)
+    checkpoint["args"].update(fold_stage2=repr([Path(origin / "run_fold0" / "a.pth"), Path(origin / "run_fold1" / "a.pth")]),
+                              out_dir=str(stage3.parent), **memory_args)
+    torch.save(checkpoint, stage3)
+    return net, memory, export_pair(stage2, stage3, "drow_s0", origin / "release")
+
+
+def test_a_restored_pair_is_the_trained_one_where_it_was_trained(tmp_path, monkeypatch):
+    net, memory, config = exported_from(tmp_path, monkeypatch)
+    clone = tmp_path / "clone"
+    written = ex.restore_pair(config, clone)
+    assert written == [clone / "run" / "step2_calibration.val_chosen.pth", clone / "memory" / "step3a_object_memory.best.pth"]
+    for trained, path in ((net, written[0]), (memory, written[1])):
+        restored = torch.load(path, map_location="cpu", weights_only=False)["model"]
+        assert trained.state_dict().keys() == restored.keys()
+        for k in restored:
+            torch.testing.assert_close(trained.state_dict()[k], restored[k], rtol=0, atol=0)
+
+
+def test_a_restored_checkpoint_carries_what_its_readers_read(tmp_path, monkeypatch):
+    _, _, config = exported_from(tmp_path, monkeypatch)
+    stage2, stage3 = ex.restore_pair(config, tmp_path / "clone")
+    s2 = torch.load(stage2, map_location="cpu", weights_only=False)
+    s3 = torch.load(stage3, map_location="cpu", weights_only=False)
+    assert (s2["epoch"], s2["dataset"], s2["frog_mode"], s2["beam_stride"]) == (6.5, "drow", "official", 1)
+    assert decode_settings(s2["args"]) == DecodeSettings((0.5, 1.0, 1.2), 0.0)
+    assert (s3["epoch"], s3["calibration"]) == (8, {"temperature": 0.8, "bias": -0.1})
+
+
+def test_each_half_keeps_its_own_dataset_and_partition(tmp_path, monkeypatch):
+    """Sixth-Sense's memories were trained on the window dataset over a stage 2 trained on the circle, and
+    `split_for_memory` reads the memory's own, so the config's one `dataset` must not stand in for it."""
+    _, _, config = exported_from(tmp_path, monkeypatch, dataset="sixth-sense-window", frog_mode="balanced", beam_stride="1")
+    _, restored = ex.restore_pair(config, tmp_path / "clone")
+    s3 = torch.load(restored, map_location="cpu", weights_only=False)
+    assert (s3["dataset"], s3["frog_mode"], s3["beam_stride"]) == ("sixth-sense-window", "balanced", 1)
+
+
+def test_the_restored_memory_names_the_restored_stage_2(tmp_path, monkeypatch):
+    """`coarse_e2e.py` follows a memory's stored `stage2` to its network, and `memory_ranking.py` its `fold_stage2`."""
+    _, _, config = exported_from(tmp_path, monkeypatch)
+    clone = tmp_path / "clone"
+    stage2, stage3 = ex.restore_pair(config, clone)
+    args = torch.load(stage3, map_location="cpu", weights_only=False)["args"]
+    assert Path(args["stage2"]) == stage2 and Path(args["out_dir"]) == stage3.parent
+    import memory_ranking
+    assert memory_ranking.fold_networks(args) == [clone / "run_fold0" / "a.pth", clone / "run_fold1" / "a.pth"]
+
+
+def test_a_checkpoint_already_there_is_kept(tmp_path, monkeypatch):
+    """A release carries no optimiser, no validation readings, nothing a resume reads, so it never replaces the real file."""
+    _, _, config = exported_from(tmp_path, monkeypatch)
+    clone = tmp_path / "clone"
+    kept = clone / "run" / "step2_calibration.val_chosen.pth"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"the original")
+    assert ex.restore_pair(config, clone) == [clone / "memory" / "step3a_object_memory.best.pth"]
+    assert kept.read_bytes() == b"the original"
+
+
+def test_a_file_that_does_not_match_its_hash_restores_nothing(tmp_path, monkeypatch):
+    _, _, config = exported_from(tmp_path, monkeypatch)
+    stage3 = config.parent / "drow_s0.stage3.safetensors"
+    stage3.write_bytes(stage3.read_bytes()[:-1] + b"\x00")
+    with pytest.raises(ValueError, match="hash"):
+        ex.restore_pair(config, tmp_path / "clone")
+    assert not (tmp_path / "clone").exists()
+
+
+def test_restore_writes_back_every_pair_of_a_release_and_skips_its_index(tmp_path, monkeypatch):
+    _, _, config = exported_from(tmp_path, monkeypatch)
+    (config.parent / "index.json").write_text(json.dumps(dict(format=ex.FORMAT, groups=[])), encoding="utf-8")
+    clone = tmp_path / "clone"
+    monkeypatch.setattr(ex, "REPO", clone)
+    assert ex.main(["--restore", str(tmp_path / "release")]) == 0
+    assert sorted(p.name for p in clone.rglob("*.pth")) == ["step2_calibration.val_chosen.pth", "step3a_object_memory.best.pth"]
+
+
 def test_drows_official_seeds_are_the_range_paste_pairs_their_scores_read():
     """The range paste is DROW's drop-in (decided 2026-12-10), so DROW's group ships its five pasted seeds in place of
     phase 4's, each memory with the stage 2 its score was read on."""

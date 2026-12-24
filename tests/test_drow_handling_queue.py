@@ -21,6 +21,7 @@ if str(UTILS) not in sys.path:
     sys.path.insert(0, str(UTILS))
 
 import queue_drow_handling as q  # noqa: E402
+from local_runs import skip_unless_here  # noqa: E402
 from train_takheliped import build_parser, network_shape  # noqa: E402
 
 DROW_JOBS = ["score_10m", "stage2_ignore"]
@@ -125,6 +126,7 @@ class TestTheChainStopsRatherThanRunningOutOfOrder:
         assert order.index("stage2_ignore") < order.index("frog_half_stage2")
 
     def test_nothing_here_needs_a_checkpoint_the_previous_queue_has_not_written(self):
+        skip_unless_here(q.DROW_STAGE2, q.DROW_STAGE3)
         assert (q.DROW_STAGE2 / q.AVERAGED).exists() and (q.DROW_STAGE3 / q.MEMORY).exists()
 
     def test_no_drow_stage_three_is_queued_at_all(self):

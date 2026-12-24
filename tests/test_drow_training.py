@@ -76,6 +76,9 @@ class TestThePublishedNetworkIsUntouched:
         assert net.num_scans == 5
 
     def test_the_published_weights_still_fit_the_default_network(self):
+        if not Path(DrowDetector.DEFAULT_WEIGHTS).exists():
+            pytest.skip("DROW's published weights come with `pip install ./library`, not with git; this skip goes when "
+                        "the ROS work resumes (TODO.md, Parked)")
         weights = torch.load(DrowDetector.DEFAULT_WEIGHTS, map_location="cpu")["model"]
         DrowDetector(dropout=0.5, time_frame_size=5, verbose=False).load_state_dict(weights)
 

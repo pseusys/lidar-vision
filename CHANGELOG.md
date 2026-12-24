@@ -38,6 +38,25 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## A release written back as `.pth` checkpoints, and a fresh clone's suite without failures (2026-12-24)
+
+*keywords: items 206 and 207 closed, item 208 parked, export_weights --restore, restore_pair, fresh clone, skip_unless_here, tests/local_runs.py, published weights test, 52 checkpoints identical*
+
+Asked 2026-12-24, both agreed after the fresh-clone check: a fresh clone read 3,881 passed and 7 failed, every failure on a file git does not hold, and TAKHeLiPeD's archived pairs came back only as networks.
+- **`export_weights.py --restore <release>`** writes every pair of an unpacked release back as the two `.pth` checkpoints it was exported from, at the paths its config records, so `train_takheliped.py score`, `tracking_baselines.py latency` and the queues read them as they read the originals.
+  Each holds the tensors, the epoch, the stored arguments with their paths re-rooted at the clone (each memory naming its restored stage 2, the fold networks inside their list's repr), its own dataset, partition and stride, and the memory's calibration.
+  A file already at its path is kept, and nothing is written before the hashes are checked and the pair loaded.
+  Each half takes its dataset from its own arguments, not from the config's one: Sixth-Sense's memories were trained on `sixth-sense-window` over a stage 2 trained on `sixth-sense`, and `split_for_memory` reads the memory's own.
+  Seven tests first, seven red; then all 26 archived pairs restored into a scratch root and set against the 52 originals on this host: every tensor and every stored argument identical, epoch, dataset, partition, stride and calibration equal wherever the original carries them.
+  What a release does not carry, and so is not restored -- the validation readings, `chunk_s`, an average's `averaged_epochs` -- is read back by no script but `export_weights.py --all`, which exports from the originals; four FROG stage 2s written before `--dataset` get the defaults every reader already assumes.
+- **The seven tests skip on a clone that never had their files**: the six that read a finished run's checkpoints call `skip_unless_here` (`tests/local_runs.py`, two tests of its own), skipping while the run's directory is absent and still failing when it is here without the file; DROW's published-weights test skips until `pip install ./library` has downloaded them.
+  A plain skip on a missing file was rejected, since a test whose whole content is "this file exists" would then never fail.
+  On this host none of the seven skips.
+  A fresh shallow clone read 216 passed and 7 skipped over the touched files; after unpacking `phase4-2026-12-20.zip` and `--restore`, 195 passed and 7 skipped, the restored `a71_soft_label_s0` moving one skip on to `a71_freeze_s0`.
+- **Row 208 parks the published-weights skip's removal** until the ROS work resumes or the other detectors' published weights are tested again, since those are the weights the robot runs.
+- `memory/commands.md`, "From a fresh clone", gains the restore command and loses the gap; `docs/ARCHITECTURE.md` section 7.3, `utils/README.md` and `memory/coding-guidelines.md` follow.
+  Neither archive changes: the restore reads the configs the release already holds.
+
 ## Eight working rules that lived outside the repository written into `memory/` (2026-12-24)
 
 *keywords: design rules, raw data, new default or drop-in, borrowed mechanism, adaptation, tie, published mechanism, disk budget, worktree, queue order, recursive grep, agent notes*

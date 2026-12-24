@@ -631,6 +631,7 @@ They are derived data, rebuilt on demand, about 2.4 GB per DROW stage 2.
 `export_weights.py` writes each stage 2 + stage 3 pair as `<name>.stage2.safetensors`, `<name>.stage3.safetensors` and `<name>.json`.
 The JSON carries both checkpoints' stored `args` (so the shape keys, the stamped decode and the slot count), the memory's calibration, the dataset, the epochs, the source paths relative to the repository, the flags its test was read with, its dataset's licence and each file's SHA-256.
 `load_pair(<name>.json)` rebuilds both networks with neither pickle nor a dataset.
+`export_weights.py --restore <release>` goes the other way, writing every pair back as the two `.pth` checkpoints it was exported from, at their own paths, for the scripts that read a checkpoint by path.
 Fold networks are not exported; the recipe regenerates them.
 `export_weights.py --all --zip` collects every seed of every dataset and every sub-row's three seeds, marks the median-val seed of each group as recommended, and writes them to `weights_archive/<release>/` with an `index.json`, a `MANIFEST.md` and a ZIP beside them.
 **The current release is `phase4-2026-12-20`**, named after the multi-seed training of the final design, the fourth phase of the project's plan, and holding 26 pairs in 101 MB; `weights_archive/` is gitignored, and no release is published until each dataset's licence is checked.

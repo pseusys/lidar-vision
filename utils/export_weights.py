@@ -23,13 +23,19 @@ the median val AP of its group is marked recommended, never the best one. `index
 APs, recommended seed, the flags its test was read with and its dataset's licence. `--zip` packs the directory beside
 it. Neither is published until every dataset's licence allows it.
 
+`--restore` goes the other way (2026-12-24): every pair of an unpacked release saved back as the two `.pth` checkpoints
+it was exported from, at the paths its config records, under this repository, since every script that trains or scores
+reads a checkpoint by path. A file already there is kept: a release carries no optimiser and no validation readings.
+
     python export_weights.py --stage2 <run>/step2_calibration.val_chosen.pth --memory <run>/step3a_object_memory.best.pth \\
         --name drow_s0 --out ../weights_archive/<release> [--recommended]
     python export_weights.py --all --out ../weights_archive/<release> --zip
+    python export_weights.py --restore ../weights_archive/<release>
 """
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 from dataclasses import dataclass
@@ -53,6 +59,8 @@ LICENCES = {"drow": "CC BY-NC-SA 3.0 (the DROW authors' README)",
             "jrdb": "CC BY-NC-SA 3.0 (a secondary source; Monash's own terms still to read)",
             "sixth-sense": "CC BY 4.0 (the Zenodo record's Rights field)",
             "frog": "none stated on its dataset page: not to be published without the FROG authors' word"}
+#: The stored arguments naming a file or directory, which `portable` writes relative to the repository.
+_PATH_ARGS = ("stage2", "out_dir")
 
 
 @dataclass(frozen=True)
@@ -206,16 +214,65 @@ def load_pair(config_path: Path, device: str = "cpu") -> Tuple[CalibrationNetwor
     return net.to(device).eval(), memory.to(device).eval(), config
 
 
+def _rooted(args: Dict, repo: Path) -> Dict:
+    """`args` as a checkpoint trained in `repo` stores them: every path `portable` made relative made absolute again,
+    the fold networks' inside their list's repr."""
+    args = dict(args)
+    for key in _PATH_ARGS:
+        if isinstance(args.get(key), str):
+            args[key] = str(repo / args[key])
+    if isinstance(args.get("fold_stage2"), str):
+        args["fold_stage2"] = re.sub(r"Path\('([^']*)'\)", lambda m: f"Path('{(repo / m.group(1)).as_posix()}')", args["fold_stage2"])
+    return args
+
+
+def restore_pair(config_path: Path, repo: Path = REPO) -> List[Path]:
+    """The pair a release config names, saved under `repo` as the `.pth` checkpoints it was exported from; the files
+    written, stage 2 first.
+
+    Each holds what a script reading it by path reads: the tensors, the epoch, the stored arguments with their paths
+    under `repo`, the half's own dataset, partition and stride, and the memory's calibration. A file already at its
+    path is kept. The hashes are checked and the pair loaded before anything is written."""
+    net, memory, config = load_pair(config_path)
+    written = []
+    for part, network in (("stage2", net), ("stage3", memory)):
+        half = config[part]
+        path = repo / half["source"]
+        if path.exists():
+            continue
+        args = _rooted(half["args"], repo)
+        checkpoint = dict(model=network.state_dict(), epoch=half["epoch"], args=args,
+                          dataset=args.get("dataset") or config["dataset"], frog_mode=args.get("frog_mode") or config["partition"],
+                          beam_stride=int(args.get("beam_stride", config["beam_stride"])))
+        if half.get("calibration") is not None:
+            checkpoint["calibration"] = half["calibration"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(checkpoint, path)
+        written.append(path)
+    return written
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage2", type=Path)
     ap.add_argument("--memory", type=Path)
     ap.add_argument("--name", help="the files' stem, e.g. drow_s0")
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path, help="the release directory to write; required unless --restore")
     ap.add_argument("--recommended", action="store_true", help="mark this seed as the dataset's recommended model")
     ap.add_argument("--all", action="store_true", help="export every released seed (RELEASES) instead of one pair")
     ap.add_argument("--zip", action="store_true", help="with --all: pack the directory into <out>.zip beside it")
+    ap.add_argument("--restore", type=Path, metavar="RELEASE",
+                    help="save every pair of an unpacked release back as the .pth checkpoints it was exported from, under "
+                         "this repository, keeping any already there")
     args = ap.parse_args(argv)
+    if args.restore:
+        for config in sorted(p for p in args.restore.rglob("*.json") if p.name != "index.json"):
+            written = restore_pair(config, REPO)
+            kept = f"; kept {2 - len(written)} already there" if len(written) < 2 else ""
+            print(f"{config.name}: wrote {', '.join(p.relative_to(REPO).as_posix() for p in written) or 'nothing'}{kept}", flush=True)
+        return 0
+    if args.out is None:
+        ap.error("--out is required without --restore")
     if args.all:
         path = export_all(RELEASES, args.out)
         print(f"wrote {path}", flush=True)

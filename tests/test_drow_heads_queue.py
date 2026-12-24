@@ -21,6 +21,7 @@ if str(UTILS) not in sys.path:
 import average_checkpoints as avg  # noqa: E402
 import queue_drow as headline  # noqa: E402
 import queue_drow_heads as q  # noqa: E402
+from local_runs import skip_unless_here  # noqa: E402
 from train_takheliped import build_parser as trainer_parser  # noqa: E402
 
 STAGE2_JOBS = ["heads_softmax", "heads_sigmoid", "range_full", "range10", "gather", "kernel5", "kernel3"]
@@ -181,10 +182,12 @@ class TestTheGateAndThePreconditions:
         assert q.GATE.cli[:3] == ("-m", "pytest", "tests")
 
     def test_the_frozen_chain_the_regression_reads_is_on_disk(self):
+        skip_unless_here(q.FROG_STAGE2.parent, q.FROG_MEMORY.parent)
         assert q.FROG_STAGE2.exists(), q.FROG_STAGE2
         assert q.FROG_MEMORY.exists(), q.FROG_MEMORY
 
     def test_the_headline_run_every_arm_is_read_against_is_on_disk(self):
+        skip_unless_here(q.CHECKPOINTS / "drow_stage2_s0", q.CHECKPOINTS / "drow_stage3_s0")
         assert (q.CHECKPOINTS / "drow_stage2_s0" / "step2_results.json").exists()
         assert (q.CHECKPOINTS / "drow_stage3_s0" / "step3a_results.json").exists()
 

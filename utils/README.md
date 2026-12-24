@@ -12,7 +12,7 @@ More than half of the files are `queue_*.py`, the declared job chains the experi
 | `evaluate.py` | scores the published detectors and the cutout detectors trained here on any dataset and split; `--upstream-grid` adds their authors' decoder and metric |
 | `train.py` | trains the detectors of `DETECTOR_REGISTRY`, the cutout baselines DROW3 and DR-SPAAM among them |
 | `render_video.py` | renders a dataset sequence and its detections to a video |
-| `export_weights.py` | writes a trained pair as `safetensors` and a JSON config, and loads it back with neither pickle nor dataset |
+| `export_weights.py` | writes a trained pair as `safetensors` and a JSON config, loads it back with neither pickle nor dataset, and with `--restore` writes a release back as `.pth` checkpoints |
 | `average_checkpoints.py`, `merge_radius_sweep.py`, `calibrate_rescore.py`, `stamp_circular.py` | steps of TAKHeLiPeD's recipe: stage 2's weight averaging and merge radius, the memory's score calibration, a stage 2 read round a full circle |
 
 ## Datasets: preparing them, and checking them against the real files

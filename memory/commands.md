@@ -35,7 +35,7 @@ Git holds the code and the record; the data and the weights come back from elsew
 | not in git | comes back from |
 | --- | --- |
 | `library/takheliped/include/`: datasets, published weights, pinned third-party code | `pip install ./library`, then JRDB by hand (above), and LFE's own code by its `git clone` and `.venv-lfe` (the LFE blocks under "Another dataset") |
-| TAKHeLiPeD's final weights, every reported seed | the release `phase4-2026-12-20.zip`: safetensors and a JSON per pair, loaded by `export_weights.load_pair` ([`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) section 7.3) |
+| TAKHeLiPeD's final weights, every reported seed | the release `phase4-2026-12-20.zip`: safetensors and a JSON per pair, loaded by `export_weights.load_pair` or written back as `.pth` by `export_weights.py --restore` ([`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) section 7.3) |
 | the third parties trained here, every network a comparison cell was read from | `third-party-2026-12-23.zip`: byte-for-byte `.pth` and `.h5` copies under their repository paths, with `SHA256SUMS` |
 | fold networks, epoch checkpoints, training states | the recipe retrains them (`queue_phase4.py`); no reported figure is read from them |
 | `results/` | the queue or script that wrote each file; every figure the docs quote is written in the docs |
@@ -49,11 +49,17 @@ unzip third-party-2026-12-23.zip -d weights_archive/     # weights_archive/third
 (cd weights_archive/third-party-2026-12-23 && sha256sum -c SHA256SUMS)
 cp -r weights_archive/third-party-2026-12-23/checkpoints* .                                   # each file back at its own path
 cp -r weights_archive/third-party-2026-12-23/lfe_upstream/* library/takheliped/include/lfe_upstream/   # after LFE's checkout
+(cd utils && python export_weights.py --restore ../weights_archive/phase4-2026-12-20)            # TAKHeLiPeD's 26 pairs as .pth, at their own paths
 ```
 
-**TAKHeLiPeD's pairs come back as networks, not as `.pth` checkpoints.**
-`load_pair` rebuilds both for inference, which is all a ROS node or a new reading needs.
-The scripts that score, time or retrain from a checkpoint (`train_takheliped.py score`, `tracking_baselines.py latency`, `step3a`) read the `.pth` files under `checkpoints_three_horizon/`, and nothing writes a pair back as one yet; until something does, those runs start from the recipe.
+**TAKHeLiPeD's pairs come back as the `.pth` checkpoints they were exported from**, at their own paths under `checkpoints_three_horizon/`, each memory naming its restored stage 2, so `train_takheliped.py score`, `tracking_baselines.py latency` and the queues read them as they read the originals.
+Each holds the tensors, the epoch, the stored arguments, its own dataset, partition and stride, and the memory's calibration; checked on 2026-12-24 against the 52 originals on the training host, every tensor and argument identical.
+What a release does not carry -- the validation readings, `chunk_s`, an average's epoch list -- no script reads back, except `export_weights.py --all`, which exports from the originals.
+A file already at its path is kept.
+
+**The suite on a fresh clone** skips what needs a finished run's files: a test reading a run's directory skips while that run was never trained or restored here, and fails once the directory is here without the file (`tests/local_runs.py`).
+DROW's published-weights test skips until `pip install ./library` has downloaded them.
+On 2026-12-24 a fresh clone read no failures, before the restore and after it.
 
 ## Training (`utils/train.py`, run from `utils/`)
 
@@ -135,6 +141,7 @@ python score_memory.py --memory ... --stage2 ... --out <json>                   
 python calibrate_rescore.py --memory ... --stage2 ... --out <json> [--frames <npz>]  # fit (temperature, bias) on val so a fixed threshold means something (~65 min/seed)
 python calibrate_rescore.py --memory ... --apply <json>                          # store an already-fitted pair in the checkpoint, re-checking its gates; seconds, no re-measurement
 python export_weights.py --all --out ../weights_archive/<release> --zip           # the release: every reported seed as safetensors + JSON, the median-val seed recommended, index.json, a ZIP; a minute, every pair loaded back
+python export_weights.py --restore ../weights_archive/<release>                   # the way back: every pair as the .pth checkpoints it was exported from, any file already there kept
 python queue_score_calibration.py --list                                                    # the three-seed chain, run via run_queue.py so the ROCm teardown hang cannot block the next seed
 python queue_phantom_column.py --list                                                    # the phantom column re-measured on the calibrated checkpoints; empty_scene.py unchanged, the key comes from the checkpoint
 python queue_frozen_tracking_baselines.py --list                                                    # the frozen candidates:'s rule/track/arms/report at three seeds on the frozen candidates, then summary (~13 h); `report` is blocked if `rule` fails

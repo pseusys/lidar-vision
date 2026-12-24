@@ -23,6 +23,7 @@ if str(UTILS) not in sys.path:
 import average_checkpoints as avg  # noqa: E402
 import queue_resolution_cost as q  # noqa: E402
 import tracking_baselines as tb  # noqa: E402
+from local_runs import skip_unless_here  # noqa: E402
 from train_takheliped import build_parser as trainer_parser  # noqa: E402
 from train_takheliped import network_shape  # noqa: E402
 
@@ -166,6 +167,7 @@ class TestTheGateRunsTheSuiteFirst:
         live beside it under their window's name. Either satisfies this precondition -- what must not happen is a
         job queued against weights that exist nowhere.
         """
+        skip_unless_here(q.FULL_STAGE2, q.FULL_STAGE3, q.HALF_STAGE3, q.DROW_STAGE2, q.BALANCED_STAGE2, q.HALF_STAGE2)
         for path in (q.FULL_STAGE2 / q.AVERAGED, q.FULL_STAGE3 / q.MEMORY,
                      q.HALF_STAGE3 / q.MEMORY, q.DROW_STAGE2 / q.AVERAGED, q.BALANCED_STAGE2 / q.AVERAGED):
             assert path.exists(), path

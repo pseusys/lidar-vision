@@ -44,6 +44,8 @@ Workflow rules — what to edit, when to abstract, what to re-run — are in [`d
 - **Trainable detectors stay CNN/TCN-only — no RNN, no attention.**
   This is the research's own scope boundary (`docs/RESEARCH.md` section 5.1, its first constraint), not an oversight; don't reintroduce recurrence or attention into `spacetime_cnn` without asking first.
   (`fullscan_tcn` and `temporal_unet` carried the same boundary and were retired on 2026-10-31.)
+- **A test that reads a finished run's files calls `skip_unless_here(<run directory>)` first** (`tests/local_runs.py`).
+  Git holds no checkpoint, so the test skips on a clone that never had the run, and still fails on one that has the run and lost the file.
 - **Linter: `ruff`**, configured in [`../ruff.toml`](../ruff.toml) and enforced (the table below).
 
 ## C++

@@ -19,6 +19,7 @@ if str(UTILS) not in sys.path:
 import average_checkpoints as avg  # noqa: E402
 import queue_drow_handling as old  # noqa: E402
 import queue_half_corrected as q  # noqa: E402
+from local_runs import skip_unless_here  # noqa: E402
 from train_takheliped import build_parser as trainer_parser  # noqa: E402
 
 
@@ -85,6 +86,7 @@ class TestThePublishedResultsProvenanceSurvives:
     def test_the_weights_the_published_number_was_trained_on_are_kept_aside(self):
         """Re-averaging overwrites `step2_calibration.averaged.pth`, so 85.42%'s input must exist under its own
         name before this chain runs -- otherwise a published figure has no reproducible input."""
+        skip_unless_here(q.HALF_STAGE2)
         assert (q.HALF_STAGE2 / q.SUPERSEDED).exists()
 
     def test_the_superseded_name_says_which_window_it_holds(self):
@@ -125,4 +127,5 @@ class TestTheGateRunsTheSuiteFirst:
         assert q.GATE.cli[:3] == ("-m", "pytest", "tests")
 
     def test_the_periodic_checkpoints_the_averaging_needs_are_on_disk(self):
+        skip_unless_here(q.HALF_STAGE2)
         assert len(list(q.HALF_STAGE2.glob("step2_calibration.epoch*.pth"))) > 1
