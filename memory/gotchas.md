@@ -1,6 +1,6 @@
 # Gotchas
 
-*keywords:* averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, cp312-only wheels, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL, replay not device-stable, CPU replay differs, reproduce a cell on its device
+*keywords:* recursive grep, grep -r, slow search, averaging window before the peak, WINDOWS ends at epoch 2.25, placed windows, DROW peaks late, bad allocation, std::bad_alloc, host memory not GPU, chunk-s host memory, tokens streams depth, long chunk wall clock, average_checkpoints flags, averaging window wrong val, frog_laser_angles hardcoded, beam-stride helper scripts, re-scoring a checkpoint needs its flags, encoding, unicode, cp1252, BOM, U+FEFF, utf-8-sig, mojibake, CRLF, DirectML, venv, python3, cp312-only wheels, pip install -e, JRDB, torch_utils, set_num_threads, OMP_NUM_THREADS, spin-wait, CPU time vs wall time, docker, ROS, launch-docker-local, WSL, replay not device-stable, CPU replay differs, reproduce a cell on its device
 
 Platform and environment traps that have cost real debugging time.
 
@@ -36,6 +36,12 @@ Platform and environment traps that have cost real debugging time.
   it was found: `verify_memory.py` reported 36 new "more than 1 consecutive blank line" warnings in a file whose own
   blank lines were all single. So when checking a file you rewrote, count `b'\r\r\n'` as well as bare `b'\n'`; a
   CRLF count alone says the file is fine.
+
+- **Never search recursively into `utils/`, `library/takheliped/` or the repository root.**
+  `utils/.takheliped_cache/` and its sibling caches hold tens of GB (~86 GB in 2026-12) and `library/takheliped/include/` the
+  datasets (~70 GB), so a `grep -r` there runs for minutes and blocks the shell; it happened twice on 2026-12-20, each stopped
+  by hand. Search tracked files with `git grep`, or name the files with a glob of top-level paths, such as
+  `{memory/*.md,docs/*.md,utils/*.py,tests/*.py}` or `library/takheliped/utils/*.py`.
 
 - **Some of this repo's text files are not plain UTF-8, and two separate traps follow from it.**
   Found 2026-10-31 by an AST-based surface scan, which refused to parse four files and matched nothing in a fifth.

@@ -1,6 +1,6 @@
 # DOs and DON'Ts
 
-*keywords:* coding standards, conventions, workflow, markdown, linting, evidence, blast radius, what not to commit
+*keywords:* coding standards, conventions, workflow, markdown, linting, evidence, blast radius, what not to commit, design rules, raw data, preprocessing, new default or drop-in, measured condition, adaptivity, borrowed mechanism, adaptation, tie, published mechanism, citable
 
 House rules for working in this repo.
 Most exist because breaking them has already cost something here.
@@ -73,6 +73,35 @@ noticing that ~2,600 lines had changed where ~300 were expected; both were undon
 nothing was committed. So: **run it on one file, read that diff in full, and only then widen the glob**, and
 check the line count against what the change should plausibly touch before trusting it. A pass that cannot
 explain its own diff size is a pass that did something else as well.
+
+---
+
+## Design
+
+How a change to the detector is chosen and argued.
+
+**DO let the model take raw data, and handle invalid returns and noise inside it** (decided 2026-09-17).
+A sentinel, a missing return or a noisy beam is handled by the network, or by one mechanism that works the same on every dataset, never by a loader rewrite for one dataset.
+A loader-level fix hides what the data holds: FROG's old non-finite -> 10 m clamp made missing returns look like real 10 m returns, and `FROG_Dataset` hands back raw readings since 2026-12-14 (`gotchas.md`).
+Measure the noise first (`utils/scan_anomalies.py`, [`noise-structure.md`](noise-structure.md)), and name any dataset-specific step as a deviation from this rule.
+
+**DO end a fix that one dataset needed in one of two ways** (decided 2026-11-09, restated 2026-11-29).
+Either it becomes **the new default**, with every figure it touches recomputed and the architecture page rewritten, or it stays **a drop-in, off by default**, switched on by a measured property of the data or the deployment that a user can check on a new sensor, with its threshold and its evidence on and off.
+It is argued as "in these circumstances use that", never as "on this dataset it worked best": the A in TAKHeLiPeD is adaptivity, and a part switched on by a dataset's name is a patch.
+So a winner on one dataset's val is not yet a rule; the next step is the circumstance that predicts the winner on all four, and the choice is made with the numbers on the table.
+Where no change closes the gap or the cause stays unclear, the write-up says so: what was tried and measured, and why nothing worked.
+Place each finding explicitly on one side: the architecture does not suit the data, so name the flaw and its fix or limitation; or the dataset measures something imprecisely, which amounts to retiring it and so needs strong grounds.
+`docs/ARCHITECTURE.md` section 4.1 holds every drop-in this rule produced, each with its condition.
+
+**DO borrow a published mechanism's idea, not its paper's letter** (decided 2026-11-26).
+A mechanism taken into this project's own architecture is screened for whether the idea helps this network, not for a faithful copy, which would carry the source architecture's assumptions anyway.
+Where a paper and its released code disagree, choose which idea is meant once, take sensible readings of the remaining details, and write them down as an adaptation, in the docstring and the page that reports the screen.
+Scoring a third party's detector is the opposite case: it runs as released, at one seed (the screening rule under "Evidence").
+
+**DO prefer the published mechanism when two arms tie** (decided 2026-10-21).
+On a tie within the noise, the citable mechanism replaces this project's own re-implemented rule: a reviewer can check a published mechanism against its paper, and a bespoke one has to be defended from scratch.
+Being already adopted is not evidence for a part.
+That is how minGRU became the memory's recurrence (`docs/ARCHITECTURE.md`, `detector-architectures.md`).
 
 ---
 

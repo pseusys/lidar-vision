@@ -1,6 +1,6 @@
 # Long-running tasks: launch, watch, report
 
-*keywords:* long run, background, monitor, watchdog, heartbeat, status report, timestamp, stale, crash, lingering process, resume, relaunch, progress.txt, hourly check, what is the progress, EXIT_GRACE_SECONDS, declared outputs, finished(), killed mid-work
+*keywords:* long run, background, monitor, watchdog, heartbeat, status report, timestamp, stale, crash, lingering process, resume, relaunch, progress.txt, hourly check, what is the progress, EXIT_GRACE_SECONDS, declared outputs, finished(), killed mid-work, disk budget, prune caches, worktree, queue order
 
 A training run here takes 4-20 hours, and this machine interrupts them: the GPU driver bugchecks under load, a finished process can
 hang instead of exiting, and a careless second job exhausts the host's memory.
@@ -140,8 +140,23 @@ screening arm and wrong for a reproduction; say which one it is when reporting t
    ~2 GB -- counting the page file's room to regrow, as `run_queue.host_free_commit_gb` reads it, not the raw headroom.
    The page file is not grown instead: it fills S:, and a job that fills RAM and page file both is a reason to abandon the run,
    which the resource guard's commit bar does, not to give it more (`gotchas.md`).
+6. **Check the disk against the project's 100 GB budget** (in force by 2026-11-25): `du -sh utils/.takheliped_cache checkpoints_three_horizon` and
+   `df -h /c` before a queue. Candidate caches grow fastest, about 2.4 GB per DROW stage 2, 1.9 per FROG and 0.2 per JRDB, and
+   reached 93 GB on 2026-11-25 with C: 99% full, which also shrank the system-managed page file and with it the commit limit.
+   A cache keys on its checkpoint's path and modification time, so a superseded stage 2's cache is never read again: delete those,
+   keep the ones a queued job will reuse, and say what was pruned in the report.
+7. **Change code beside a running queue only in a worktree** (decided 2026-11-18): `.worktrees/<branch>`, gitignored, written and
+   committed there, merged into `main` only between queues, never across a job's start. Every job and gate reads the main tree at
+   the moment it starts, and an edit there failed a gate on 2026-11-18. Remove the worktree and delete its branch once merged:
+   `phase5-fill`, merged by rebase on 2026-12-18, sat until 2026-12-24 looking unmerged; `git cherry -v main <branch>` marking every
+   commit `-` is the proof it is safe to delete.
 
 ## While it runs
+
+**What matters is that every queued job finishes, not the order it finishes in** (decided 2026-10-01). Most queued runs are
+independent arms against a fixed control, so when a chain dies, a run jumps ahead or a gate fails open, re-queue what is missing
+and let the machine reach it in any order; never stop a healthy run to restore a sequence, which idles the GPU for hours. Order
+only what a real dependency orders, as a `needs` on the job, and report each arm as it lands.
 
 **Arm a watcher next to the task, and let events wake you, not the clock.** Waiting on the task's own output (its log, or a new
 line in `progress.txt`) catches a finish, a crash or a guard within a minute. A fixed hourly poll adds nothing on a run that

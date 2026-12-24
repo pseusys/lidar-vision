@@ -38,6 +38,20 @@ When it does, move this file's entries to `memory/changelog-archive/CHANGELOG-v<
 
 ---
 
+## Eight working rules that lived outside the repository written into `memory/` (2026-12-24)
+
+*keywords: design rules, raw data, new default or drop-in, borrowed mechanism, adaptation, tie, published mechanism, disk budget, worktree, queue order, recursive grep, agent notes*
+
+Asked 2026-12-24: the agent's own notes, kept in its profile on this host rather than in the repository, held rules a fresh clone would lose.
+Each of the 18 was checked against `memory/`, `AGENTS.md` and `docs/`:
+- **Eight were already here in substance**: item numbers as operational notation (`AGENTS.md` rule 4b), one-seed screening and the phases, the third-party cells, splitting a result by a property of the data, no automatic stop caps, the memory guard before any Python, names of removed architectures, and a third party's result left as it is.
+- **Eight are written in now**, each with the date it was decided:
+  - `memory/dos-and-donts.md` gains a "Design" section: the model takes raw data and handles noise itself (2026-09-17); a fix one dataset needed ends as the new default or as a drop-in keyed to a measured condition, argued as "in these circumstances use that" (2026-11-09, restated 2026-11-29); a borrowed mechanism follows its idea, not its paper's letter, and says so (2026-11-26); on a tie the published mechanism wins (2026-10-21);
+  - `memory/long-running-tasks.md`: the 100 GB disk budget and pruning superseded candidate caches, code beside a running queue only in a worktree, deleted once merged (2026-11-18), and every queued job finishing mattering more than its order (2026-10-01);
+  - `memory/gotchas.md`: no recursive search into `utils/`, `library/takheliped/` or the root, whose caches and datasets hold over 150 GB.
+- **Two stay outside**: which desktop programs may be closed before a heavy job (that note's page-file rule is already in `long-running-tasks.md`), and the pause note's record of which commits this clone has not pushed; they describe the host and the clone, not the project.
+`memory/keywords.md` routes the new terms.
+
 ## Ready to resume from a fresh clone: what git does not hold, and where each piece comes back from (2026-12-24)
 
 *keywords: fresh clone, resume, restore weights, From a fresh clone, phase4-2026-12-20.zip, third-party-2026-12-23.zip, SHA256SUMS, load_pair, weights_archive/MANIFEST.md, phase5-fill removed, ignored link*
